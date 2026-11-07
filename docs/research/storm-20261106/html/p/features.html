@@ -1,0 +1,2596 @@
+<!doctype html>
+<html lang="ko">
+<head><!-- frame-runtime --><script>window.__FRAME_PREAMBLE={"v":1,"capabilities":{"artifact":"artifact.CVa6a1-R.js","assets":"assets.DG69nuOE.js","comments":"comments.qVx8Vk_N.js","db":"db.CCPy_cYa.js","desktop":"desktop.CXuIZ5Ts.js","dictation":"dictation.C9bJoIZV.js","downloads":"downloads.BLg1QCW0.js","embed":"embed.DL8CVLpf.js","endpoints":"endpoints.Cgd32w2P.js","files":"files.BWjhUR2a.js","mcp":"mcp.RT0IhfK0.js","network":"network.B5UA9Su4.js","paste":"paste.BXT-6GsY.js","permissions":"permissions.YN66judO.js","reads":"reads.Ch7Jwxh7.js","room":"room.DcZfm17Q.js","sample":"sample.DwGzO02I.js","self":"artifact.CVa6a1-R.js","tts":"tts.DT7xqCtz.js","user":"user.DWCNmu2k.js"},"transforms":"_transforms.BPE9GyQv.js","comments":"_comments.BA-4Fjvp.js","translate":"_translate.DnEmLa3t.js","ldx":"_ldx.CwGHU7dr.js"}                                                                                                                                                                                        </script><script>(function(){"use strict";function pr(t){return t==="cookie"||t==="query"?t:void 0}function mr(t){return typeof t=="number"&&Number.isSafeInteger(t)&&t>0?t:void 0}var so=3e5;function vr(t,e){try{const r=t("navigation")[0],n=[r.responseStart,r.redirectEnd-r.redirectStart,r.domContentLoadedEventStart,e(),r.connectEnd-r.domainLookupStart,r.responseStart-r.requestStart];r.requestStart>0||(n.length=4);for(let a=0;a<n.length;a++)if(n[a]>=0&&n[a]<=3e5)n[a]=n[a]|0;else{if(a<4)return;n.length=4}return n}catch{return}}var _r=["light","dark","system"],yr=/^[A-Za-z0-9_-]{1,64}$/,Ot=/^[a-zA-Z_:][a-zA-Z0-9_:.-]{0,127}$/,gr=new Set(["class","hidden","value","checked","style","title","alt","placeholder","lang","dir","role","tabindex","disabled","readonly","contenteditable","open","colspan","rowspan"]);function wr(t){const e=t.toLowerCase();return e.startsWith("data-")||e.startsWith("aria-")||gr.has(e)}var Pt="data-ldx-props";function br(t,e){if(e.toLowerCase()===Pt)return!0;const r=t.getAttribute(Pt);if(r===null)return!1;try{const n=JSON.parse(r);if(n===null||typeof n!="object"||Array.isArray(n))return!0;const a=e.toLowerCase();return Object.keys(n).some(s=>s.toLowerCase()===a)}catch{return!0}}var io="http://www.w3.org/1999/xhtml",Er="http://www.w3.org/2000/svg",Sr=new Set(["script","style","iframe","noscript","noframes","noembed","xmp","plaintext","template","title","textarea","object","embed"]),kr=new Set(["script","style"]);function Ar(t){const e=t.localName.toLowerCase();return t.namespaceURI==="http://www.w3.org/1999/xhtml"?!Sr.has(e):t.namespaceURI===Er?!kr.has(e):!1}function at(t,e){return t===e||(t===160||t===32)&&(e===160||e===32)}function Rr(t,e){const r=t.length,n=e.length;let a=0;for(;a<r&&a<n&&at(t.charCodeAt(a),e.charCodeAt(a));)a++;let s=0;for(;s<r-a&&s<n-a&&at(t.charCodeAt(r-1-s),e.charCodeAt(n-1-s));)s++;return{p:a,s}}function Tr(t,e){const r=t.firstChild;if(t.childNodes.length!==1||r===null||r.nodeType!==Node.TEXT_NODE){t.textContent=e;return}const n=r.data,a=n.length,s=e.length,{p:l,s:u}=Rr(n,e);l===a&&u===0&&a===s||r.replaceData(l,a-l-u,e.slice(l,s-u));const A=r.data,E=t.ownerDocument.getSelection?.()??null,v=E!==null&&E.rangeCount>0&&(E.anchorNode===r||E.focusNode===r)?{anchor:E.anchorNode,anchorOffset:E.anchorOffset,focus:E.focusNode,focusOffset:E.focusOffset}:null;let h=-1,R=-1;for(let g=0;g<A.length&&g<e.length;g++){const O=A.charCodeAt(g),S=e.charCodeAt(g);O!==S&&at(O,S)&&(h<0&&(h=g),R=g)}const M=h>=0;if(M&&r.replaceData(h,R-h+1,e.slice(h,R+1)),M&&v!==null&&v.anchor!==null&&v.focus!==null)try{E.setBaseAndExtent(v.anchor,v.anchorOffset,v.focus,v.focusOffset)}catch{}}var Lr=new Set(["html","head","body","frameset"]);function Or(t){return t.namespaceURI==="http://www.w3.org/1999/xhtml"&&Lr.has(t.localName)}function Pr(t){if(t===null||typeof t!="object")return!1;const e=t;if(typeof e.target!="string"||!yr.test(e.target)||e.text!==void 0&&typeof e.text!="string")return!1;if(e.attrsSet!==void 0){if(e.attrsSet===null||typeof e.attrsSet!="object")return!1;for(const[r,n]of Object.entries(e.attrsSet))if(!Ot.test(r)||typeof n!="string")return!1}if(e.attrsRemoved!==void 0){if(!Array.isArray(e.attrsRemoved))return!1;for(const r of e.attrsRemoved)if(typeof r!="string"||!Ot.test(r))return!1}return!0}function Mr(t,e){if(t===null||typeof t!="object")return!1;const{seq:r,elements:n}=t;if(typeof r!="number"||!Number.isSafeInteger(r)||!Array.isArray(n)||n.length===0||n.length>64)return!1;for(let a=0;a<n.length;a++)if(!e(n[a]))return!1;return!0}function Nr(t){return t===null||typeof t!="object"?!1:Mr(t.__frame_patch,Pr)}function Cr(t){if(t===null||typeof t!="object")return!1;const e=t.__frame_init;return e!==null&&typeof e=="object"}function Fr(t){return t!==null&&typeof t=="object"&&t.__frame_size_poke===!0}function Hr(t){if(t===null||typeof t!="object")return!1;const e=t.__frame_host_visible;return e!==null&&typeof e=="object"&&typeof e.visible=="boolean"}function Ir(t){if(t===null||typeof t!="object")return!1;const e=t.__frame_theme;if(e===null||typeof e!="object")return!1;const r=e.theme;return typeof r=="string"&&_r.includes(r)}var jr=["ok","empty","snapshot_error","snapshot_timeout","unclonable","oversize","unavailable","restore_error","withheld"],xr=["TypeError","RangeError","ReferenceError","SyntaxError","DataCloneError","QuotaExceededError","AbortError","TimeoutError","SecurityError","Error","other"];function Dr(t){return typeof t=="string"&&xr.includes(t)?t:"other"}var Br=Object.freeze({until:null,now:!1}),qr="__claude_hot",Ur="__claude_hot_in",Kr=/^__claude_hot(?:_in)?(?::|$)/,Mt=/^[0-9a-z]{1,32}$/,st=t=>t===void 0?qr:"__claude_hot:"+t,Me=t=>t===void 0?Ur:"__claude_hot_in:"+t;function $r(t,e){const r=[];for(let n=0;n<t.length;n++){const a=t.key(n);a!==null&&a!==e&&Kr.test(a)&&r.push(a)}for(const n of r)t.removeItem(n)}function zr(t){let e=null;try{e=q(JSON.parse(t)?.hot)}catch{return null}return e===null||typeof e.k!="string"||!Mt.test(e.k)?null:ve(e.g)?{k:e.k,g:e.g}:{k:e.k}}var lo=262144,Gr=3e3,Wr=5e3,Nt=/^[a-z0-9._:-]{1,64}$/,Vr=["none","hot-restart","hard-reload"],Xr=["asset","doc","added","removed"],Yr=1500,Jr=/^[0-9a-f]{64}$/;function q(t){return t!==null&&typeof t=="object"?t:null}function ve(t){return typeof t=="number"&&Number.isInteger(t)&&t>=0&&t<2**31}function Ct(t){return t===void 0||typeof t=="number"&&Number.isFinite(t)}function Zr(t){return t===void 0||typeof t=="string"&&Nt.test(t)}function Ft(t){const e=q(t);return e!==null&&(e.until===null||typeof e.until=="number"&&Number.isFinite(e.until))&&typeof e.now=="boolean"}function it(t){const e=q(t);return e!==null&&typeof e.ver=="string"&&e.ver.length<=128&&Ct(e.seq)&&typeof e.handoff=="string"&&jr.includes(e.handoff)&&Zr(e.note)}function Ht(t){const e=q(t);return e!==null&&ve(e.gen)&&(e.phase==="final"||e.phase==="pending")&&(e.from===null||it(e.from))}function Qr(t){const e=q(t);return e!==null&&e.kv===1&&ve(e.gen)&&it(e.from)&&Object.hasOwn(e,"data")}function en(t){const e=q(t);return e!==null&&e.__frame_hot_snapshot===!0&&ve(e.gen)&&typeof e.timeoutMs=="number"&&e.timeoutMs>=0&&e.timeoutMs<=6e4&&(e.handoff===void 0||typeof e.handoff=="boolean")&&(e.deadline===void 0||Ft(e.deadline))&&Ct(e.seq)&&(e.note===void 0||typeof e.note=="string")&&(e.key===void 0||typeof e.key=="string")}function tn(t){const e=q(t);return e!==null&&e.__frame_hot_start===!0&&ve(e.gen)&&it(e.from)}function rn(t){return typeof t=="string"&&t.length>=1&&t.length<=128}function It(t){return q(t)!==null&&!Array.isArray(t)}function nn(t){const e=q(t);return e!==null&&e.__frame_cap_grant===!0&&typeof e.cap=="string"&&rn(e.ver)&&(e.grant===void 0||It(e.grant))&&(e.budgets===void 0||It(e.budgets)&&Object.values(e.budgets).every(Number.isFinite))&&(e.brokerGen===void 0||ve(e.brokerGen))}function on(t){const e=q(t);return e!==null&&e.__frame_cap_rewired===!0&&(e.caps===void 0||Array.isArray(e.caps)&&e.caps.every(r=>typeof r=="string"))&&(e.brokerGen===void 0||ve(e.brokerGen))}function We(t){const e=q(t);return e!==null&&typeof e.ver=="string"&&e.ver.length<=128&&Number.isFinite(e.seq)}function jt(t){if(t==null||typeof t=="string")return!0;const e=q(t);return e!==null&&typeof e.doc=="string"&&typeof e.profile=="string"}function an(t){const e=q(t);return e!==null&&typeof e.path=="string"&&Xr.includes(e.kind)&&jt(e.from)&&jt(e.to)}function sn(t){return t===null?null:Object.freeze(t.filter(an))}function ln(t){const e=q(t);return e!==null&&e.__frame_hot_update===!0&&Number.isFinite(e.id)&&We(e.from)&&We(e.to)&&(e.changed===null||Array.isArray(e.changed))&&Vr.includes(e.required)&&Ft(e.deadline)&&typeof e.verdictTimeoutMs=="number"&&e.verdictTimeoutMs>=0&&e.verdictTimeoutMs<=6e4&&(e.preflight===void 0||typeof e.preflight=="string"&&Jr.test(e.preflight))}function cn(t){const e=q(t);return e!==null&&e.__frame_hot_readdress===!0&&We(e.from)&&We(e.to)}var _e=/^[\w.-]+\.js$/;function un(t,e,r){return r?"inert":typeof e=="string"&&_e.test(e)?t?[e]:"inert":t?"inert":"framed"}var xt=Object.freeze({[Symbol("claude.hot.restart")]:!0});function Dt(t,e){let r;try{r=t??sessionStorage}catch{return null}const n=st(e?.k),a=Me(e?.k);let s=null;try{s=r.getItem(n)}catch{}try{r.removeItem(n)}catch{}try{$r(r,a)}catch{}let l=null;if(s!==null&&!(e!==null&&e.g===void 0))try{const u=JSON.parse(s);Qr(u)&&(e===null||u.gen===e.g)&&(l=u)}catch{}if(l===null)try{r.removeItem(a)}catch{}return l}function Bt(){const t=/^\/_f\/([^/]{1,128})\//.exec(location.pathname);return t?t[1]:""}var fn=/^[^/\\?#]{1,128}$/,lt=t=>fn.test(t)&&t!=="."&&t!=="..";function qt(t,e,r){const n=new URL(t),a="/_f/"+e+"/";if(!e||!n.pathname.startsWith(a)||!lt(r))return null;const s=n.search.slice(1).split("&").filter(l=>!/^__frame_t(?:=|$)/.test(l)).join("&");return n.origin+"/_f/"+r+"/"+n.pathname.slice(a.length)+(s?"?"+s:"")+n.hash}var Ve="{}";function Ne(t){if(!t)return null;const e={ver:t.ver,handoff:t.handoff};return t.seq!==void 0&&(e.seq=t.seq),t.note!==void 0&&(e.note=t.note),e}function Ut(t,e){return t!==null&&t.note===void 0&&e?.note!==void 0?{...t,note:e.note}:t}function Kt(t){const e=t?.k;return e!==null&&typeof e=="object"?e:void 0}function dn(t,e,r,n=null){const a=setTimeout,s=clearTimeout,l=queueMicrotask,u=performance.now.bind(performance),A=new TextEncoder;let E=null,v=null;try{E=history,v=E.replaceState.bind(E)}catch{}const h=(...o)=>{try{console.warn(...o)}catch{}};let R=Bt(),M=null;try{M=sessionStorage}catch{}const g={storage:M,fetch:typeof fetch=="function"?fetch.bind(globalThis):null,entry:location.origin+location.pathname+location.search,ver:R,priors:[],key:n?.k};let O=n?.k;const S=typeof requestAnimationFrame=="function"?requestAnimationFrame:o=>a(()=>o(u()),16);let p=e?.data??{},B=Ne(e?.from),z=e?.gen??0,G=e!==null,J=!1,W=!1,D=null,T=!1;const x=new AbortController;let V=null,j=null,ne=null,ge=!1,se=()=>{};const X=new Promise(o=>{se=o});let we=!1,Qe=!1,Ae=!1,c,m=null,w=!1,N=!1,H=!1,U=!1,K=!1,oe=!1;const le=o=>{for(const f of[st(o),Me(o)])try{M?.removeItem(f)}catch{}},$=(o,f)=>{try{f!==null&&r.post(o,f)}catch{}},be=()=>K||=H&&(j===null||U),ie=()=>{const o={__frame_hot:!0,ready:j!==null,accept:ne!==null,demand:!0};oe=!K,oe&&(o.booting=!0),we&&(o.readData=!0),Ae&&(o.threw=!0),m?.assess&&(o.preflight=!0),$(o,D)};let xe=!1,De=!1,me=!1,Be=!1;const ce=()=>{xe||!T||me||(xe=!0,$({__frame_reveal_hold:!0},"*"))},Re=()=>new Promise(o=>{let f,d=0;const y=C=>{if(f===void 0)f=C;else if(C!==f||++d>=8){o();return}try{S(y)}catch{o()}};try{S(y)}catch{o()}}),qe=()=>{me=!0,$({__frame_reveal_ready:!0},"*")},Ue=o=>{De||(De=!0,o.then(f=>{if(f===!1)return;let d=null;try{d=m?.settle?.()??null}catch{}return(d===null?Re():new Promise(y=>{a(y,50),Promise.resolve(d).then(y,y)}).then(Re)).then(qe)}))},Ke=()=>{if(Be||!me)return;Be=!0;const o=()=>{try{m?.afterReveal?.()}catch{}};o(),Re().then(()=>{o(),qe()})},Ee=(o=!1)=>{if(ge||j===null||!G||!W)return;ge=!0;const f=j,d=p;l(()=>{let y;try{y=f(d)}catch(F){throw se(!1),F}let C=!1;try{C=typeof y?.then=="function"}catch{}if(!C){se(!0);return}Promise.resolve(y).then(()=>se(!0),F=>{se(!1),l(()=>{throw F})})}),Ue(o?X:r.dcl.then(()=>X))},Se=o=>typeof o=="string"&&Nt.test(o)?o:void 0,$e=o=>{const f={__frame_hot_restart:!0},d=Se(o?.note);d!==void 0&&(f.note=d),o?.required==="hard-reload"&&(f.required="hard-reload"),$(f,D)},et=Object.freeze({get data(){return W||(Qe=!0),!G&&!we&&(we=!0,W&&ie()),p},get from(){return B},get gen(){return z},signal:x.signal,snapshot(o){typeof o=="function"&&(V=o)},ready(o){typeof o!="function"||j!==null||(j=o,ce(),ie(),J&&$({__frame_hot_ready:!0,gen:z},D),Ee())},accept(o){typeof o=="function"&&(ne=o,ie())},restart(o){const f={note:o?.note,required:o?.required};if(W){$e(f);return}const d=c;c={note:Se(d?.note)??f.note,required:d?.required==="hard-reload"||f.required==="hard-reload"?"hard-reload":void 0}}});let ae=null,Te=()=>{};const tt=new Promise(o=>{Te=o});let Et=null;const ze=()=>Et??=r.dcl.then(()=>{let o=!1;try{o=ae!==null&&ae.expect()}catch{}if(!o)return;const f=ae.maxMs;return new Promise(d=>{tt.then(d),a(d,f)})}),Ge=()=>{if(!w||N||m===null)return;N=!0;const o=m;ze().then(()=>{try{me||o.afterStart(Kt(e),!1)}catch{}})},i=o=>{e!==null&&Qe&&(we=!0),p={},B=null,z=0;try{M?.removeItem(Me(n?.k))}catch{}e!==null&&!o&&Ue(r.dcl.then(()=>j!==null?X:void 0))},_=()=>{w=!0,Ue(ze().then(()=>j!==null?X:void 0)),Ge()};try{addEventListener("error",()=>{Ae||j!==null||(Ae=!0,ie())})}catch{}const b=()=>{a(()=>{!K&&be()&&oe&&ie()},0)};try{H=document.readyState==="complete",H||addEventListener("load",()=>{H=!0,b()},{once:!0})}catch{H=!0}be(),X.then(()=>{U=!0,b()});let k=-1,te,Y,Z=!0,St=!1,kt,rt=null;const At=o=>{const f=rt===null;rt=Z&&o[0]!=="withheld"?o:["withheld",o[1],Ve];let d=o[0];if(Z&&d!=="withheld"){const C={ver:R,handoff:d};te!==void 0&&(C.seq=te),Y!==void 0&&(C.note=Y);try{if(M===null)throw new Error("no storage");M.setItem(st(O),'{"kv":1,"gen":'+k+',"from":'+JSON.stringify(C)+(kt!==void 0?',"k":'+JSON.stringify(kt):"")+',"data":'+(d==="ok"?o[2]:Ve)+"}")}catch{d="unavailable"}}else{d="withheld",le(O);try{m?.release?.()}catch{}}const y={__frame_hot_snapshotted:!0,gen:k,handoff:d,bytes:o[1]};o[3]!==void 0&&(y.errName=o[3]),$(y,D),f&&(d==="snapshot_error"||d==="unclonable"||d==="oversize")&&h("claude.hot: snapshot",d,o[3])},Le=o=>{try{return Dr(o?.name)}catch{return"other"}},Oe=(o,f,d=0)=>At(f===void 0?[o,d,Ve]:[o,d,Ve,Le(f)]),Jn=o=>{if(o.gen<=k)return;const f=k>=0;if(k=o.gen,te=o.seq,Y=Se(o.note),typeof o.key=="string"&&Mt.test(o.key)&&o.key!==O&&(le(O),O=o.key),Z&&=o.handoff!==!1,f){rt!==null?At(rt):St&&$({__frame_hot_held:!0,gen:k},D);return}x.abort();const d=Object.freeze({handoff:Z,timeoutMs:o.timeoutMs,deadline:o.deadline??Br}),y=V,C=()=>{if(Z)try{kt=m?.capture()}catch{}if(y===null){Oe("empty");return}let L=!1;const Q=a(()=>{L||(L=!0,Oe("snapshot_timeout"))},Math.max(0,d.timeoutMs));Promise.resolve().then(()=>y(d)).then(Pe=>{if(L)return;L=!0,s(Q);let ue;try{ue=JSON.stringify(Pe)}catch(Rt){Oe("unclonable",Rt);return}if(typeof ue!="string"){Oe("unclonable");return}let fe=ue.length;try{fe=A.encode(ue).length}catch{}if(fe>262144){Oe("oversize",void 0,fe);return}At(["ok",fe,ue])},Pe=>{L||(L=!0,s(Q),Oe("snapshot_error",Pe))})};let F=null;try{F=m?.holdForIme()??null}catch{}if(F===null)C();else{St=!0,$({__frame_hot_held:!0,gen:k},D);const L=()=>{St=!1,C()};F.then(L,L)}},Zn=o=>{if(!J||G||j===null||o.gen!==z)return;let f=null;try{f=Dt(M,n&&{k:n.k,g:o.gen})}catch{}if(f!==null&&f.gen!==o.gen){f=null;try{M?.removeItem(Me(n?.k))}catch{}}p=f?.data??{},B=Ut(Ne(f?.from??o.from),Ne(o.from)),f!==null&&(z=f.gen),G=!0,J=!1;const d=Kt(f);X.then(y=>{try{y&&m?.afterStart(d,!0)}catch{}}),Ee(!0)},ur=o=>{const f=R,d=g.entry;let y="",C,F=null;try{if(y=location.href,C=E.state,F=qt(y,f,o),F!==null)if(v(C,"",F),location.pathname.startsWith("/_f/"+o+"/"))F=location.href;else return{failed:"navigate event canceled"}}catch(L){return{failed:Le(L)}}R=g.ver=o,g.priors.push(f)>8&&g.priors.splice(1,1);try{g.entry=qt(d,f,o)??d}catch{}return[F,f,d,y,C]},Qn=({from:o,to:f})=>{let d,y;if(!lt(f.ver))d="adopt_failed",y="not a version path segment";else if(f.ver===R)d="adopted";else if(!R||o.ver!==R)d="stale";else{const F=ur(f.ver);"failed"in F?(d="adopt_failed",y=F.failed):d=F[0]===null?"adopt_skipped":"adopted"}y!==void 0&&h(`claude.hot: could not move this page's URL to its new version folder /_f/${f.ver}/ (${y})`);const C={__frame_hot_readdressed:!0,to:f.ver,at:R,outcome:d};$(C,D)};let nt=0;const eo=o=>{const f=ne;if(f===null||o.id<=nt)return;nt=o.id;const d=m?.assess;if(o.preflight===void 0||d===void 0){fr(o,f);return}let y=!1;const C=Q=>{y||(y=!0,s(L),o.id===nt&&fr(o,f,Q))},F=()=>C(d.timeout(o)),L=a(F,Yr+100);d.run(o,window).then(C,F)},fr=(o,f,d)=>{let y,C=!1,F=!1,L,Q,Pe=null;const ue=I=>{if(F)return!1;if(L!==void 0&&L!==I)return h(`claude.hot: u.${I}() ignored - u.${L}() was called first`),!1;const de=L===void 0;return L=I,de},fe=I=>{L="restart",h(`claude.hot: ${I} - restarting`)},Rt=()=>{if(!ue("adopt")||o.id!==nt)return;const I=o.to.ver;if(ot.required!=="none"){fe(`u.adopt() needs required 'none', it is '${ot.required}'`);return}if(!lt(I)){fe("u.adopt() cannot address this version");return}if(!R||I===R)return;const de=ur(I);if("failed"in de){Q="adopt_failed",fe(`adopt_failed ${de.failed}; URL not changed`);return}const[re,Lt,no,hr,oo]=de;re===null?(Q="adopt_skipped",h(`claude.hot: adopt_skipped - page already left /_f/${Lt}/; URL not changed, update still applied`)):Q="adopted",Pe=()=>{if(R===I){if(re!==null)try{if(location.href!==re)h("claude.hot: adopt_revert_skipped - update not applied; URL left where the page navigated");else{if(v(oo,"",hr),location.href!==hr){h("claude.hot: adopt_revert_failed navigate event canceled - URL still at the new version");return}Q="adopt_reverted",h("claude.hot: adopt_reverted - adopt() was called but the handler threw; URL restored")}}catch(ao){h(`claude.hot: adopt_revert_failed ${Le(ao)} - URL still at the new version`);return}R=g.ver=Lt,g.entry=no,g.priors[g.priors.length-1]===Lt&&g.priors.pop(),re===null&&(Q=void 0)}}},ot=Object.freeze({from:{ver:o.from.ver,seq:o.from.seq},to:{ver:o.to.ver,seq:o.to.seq},changed:sn(o.changed),required:o.required,deadline:o.deadline,adopt:Rt,defer(){return ue("defer")&&ot.deadline.now&&fe("u.defer() past the deadline"),xt},restart(I){return ue("restart"),L==="restart"&&!F&&(y??=Se(I?.note),C||=I?.required==="hard-reload"),xt},...d?.update}),to=(I,de)=>{F=!0,I==="threw"?(Pe?.(),y??=Le(de).toLowerCase()):L===void 0&&h(I==="timeout"?"claude.hot: accept handler did not answer in time - restarting":"claude.hot: accept handler settled without defer/restart/adopt - restarting");const re={__frame_hot_verdict:!0,id:o.id};re.verdict=I==="threw"||L===void 0||L==="restart"?"restart":L==="adopt"?"applied":"deferred",re.verdict==="restart"&&(C&&(re.required="hard-reload"),y!==void 0&&(re.note=y)),Q!==void 0&&(re.verdict==="applied"||Q!=="adopted")&&(re.adopt=Q),$(Object.assign(re,d?.verdict),D)};let dr=!1;const Tt=(I,de)=>dr?!1:(dr=!0,s(ro),to(I,de),!0),ro=a(()=>Tt("timeout"),o.verdictTimeoutMs);Promise.resolve().then(()=>f(ot)).then(()=>Tt("settled"),I=>{!Tt("threw",I)&&L==="adopt"&&$e({note:Le(I).toLowerCase()}),h("claude.hot: accept",Le(I))})};try{t.hot===void 0&&Object.defineProperty(t,"hot",{value:et,writable:!1,configurable:!1,enumerable:!1})}catch{}return{hot:et,boot:g,afterConnect(){T=!0,(e!==null||j!==null)&&ce()},onInit(o,f){D=f,W=!0;const d=Ht(o)?o:null;d?.phase==="final"&&e!==null&&e.gen===d.gen?(G=!0,B=Ut(B,Ne(d.from)),_()):(J=d?.phase==="pending",i(J),G=!J,z=d?.gen??0,B=Ne(d?.from)),ie(),oe&&a(()=>{K||(K=!0,ie())},Wr),J&&j!==null&&$({__frame_hot_ready:!0,gen:z},f),c!==void 0&&($e(c),c=void 0),Ee()},onNoInit(){W=!0,i(!1),G=!0,Ee()},onShell(o){return o?.__frame_revealed===!0?(Ke(),!1):en(o)?(Jn(o),!0):tn(o)?(Zn(o),!0):ln(o)?(eo(o),!0):cn(o)?(Qn(o),!0):!1},attachExtras(o){m=o,Ge(),o.assess&&ie()},inSlot:()=>Me(O),hydration(o,f){ae??={expect:o,maxMs:f}},hydrated(){Te()},carried(){return G?p:{}},presented:()=>me}}var co="frame_ldx_runtime",hn="frame_ldx_build",uo="script#an-form",pn=256;function ct(t,e,r){for(const n of t)r(n)&&t.delete(n);t.size>=pn&&!t.has(e)&&t.delete(t.values().next().value),t.add(e)}function Ce(t,e,r,n){try{const a=t[e];if(typeof a!="function")return;t[e]=function(...s){if(n){let u;try{u=n(this)}catch{}if(u!==void 0)return u}const l=a.apply(this,s);try{r?.(this)}catch{}return l}}catch{}}var mn=()=>{},ut;function vn(){if(ut)return ut;const t={media:new Set,contexts:new Set,wakeLocks:new Set,gate:null,refuse:null,onStart:null,onStop:null};ut=t;const e=l=>t.gate?.(l),r=l=>{t.onStop?.(l)},n=window.HTMLMediaElement?.prototype;n&&(Ce(n,"play",l=>{ct(t.media,l,u=>u.paused),t.onStart?.(l)},e),Ce(n,"pause",r));const a=window.AudioContext,s=window.AudioNode?.prototype;a&&s&&(Ce(s,"connect",l=>{const u=l.context;u instanceof a&&(ct(t.contexts,u,A=>A.state==="closed"),t.onStart?.(u))}),Ce(a.prototype,"resume",void 0,e),Ce(a.prototype,"suspend",r));try{const l=window.WakeLock?.prototype,u=l?.request;l&&typeof u=="function"&&(l.request=function(...A){if(t.refuse)return t.refuse();const E=u.apply(this,A);return Promise.resolve(E).then(v=>{ct(t.wakeLocks,v,h=>h.released),t.onStart?.(v)},mn),E})}catch{}return t}function _n(t){let e=window;for(let r=0;e.parent&&e.parent!==e&&r<8;r++)if(e=e.parent,t(e))return!0;return!1}function yn(){let t=null;const e=()=>t??parent,r=n=>t?n===t:_n(a=>a===n);return{post(n,a){if(t){e().postMessage(n,a);return}let s=parent;for(let l=0;l<8&&(s.postMessage(n,a),!(!s.parent||s.parent===s));l++)s=s.parent},on(n){const a=s=>{const l=s.source;r(l)&&n(s.data,s.origin,s.isTrusted,()=>{t??=l})};return addEventListener("message",a),()=>removeEventListener("message",a)},port:n=>({post(a,s){if(s?.activation){e().postMessage(a,{targetOrigin:n,includeUserActivation:!0});return}if(s?.transfer){e().postMessage(a,n,s.transfer);return}e().postMessage(a,n)},on(a,s){const l=u=>{r(u.source)&&u.origin===n&&a(u.data,u)};return addEventListener("message",l,s),()=>removeEventListener("message",l,s)}})}}function gn(){const t={post:()=>{},on:()=>()=>{}};return{...t,port:()=>t}}var wn=500,bn=2e4,En="data-token-reads",Sn="data-frame-refused-watch",kn="data-frame-unsupported",An=/(?:^|\s)stylesheet(?:\s|$)/i;function Rn(t,e){let r="";if(t instanceof HTMLScriptElement?r=t.src:t instanceof HTMLLinkElement&&An.test(t.rel)&&(r=t.href),!r)return null;try{const n=new URL(r);return n.origin===location.origin&&n.pathname.startsWith(e)?n.origin+n.pathname:null}catch{return null}}function Tn(t,e,r){if(!t||e!=="query")return;const n="/_f/"+t+"/";document.documentElement.setAttribute(Sn,"");const a=location.href,s=fetch,l=setTimeout,u={method:"HEAD",cache:"no-store",credentials:"same-origin"},A=g=>g.ok||g.status===304;let E=!1,v=!1;const h=()=>removeEventListener("error",M,!0),R=async g=>{const O=await s(g,u);if(A(O))v=!0;else if(O.status===403){const S=await s(a,u);if(A(S)){const p=(await s(g,u)).status;p===403?(v=!0,document.documentElement.setAttribute(kn,""),r()):p<500&&(v=!0)}else S.status>=400&&S.status<500&&(v=!0)}},M=g=>{if(v||E)return;if(document.documentElement.hasAttribute(En)){v=!0,h();return}const O=Rn(g.target,n);O&&(E=!0,l(()=>{R(O).catch(()=>{}).finally(()=>{E=!1,v&&h()})},wn))};addEventListener("error",M,!0),addEventListener("load",h,{once:!0}),l(h,bn)}var $t="__frame_scroll",zt="__frame_scroll_framed",Ln=150,On=310,Pn=160,Mn=3e4,Gt="p,h1,h2,h3,h4,h5,h6,li,pre,blockquote,tr,dt,dd,figcaption,summary",Wt=()=>innerWidth<=On&&innerHeight<=Pn,Vt=t=>{const e=document.createTreeWalker(t,NodeFilter.SHOW_TEXT);let r="";for(;r.length<600&&e.nextNode();)r+=e.currentNode.nodeValue.slice(0,600-r.length);const n=r.replace(/\s+/g," ").trim().slice(0,120);let a=2166136261;for(let s=0;s<n.length;s++)a=Math.imul(a^n.charCodeAt(s),16777619);return n.length>11?a>>>0||1:0},Xt=t=>{for(let e=t;e&&e!==document.scrollingElement;e=e.parentElement){const r=getComputedStyle(e).position;if(r==="fixed"||r==="sticky"||e!==t&&e.scrollTop)return!1}return!0},Nn=()=>{const t=[],e=[];try{for(let r=0;r<16;r++){const n=document.elementFromPoint(innerWidth/(r%2?4:2),innerHeight*(r>>1)/8+1);let a=n?.closest(Gt)??n;for(;a&&!a.matches(Gt)&&![...a.childNodes].some(l=>l.nodeType===3&&l.nodeValue?.trim());)a=a.parentElement;const s=a&&!e.includes(a)?Vt(a):0;s&&!t.some(l=>l[0]===s&&l[2]===a.tagName)&&Xt(a)&&(e.push(a),t.push([s,Math.round(a.getBoundingClientRect().top),a.tagName]))}}catch{}return t.sort((r,n)=>+(r[1]<0)-+(n[1]<0)),t.length?t.slice(0,3):void 0},Cn=t=>{try{for(const[e,r,n]of t.a??[]){const a=document.getElementsByTagName(n);let s;for(let u=0;u<a.length&&a.length<5e3;u++)Vt(a[u])===e&&(s=s===void 0||s?.contains(a[u])?a[u]:null);const l=s?.getBoundingClientRect();if(l?.height&&s.checkVisibility?.()!==!1&&Xt(s)&&isFinite(r))return Math.max(0,Math.round(scrollY+l.top-r))}}catch{}return t.y};function Fn(){try{const t=location.ancestorOrigins;return t&&(origin==="null"||t[0]!==origin)?{frame:null}:{frame:frameElement??null,nested:t&&t[1]===origin}}catch{return{frame:null}}}function Hn(){const{frame:t,nested:e}=Fn(),r=t!==null,n=()=>{try{return t.inert===!0||(e??!!t?.ownerDocument.defaultView?.frameElement)}catch{return!0}};let a;const s=()=>{if(a===void 0)try{a=location.pathname.replace(/^\/_f\/[^/]{1,128}\//,"")}catch{a=null}return a};let l=0,u=!1,A=!1,E=!1,v={y:0},h=null;const R=T=>{try{if(!r){sessionStorage.setItem($t,JSON.stringify(T));return}const x=s();x!==null&&!n()&&sessionStorage.setItem(zt,JSON.stringify({...T,p:x}))}catch{}},M=T=>{if(clearTimeout(l),h===null)return;const x=h;h=null,R({y:x,a:T&&x>0?Nn():void 0})},g=()=>{if(u){u=!1;return}A=!0,h=scrollY,clearTimeout(l),l=setTimeout(M,Ln,!0)};try{addEventListener("scroll",g,{passive:!0}),addEventListener("pagehide",()=>M())}catch{}const O=()=>{if(r&&n())return null;const T=r?zt:$t;let x;try{x=sessionStorage.getItem(T)}catch{return null}if(x===null)return null;let V;try{V=JSON.parse(x)}catch{V=null}const{y:j,a:ne,p:ge}=V??{};if(!(typeof j=="number"&&Number.isFinite(j)&&j>=0)){try{sessionStorage.removeItem(T)}catch{}return null}if(r&&ge!==s())return null;const se=X=>Array.isArray(X)&&typeof X[0]=="number"&&Number.isFinite(X[1])&&typeof X[2]=="string";return{y:j,a:Array.isArray(ne)&&ne.length<4&&ne.every(se)?ne:void 0}};let S=!1,p=-1;const B=T=>{try{const x=scrollY,V=Cn(T);scrollTo({top:V,left:0,behavior:"instant"}),v=Wt()?T:{y:V,a:T.a},E=!0,clearTimeout(l),h=null,R(v),p=scrollY,p!==x&&(u=!0);const j=V!==T.y&&document.readyState!=="complete";(p!==V||j)&&!S&&(S=!0,addEventListener("load",()=>{try{scrollY===p&&B(O()??v)}catch{}},{once:!0}))}catch{}},z=()=>{try{return!!location.hash}catch{return!0}};let G=!1;const J=()=>{try{if(G||!Wt())return;G=!0;const T=Date.now(),x=()=>{try{removeEventListener("resize",x)}catch{}Date.now()-T>Mn||A||z()||B(O()??v)};addEventListener("resize",x)}catch{}};let W=!1,D=!1;return{restore(){if(W)return;if(W=!0,r&&O()===null){R({y:0});return}if(z())return;const T=O();T!==null&&(B(T),J())},promoted(){if(D||(D=!0,z()))return;const T=O();T!==null?(B(T),J()):E&&B(v)}}}function In(t,e,r,n){let a=null;try{a=window.trustedTypes?.createPolicy("frame-runtime",{createScriptURL:A=>A})??null}catch{}const s=window.Worker,l=s?.prototype,u=Object.freeze({Worker:s,workerOn:l?.addEventListener,workerPost:l?.postMessage,workerTerminate:l?.terminate,fetch:window.fetch.bind(window),preventDefault:Event.prototype.preventDefault,now:Date.now,policy:a,origins:e});r(t).then(A=>A?.bootTopLevel?A.bootTopLevel(u,n):n.settle()).catch(()=>n.settle())}var fo="modulepreload",ho=function(t){return"/"+t},po={},mo=function(e){return e.pathname.endsWith(".css")},vo=function(e,r,n){if(r in e)return e[r];const a=n();if(!a){e[r]=void 0;return}const s=a.then(()=>{e[r]=void 0},l=>{throw e[r]=void 0,l});return e[r]=s,s},jn=function(e,r,n){let a=Promise.resolve();function s(l){const u=new Event("vite:preloadError",{cancelable:!0});if(u.payload=l,window.dispatchEvent(u),!u.defaultPrevented)throw l}return a.then(l=>{for(const u of l||[])u.status==="rejected"&&s(u.reason);return e().catch(s)})},xn=window===top,Yt=Object.getOwnPropertyDescriptor(window,"claude"),Xe=un(xn,window.__FRAME_PREAMBLE?.topLevel,Yt?.writable===!1),ft=typeof Xe=="object"&&Xe[0],P=ft?gn():yn();(function(){const t=Object.defineProperty,e=globalThis,r=["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCIceCandidate","RTCSessionDescription","RTCRtpSender","RTCRtpReceiver"];let n=0;for(let a=0;a<r.length;a++){const s=r[a];try{t(e,s,{value:void 0,writable:!1,configurable:!1})}catch{try{delete e[s]}catch{}try{t(e,s,{value:void 0,writable:!1,configurable:!0})}catch{}}typeof e[s]=="function"&&n++}if(n&&Xe==="framed")try{P.post({__frame_rtc_lockdown_failed:n},"*")}catch{}})();var Jt=1e4,Dn=2e3,dt=2e3,ht=Object.freeze([...window.__FRAME_PREAMBLE?.origins??["https://claude.ai","https://preview.claude.ai"]]),Bn="https://*.";function Zt(t){for(const e of ht)if(e.endsWith(":*"))try{const r=new URL(t);if(`${r.protocol}//${r.hostname}:*`===e)return!0}catch{}else if(e.startsWith(Bn)){if(qn(e.slice(10),t))return!0}else if(t===e)return!0;return!1}function qn(t,e){if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t))return!1;let r;try{r=new URL(e)}catch{return!1}if(r.protocol!=="https:"||r.port!==""||r.origin!==e)return!1;const n=r.hostname;if(!n.endsWith(`.${t}`))return!1;const a=n.slice(0,n.length-t.length-1);return/^[a-z0-9-]+$/.test(a)}var Fe=Object.freeze({...window.__FRAME_PREAMBLE?.capabilities}),He=window.__FRAME_PREAMBLE?.transforms,pt=window.__FRAME_PREAMBLE?.comments,mt=window.__FRAME_PREAMBLE?.translate,ye=window.__FRAME_PREAMBLE?.ldx,Ye=pr(window.__FRAME_PREAMBLE?.cred),Qt=(()=>{try{const[t]=performance.getEntriesByType("navigation"),e=t?.serverTiming?.find(r=>r.name==="frame-cred-exp");return e!==void 0&&/^\d{1,15}$/.test(e.description)?mr(Number(e.description)):void 0}catch{return}})();function er(t){return jn(()=>import("/_runtime/"+t),void 0)}var Ie=new Set,tr=setTimeout,Un=fetch,Kn=AbortController,$n=800+800*Math.random(),zn=3e3,Je=null,rr=new Map;function Gn(t,e){let r=rr.get(t);return r||rr.set(t,r=Wn(t,e)),r}function Wn(t,e){if(Je?.has(t))return Promise.resolve("csp");if(navigator.onLine===!1)return Promise.resolve("offline");const r=new Kn;let n=!1;return tr(()=>{n=!0,r.abort()},zn),Un("/_runtime/"+t,{signal:r.signal}).then(a=>(r.abort(),a.ok?/javascript/i.test(a.headers.get("content-type")??"")?e instanceof Error&&/:\d+:\d+\)?$/m.test(e.stack??"")?"eval":"served":"mime":"http"),()=>n?"timeout":Je?.has(t)?"csp":"net")}function he(t){if(!Je){const e=Je=new Set;try{document.addEventListener("securitypolicyviolation",r=>{const n=/\/_runtime\/([^/?#]+)/.exec(r.blockedURI);n&&r.disposition!=="report"&&e.add(n[1])})}catch{}}return er(t).catch(()=>new Promise(e=>tr(e,$n)).then(()=>er(t+"?r=1")).then(e=>(e!==void 0&&Ie.add(t),e)))}function nr(t,e,r){return{contract:t.contract,changes:new Set(t.changes??[]),flags:new Set(t.flags??[]),capabilities:t.capabilities??{},capBudgets:t.capBudgets??{},brokerGen:t.brokerGen,transforms:new Map,shellOrigin:e,shell:r,mount:bt,hooks:Ze,pipe:()=>({wrap:(n,a)=>(...s)=>{try{return a(...s)}catch(l){return Promise.reject(l)}}})}}var ke=null,ee=null;function or(t,e,r){try{Object.defineProperty(t,e,{value:r,writable:!1,configurable:!1,enumerable:!0})}catch{try{Object.defineProperty(t,e,{value:r,writable:!1,configurable:!0,enumerable:!0})}catch{}}}var vt=!1,Ze={editBefore:null,edit:null};function Vn(t,e,r=!1){const n=[];let a;if(r)try{Ze.editBefore?.(t)}catch{}for(const s of t.elements){const l=document.querySelector(`[data-id="${s.target}"]`);if(!l){a=s.target;break}if([...Object.keys(s.attrsSet??{}),...s.attrsRemoved??[]].some(u=>!wr(u)||br(l,u))){a=s.target;break}if(s.text!==void 0&&(!Ar(l)||Or(l))){a=s.target;break}for(const[u,A]of Object.entries(s.attrsSet??{}))if(!sr(l,u)){try{l.setAttribute(u,A)}catch{}ar(l,u,A)}for(const u of s.attrsRemoved??[])sr(l,u)||(l.removeAttribute(u),ar(l,u,null));typeof s.text=="string"&&Tr(l,s.text),n.push(s.target)}if(r)try{Ze.edit?.(t.seq,n,a)}catch{}if(a!==void 0){P.post({__frame_patch_miss:{seq:t.seq}},e);return}try{document.dispatchEvent(new CustomEvent("claude:edit",{detail:{seq:t.seq,targets:n}}))}catch{}}function ar(t,e,r){if(!(t instanceof HTMLInputElement))return;const n=e.toLowerCase();n==="checked"?t.checked=r!==null:n==="value"&&t.type!=="file"&&(t.value=r??"")}function sr(t,e){const r=e.toLowerCase(),n=t;return r==="data-id"||(r==="value"||r==="checked")&&(n.__artifactSecret===!0||/^(password|hidden|file)$/.test(n.type??"")||/(^|\s)(cc-|one-time-code|current-password|new-password)/i.test(`${t.getAttribute("autocomplete")??""} ${n.autocomplete??""}`))}function ir(t){const e=document.documentElement;t==="light"||t==="dark"?(e.dataset.theme=t,e.style.colorScheme=t,vt=!0):vt&&(delete e.dataset.theme,e.style.colorScheme="",vt=!1)}var pe=new Map,lr=(t,e)=>Array.isArray(t)&&t.includes(e),_t=null;function yt(){let t;const e={u:new Promise(r=>{t=r}),r:r=>{e.done=!0,t(r)},done:!1,nulled:!1};return e}function je(t,e){t.nulled=!0,t.ver=e,t.r(null)}function gt(t,e){for(const[r,n]of pe)n.done||(e&&n.asked?e(r,n):je(n,t))}function Xn(){for(const t of pe.values())if(t.asked&&!t.done)return!0;return!1}var Yn=Object.freeze(Object.assign(Object.create(null),{call:Function.prototype.call,apply:Function.prototype.apply,bind:Function.prototype.bind})),wt=!1,bt=(t,e)=>{let r=pe.get(t);if(r?.nulled&&wt)r=yt(),pe.set(t,r);else if(!r||r.done){r?.nulled&&ee&&P.post({__frame_cap_telemetry:{kind:"cap-load-error",cap:t,phase:"install"}},ee);return}const n=typeof e=="function"?Object.setPrototypeOf(e,Yn):Object.assign(Object.create(null),e);typeof n.then=="function"&&delete n.then,r.want=void 0,r.r(Object.freeze(n))};function cr(){const t=Yt?.value??{};or(window,"claude",t);for(const e of Object.keys(Fe)){if(t[e]!==void 0){or(t,e,t[e]);continue}pe.set(e,yt())}if(t.use===void 0){const e=r=>{if(typeof r!="string"||!Object.hasOwn(Fe,r))return Promise.resolve(null);let n=pe.get(r);return n?(_t&&(n.nulled||n.want!==void 0)&&(n=_t(r,n)),n.asked=!0,n.u):Promise.resolve(t[r]??null)};try{Object.defineProperty(t,"use",{value:e,writable:!0,configurable:!0,enumerable:!1})}catch{}}return t}if(Xe==="framed"){let t;const e=He&&_e.test(He)?he(He).catch(c=>{t={f:He,e:c}}):Promise.resolve(void 0),r=c=>{if(c.type==="auxclick"&&c.button!==1)return;const m=c.target,w=m&&m.closest?m.closest("a[href],area[href]"):null;if(!w)return;const N=w.getAttribute("href");if(!N)return;let H;try{H=new URL(N,document.baseURI)}catch{return}if((H.protocol==="http:"||H.protocol==="https:")&&H.origin!==location.origin){c.preventDefault();const U=(w.getAttribute("target")??"").toLowerCase(),K=c.type==="auxclick"||c.metaKey||c.ctrlKey||c.shiftKey||c.altKey||!["","_self","_top","_parent"].includes(U);P.post({__frame_nav:!0,url:H.href,newTab:K},"*")}};addEventListener("click",r,!0),addEventListener("auxclick",r,!0);const n={},a=c=>{c.isTrusted&&(n.pointer=!0)},s=c=>{c.isTrusted&&(n.click=!0)};addEventListener("pointermove",a,{capture:!0,passive:!0}),addEventListener("click",s,{capture:!0,passive:!0});const l={cb:null};addEventListener("keydown",c=>l.cb?.(c),!0);const u={cb:null};addEventListener("keydown",c=>u.cb?.(c));const A=vn();e.then(c=>c?.installEscapeForward?.(l,m=>{ee&&P.post(m,ee)})),e.then(c=>{try{c?.installFocusKeep?.()}catch{}}),e.then(c=>{if(!c?.wireNav)return;const m=P.port("*");c.wireNav(m,()=>p&&Object.hasOwn(p,"nativeNewTab")?p.nativeNewTab:void 0),removeEventListener("click",r,!0),removeEventListener("auxclick",r,!0),removeEventListener("pointermove",a,!0),removeEventListener("click",s,!0),c.wireEngagement?.(n,m,A)});let E=null;try{E=Hn()}catch{}const v=document.readyState==="loading"?new Promise(c=>document.addEventListener("DOMContentLoaded",()=>c(),{once:!0})):Promise.resolve();let h="dcl",R=!1;v.then(()=>{R=!0});let M=null,g=null;try{g=zr(window.name),M=Dt(null,g)}catch{}const O=cr();let S=null;try{S=dn(O,M,{post:(c,m)=>P.post(c,m),dcl:v},g)}catch{}e.then(c=>{try{S&&c?.installHotExtras?.(S)}catch{}});let p=null;const B=()=>lr(p?.flags,"frame_ldx_runtime")&&!!ye&&_e.test(ye)&&document.querySelector("script#an-form")!==null;try{S?.hydration(B,Gr)}catch{}let z=null,G=0;const J=P.on((c,m,w,N)=>{Zt(m)&&Cr(c)&&(N(),p=c.__frame_init,ee=m,J(),clearTimeout(G),z?.())});if(Ye){const c=Qt===void 0?{__frame_cred:Ye}:{__frame_cred:Ye,exp:Qt};for(const m of ht)try{m.includes("*")||P.post(c,m)}catch{}}P.post({__frame_connect:!0},"*");try{S?.afterConnect()}catch{}const W=setTimeout,D=clearTimeout,T=()=>new Promise(c=>W(c,0));let x=()=>NaN,V=()=>[];try{x=performance.now.bind(performance),V=performance.getEntriesByType.bind(performance)}catch{}let j=0;const ne=()=>{try{P.post({__frame_alive:!0},"*")}catch{}j=W(ne,Dn)},ge=()=>D(j);ne(),addEventListener("load",ge,{once:!0});const se=new Promise(c=>{z=c,G=setTimeout(()=>{J(),c()},Jt)}),X=new WeakSet;addEventListener("error",c=>{c.target&&X.add(c.target)},!0);try{Tn(Bt(),Ye,()=>{e.then(c=>{try{c?.drawRefusedNotice?.()}catch{}})})}catch{}const we=()=>{let c=[];try{c=[...document.querySelectorAll("link[rel~=stylesheet]:not([rel~=alternate])")].filter(w=>!w.sheet&&!w.disabled&&!X.has(w)&&w.getAttribute("href")&&URL.canParse(w.href)&&(!w.media||matchMedia(w.media).matches))}catch{}let m=c.length;return m===0?Promise.resolve():new Promise(w=>{try{const N=dt-x();N>0&&(h="sheets");const H=W(w,N>0?N<dt?N:dt:0),U=()=>{--m===0&&(D(H),w())};for(const K of c)K.addEventListener("load",U,{once:!0}),K.addEventListener("error",U,{once:!0})}catch{w()}})};v.then(()=>{try{E?.restore()}catch{}});const Qe=Promise.all([se,v,e]).then(c=>{if(p?.hostOverlays!==!0||!ee)return;const m=c[2],w=U=>{try{return U?.()===!0}catch{return!1}},N={cover:w(m?.declaresCover),...p.hostSides===!0&&{sides:w(m?.declaresSides)},...m?.answerLayoutCheck&&{checks:!0}};if(P.post({__frame_layout:N},ee),p.hostBackground!==!0)return;const H=ee;return T().then(we).then(()=>{try{m?.watchBackground?.(U=>P.post({__frame_layout:{...N,background:U}},H))}catch{}})}),Ae={cb:null};P.on((c,m)=>{if(Zt(m)&&Fr(c)){try{E?.promoted()}catch{}Ae.cb?.()}}),se.then(async()=>{if(!p||!ee){gt();try{S?.onNoInit()}catch{}return}if(ir(p.theme),p.hostVisible===!1&&e.then(i=>i?.applyHostVisible?.(!1,A)),p.hostKeys!==void 0){const i=ee,_=p.hostKeys;e.then(b=>b?.installHostKeyForward?.(u,_,k=>P.post(k,i),P.port(i)))}try{S?.onInit(p.hot,ee)}catch{}let c;const m=()=>{try{!c&&ye&&B()&&(c=he(ye),c.then(i=>i?.prefetch?.()).catch(()=>{}))}catch{}};m(),v.then(m);const w=ee,N=P.port(w),H=(i,_)=>P.post({__frame_cap_telemetry:{kind:"cap-load-error",cap:i,phase:_}},w),U=(i,_,b)=>{new Promise(k=>k(Gn(_,b))).then(k=>H(i,k),()=>H(i))},K=i=>P.post({__frame_cap_recovered:{cap:i}},w);let oe=p.brokerGen;const le=()=>S?.boot.ver??"",$=le(),be=(i,_)=>{const b=le();D(_.t),_.sent=!0,_.want=b,_.t=W(()=>{_.done||(_.sent=!1,je(_,b))},Jt),P.post({__frame_cap_want:!0,cap:i,ver:b},w)},ie=(i,_)=>{const b=pe.get(i.cap),k=Fe[i.cap];if(!_||!b||b.done||b.want!==i.ver||!_e.test(k))return;if(D(b.t),b.want=void 0,oe=i.brokerGen??oe,i.ver!==le()){be(i.cap,b);return}if(!i.grant||i.cap==="network"){je(b,i.ver);return}const te=ke,Y=ke={...te,capabilities:{...te.capabilities,[i.cap]:i.grant},capBudgets:{...te.capBudgets,[i.cap]:{...te.capBudgets[i.cap],...i.budgets}}};he(k).then(Z=>{Ie.has(k)&&K(i.cap),Y.brokerGen=oe,wt=!0;try{Z?.install?.(Y)}catch{H(i.cap,"install")}finally{wt=!1}},Z=>U(i.cap,k,Z)).then(()=>{b.done||je(b,i.ver)})};let xe=!1,De=!1;P.on((i,_,b)=>{if(_!==w)return;try{if(S?.onShell(i))return}catch{}if(Ir(i)&&ir(i.__frame_theme.theme),nn(i)&&ie(i,b),b&&on(i)&&(oe=i.brokerGen??oe),Hr(i)){const Y=i.__frame_host_visible.visible;e.then(Z=>Z?.applyHostVisible?.(Y,A))}i?.__frame_native_new_tab_off&&delete p?.nativeNewTab,i?.__frame_layout_check&&e.then(Y=>Y?.answerLayoutCheck?.(i,Z=>P.post({__frame_layout_verdict:Z},w))),Nr(i)&&Vn(i.__frame_patch,w,b);const k=i?.__fc_mode;k&&typeof k=="object"&&!xe&&pt&&_e.test(pt)&&(xe=!0,he(pt).then(Y=>Y.install?.(w,k.on===!0,N)).catch(()=>{}));const te=i?.__ft_cmd;te&&typeof te=="object"&&!De&&mt&&_e.test(mt)&&(De=!0,he(mt).then(Y=>Y.install?.(w,te,N)).catch(()=>{}))});const me=Object.keys(p.capabilities??{}),Be=me.filter(i=>Object.hasOwn(Fe,i)).map(i=>[i,Fe[i]]).filter(i=>typeof i[1]=="string"&&_e.test(i[1])),ce=w;let Re=!1,qe=()=>{};const Ue=new Promise(i=>{qe=()=>{Re=!0,i()}}),Ke=()=>(Re||(h="caps"),Ue),Ee=M!==null||Ht(p.hot)||p.hostVisible===!1||p.hostOverlays===!0;R&&(h="init");const Se=p.hostBackground===!0,$e=v.then(()=>(Se&&Ke(),Se?Qe:void 0)).then(()=>Ee?Ke():T()).then(we).then(()=>{let i=!0;try{i=Ee||Xn()}catch{}return i?Ke():void 0}).then(()=>{ge();const i=vr(V,x);P.post(i?{__frame_ready:!0,nav:i,gate:h}:{__frame_ready:!0,gate:h},ce),e.then(_=>{_?.installSizeReporter?.(ce,Ae,N),_?.installPaintReporter?.(N)})}),et=await Promise.allSettled(Be.map(([,i])=>he(i))),ae=await e;if(ae?.buildBoot||(t?U("_transforms",t.f,t.e):H("_transforms")),ae?.buildBoot)try{ke=ae.buildBoot(p,ae.TRANSFORMS??{},{shellOrigin:ce,mount:bt,hooks:Ze,shell:N},i=>P.post({__frame_cap_telemetry:i},ce))}catch{H("_transforms","install"),ke=nr(p,ce,N)}else ke=nr(p,ce,N);ae?.buildBoot&&Ie.has(He??"")&&K("_transforms");const Te=ke;Te.brokerGen=oe;try{ae?.installAnchorMirror?.(N)}catch{}et.forEach((i,_)=>{const[b,k]=Be[_];if(i.status!=="fulfilled"){U(b,k,i.reason);return}Ie.has(k)&&K(b);try{i.value?.install?.(Te)}catch{H(b,"install")}});const tt=p.capWants===!0,Et=p.usable,ze=i=>!!le()&&lr(Et,i)&&!me.includes(i);tt&&(_t=(i,_)=>{const b=le();if(!b)return _;if(!_.nulled)return _.want!==b&&be(i,_),_;if(b===_.ver&&(_.sent||!ze(i)))return _;const k=yt();return pe.set(i,k),be(i,k),k}),gt($,tt?(i,_)=>le()!==$||ze(i)?be(i,_):je(_,$):void 0),qe(),await $e;let Ge=!1;try{Ge=B()}catch{}ye&&Ge?(c??he(ye)).then(i=>i?.boot?.({shellOrigin:w,build:Te.flags.has(hn),hot:S?.hot??null,carried:S?.carried(),presented:()=>S?.presented()??!0})).catch(()=>!1).then(i=>{S?.hydrated(),i!==!0?H("_ldx"):Ie.has(ye)&&K("_ldx")}):S?.hydrated()})}else ft&&(cr(),In(ft,ht,he,{settle:gt,mount:bt}))})();</script><!-- /frame-runtime -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>기능 지도 · STORM 심층 연구</title>
+<style>
+:root{--primary:#1264F5;--strong:#101F3D;--muted:#4A5F82;--border:#E3E9F1;--canvas:#F7F9FC;--surface:#FFFFFF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--primary:#6BA3FF;--strong:#E8EEF9;--muted:#9DB0CE;--border:#2B3A55;--canvas:#10192B;--surface:#16213A;color-scheme:dark}}
+:root[data-theme="dark"]{--primary:#6BA3FF;--strong:#E8EEF9;--muted:#9DB0CE;--border:#2B3A55;--canvas:#10192B;--surface:#16213A;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--strong);font:14px/22px -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
+.wrap{max-width:880px;margin:0 auto;padding:24px 16px 64px}h1{font-size:24px;line-height:32px;margin:0 0 8px}
+h2{font-size:16px;line-height:24px;margin:32px 0 8px;color:var(--muted)}
+a{color:var(--primary)}
+.back{display:inline-block;margin:0 0 12px;font-size:13px;text-decoration:none}
+a.card{display:block;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;margin-bottom:12px;color:inherit;text-decoration:none}
+a.card b{color:var(--primary);font-size:16px}a.card p{margin:4px 0 0;color:var(--muted)}
+a.card:hover,a.cat:hover{border-color:var(--primary)}
+.date{display:block;margin-top:6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}.links a{font-size:13px;color:var(--primary);text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:0 10px}
+.note{margin:0 0 12px;color:var(--muted)}
+.rel{margin:-4px 0 16px;font-size:13px;color:var(--muted)}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:4px}
+h2+.note{margin-top:-4px}
+a.cat{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;color:inherit;text-decoration:none;min-height:160px}
+a.cat b{color:var(--primary);font-size:18px;line-height:26px}a.cat p{margin:0;color:var(--muted);flex:1}
+.meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.wrap.kanban{max-width:1320px}
+.board{scroll-snap-type:x proximity;scrollbar-width:thin;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(280px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;margin-top:8px;align-items:start}
+.kcol{background:var(--canvas);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kcolh{display:flex;align-items:center;gap:8px}
+.kcolh b{font-size:14px;flex:1}
+.kn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--primary);color:var(--surface);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.kcnt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.kcold{margin:-4px 0 0;font-size:12.5px;color:var(--muted)}
+.kc{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.kc:hover{border-color:var(--primary)}
+a.kca{display:block;color:inherit;text-decoration:none}
+a.kca b{color:var(--primary);font-size:15px;line-height:22px;display:block}
+a.kca p{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:20px}
+.kh{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.kv{font-size:11.5px;font-weight:700;padding:0 8px;border-radius:999px;background:var(--primary);color:var(--surface)}
+.ks{font-size:11.5px;padding:0 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+.ks-cur{border-color:var(--primary);color:var(--primary)}
+.ks-old{text-decoration:line-through}
+.kc .links{margin:8px 0 0}.kc .rel{margin:6px 0 0}
+.kflow{margin:0 0 8px;color:var(--muted);font-size:13px}
+@media (max-width:640px){.board{grid-auto-flow:row;grid-auto-columns:auto}}
+.kempty{margin:0;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:12.5px;text-align:center}
+.kc .links a{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kcol{scroll-snap-align:start}
+.board::-webkit-scrollbar{height:10px}.board::-webkit-scrollbar-thumb{background:var(--border);border-radius:999px}
+.kscroll{margin:0 0 6px;font-size:12px;color:var(--muted)}
+
+
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--strong);padding-block:0;overflow-x:hidden}
+.wrap{padding-top:24px;padding-bottom:64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap.doc-page{max-width:1180px}
+.topbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.topbar a{font-size:13px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:2px 12px;background:var(--surface);color:var(--primary)}
+.topbar a:hover{border-color:var(--primary)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:10px 0 14px;border-bottom:1px solid var(--border);scrollbar-width:thin}
+.tabs button{flex:none;font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:999px;padding:3px 12px;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--primary);color:var(--surface);border-color:var(--primary);font-weight:700}
+.panel[hidden]{display:none}
+.doc{min-width:0;overflow-wrap:anywhere}
+.docsec{margin:0 0 40px;padding-top:4px;border-top:1px solid var(--border);scroll-margin-top:12px}
+.doc h2{font-size:20px;line-height:28px;color:var(--strong);margin:28px 0 8px}
+.doc h3{font-size:17px;line-height:26px;color:var(--strong);margin:24px 0 6px}
+.doc h4,.doc h5,.doc h6{font-size:14.5px;color:var(--strong);margin:18px 0 4px}
+.doc p,.doc li{overflow-wrap:anywhere}
+.doc code{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:0 4px;word-break:break-all}
+.doc pre{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;max-width:100%}
+.doc pre code{border:0;padding:0;background:none;word-break:normal;white-space:pre}
+.doc blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid var(--border);color:var(--muted)}
+.doc img{max-width:100%;height:auto;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:zoom-in;vertical-align:top}
+.tw{overflow-x:auto;max-width:100%;margin:10px 0;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.tw.tall{max-height:70vh;overflow:auto}
+.tw table{border-collapse:collapse;font-size:13px;line-height:20px;min-width:100%}
+.tw th,.tw td{border-bottom:1px solid var(--border);padding:6px 10px;text-align:left;vertical-align:top;min-width:64px}
+.tw th{background:var(--canvas);position:sticky;top:0;z-index:1;white-space:nowrap}
+.tw td img{display:block;margin:4px 0;max-width:min(100%,260px)}
+.tw td{min-width:96px}
+td.nw{white-space:nowrap}
+td.note-c{min-width:260px}
+figure.fig{display:inline-block;vertical-align:top;width:min(100%,300px);margin:8px 12px 8px 0}
+figure.fig img{max-width:100%}
+figure.fig figcaption{font-size:12.5px;color:var(--muted);line-height:18px;margin-top:4px;overflow-wrap:anywhere}
+.missing,.ref{color:var(--muted)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--border);vertical-align:-2px;margin-right:6px}
+details.tok,details.src,details.json{background:var(--surface);border:1px solid var(--border);border-radius:8px;margin:6px 0;padding:6px 12px}
+details>summary{cursor:pointer;font-weight:600}
+details.json pre{max-height:60vh;overflow:auto}
+.srcl{margin:6px 0;padding-left:20px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.ctl input,.ctl select{font:inherit;font-size:14px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface);color:var(--strong);max-width:100%}
+.ctl input{flex:1 1 220px;min-width:0}
+.chip{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px;border:1px solid var(--border)}
+.s-use{background:var(--c-use);color:var(--c-use-t);border-color:transparent}.s-obs{background:var(--c-obs);color:var(--c-obs-t);border-color:transparent}
+.s-no{background:var(--c-no);color:var(--c-no-t);border-color:transparent}.s-doc{color:var(--muted)}
+:root{--c-use:#DDF3E4;--c-use-t:#14532D;--c-obs:#DCEBFF;--c-obs-t:#0B3B8C;--c-no:#FDE2E2;--c-no-t:#7F1D1D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-use:#16402A;--c-use-t:#B7EBC9;--c-obs:#15325F;--c-obs-t:#BBD6FF;--c-no:#4A1C1C;--c-no-t:#FBCACA}}
+:root[data-theme="dark"]{--c-use:#16402A;--c-use-t:#B7EBC9;--c-obs:#15325F;--c-obs-t:#BBD6FF;--c-no:#4A1C1C;--c-no-t:#FBCACA}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}.toc a{font-size:12.5px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:0 10px;background:var(--surface)}
+.pnote{color:var(--muted);margin:0 0 8px}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:50;padding:16px;cursor:zoom-out}
+#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%;background:#fff;border-radius:6px}
+.wrap.kanban .kca{overflow-wrap:anywhere}
+.kscroll{display:none}
+.board{grid-auto-columns:minmax(232px,1fr)}
+
+</style>
+</head>
+<body>
+<main class="wrap doc-page">
+<div class="topbar"><a href="../index.html">← 챕터 목록</a><a href="../c/features.html">← 기능 지도</a></div><h1>기능 지도</h1><div class="tabs" role="tablist"><button role="tab" data-t="console" aria-selected="true">콘솔</button><button role="tab" data-t="ops" aria-selected="false">빌더 운영</button><button role="tab" data-t="wf" aria-selected="false">빌더 워크플로우 · 노드</button><button role="tab" data-t="kb" aria-selected="false">빌더 지식</button><button role="tab" data-t="tpl" aria-selected="false">템플릿</button><button role="tab" data-t="admin" aria-selected="false">관리자</button><button role="tab" data-t="common" aria-selected="false">공통</button><button role="tab" data-t="parse" aria-selected="false">Parse</button></div><div class="panel" id="tab-console"><div class="toc"><a href="#dd57aa88a">결제(플랜 구매)</a><a href="#dd293cd62">계정 생성·로그인</a><a href="#d29dc9f61">권한 설정(어드민·운영관리자·작업자)</a><a href="#da807bab8">에이전트 관리·생성</a><a href="#d2584b3a8">콘솔 대시보드</a><a href="#d4dfdb5ee">콘솔 정찰 원본 기록 (2026-10-25)</a></div><section class="docsec" id="dd57aa88a"><div class="doc"><h2>결제(플랜 구매)</h1>
+<ul>
+<li>대장 ID: CS-05</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>이용할 플랜을 구매한다.</p>
+<h3>진입 경로</h2>
+<p>콘솔 메뉴 "결제".</p>
+<h3>화면 구성</h2>
+<p>문서에 화면 설명 없음. 계정 생성 문서의 콘솔 둘러보기에 항목명만 언급.</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>유료 전환은 Trial 기간 안에 영업팀 문의로 안내된다(과금 플랜 문서). Trial 만료 시 콘솔 접근 제한.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>계정 생성</li>
+<li>과금 플랜</li>
+<li>"결제: 이용하실 플랜을 구매하실 수 있습니다." 한 줄이 전부. 셀프 결제인지 영업 경유인지 문서만으로 판단 불가.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="dd293cd62"><div class="doc"><h2>계정 생성·로그인</h1>
+<ul>
+<li>대장 ID: GD-02, CS-01</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>STORM 사용 전 계정을 만들고 콘솔에 들어간다. 회원가입 시 팀이 만들어지고 어드민 권한이 부여된다.</p>
+<h3>진입 경로</h2>
+<p>https://www.sionicstorm.ai/ko/login 접속 → 로그인. 계정이 없으면 우측 하단 회원가입 버튼.</p>
+<h3>화면 구성</h2>
+<p>로그인 화면(스크린샷만 있음), 회원가입 버튼은 우측 하단. 로그인 후 콘솔 화면이 열린다.</p>
+<h3>입력·옵션·기본값</h2>
+<p>메일 인증까지 끝나야 계정 생성이 완료된다. 아이디·비밀번호 분실 시 지원팀(https://www.sionic.ai/ko/contact) 문의 — 셀프 재설정 안내 없음.</p>
+<h3>실행 결과</h2>
+<p>콘솔(에이전트 관리·대시보드·권한 설정·결제)로 진입.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>비밀번호 재설정 경로가 문서에 없고 지원팀 문의로만 안내된다.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>계정 생성</li>
+<li>콘솔 둘러보기 4항목: 에이전트 관리, 대시보드, 권한 설정, 결제(플랜 구매).</li>
+<li>권한 설정 문서: 회원가입으로 가입하면 팀 생성 + 어드민 권한. 초대링크로는 가입 정보 입력 또는 "기존계정으로 로그인하기".</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d29dc9f61"><div class="doc"><h2>권한 설정(어드민·운영관리자·작업자)</h1>
+<ul>
+<li>대장 ID: CS-04, CS-04a, AD-07</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>역할별 권한으로 데이터 접근과 보안을 통제한다.</p>
+<h3>진입 경로</h2>
+<p>콘솔의 권한 설정 페이지(운영관리자 초대·관리), 에이전트 빌더의 권한관리 페이지(작업자 초대·관리).</p>
+<h3>화면 구성</h2>
+<p>초대링크 발급 화면, 운영관리자/작업자 리스트.</p>
+<h3>입력·옵션·기본값</h2>
+<p>초대링크 발급 → 대상자에게 전달 → 가입 정보 입력(유효한 메일 필수) → 인증메일 확인. 이미 다른 팀 계정이면 "기존계정으로 로그인하기".</p>
+<h3>실행 결과</h2>
+<p>역할별 권한 부여. 작업자는 동시에 2개 팀에 가입 가능.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>어드민 전용: 운영관리자 초대/삭제, 에이전트 삭제, 이용기간 연장 신청. 운영관리자: 에이전트 생성, 작업자 초대/삭제, 배포, 채널 연동, LLM 설정, 기타 설정. 작업자: 초대받은 특정 에이전트의 지식 문서 업로드·피드백만, 배포·채널 연동 불가.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>권한 설정</li>
+<li>3역할 구조: 어드민(팀 생성자) &gt; 운영관리자 &gt; 작업자.</li>
+<li>권한은 콘솔(운영관리자)과 빌더(작업자) 두 곳에 나뉘어 있다.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="da807bab8"><div class="doc"><h2>에이전트 관리·생성</h1>
+<ul>
+<li>대장 ID: GD-03, CS-02, CS-02a, CS-02b</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>팀의 에이전트 목록을 관리하고 새 에이전트를 만든다. 에이전트는 특정 목적 기능을 하는 독립 AI("디지털 비서")로 정의된다.</p>
+<h3>진입 경로</h2>
+<p>콘솔 &gt; 에이전트 관리 &gt; 에이전트 생성 버튼.</p>
+<h3>화면 구성</h2>
+<p>에이전트 리스트, 에이전트 생성 버튼, 템플릿 선택 화면(11종), 언어 선택 화면. 생성 후 에이전트 빌더로 이동해 학습시킨다.</p>
+<h3>입력·옵션·기본값</h2>
+<p>템플릿 선택(10종 목록에 계약서 차이점 비교는 에이전트 관리 문서에만 11번째로 있음), 에이전트 사용 언어 선택 — 언어는 RAG 검색 모델, 문서 학습, LLM 프롬프트에 적용된다.</p>
+<h3>실행 결과</h2>
+<p>에이전트 생성 → 빌더에서 학습.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>생성된 에이전트는 팀원 누구나 접근·수정 가능. 삭제는 어드민 권한만. 플랜별 에이전트 수 한도(Trial 3 / Starter 5 / Team 10 / Professional 50 / Enterprise 100).</p>
+<h3>대응 API</h2>
+<p>GET /api/v2/agents (에이전트 조회, 문서상 developing), Team API GET /team-api/v1/agents</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>에이전트 관리</li>
+<li>에이전트 생성</li>
+<li>Quickstart 에이전트 생성 문서의 템플릿 목록은 10종이고 콘솔 에이전트 관리 문서는 11종(계약서 차이점 비교 포함) — 문서 간 불일치.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d2584b3a8"><div class="doc"><h2>콘솔 대시보드</h1>
+<ul>
+<li>대장 ID: CS-03</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>팀 전체 에이전트의 활동 리포트를 본다.</p>
+<h3>진입 경로</h2>
+<p>콘솔 &gt; 대시보드.</p>
+<h3>화면 구성</h2>
+<p>에이전트별 호출 기록, LLM 사용 기록(모델별 Input/Output 토큰 구분). 일간·주간·월간 구분, 엑셀 다운로드.</p>
+<h3>입력·옵션·기본값</h2>
+<p>집계 기간(일/주/월).</p>
+<h3>실행 결과</h2>
+<p>실시간 집계. 상세 집계는 엑셀 파일로 내려받는다.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>대시보드</li>
+<li>토큰 설명 카드: 영어 4~5글자가 1토큰, 한글은 더 많은 토큰으로 쪼개짐. 아웃풋 토큰이 보통 더 비쌈.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d4dfdb5ee"><div class="doc"><h2>콘솔 정찰 원본 기록 (2026-10-25)</h1>
+<p>정리 전 관찰 기록. 기능 카드 · 대장으로 옮긴 뒤에도 원본으로 남긴다.</p>
+<h3>공통 셸</h2>
+<ul>
+<li>URL 구조: <code>/ko/console/&lt;teamId&gt;/&lt;메뉴&gt;</code> — teamId 는 19자리 숫자(스노우플레이크형 ID)</li>
+<li>사이드바(접힘/펼침): 사용자 이름·직함·이메일 / 팀 전환(「딜로이트 (딜로이트)」 = 팀명 (법인명)) / STORM Platform: 에이전트 관리 · 팀 지식 · 대시보드 · 권한 설정 · 팀 플랜 / 언어 선택(한국어) / 하단: 가이드(apidog 문서) · 로그아웃 · STORM APIs로 이동하기(/ko/storm-apis/playground) / 버전 「STORM Platform V 20261024.1」(= Sentry 릴리스와 같음)</li>
+<li>백엔드: <code>https://live-stargate.sionic.im</code> — 콘솔이 호출한 경로(관찰):</li>
+<li>GET /teams/{teamId}/usage?startDate&amp;endDate</li>
+<li>GET /storm-platform/v1/teams/{teamId}/access-state</li>
+<li>GET /storm-platform/v1/statistics/calls?scope=team&amp;interval=daily&amp;from&amp;to&amp;teamId&amp;timezone=Asia/Seoul</li>
+<li>GET /storm-platform/v1/statistics/tokens?(동일)</li>
+<li>GET /teams/{teamId}/agents?size=1000&amp;page=1&amp;isDeleted=false
+  → 경로 체계 2개 공존: 구(<code>/teams/...</code>) + 신(<code>/storm-platform/v1/...</code>)</li>
+<li>인증: 페이지 JS 의 fetch(credentials include)로는 CORS 실패 → 콘솔은 별도 헤더 토큰 사용 추정. 토큰은 읽지 않았다(원칙).</li>
+<li>localStorage: global-console-store(agentLimitInQuery), global-state-store(currentTeam{corporateName,id,name,role}, currentUser{email,id,logoUrl,name,role,teamId,title}, lastSelectedTeamByUsers, tutorialProgressByUsers) — 튜토리얼 진행 상태를 사용자별 저장</li>
+<li>수집 도구: Microsoft Clarity(g.clarity.ms/collect), Google Analytics 4(G-7YBFZCR3MB) — GA 사용자 속성에 uid · isAdmin · teamIds · plan(=standard) · idSource=jwt 를 실어 보냄, Sentry Replay(sessionStorage sentryReplaySession)</li>
+<li>시사점: 고객사 보안 심사에서 「콘솔 사용 행태가 제3자 분석 도구로 나간다」가 질문으로 나온다. 온프렘 판에서 끌 수 있는지 사이오닉에 확인 필요.</li>
+</ul>
+<h3>에이전트 관리 (/agent)</h2>
+<ul>
+<li>머리말 「지식 탐색, 캐릭터 대화, 상담기록 분석, 보고서 작성 등 다양한 태스크에서 활용될 수 있습니다.」</li>
+<li>트라이얼 배너(남은 일수 · 종료일 · 「영업팀에 문의하기」) — 에이전트 관리 · 팀 플랜 화면 상단</li>
+<li>검색창(이름 검색) · 삭제(선택 시 활성) · 「+ 에이전트 생성」(주 색 파랑)</li>
+<li>표: 체크박스 · 에이전트 이름 · 페이지수 · API 호출수(월, ⓘ) · 생성일 · 행 끝 「…」 메뉴 / 하단 「1개 중 0개 선택됨」 · 페이지 크기 10</li>
+<li>기존 에이전트 1개: 「워크플로 분석용 샘플 20261024」(페이지 0, API 호출 2, 10-24 생성) — 우리가 만든 것 아님, 손대지 않음</li>
+</ul>
+<h3>팀 지식 (/team-knowledge)</h2>
+<ul>
+<li>플랜 잠김 안내 화면: 「STORM Knowledge Base — 사내 드라이브 데이터를 연결해… (Professional 플랜부터)」</li>
+<li>3카드: ① 모든 에이전트에서 공유 — 「현재 SharePoint 연동 지원 / Google Drive, S3 추후 연동 예정」 ② 더 정확·일관된 답변 — 활동 기록 저장, 개인 노하우 → 팀 지식 ③ 데이터 안전 관리(예정) — 문서별 접근 권한 반영, 민감데이터 탐지, 사용 추적 · AI 거버넌스</li>
+<li>「팀 지식 관리하기」 버튼 있음(눌러 보기 → 다음 정찰)</li>
+<li>문서 불일치 확정: 화면은 S3「추후」, 문서 일부는 S3 「지원」</li>
+</ul>
+<h3>대시보드 (/dashboard)</h2>
+<ul>
+<li>「에이전트의 활동 리포트를 확인할 수 있어요」</li>
+<li>카드 2개: 호출수(성공/실패), 토큰수(Input/Output × 모델) — 각각 기간 선택(기본 최근 15일) · 필터(에이전트 / 토큰 구분 / LLM 모델) · 일간/주간/월간 탭 · 내려받기 아이콘</li>
+<li>선 그래프가 곡선 보간이라 0→2→0 이 종 모양으로 그려짐(정수 호출 수에 부적합한 표현 — UX 메모)</li>
+<li>관찰된 모델: claude-sonnet-5-5, gpt-6-luna (10-24 사용분)</li>
+</ul>
+<h3>권한 설정 (/permission)</h2>
+<ul>
+<li>「팀을 함께 관리할 운영관리자를 초대하거나…」 · 「초대 링크 발급」(누르지 않음 — 링크 생성 부작용)</li>
+<li>운영관리자 표: 이름 · 메일 · 초대 링크 · 가입일 — 빈 상태 「초대된 운영관리자가 없습니다」</li>
+<li>팀 멤버 표: 이름 · 메일 · 역할(팀 관리자) · 로그 열람(토글, 「역할에 따라 자동 허용」, 비활성)</li>
+<li>팀 관리자 3명(우리 쪽 인원). 역할 체계: 팀 관리자 ↔ 운영관리자(초대) — 「로그 열람」 권한이 별도 축</li>
+</ul>
+<h3>팀 플랜 (/billing) — 트라이얼 실측 한도</h2>
+<ul>
+<li>현재 플랜 Trial · 「플랜 업그레이드」</li>
+<li>사용 중인 에이전트 1/3 — 「삭제된 에이전트는 포함되지 않습니다」 → <strong>삭제하면 자리 회수</strong></li>
+<li>누적 학습 페이지 0/150 — 「삭제된 문서도 변환 이력이 있으면 포함됩니다」, 내역: 문서 학습 · 채팅 파일 업로드 → <strong>페이지는 환급 없음, 채팅 첨부도 차감</strong></li>
+<li>이번 달 토큰 0/100,000 — 「플랫폼 내 테스트 과정에서 사용된 토큰은 포함되지 않습니다」, 「7일 후 초기화」 → <strong>빌더 테스트는 무료, 11-01 재충전</strong></li>
+<li>대시보드엔 10-24 토큰 사용이 보이는데 플랜 토큰은 0 → 대시보드 집계(테스트 포함)와 과금 집계(실사용만)가 다른 기준</li>
+</ul></div></section><section class="docsec"><div class="doc"><h2>문서에 직접 연결되지 않은 캡처</h2><figure class="fig"><img loading="lazy" src="../img/feat/27cfaa656f.jpg" alt="C-agent_목록_사이드바열림"><figcaption>C-agent_목록_사이드바열림.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/acf93e9947.jpg" alt="C-agent_행메뉴"><figcaption>C-agent_행메뉴.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/592421f68e.jpg" alt="C-billing_trial한도"><figcaption>C-billing_trial한도.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/84dfb53b55.jpg" alt="C-create_이름언어"><figcaption>C-create_이름언어.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/2b167b9816.jpg" alt="C-create_템플릿선택"><figcaption>C-create_템플릿선택.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/864b5ff277.jpg" alt="C-dashboard_토큰수"><figcaption>C-dashboard_토큰수.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/f351afb220.jpg" alt="C-dashboard_호출수"><figcaption>C-dashboard_호출수.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/978c04fc01.jpg" alt="C-lang_4개"><figcaption>C-lang_4개.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/1da29d3df5.jpg" alt="C-permission_기본"><figcaption>C-permission_기본.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/1c27295fe5.jpg" alt="C-team_전환"><figcaption>C-team_전환.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/abb06f1163.jpg" alt="C-teamkb_안내_플랜제한"><figcaption>C-teamkb_안내_플랜제한.jpg</figcaption></figure></div></section></div><div class="panel" id="tab-ops" hidden><div class="toc"><a href="#d51a82e1f">로그</a><a href="#d3f8da509">에이전트 대시보드</a><a href="#de0ad5f08">테스트(채팅 테스트·피드백·오류제보)</a></div><section class="docsec" id="d51a82e1f"><div class="doc"><h2>로그</h1>
+<ul>
+<li>대장 ID: OP-02, OP-02a, OP-02b, OP-02c</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>실사용자 쿼리·응답 모니터링, 지식 보강 우선순위 도출.</p>
+<h3>진입 경로</h2>
+<p>에이전트 빌더 &gt; 로그.</p>
+<h3>화면 구성</h2>
+<p>대화 이력 목록, 날짜·채널 필터, 키워드 검색, chat id / thread id 검색, 환경 필터("STORM 테스트 환경" / "서비스환경"), 더보기 &gt; "전체 대화 이력 확인하기", 다운로드.</p>
+<h3>입력·옵션·기본값</h2>
+<p>검색어와 필터는 모두 AND 조건. 검토 필터: 응답 실패 메시지, 시스템 에러 메시지, 신뢰도 낮음, 신뢰도 높음.</p>
+<h3>실행 결과</h2>
+<p>신뢰도 낮음→"아쉬워요", 높음→"잘했어요" 피드백 가능. 다운로드는 설정한 필터 범위 내.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>시스템 에러 메시지 건은 해당 유저에게 후속 팔로업이 필요하다고 안내.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>로그</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d3f8da509"><div class="doc"><h2>에이전트 대시보드</h1>
+<ul>
+<li>대장 ID: OP-03, OP-03a, OP-03b, OP-03c, OP-03d</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>에이전트 운영 상태를 실시간 모니터링.</p>
+<h3>진입 경로</h2>
+<p>에이전트 빌더 &gt; 대시보드.</p>
+<h3>화면 구성</h2>
+<p>일간/주간/월간 단위, 테스트·라이브 환경 분리, 엑셀 다운로드. 지표: 호출수, 토큰수, 에이전트 품질, 작업자 처리 내역.</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>호출수 — 성공한 호출수만큼 과금. 토큰수 — 모델별 Input/Output. 에이전트 품질 — 응답실패 메시지 또는 신뢰도 점수 0.5 미만 건수. 작업자 처리 내역 — 피드백(잘했어요/아쉬워요) 건수, 호출일 기준 집계(8/15 호출을 8/16에 피드백하면 8/15로 집계).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>신뢰도 점수 0.5 기준 외 산식은 문서에 없음.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>대시보드</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="de0ad5f08"><div class="doc"><h2>테스트(채팅 테스트·피드백·오류제보)</h1>
+<ul>
+<li>대장 ID: GD-06, OP-01, OP-01a, OP-01b, OP-01c, OP-01d, OP-01e, OP-01f</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>공개 전 기능 동작, 지식 검색 성능, 프롬프트 해석을 점검하고 오류 원인을 분석.</p>
+<h3>진입 경로</h2>
+<p>에이전트 빌더 &gt; 테스트(하단 채팅창).</p>
+<h3>화면 구성</h2>
+<p>채팅창, 데브/라이브 환경 선택, 폴더 지정, 답변 출처 패널(출처 청크·출처 문서·상세 로그), 응답별 "잘했어요/아쉬워요", 우측 상단 "오류제보" 버튼.</p>
+<h3>입력·옵션·기본값</h2>
+<p>환경(dev/live; live는 배포 후), 폴더 지정(해당 폴더 문서 안에서만 탐색).</p>
+<h3>실행 결과</h2>
+<p>"잘했어요"는 RAG 임베딩 모델 파인튜닝 학습 데이터로 수집(파인튜닝은 영업팀 문의 시만). "아쉬워요"에는 모범답변을 수동 등록.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>시스템 에러 메시지 → 오류제보. "잘 모르겠어요/틀린 답변" → chat id·기대 답변·참조 문서를 포함해 기술지원 문의, 또는 출처 확인으로 LLM 문제/미학습/버전 미포함/파싱 실패/검색 실패를 구분.</p>
+<h3>한계·제약</h2>
+<p>출처 문서 뷰어는 PDF만 지원.</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/answer, /api/v2/answer/stream</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li><a href="features.html#de0ad5f08">테스트</a></li>
+<li><a href="features.html#de0ad5f08">테스트</a></li>
+<li>Quickstart 테스트와 빌더 테스트 문서의 내용 중복. 원인 진단 절차가 의사결정 트리 형태로 서술됨.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec"><div class="doc"><h2>문서에 직접 연결되지 않은 캡처</h2><figure class="fig"><img loading="lazy" src="../img/feat/fe60c7ae15.jpg" alt="O-대시보드_에이전트"><figcaption>O-대시보드_에이전트.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/f8001cead9.jpg" alt="O-로그_대화내역"><figcaption>O-로그_대화내역.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/4c92c8ae46.jpg" alt="O-테스트_빈상태"><figcaption>O-테스트_빈상태.jpg</figcaption></figure></div></section></div><div class="panel" id="tab-wf" hidden><div class="toc"><a href="#d3f939e8e">노드: API</a><a href="#d9fc0e78a">노드: Function(가이드 없음)</a><a href="#d85f4b9a7">노드: IF ELSE</a><a href="#df6f90262">노드: LLM</a><a href="#df9ba8da7">노드: 검색(RAG)</a><a href="#d3c9ad806">노드: 루프</a><a href="#d05d7fd50">노드: 문서 생성</a><a href="#dc6bccdcb">노드: 변수 할당</a><a href="#df584b6fc">노드: 에이전틱 RAG</a><a href="#d84c88ac8">노드: 응답</a><a href="#d3e1a9e01">노드: 후처리</a><a href="#d19a3bdfe">변수 선언(커스텀 변수)</a><a href="#d0e002e39">워크플로우 설계: 캔버스·JSON 에디터</a><a href="#dcc0520bd">워크플로우 빌더 화면 관찰 (2026-10-25)</a></div><section class="docsec" id="d3f939e8e"><div class="doc"><h2>노드: API</h1>
+<ul>
+<li>대장 ID: WF-06, WF-06a, WF-06b</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>외부 API를 호출해 데이터를 가져오거나 연동.</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트(검색창 포함) → 유틸리티 &gt; API 클릭 → 캔버스 좌상단에 노드가 겹쳐 쌓여 생성(위치 자동 배치 없음). 노드 클릭 → 오른쪽 설정 패널. STORM Act 가 만든 노드도 같은 패널. JSON <code>type</code>: <code>storm/apicall</code>.</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「API ID:n — 외부 API를 호출하여 데이터를 조회하거나 외부 시스템과 연동하는 작업을 수행하는 노드」 → 메모 → 「API」(필수) 메서드 드롭다운 + URL 칸(글자 수·<code>{}</code> 변수 삽입·삭제) → Body(JSON 전용, 기본 예시 <code>{"key":"value"}</code>) → [접힘] Header(JSON) → [접힘] Authorization → [접힘] 타임아웃.</p>
+<h3>입력·옵션·기본값</h2>
+<p>메서드/URL, Body(JSON; POST·PUT용), Header(JSON), Authorization(Basic, Bearer), 타임아웃(예 5000ms).
+- 메서드 7종: GET · POST · PUT · DELETE · PATCH · HEAD · OPTIONS (Act 기본 GET)
+- Authorization 드롭다운 3종: None(기본) · Basic · Bearer
+- 타임아웃 3칸: 연결 / 읽기 / 쓰기 시간 초과 — 화면 값 모두 5000(ms). Act 가 만든 JSON 에는 타임아웃 키가 없는데 패널에는 5000 이 보인다(기본값 표시인지 실제 적용인지 W-02 지연 시험으로 확인).
+- JSON 키(관찰): <code>properties.method</code> · <code>properties.url</code> (+ body/header/authorization/timeout 은 설정 시)
+- JSON: <code>method</code> · <code>url</code> · <code>body:{type:"JSON", data:{…}}</code>(UI 에서 입력 시 이 형태; 문자열/객체로 직접 넣으면 JSON 에디터가 조용히 되돌림) · <code>timeout:{response_timeout, read_timeout, write_timeout}</code>(ms) · header · authorization. 타임아웃은 패널을 건드리면 JSON 에 기록되고, <strong>건드리지 않으면 Act 생성처럼 타임아웃 키가 없어 제한 없이 대기</strong>(httpbin /delay/15 가 11.6초 걸려 성공 — Act 의 「시간 제한 없음」 설명이 사실; 패널의 5000 은 표시값).
+- 패널에서 Body 에 <code>{{query}}</code> 를 타이핑하면 변수 칩으로 변환되고 닫는 <code>}</code> 가 하나 더 붙는 입력 결함(JSON 으로 교정).</p>
+<h3>실행 결과</h2>
+<p>응답 데이터를 후속 노드(LLM, RAG)에서 활용. 예시: SerpApi Google Flights 연동(변수 {{custom_variables.*.value}} 바인딩).
+- 노드 출력(실행 로그 JSON): <code>node_response = {body: &lt;응답 JSON&gt;, header: {…전체 응답 헤더…}, status: 200}</code>
+- 후속 노드 참조 문법: <code>{{api_body.rates.KRW:3}}</code> = <code>api_body.&lt;경로&gt;:&lt;API노드ID&gt;</code> (변수 할당 값 칸에 칩 「api_body.rates.KRW (ID:3)」 로 표시). 중첩 객체 경로를 점으로 따라간다. 응답 헤더 · 상태 코드 참조(<code>api_header</code> · <code>api_status</code> 추정)는 N-API 시험에서 확인.
+- 환율 API 응답 전체(rates 160여 개 통화)가 로그에 그대로 남는다 — 로그 용량 · 개인정보 관점 주의.
+- 실제 소요: er-api 0.23초, open-meteo 1.0초 (W-02)</p>
+<h3>상태 전이</h2>
+<p>실행 로그 이벤트 2건: <code>STARTED</code>(node_execution_status) → 완료(응답 포함). 각 이벤트에 execution{next_node_ids, executed_links, previous_node_ids, executed_trace_nodes} 가 붙어 분기 추적이 가능.</p>
+<h3>빈 상태·에러 상태</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>변형</th>
+<th>에러 코드 · 메시지</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>응답이 비었거나 500(<code>/status/500</code>)</td>
+<td><code>APICALL_EMPTY_RESPONSE</code> — 「Server returned an empty response body… empty response body (status 500)」</td>
+<td>사용자에게는 「내부 서비스 오류가 발생했습니다…」 일반 문구만. 노드 출력 status 0, header · body <code>{}</code></td>
+</tr>
+<tr>
+<td>읽기 시간 초과(read_timeout 3000, /delay/15)</td>
+<td><code>APICALL_READ_TIMEOUT</code> — 「Server accepted the connection but did not return a response within the configured timeout」</td>
+<td>3.8초에 중단</td>
+</tr>
+<tr>
+<td>비 JSON(/html) · 존재하지 않는 응답 필드</td>
+<td>에러 없음(빈 값으로 진행)</td>
+<td>하류 LLM 이 값 없음으로 서술(W-02)</td>
+</tr>
+<tr>
+<td>루프 본문 안에서 500</td>
+<td><code>LOOP_SUBFLOW_NODE_ERROR</code> + <code>APICALL_EMPTY_RESPONSE</code> 중첩</td>
+<td>「루프1에서 에러가 발생했습니다(노드 ID: 14)」 (W-03)</td>
+</tr>
+<tr>
+<td>오류 로그 화면에 「해결 가이드 보기」 링크 · 「오류 수정」(Act) · 「오류 제보」 단추.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>## 한계·제약</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>인증 방식은 Basic/Bearer 2종만 문서화(API Key는 Header 또는 쿼리로).</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>## 대응 API</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>(문서상 대응 API 없음)</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>## 문서상 동작 (출처 링크)</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- API</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>## 문서와 실제의 차이</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- 문서의 인증 2종(Basic/Bearer) = 화면 일치(+None).</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- STORM Act 는 「두 API 호출에 응답 대기 시간 제한이 없다」 고 경고했지만 패널에는 5000ms 기본값이 표시돼 있다 → Act 의 사실 판단이 화면과 어긋남.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>N-API-05 부분 확인: 에러 코드명은 HTTP_500 이 아니라 <code>APICALL_*</code> 계열. HTTP 상태를 변수로 받아 분기하는 방식은 실패 시 status 가 0 이라 불가.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>## UX 평가</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- 좋음: 7개 메서드·인증·타임아웃이 한 패널에 정리, 응답 필드를 칩으로 참조.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- 아쉬움: 상태 코드로 분기하려면 변수 할당·IF 를 따로 둬야 하고 노드 자체의 오류 경로(실패 시 분기)가 없다(F2 시험 결과 참조).</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>## 우리 역할에서 본 시사점</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- 빌더: 외부 REST 연동 노드는 충분하나 재시도 · 오류 분기가 없어 IF 로 status 를 검사하는 패턴을 기본 템플릿으로 가져야 한다.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- FDE: 고객 사내 API 는 인증 3종만 지원 → 서명(HMAC)·OAuth 는 Function 노드(외부 Python 서버) 경유가 필요.</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div></div></section><section class="docsec" id="d9fc0e78a"><div class="doc"><h2>노드: Function(가이드 없음)</h1>
+<ul>
+<li>대장 ID: WF-13</li>
+<li>상태: 노출 확인 · 실행은 외부 Executor 필요(출력 참조 변수 미확인)</li>
+</ul>
+<h3>목적</h2>
+<p>코드 또는 원격 실행 서버로 함수를 실행(에러 코드 문서에서만 확인됨).</p>
+<h3>진입 경로</h2>
+<p>가이드 문서에 이 노드 설명이 없다 — 노출 여부는 콘솔 확인 필요.
+캔버스 왼쪽 도구막대 「+」 → 팔레트 → 유틸리티 &gt; Function 클릭 → 캔버스 좌상단에 생성. 노드 클릭 → 오른쪽 설정 패널. JSON <code>type</code>: <code>storm/function</code>. 팔레트에 정식 노출(N-FN-01: 노출 O).</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「Function ID:n — 데이터를 변환하거나 처리하기 위해 사용자 지정 Python 코드를 실행하는 노드」 → 메모 → 「Python 실행 서버」(필수 URL; 설명 「Python Executor 서버의 endpoint… 어려우면 담당 개발팀에 문의」, placeholder <code>http://executor-example/execute</code>) → [접힘] Remote header → 「Python 코드」(Ace 에디터, 줄번호, import 포함 전체 소스) → 「진입 함수」 → 「함수 인자」(JSON, 변수 참조) → 타임아웃(ms).</p>
+<h3>입력·옵션·기본값</h2>
+<p>code, remote_url, timeout_ms 속성이 에러 코드에서 언급됨.
+- 기본 코드: <code>def main(*args, **kwargs): … return {"message": "Hello from storm/function!"}</code>
+- JSON: <code>code · function:"main" · inputs:{} · remote_url:"" · remote_headers:{} · timeout_ms:3000</code>
+- 실행 서버 URL 이 비어 있으면 「필수 입력값입니다」 → <strong>자체 Python 샌드박스가 아니라 고객이 세우는 외부 Executor 서버가 필요</strong>. 해당 환경에서는 지정된 함수만 사용 가능(가이드 참조).</p>
+<h3>실행 결과</h2>
+<p><code>remote_url</code> 에 https://httpbin.org/anything 을 넣고 실행하면 노드가 <strong>성공(0.91초)</strong> — 코드가 샌드박스에서 도는 것이 아니라 지정 URL 로 호출이 나간다(N-FN-04: 외부 URL 호출 허용, 보안 관찰). 단 이 노드의 출력은 변수 선택기에 <strong>나타나지 않아</strong>(후속 노드가 참조할 변수가 없음) 이번 시험에서는 결과를 쓰지 못했다. 상세 로그에도 STARTED 이벤트 외 출력이 없었다.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>LLM 노드의 "펑션콜"과 별개. 재시도 가능 에러: DNS/연결/타임아웃/REMOTE_* 계열.
+외부 Executor 없이는 실행 불가 → 이 계정에서는 실행 시험 불가(N-FN-02/03 건너뜀), N-FN-04(remote_url) 만 httpbin 으로 시험 가능한지 확인 예정.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>Function</li>
+<li>FUNCTION_MISSING_CODE, FUNCTION_MISSING_REMOTE_URL, FUNCTION_EXECUTION_ERROR 등 13개 코드.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>가이드 문서에 없는 노드가 팔레트에 노출(WF-13 불가(미노출) 가설 기각). 단 실행에는 Python Executor 서버(<code>remote_url</code>)가 필수이며 자체 실행 환경이 없다.</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d85f4b9a7"><div class="doc"><h2>노드: IF ELSE</h1>
+<ul>
+<li>대장 ID: WF-07</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>조건에 따라 흐름을 분기.</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트 → 논리 / 변환 &gt; If Else 클릭 → 캔버스 좌상단에 생성. 노드 클릭 → 오른쪽 설정 패널. JSON <code>type</code>: <code>storm/ifelse</code>.</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「If Else ID:n — 조건에 따라 흐름을 분기하는 노드」 → 메모 → 「IF」 + 「JSON 으로 입력하기」 체크 + 도움말 → 「IF 1」 카드(위/아래 이동 · + · × 아이콘; 변수 선택 검색칸 + 연산자 드롭다운; 비교 값 입력 <code>{}</code>; 조건 메모) → 「IF 조건 추가」 → 「ELSE」(메모만) .</p>
+<h3>입력·옵션·기본값</h2>
+<p>IF: 변수 + 비교 연산자 + 비교 값, 복수 조건 AND/OR. ELSE: 미충족 경로.
+- 연산자 10종: 같다 · 같지 않다 · NULL이거나 빈값이다 · NULL 또는 빈값이 아니다 · 크다 · 크거나 같다 · 작다 · 작거나 같다 · 포함한다 · 포함하지 않는다 (JSON <code>EQUAL</code> 등; 에러표의 10종과 일치)
+- 조건 여러 개: <code>logic</code> AND/OR (JSON 기본 AND)
+- 기본 JSON: <code>if:[{idx:0, logic:"AND", condition:[{comparison_target:"", operator:"EQUAL", value:""}], links:[]}], else:{idx:1, links:[]}</code>
+- 변수 미선택 시 「비교할 변수를 선택해주세요」 적색 검증, 체크리스트 배지 증가.
+- 분기마다 <code>links:[…]</code> 로 나가는 연결을 가짐(병렬 가능). ELSE 는 1개뿐 → 다단 분기는 IF 여러 개 체이닝.
+- <strong>JSON 연산자 이름은 UI 이름이 정답</strong>: <code>EQUAL · NOT_EQUAL · IS_NOT_NULL_OR_EMPTY(UI: NULL 또는 빈값이 아니다) · GREATER_THAN · GREATER_THAN_OR_EQUAL · INCLUDE(UI: 포함한다) …</code>. <code>CONTAINS</code> 같은 임의 이름은 저장은 되고 캔버스에 그대로 보이나 <strong>실행 시 <code>IFELSE_INVALID_OPERATOR</code></strong>(「Supported operators: ==, !=, &gt;, &lt;, &gt;=, &lt;=, contains, not_contains, is_null, is_not_null」, W-06).
+- 값이 비어 있는 변수에 <code>NOT_EQUAL ""</code> 를 쓰면 <strong>참</strong>이 되어 빈 슬롯 검사가 안 된다(W-07) → <code>IS_NOT_NULL_OR_EMPTY</code>(문자열) / <code>GREATER_THAN 0</code>(숫자) 사용.
+- 변수 선택기에서 비교 대상으로 커스텀 변수 · 노드 출력(LLM · API header/body/status · 후처리) · 시스템 변수를 고를 수 있다. API status 항목이 있으나 API 실패 시 status 는 0(W-02).</p>
+<h3>실행 결과</h2>
+<p>로그에 「ELSE — IF 조건을 충족하지 못해 해당 경로로…」 로 분기 결과 표시. JSON 로그의 <code>executed_links</code>/<code>next_node_ids</code> 로 경로 추적.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>IF ELSE</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(실행 시험 후 보충)
+N-IF-03: UI 노출 연산자 10종 = 에러표 10종. 타입 불일치(숫자 변수 == "abc")는 직접 시험하지 않음.</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="df6f90262"><div class="doc"><h2>노드: LLM</h1>
+<ul>
+<li>대장 ID: WF-03, WF-03c, WF-03d, WF-03e, WF-03f</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>LLM을 호출해 응답을 생성.</p>
+<h3>진입 경로</h2>
+<p>워크플로우 &gt; 노드 추가 &gt; LLM.
+Core &gt; LLM. JSON <code>type</code>: <code>storm/llm</code>. 새 노드의 <code>num_latest_chats</code> 기본 5(Act 생성 노드는 0).</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>모델 선택(GPT[OpenAI·Azure], Claude[Anthropic·Vertex], HyperClova, Gemini, Llama, Xionic[자사 모델, 영업팀 문의]). 파라미터: Top P, Maximum length, Temperature, Frequency Penalty(0.1~0.3부터), Presence Penalty(사실 기반 작업은 0), Stop sequences, Seed. 프롬프트: SYSTEM / USER 2종. 펑션콜(이름·설명·properties), 지식 청크 포맷({{인덱스}} {{파일명}} {{페이지}} {{내용}}), 히스토리 턴 수.
+- JSON: <code>llm:{model, chat_engine(openai|anthropic|vertex …), response_format?{type:"json_object"}, max_tokens?, tools?[…]}</code> · <code>system_template</code> · <code>user_template</code> · <code>num_latest_chats</code>.
+- <strong>JSON 출력 모드</strong>: <code>response_format:{type:"json_object"}</code>(gemini/vertex 에서 확인) → 후속 노드가 <code>{{llm_result.&lt;키&gt;:n}}</code> 로 필드를 직접 참조(W-01 · W-05 · W-04).
+- <strong>펑션콜</strong>: <code>llm.tools:[{type:"function", function:{name, description, parameters:{type:"object", properties, required}}}]</code> · UI 기본 예시는 날씨(location). 결과는 변수 선택기의 「펑션 이름 / 펑션 인자값(ID:n)」 → <code>{{llm_function.arguments.&lt;키&gt;:n}}</code> (W-07). 호출이 필요 없는 발화에서는 모델이 함수를 부르지 않고 평문으로 답한다.
+- 다른 노드 참조 문법: <code>{{llm_result:n}}</code>(텍스트) · <code>{{rag_contexts:n}}</code> · <code>{{agentic_rag_result:n}}</code> · <code>{{post_result:n}}</code> · <code>{{api_body.경로:n}}</code>.
+- 시험에서 쓰인 모델: claude-sonnet-5-5(anthropic) · claude-opus-5-5 · gemini-3.1-flash-lite(vertex) · gpt-6-luna(openai, 이 날 제공처 500 빈발).</p>
+<h3>실행 결과</h2>
+<ul>
+<li>로그: <code>실행 결과 → 생성 결과</code>(텍스트) · 입력/출력/기타 로그(ace JSON). 일반 호출 한 번 1~3초, 긴 답변 · 구조화 출력 7~10초. 토큰은 상세 로그 상단 합계로만 표시(노드별 토큰은 별도 열람).</li>
+</ul>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<ul>
+<li>모델 제공처 500: 노드 오류로 흐름이 끊김. <strong>STORM Act 의 스모크 검사에서 <code>runtime_smoke_failed</code></strong> 로 나타나 W-03 · 05 · 07 · 04 의 Act 실패 원인이 되었다. 이때 Act 는 모델을 교체(gpt-6-luna → gemini-3.1-flash-lite) 하려 하나 실패할 수 있음.</li>
+<li>A01 에서 발견한 max_tokens 32 + 추론 모델 빈 응답 함정은 W-01 근거판정 노드에서 Act 가 같은 설정을 다시 만들었다(gemini 에서는 정상).</li>
+</ul>
+<h3>한계·제약</h2>
+<p>플랜별 사용 가능 모델 제한(상세는 영업팀). 한글 문서 일부는 페이지 메타정보 없음.</p>
+<h3>대응 API</h2>
+<p>OpenAI 호환 API: POST /api/openai/v1/chat/completions (모델·프롬프트·생성 옵션은 요청값이 아니라 워크플로우 설정을 따름)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>LLM</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서의 모델 목록(GPT · Claude · Gemini · HyperClova · Llama · Xionic) 중 이번 계정 실사용은 claude · gemini · gpt 3계열.</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="df9ba8da7"><div class="doc"><h2>노드: 검색(RAG)</h1>
+<ul>
+<li>대장 ID: WF-04, WF-04a, WF-04b, WF-04c, WF-04d</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>학습된 지식에서 관련 정보를 검색.</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트 → Core &gt; 검색 클릭 → 캔버스 좌상단에 생성. 노드 클릭 → 오른쪽 설정 패널. JSON <code>type</code>: <code>storm/rag</code>.</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「검색 ID:n — 학습된 지식이나 문서에서 관련 정보를 검색하는 노드」 → 메모 → 「검색 쿼리」(필수, 기본 칩 <code>query</code>) → 「지식 청크 개수」(필수 숫자) → [접힘] 검색할 지식 범위(라디오 2: 에이전트에 학습된 전체 문서 / 특정 폴더에 학습된 문서) → [접힘] 지식 청크 레시피(청크 레시피 1 · 2 숫자 2칸) → [접힘] 기타 파라미터(JSON 에디터).</p>
+<h3>입력·옵션·기본값</h2>
+<p>검색 쿼리(기본: 사용자 입력), 지식 청크 개수(예: 3), 검색할 지식 범위(기본 전체, 폴더 지정 가능), 지식 청크 레시피(청크 크기 프리셋 저장), 기타 파라미터(JSON 직접 입력).
+- 지식 청크 개수 기본 <strong>30</strong> (JSON <code>rerank.top_k</code> 30). 설명 「10 으로 설정하면 최대 10개」
+- 검색 쿼리 기본 <code>{{query}}</code> (JSON <code>query_template</code>)
+- 지식 청크 레시피 화면 기본 512 / 1024 인데 JSON 기본 <code>retrieval.candidate_expansion.pre_expansion.enlarge_recipe {"128":192,"256":384}</code> — 화면 칸과 JSON 키의 대응이 다르다(칸 두 개 = 두 쌍?). 변경 시험은 N-RAG-04.
+- 검색 범위 기본 = 전체 문서(<code>all</code>), 특정 폴더 선택 시 폴더 목록 선택 UI
+- 기타 파라미터: 빈 JSON 에디터
+- 폴더 지정 JSON: <code>target_bucket:["&lt;폴더 ID 문자열&gt;"]</code>(여러 개 가능). <strong>폴더 ID 는 64비트 정수 문자열이라 JS 로 숫자 파싱하면 끝자리가 반올림</strong>되므로 문자열로 다룰 것. 문서 단위 범위 지정은 없다(폴더 단위).
+- JSON 키 이름: <code>query_template</code>(UI 의 「검색 쿼리」), <code>rerank.top_k</code>(「지식 청크 개수」), <code>retrieval.candidate_expansion.pre_expansion.enlarge_recipe</code>.</p>
+<h3>실행 결과</h2>
+<p>출력 변수 <code>{{rag_contexts:n}}</code>(청크 배열; LLM 지식 청크 포맷에 <code>{{인덱스}} {{파일명}} {{페이지}} {{내용}}</code>). 실행 결과는 W-01/W-05 참조.
+- 출력 변수 <code>{{rag_contexts:n}}</code>. 병렬 두 검색 노드(W-04)는 START 에서 링크 2개로 동시 실행(각 0.8초).
+- 청크 상위 10개로도 짧은 계약서의 <strong>끝부분(제12 · 13조)이 누락</strong>되어 「모든 조항 비교」 에는 부적합(W-04).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>범위를 너무 좁히면 정보를 놓칠 수 있음. FAQ 템플릿은 최대 30청크.</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/answer/context (컨텍스트 검색)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>검색(RAG).md)</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(실행 시험 후 보충)
+N-RAG-03: 폴더로 범위를 나누는 것은 가능(문서 단위는 불가). 청크 레시피 화면 값(512/1024)과 JSON(128→192, 256→384)의 대응 불명.</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d3c9ad806"><div class="doc"><h2>노드: 루프</h1>
+<ul>
+<li>대장 ID: WF-11, WF-11a</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>조건을 만족할 때까지 내부 서브워크플로우를 반복 실행.</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트 → 논리 / 변환 &gt; 루프 클릭 → 캔버스 좌상단에 생성. 노드 클릭 → 오른쪽 설정 패널. JSON <code>type</code>: <code>storm/loop</code>. 컨테이너 노드(리사이즈 핸들) — 안에 「루프 시작」(<code>storm/subflow-start</code>) · 「루프 종료」(<code>storm/subflow-end</code>) 가 자동 생성되고 본문 노드를 그 안에 배치한다. 루프가 선택된 상태에서 다른 노드를 추가하면 본문 안으로 들어간다(Function 이 본문에 삽입됨 — 위치가 컨테이너 밖 좌표라 캔버스에서 안 보이는 사례).</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「루프 ID:n — 지정된 횟수만큼 내부 서브워크플로우를 루프 실행」 → 메모 → 「루프 종료 조건」(안내: 종료 노드 도착 때마다 조건 확인, 불충족 시 루프 재시작; 변수 선택 + 연산자 + 비교 값 + <code>+</code>) → 「최대 루프 횟수」(필수; −/숫자/+ 스텝퍼).</p>
+<h3>입력·옵션·기본값</h2>
+<p>루프 종료 조건(IF 형태, AND/OR), 최대 루프 횟수(종료 조건 없으면 최대 횟수까지).
+- 최대 루프 횟수 기본 3, 범위 1~9999
+- JSON: <code>loop_type:"repeat"</code>, <code>repeat_count:3</code>, <code>max_iterations:3</code>, <code>continue_condition:null</code>, <code>body:{nodes:[…], links:[]}</code>
+- 종료 조건 연산자는 If Else 와 같은 10종 추정.
+- 종료 조건 JSON: <code>continue_condition:{comparison_target:"{{custom_variables.i.value}}", operator:"GREATER_THAN_OR_EQUAL", value:"2"}</code> (UI 로 변수 · 연산자 · 값 지정). <code>loop_type:"repeat"</code> 에서도 종료 조건이 동작.
+- 본문 서브플로우 JSON: <code>body:{nodes:[subflow-start, …, subflow-end], links:[[id,from,to]…]}</code> (본문 노드 ID 는 전역과 같은 ID 공간).</p>
+<h3>실행 결과</h2>
+<p>내부는 하위 워크플로우처럼 동작하고 상위 변수를 그대로 사용. 루프 종료 노드에 도달할 때마다 종료 조건 확인.
+- 로그: 「3회 루프 / 최대 3회 [최대 루프 횟수 도달]」 또는 「2회 루프 / 최대 10회 [종료조건 충족]」 배지 + 루프1 · 루프2 · 루프3 하위 로그(각 반복의 LLM · API · 변수 노드).
+- 반복당 LLM 1.3초 + API 0.9~2.7초. 본문의 변수 할당 「더하기」 는 문자열 이어붙이기를 하지 않음(W-03).
+- 본문 API 가 500 이면 <code>LOOP_SUBFLOW_NODE_ERROR</code>(루프N · 노드 ID 포함) 로 즉시 중단.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>에러 코드 문서에는 repeat_count만 있는 repeat 타입만 지원(LOOP_UNSUPPORTED_TYPE)이라고 되어 있어, 가이드의 "조건 만족까지 반복"과 어긋난다.
+최대 횟수 도달은 오류가 아니라 조용한 절단(5개 항목 · 최대 3회 → 3행만, W-03 F5).</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>루프</li>
+<li>에러 코드: LOOP_MISSING_REPEAT_COUNT, LOOP_INVALID_CONTINUE_CONDITION 등 repeat_count와 continue_condition이 모두 언급됨.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>N-LOOP-02: 가이드의 「조건 만족까지」 와 에러표의 「repeat 만 지원」 중 화면은 두 입력 모두 제공(종료 조건 + 최대 횟수); 실제 동작은 W-03 에서 확인.
+N-LOOP-02 해소: 종료 조건 + 최대 횟수가 함께 동작(「조건 만족까지」 가이드가 현행과 일치).</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d05d7fd50"><div class="doc"><h2>노드: 문서 생성</h1>
+<ul>
+<li>대장 ID: WF-12, WF-12a</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>워크플로우 결과를 PDF/DOCX 파일로 만들어 다운로드 가능하게 내보냄.</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트(검색창 포함) → 논리 / 변환 &gt; 문서 생성 클릭 → 캔버스 좌상단에 노드가 겹쳐 쌓여 생성(위치 자동 배치 없음). 노드 클릭 → 오른쪽 설정 패널. STORM Act 가 만든 노드도 같은 패널. JSON <code>type</code>: <code>storm/docgen</code>.</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「문서 생성 ID:n — 문서를 생성하여 다운로드할 수 있는 파일로 내보냅니다」 → 메모 → 「문서 정보」(파일명 칸 + 확장자 드롭다운) → 「문서 컨텐츠」 툴바 [H1 H2 H3 · 글머리 · 번호 · 구분선] → 「페이지 블록 n」 카드들(드래그 핸들 · <code>{}</code> 변수 삽입 · 복제 · 삭제, 본문 리치 텍스트) → 「페이지 나누기」 버튼.</p>
+<h3>입력·옵션·기본값</h2>
+<p>파일명(\ / : * ? " &lt; &gt; | 불가), 확장자(docx, pdf), 페이지 블록(마크다운 H1~H3, 글머리, 번호, 구분선; {{변수명}} 삽입; 드래그 순서 변경; 최소 1개).
+- 확장자 드롭다운 2종만: docx · pdf (pptx·xlsx 없음 → N-DOC-05 의 문서/에러표 불일치 중 「PDF·DOCX」 쪽이 화면과 일치)
+- JSON: <code>sections:[{order, content(마크다운 문자열)}]</code> · <code>format</code> · <code>file_name</code>
+- 변수는 <code>{{custom_variables.brief.value}}</code> 칩으로 표시, 노드 출력은 <code>{{llm_result:n}}</code></p>
+<h3>실행 결과</h2>
+<p>성공/실패 메시지 반환, 생성 파일은 실행 로그의 "생성 결과" 블록에서 다운로드.
+- W-02: 0.03초, 테스트 패널에 「일일브리핑.docx [다운로드]」 카드. 파일명에 확장자를 따로 쓰지 않아도 .docx 가 붙는다(A01 에선 file_name 에 .docx 를 넣어 .docx.docx).
+- 문서 생성 노드 자체가 응답 영역에 「파일 생성 완료」 문구를 덧붙인다 → W-02 에서 Act 가 응답 노드에도 같은 문구를 넣어 화면에 「파일 생성 완료」 가 2번 나옴.
+- PDF 도 생성 성공(W-04 「계약검토보고서.pdf」 · 이름 뒤 확장자는 자동). 문서 생성 노드는 응답에 「파일 생성 완료」 문구와 다운로드 카드를 자동 첨부한다.
+- 섹션 순서 · 변수 삽입 정상. 다운로드는 하지 않았다(파일명만 기록).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p><strong>결함(재현 2/2)</strong>: 섹션 content 에 마크다운 표(<code>| 통화 | 값 |\n| --- | --- |</code>)가 있으면 노드 패널을 여는 순간 빌더 전체가 「앗! 문제가 발생했어요」 오류 페이지로 죽는다(새로고침하면 복구). 표 섹션을 지우자 패널이 정상 열림. 에디터 UI 는 표를 지원하지 않는데 STORM Act 는 표 블록을 생성한다.</p>
+<h3>한계·제약</h2>
+<p>DocGen 에러 코드: Pandoc·폰트·런타임 필요(서버 측 환경 의존).</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>문서 생성</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>페이지 소개문 「마크다운 형식 지원」 이라 쓰였으나 표는 편집기에서 못 다룬다(실행 시 렌더 여부는 W-02 v2 에서 확인).</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>빌더/FDE: 표가 필요한 보고서는 문서 생성 노드로 만들지 말고 LLM 이 만든 마크다운 변수를 한 블록으로 넣는 우회 확인 필요. Act 가 표를 넣으면 패널 크래시로 수정이 막히니 JSON 에디터에서 지워야 한다.</li>
+</ul></div></section><section class="docsec" id="dc6bccdcb"><div class="doc"><h2>노드: 변수 할당</h1>
+<ul>
+<li>대장 ID: WF-08, WF-08a</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>흐름 안에서 변수에 값을 저장해 후속 노드에서 재사용(멀티턴 슬롯 필링).</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트(검색창 포함) → 논리 / 변환 &gt; 변수 할당 클릭 → 캔버스 좌상단에 노드가 겹쳐 쌓여 생성(위치 자동 배치 없음). 노드 클릭 → 오른쪽 설정 패널. STORM Act 가 만든 노드도 같은 패널. JSON <code>type</code>: <code>storm/variable</code>. 변수 선언은 캔버스 상단 「커스텀 변수 관리」 (JSON 최상위 <code>custom_variables</code>).</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「변수 할당 ID:n — 흐름 내에서 특정 변수에 값을 할당하는 노드」 → 메모 → 「변수 할당」 안내문(변수 타입과 값 타입이 일치해야 하며 순차 적용, LLM 응답이 문자열이어도 숫자·불리언·리스트·오브젝트로 변환 가능하면 자동 변환, 불가하면 실패) → 「변수 할당 1」 카드(변수 칩 + 방식 드롭다운 + 「할당할 값」 칸) → 「+ 변수 할당 추가」.</p>
+<h3>입력·옵션·기본값</h2>
+<p>변수 이름(선언된 커스텀 변수 중 선택), 비교 연산자(할당 방식), 값.
+- 방식 드롭다운 6종: 직접입력 · 값 비우기 · 더하기 · 빼기 · 곱하기 · 나누기 (append/copy 연산 없음 — N-VAR-02: 문서의 「비교 연산자」 서술과 불일치, 실제는 산술 4종 + 비우기)
+- JSON: <code>variable_operations:[{operation:"SET", variable:"usd_krw", value:"{{api_body.rates.KRW:3}}"}]</code> (직접입력 = SET)
+- 값 칸에 노드 출력 칩(API 응답 경로 · <code>llm_result:n</code>) 을 넣는다. 카드 오른쪽 <code>{}</code> 변수 삽입 · 삭제 · 도움말(?) 아이콘.</p>
+<h3>실행 결과</h2>
+<p>예: 항공권 에이전트 — 출발지·도착지·날짜를 턴마다 LLM으로 추출해 변수 할당 → API 노드에 전달.
+- W-02 로그: 변수 할당 노드 소요 0.00초(즉시), 토큰 0.
+- 값 변환: API 응답 <code>1324.7</code>(number) → number 변수, LLM 출력(string) → string 변수 모두 통과.
+- <strong>더하기(ADD)는 문자열 이어붙이기가 아니다</strong>: string 변수에 <code>"…\n"</code> 을 ADD 하면 결과가 숫자 0(W-03). 문자열 누적은 LLM 재출력 + SET 으로 우회.
+- 숫자 ADD 는 정상(<code>i</code> +1). 펑션콜 인자는 <code>{{llm_function.arguments.&lt;키&gt;:n}}</code> 로 SET(W-07).
+- 로그에는 STARTED 이벤트만 있고 할당 결과 값은 출력되지 않는다(검증은 후속 노드 출력으로).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>에러 코드 문서에는 set/append/increment 등 연산 종류가 있으나 가이드는 "비교 연산자"라고만 서술.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>변수 선언과 할당</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서: 「비교 연산자」 로 설명된 부분이 화면에는 없고 산술 4종. 문자열 이어붙이기는 「더하기」 가 담당하는지 W-03 에서 확인.</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>빌더: 슬롯 필링 · 누적 표 만들기에 append 가 없어 더하기(문자열)로 대체해야 할 수 있다 — W-03 결과 참조.</li>
+</ul></div></section><section class="docsec" id="df584b6fc"><div class="doc"><h2>노드: 에이전틱 RAG</h1>
+<ul>
+<li>대장 ID: WF-05, WF-05a, WF-05b, WF-05c, WF-05d</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>여러 문서 비교·종합 질문에 대해 AI가 탐색 전략을 세우고 반복 검색.</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트 → Core &gt; 에이전틱 RAG 클릭 → 캔버스 좌상단에 생성. 노드 클릭 → 오른쪽 설정 패널. JSON <code>type</code>: <code>storm/agentic-rag</code>.</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「에이전틱 RAG ID:n」 → 경고 배너 「에이전틱 RAG 노드를 병렬 실행하는 경우 토큰 비용이 크게 증가할 수 있습니다」(닫기 가능) → 메모 → 「검색 쿼리」(필수, 기본 <code>query</code>) → 「RAG 탐색 가이드」(선택, 자유 텍스트, 예시 placeholder: 금융 데이터 · 폴더별 문서 수 맥락) → 「검색할 지식 범위」(전체 / 특정 폴더 라디오) → 「웹 검색」 토글(기본 꺼짐) → 「최대 탐색 라운드」 슬라이더+숫자 → 「최대 탐색 허용 시간」 슬라이더+숫자(초) → 「히스토리 턴 수」 슬라이더+숫자.</p>
+<h3>입력·옵션·기본값</h2>
+<p>검색 쿼리(필수, 기본 {{query}}), RAG 탐색 가이드(선택), 검색할 지식 범위, 최대 탐색 라운드(1~20, 기본 10), 최대 탐색 허용 시간(0~1,200초, 기본 180), 히스토리 턴 수(0~5, 기본 5).
+- 최대 탐색 라운드: 기본 10, 범위 1~20 (JSON <code>max_round</code> 10)
+- 최대 탐색 허용 시간: 기본 180초, 범위 1~1200초 (JSON <code>exploration_timeout_ms</code> 180000). 안내 「시간 내 못 끝나도 수집된 결과로 답변」 → AGENTRAG_TIMEOUT 이 에러가 아닌 부분 답일 수 있음(시험)
+- 히스토리 턴 수: 기본 5, 범위 0~5 (JSON <code>max_turn</code> 5)
+- 웹 검색 <code>web_search</code> false
+- JSON 에만 있는 키(화면에 안 보임): <code>include_references</code>(true) · <code>enable_table_search</code>(true — 표/SQL 검색) · <code>router_parallel</code>(true) · <code>context_hint</code>(null) · <code>callback_url</code>(null) · <code>skip_learning</code>(false) · <code>knowledge_scope</code>("all")</p>
+<h3>실행 결과</h2>
+<p>스킬: 이전 기억 탐색(최초 1회), 파일 검색, 청크 검색, SQL 검색, 답변 생성. 종료 조건 3가지(충분한 근거/최대 라운드/최대 시간). 실행 로그에 추론 과정 탭·상세로그 탭.
+- 출력 변수 <code>{{agentic_rag_result:n}}</code>(답 + 근거).
+- 로그: 노드 펼치면 탭 「추론 과정 | 상세로그」 — 「총 N라운드」 → 「Round 1 · 병렬 검색」 → 「이전 기억 탐색」 · 「청크 검색(청크 수 · 힌트 수)」. W-01 Q01: 2라운드 · 7.4초, 질의당 약 14,000~16,000 tokens(에이전틱 RAG 가 대부분).
+- 약관 폴더 지정은 <code>knowledge_scope:"selected_buckets"</code> + <code>target_bucket:["&lt;ID&gt;"]</code>.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>노드 여러 개 동시 실행 시 토큰 비용 급증 — 병렬이면 라운드·시간을 낮출 것.
+병렬 사용 시 토큰 급증 경고가 화면에 상시 노출. 슬라이더 상한이 낮다(히스토리 5턴, 라운드 20).
+병렬 사용 시 토큰 급증 경고 외에, <strong>설정한 한도가 지켜지지 않는다</strong>: 최대 라운드 1 · 허용 시간 5초로 줄여도 로그는 여전히 2라운드 · 8.4초, 2,005자 질문도 AGENTRAG_INVALID_QUESTION 없이 처리(W-01).</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/answer/stream — data.data.agenticRag.eventType(round_start, task_result, round_result, final_start, force_start, max_round_start, final_result), 스키마 PublicAnswerAgenticRagTask</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>에이전틱 RAG</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(실행 시험 후 보충)
+문서/에러표의 AGENTRAG_TIMEOUT · INVALID_QUESTION(2,001자 제한)을 이번 시험에서는 재현하지 못했다(제한이 느슨하거나 다른 조건에서 발생).</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d84c88ac8"><div class="doc"><h2>노드: 응답</h1>
+<ul>
+<li>대장 ID: WF-10</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>워크플로우 최종 결과를 반환. 고정 메시지 또는 이전 노드 결과 조합.</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트(검색창 포함) → 논리 / 변환 &gt; 응답 클릭 → 캔버스 좌상단에 노드가 겹쳐 쌓여 생성(위치 자동 배치 없음). 노드 클릭 → 오른쪽 설정 패널. STORM Act 가 만든 노드도 같은 패널. JSON <code>type</code>: <code>storm/text</code>(중간 고정 문구 노드). 최종 END(<code>storm/response</code>)는 팔레트에 없고 고정.</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「응답 ID:n — 에이전트의 최종 답변을 직접 정의합니다. 텍스트를 직접 입력하거나 다른 노드의 결과를 불러와 조합할 수 있습니다…」 → 메모 → 「답변」(필수) 리치 입력칸(글자 수, <code>{}</code> 변수 삽입, 삭제).</p>
+<h3>입력·옵션·기본값</h2>
+<p>텍스트 직접 입력 + 변수 삽입.
+- JSON: <code>properties.text</code> 한 칸. 변수 칩(<code>brief</code>) + 줄바꿈 + 고정문구 혼합 가능.
+- END 노드(<code>storm/response</code>): <code>result_list:["{{result:10}}"]</code> — 응답 노드 결과를 <code>{{result:&lt;id&gt;}}</code> 로 모아 순서대로 출력.</p>
+<h3>실행 결과</h2>
+<p>W-02: 0.42초(고정 문구 노드치고 가장 오래 걸림 — 문서 생성 결과 첨부 시간 포함 추정).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>응답</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>N-RESP-03: 노드 출력 참조 문법은 <code>{{nodes.&lt;id&gt;...}}</code> 추정이 아니라 <code>{{llm_result:n}}</code> · <code>{{rag_contexts:n}}</code> · <code>{{api_body.경로:n}}</code> · <code>{{result:n}}</code> · <code>{{custom_variables.이름.value}}</code> 로 확정.</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d3e1a9e01"><div class="doc"><h2>노드: 후처리</h1>
+<ul>
+<li>대장 ID: WF-09</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>텍스트의 단어·패턴을 치환·정제(LLM 응답 정제, 민감정보 마스킹, 금칙어 처리).</p>
+<h3>진입 경로</h2>
+<p>캔버스 왼쪽 도구막대 「+」 → 팔레트 → 논리 / 변환 &gt; 후처리 클릭 → 캔버스 좌상단에 생성. 노드 클릭 → 오른쪽 설정 패널. JSON <code>type</code>: <code>storm/post</code>.</p>
+<h3>화면 구성</h2>
+<p>패널 머리 「후처리 ID:n — 텍스트 내 특정 단어 · 패턴 등을 치환하거나 정제하는 후처리 작업을 수행하는 노드. 주로 LLM 응답을 후처리」 → 메모 → 「후처리 타겟」(필수; 예 <code>{{llm_result:3}}</code>) → 「후처리 타입」 드롭다운 → 「후처리 리스트」(검색칸 + 「항목 추가」, 번호 · 드래그 · 규칙 입력 2칸 · 삭제; 빈 상태 「등록된 후처리가 없습니다」).</p>
+<h3>입력·옵션·기본값</h2>
+<p>대상 패턴(정규식 또는 단어), 후처리 결과(치환 문자열). 규칙 여러 개 등록.
+- 후처리 타입 2종: 단어 치환 · 정규식 치환 (화면에 JSON 파싱 옵션은 없음 — N-POST-07 의 POST_JSON_PARSE_ERROR 는 JSON 편집으로만?)
+- 항목: 정규식 대상(패턴; 툴팁 「정규식 패턴 필수」) + 후처리 결과(치환문)
+- 리스트 번호 순서대로 적용
+- JSON 기본: <code>filters:{regex:[], text:[]}, filter_target:""</code>
+- JSON 규칙 키: 단어 치환 <code>filters.text:[{match, value}]</code>, 정규식 치환 <code>filters.regex:[{pattern, value}]</code>(Act 생성). UI 는 타입 하나만 허용하지만 JSON 에는 둘 다 넣을 수 있다(체크리스트가 「필수 입력 값 누락」 경고, 실행은 통과).
+- <strong>정규식 치환문의 캡처 그룹은 <code>$1</code></strong> (<code>\1</code> 은 문자 「1」 로 처리됨, W-06). 정규식에 일치가 없으면 <strong>원문이 그대로 통과</strong>(오류 아님).
+- 대상은 <code>{{llm_result:n}}</code> · <code>{{query}}</code> 등 아무 텍스트 변수. 출력 변수 <code>{{post_result:n}}</code>.</p>
+<h3>실행 결과</h2>
+<p>예: 전화번호 정규식 → <strong><em>-</em></strong><em>-</em>***, 이메일 → [이메일 마스킹].
+0.00초(즉시). 입력 앞단 마스킹에 쓰면 이후 검색 · LLM 이 마스킹 문장만 받는다(W-09). 로그의 START 원문에는 PII 가 남는다. 증권번호 <code>20261025-1234567</code> 은 주민번호 정규식에 오탐(W-09).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>타겟 비면 「필수 입력값입니다」. 규칙 0개여도 저장은 허용(체크리스트 경고).</p>
+<h3>한계·제약</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>후처리</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(N-POST-05 잘못된 정규식 · N-POST-07 JSON 파싱 옵션은 미시험 — UI 에 JSON 파싱 옵션 없음)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d19a3bdfe"><div class="doc"><h2>변수 선언(커스텀 변수)</h1>
+<ul>
+<li>대장 ID: WF-02</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>워크플로우에 필요한 변수를 만들고 관리. 멀티턴에서 대화 중 수집한 값을 보관하는 저장 공간.</p>
+<h3>진입 경로</h2>
+<p>워크플로우 &gt; 변수 선언.
+워크플로우 캔버스 우상단 「{ } 커스텀 변수 관리」 → 오른쪽 패널 → 「+ 커스텀 변수 생성」. JSON 최상위 <code>custom_variables</code>(이름 → {type, value, description}).</p>
+<h3>화면 구성</h2>
+<p>패널 「커스텀 변수 관리 — 워크플로우에 필요한 변수를 생성하고 관리하는 공간」 → 검색(변수 이름 · 타입 · 설명) + 「커스텀 변수 생성」 → 생성 폼: 변수 이름(필수, ? 도움말) · 변수 타입(필수 드롭다운) · 설명 · 변수 기본값(「입력하지 않으면 ""(공백)으로 저장」). 목록 행: 이름 + 타입 배지 + 편집(연필) · 삭제(×, 「삭제된 커스텀 변수는 복구되지 않습니다」 확인 모달).</p>
+<h3>입력·옵션·기본값</h2>
+<p>변수 이름(고유), 변수 타입, 설명, 기본값. 참조 표기 예 {{custom_variables.departure_id.value}}.
+- 타입 5종: <strong>string · number · boolean · list · object</strong> (대장 빈칸 WF-02 확정)
+- 기본값 미입력 시 공백(string). number 기본 0, boolean false 로 JSON 에 저장(Act 생성물 기준)
+- 한글 변수 이름 「상품」 으로 생성은 가능했다(폼 거부 없음). 그러나 STORM Act 는 「한글 변수 이름은 참조식에서 허용되지 않는다」 며 스스로 영문으로 바꿨다 — 참조식(<code>{{custom_variables.&lt;이름&gt;.value}}</code>) 쪽 제한은 직접 시험하지 못함(미확인).
+- 참조: <code>{{custom_variables.&lt;이름&gt;.value}}</code>. 변수 선택기(<code>{}</code>)의 「커스텀 변수」 구역에서 이름 · 타입 · 설명으로 표시.</p>
+<h3>실행 결과</h2>
+<p>변수 할당 노드로 값을 넣고 이후 노드에서 참조.
+- 변수는 변수 할당 노드로 채운다. 대화(thread) 안에서 턴 간 값이 이어지고(W-07), 새 대화(초기화 버튼)에서는 기본값으로 리셋.
+- number 변수에 문자열 ADD 는 숫자 0 이 되는 등 타입 변환 규칙이 조용히 작동(W-03). 정의되지 않은 변수 참조는 체크리스트가 「존재하지 않는 커스텀 변수」 로 경고하나 실행은 빈 값으로 통과(W-02 F6).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>변수가 없을 때 「아직 생성된 변수가 없습니다. 변수 노드를 활용하시려면 먼저 변수를 생성해주세요」 안내.</p>
+<h3>한계·제약</h2>
+<p>타입 종류 목록은 문서에 없음(신규 워크플로우 생성 API 스키마에는 string/number/boolean 예시).</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>변수 선언과 할당</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서의 「타입 종류 목록 없음」 → 화면 5종. 변수 선언 UI 는 문서에 「워크플로우 &gt; 변수 선언」 으로 쓰였지만 실제 위치는 캔버스 상단 「커스텀 변수 관리」 버튼.</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d0e002e39"><div class="doc"><h2>워크플로우 설계: 캔버스·JSON 에디터</h1>
+<ul>
+<li>대장 ID: GD-05, WF-01, WF-01a, WF-01b</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>에이전트 동작 순서(LLM 호출 시점, RAG 여부·횟수 등)를 설계.</p>
+<h3>진입 경로</h2>
+<p>에이전트 빌더 &gt; 워크플로우.</p>
+<h3>화면 구성</h2>
+<p>캔버스(드래그 앤 드롭, 노드 클릭 시 설정 패널, Shift+드래그 다중 선택) / JSON 에디터(동일 구조를 JSON 스키마로 편집). 두 모드는 호환.</p>
+<h3>입력·옵션·기본값</h2>
+<p>노드 파라미터.
+DSL 요약: 최상위 <code>schema_version · nodes · links · custom_variables</code>. 노드 타입: <code>storm/request</code>(START) · <code>llm</code> · <code>rag</code> · <code>agentic-rag</code> · <code>ifelse</code> · <code>post</code> · <code>docgen</code> · <code>variable</code> · <code>text</code>(응답) · <code>loop</code>(+<code>subflow-start/end</code>) · <code>apicall</code> · <code>function</code> · <code>response</code>(END). <code>links:<span class="ref">링크ID, 출발, 도착</span></code>, IF 분기는 조건별 <code>links:[링크ID…]</code>. 변수 참조 문법 총정리는 각 노드 카드 · <a href="exp_w.html#dd8195729">2026-10-25_W03_루프_상품표_후처리_응답</a> 참고. JSON 에디터는 Ace(<code>ace.edit(…)</code>), 큰 정수 ID 는 문자열로.</p>
+<h3>실행 결과</h2>
+<p>수정 후 반드시 저장해야 테스트 환경에 반영(미저장 시 이전 설정 유지).</p>
+<h3>상태 전이</h2>
+<ul>
+<li>캔버스 편집은 <strong>자동 저장</strong>(「자동 저장 중… → 자동 저장됨 · n분 전」). 저장 아이콘은 「체크포인트 저장」(버전 v2 · 메모) 모달, 시계 아이콘은 이력.</li>
+<li>JSON 에디터에서 고친 내용은 체크포인트 저장 없이 <strong>캔버스 탭으로 돌아가는 순간 자동 반영·저장</strong>되어 바로 테스트에 쓰인다(N-WF-02: 「미저장 시 이전 설정 유지」 문서 주장과 다름 — 단, 테스트 패널 실행 중 설정을 바꾸는 시험은 안 함).</li>
+<li>동시 편집 충돌: 다른 탭/세션이 먼저 저장하면 「충돌한 버전이 생겼어요 · [내 편집으로 저장] [기존 버전 불러오기]」 배너 → 「이 버전으로 덮어쓸까요? 숨겨진 버전은 사라져요」 모달.</li>
+<li>Act 반영 전: 노란 「저장 전 임시 버전이에요」 상태, 반영 후 되돌리기 가능(다른 변경이 생기면 「되돌릴 수 없어요」).</li>
+</ul>
+<h3>빈 상태·에러 상태</h2>
+<ul>
+<li><strong>JSON 구조 오류는 조용히 되돌려진다</strong>: 스키마에 맞지 않는 값(예: API <code>body</code> 를 문자열/객체로 잘못 지정)을 넣고 캔버스 탭으로 가면 오류 메시지 없이 이전 상태로 복귀(N-WF-03). 값이 형식에 맞지만 의미가 틀린 경우(변수 오타 · 존재하지 않는 연산자)는 저장되고 체크리스트 경고 또는 실행 시 오류로 드러난다.</li>
+<li>문서 생성 노드에 마크다운 표가 있으면 해당 노드 패널을 여는 순간 빌더 전체가 「앗! 문제가 발생했어요」 화면으로 죽는다(새로고침 필요).</li>
+<li>체크리스트(검증)가 오류여도 「테스트는 가능하지만 개선 권장」 배너와 함께 실행은 허용.</li>
+<li>캔버스: 새 노드는 좌상단에 겹쳐 쌓이며 START 와 겹치면 클릭이 어려움(새로고침 후 분리). 루프가 선택된 상태에서 노드를 추가하면 본문 안으로 들어감.</li>
+</ul>
+<h3>한계·제약</h2>
+<p>Quickstart 노드 목록은 6종(LLM, RAG, API, IF ELSE, 변수 할당, 후처리)만 나열 — 이후 추가된 노드(에이전틱 RAG, 응답, 루프, 문서 생성)는 가이드 본문에만 있음.</p>
+<h3>대응 API</h2>
+<p>GET/POST /api/v2/order-sheets (워크플로우 = OrderSheet revision)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>워크플로우 설계</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<ul>
+<li>Quickstart 노드 6종 → 팔레트 11종(+START · END). 에이전틱 RAG · 응답 · 루프 · 문서 생성 · Function 모두 정식 노출.</li>
+<li>저장 필요 주장 ↔ JSON→캔버스 전환 시 자동 반영(위).</li>
+<li>Act(STORM Act)로 생성: 단순 흐름은 성공(W-02 35초, W-01 1분 44초), 루프 · 펑션콜 · 병렬 조합은 모델 제공처 500 → <code>runtime_smoke_failed</code> 로 반복 실패(W-03 · 04 · 05 · 07).</li>
+</ul>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="dcc0520bd"><div class="doc"><h2>워크플로우 빌더 화면 관찰 (2026-10-25)</h1>
+<h3>노드 팔레트 (캔버스 왼쪽 + 버튼) — 11종, 검색창 포함</h2>
+<ul>
+<li>Core: LLM · 검색 · 에이전틱 RAG</li>
+<li>논리 / 변환: If Else · 후처리 · 문서 생성 · 변수 할당 · 응답 · 루프</li>
+<li>유틸리티: API · <strong>Function</strong> ← 가이드 문서에 노드 설명이 없고 에러 코드 문서에만 있던 노드. 화면에는 정식 노출</li>
+<li>START(<code>storm/request</code>) · END(<code>storm/response</code>) 는 팔레트에 없음(고정)</li>
+</ul>
+<h3>LLM 노드 설정 패널 (노드 클릭 → 오른쪽 패널)</h2>
+<ul>
+<li>머리: 「LLM ID:6 — LLM(Large Language Model)을 호출하여 응답을 생성하는 노드입니다…」</li>
+<li>메모(노드 설명) 입력칸 — 캔버스 노드 카드에 표시되는 문구</li>
+<li><strong>LLM 모델</strong>(필수): 파라미터 아이콘 + 모델 드롭다운(검색 · Vision/Deprecated 배지) → <a href="features.html#d5d5eb409">_모델목록_2026-10-25</a></li>
+<li><strong>LLM 파라미터</strong> 팝오버: Max token · Temperature · Stop Sequences(입력 후 tab) · TOP P · Frequency Penalty · Presence Penalty · Seed(기본 42 표시) — 각각 켜기 토글 + 슬라이더 + 숫자칸, 「기타 파라미터」 JSON 편집기(기본 켜짐)</li>
+<li><strong>프롬프트</strong>(필수): 「프롬프트 생성하기」(AI 생성) 버튼 · SYSTEM / USER 블록(글자 수 · 변수 삽입 <code>{}</code> · 삭제) · 변수는 칩으로 표시(<code>rag_contexts (ID:5)</code>, <code>query</code>)</li>
+<li><strong>펑션콜</strong>: 「에이전트가 호출할 함수를 판단하고 인자를 자동 생성하여, 외부 시스템과 연동된 실제 액션 수행의 기반」 → 「+ 펑션 추가」 → 펑션1: 이름(필수) · 설명 · 속성(JSON Schema, 기본 예시 = 날씨 location)</li>
+<li><strong>히스토리 턴 수</strong>: 직전 대화 몇 개를 모델에 전달할지(JSON 의 <code>num_latest_chats</code>)</li>
+</ul>
+<h3>저장 · 검증 동작</h2>
+<ul>
+<li>캔버스는 <strong>자동 저장</strong>(「자동 저장 중…」 → 「자동 저장됨 · n분 전」). 수동 저장 아이콘도 있음.</li>
+<li>빈 펑션을 추가하자 즉시 자동 저장되고, 노드가 주황 경고 · 「체크리스트 1」 배지 → <strong>검증 실패 상태도 그대로 저장된다</strong>(Dev 에서는 허용, 배포 단계에서 막는지 확인 필요). 펑션 삭제로 원복.</li>
+<li>상단: 워크플로우 [Dev] 배지, [캔버스 | JSON editor] 탭, 저장 · 이력(시계) · 더보기</li>
+<li>캔버스 상단: 커스텀 변수 관리 · 테스트 · 체크리스트(오류 수 배지)</li>
+<li>STORM Act 패널을 닫으면 오른쪽 아래 떠 있는 보라색 Act 버튼으로 바뀜</li>
+</ul></div></section><section class="docsec"><div class="doc"><h2>문서에 직접 연결되지 않은 캡처</h2><figure class="fig"><img loading="lazy" src="../img/feat/35c22dbeaa.jpg" alt="W-LLM_파라미터"><figcaption>W-LLM_파라미터.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/76940e088c.jpg" alt="W-LLM_펑션콜_추가폼_자동저장"><figcaption>W-LLM_펑션콜_추가폼_자동저장.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/3dd6c26571.jpg" alt="W-LLM노드_설정패널"><figcaption>W-LLM노드_설정패널.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/17bd4d0fb0.jpg" alt="W-노드팔레트_11종"><figcaption>W-노드팔레트_11종.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/56d62ad869.jpg" alt="W-체크포인트_v1"><figcaption>W-체크포인트_v1.jpg</figcaption></figure></div></section></div><div class="panel" id="tab-kb" hidden><div class="toc"><a href="#d094ecaa0">Knowledge Base(팀 지식 저장소) 개요</a><a href="#deccfa60c">Amazon S3 연동</a><a href="#df69fcdd5">SharePoint 연동</a><a href="#d7ef300a3">문서: 에이전트 지식(새로 학습하기)</a><a href="#d39a90154">문서: 팀 지식 활용하기</a><a href="#d6a1d0c0f">지식 폴더·우선탐색</a><a href="#dc7bc034a">지식 피드백(Q-A 세트)</a><a href="#ded856d5b">지식 문서 등록 실측 (BENCH, 2026-10-25)</a></div><section class="docsec" id="d094ecaa0"><div class="doc"><h2>Knowledge Base(팀 지식 저장소) 개요</h1>
+<ul>
+<li>대장 ID: KN-05, KN-08</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>회사 파일 시스템을 연결해 문서를 주기 수집·파싱·인덱싱하고 여러 에이전트가 공유하는 지식 자산으로 관리.</p>
+<h3>진입 경로</h2>
+<p>Knowledge Base(STORM 콘솔 내 별도 화면으로 추정 — 위치 미확인).</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>역할: 주기 수집·최신 유지, 대량 동시 처리, 파싱·인덱싱, 레이블 구성·관리, 민감정보 탐지·데이터 거버넌스, 문서의 에이전트 활용 현황 관리, 에이전트 활동 기록·노하우를 팀 지식으로 축적.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>일부 데이터 거버넌스·에이전트 활동 기록 관리 기능은 순차 제공 예정(미출시). Professional 이상.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>Knowledge Base 팀지식</li>
+<li>지원 커넥터: Microsoft SharePoint, Amazon S3(+S3 호환). Google Drive는 추후.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="deccfa60c"><div class="doc"><h2>Amazon S3 연동</h1>
+<ul>
+<li>대장 ID: KN-07, KN-07a</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>S3 버킷 문서를 Knowledge Base로 주기 동기화.</p>
+<h3>진입 경로</h2>
+<p>Knowledge Base &gt; S3 연동 화면(스토리지 서비스 선택).</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>스토리지 유형: Amazon S3 / S3 호환(MinIO, Oracle Object Storage, NCP 등). 버킷 이름, 리전, Access Key, Secret Access Key. IAM 사용자 + AmazonS3ReadOnlyAccess 정책.</p>
+<h3>실행 결과</h2>
+<p>폴더·문서 표시 후 수집→파싱→인덱싱.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>연동 실패 점검: 버킷명·리전, 키 정확성·비활성/삭제 여부, 조회 권한, 버킷 정책 차단.</p>
+<h3>한계·제약</h2>
+<p>Secret은 생성 직후 한 번만 확인 가능. 문서의 2번 절 설명 문장이 SharePoint 문구("SharePoint 문서를 조회할 수 있도록")로 복붙 오류.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>Amazon S3 연동</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="df69fcdd5"><div class="doc"><h2>SharePoint 연동</h1>
+<ul>
+<li>대장 ID: KN-06</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>SharePoint 사이트 문서를 Knowledge Base로 주기 동기화.</p>
+<h3>진입 경로</h2>
+<p>Knowledge Base &gt; SharePoint 연동 화면.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>SharePoint 사이트 URL, 테넌트 ID, 클라이언트 ID, 클라이언트 시크릿. 사전: Entra ID 앱 등록, Graph 애플리케이션 권한(Files.Read.All, Sites.Read.All, Sites.Selected, User.Read) + SharePoint 애플리케이션 권한(Sites.Read.All, Sites.Selected), 관리자 동의, 클라이언트 암호 발급.</p>
+<h3>실행 결과</h2>
+<p>SharePoint 폴더·문서가 보이고, 수집→파싱→인덱싱 후 검색 가능. 이후 추가·수정·이동·삭제가 동기화 주기에 따라 반영.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>연동 실패 점검: ID 정확성, 시크릿 값·만료, 사이트 URL 형식, API 권한과 관리자 동의.</p>
+<h3>한계·제약</h2>
+<p>클라이언트 시크릿 만료 시 동기화 중단. 시크릿은 생성 직후에만 확인 가능. 동기화 주기 값은 문서에 없음.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>SharePoint 연동</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d7ef300a3"><div class="doc"><h2>문서: 에이전트 지식(새로 학습하기)</h1>
+<ul>
+<li>대장 ID: GD-04, KN-03, KN-03a, KN-03b, KN-03c, KN-09</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>에이전트 전용 지식 문서를 업로드해 학습시킨다.</p>
+<h3>진입 경로</h2>
+<p>지식 &gt; 문서 &gt; 문서 업로드 &gt; "새로 학습하기".</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>파일 업로드: PDF, PNG, JPG, JPEG, PPT, PPTX, DOCX, DOC, XLSX, XLS(한글 파일도 지원). 링크 업로드: Google Sheet, Google Drive(공유 설정 "링크가 있는 모든 사용자" 필수).</p>
+<h3>실행 결과</h2>
+<p>STORM Parse(VisionLLM)로 변환·학습.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>문서 수정: 파일은 삭제 후 재업로드 / STORM Parse 문서는 "변환결과 수정하기"(좌측 원본 보며 편집) / 링크 문서는 "업데이트"로 재학습. 그 외 확장자는 기술담당팀 문의.</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/documents/by-file, by-url (API 업로드, 파일 10MB 제한)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>문서</li>
+<li>에이전트 지식</li>
+<li>문서 업로드</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d39a90154"><div class="doc"><h2>문서: 팀 지식 활용하기</h1>
+<ul>
+<li>대장 ID: KN-04, KN-04a, KN-04b</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>팀 공통 문서를 한 곳에 두고 여러 에이전트가 공유한다.</p>
+<h3>진입 경로</h2>
+<p>지식 &gt; 문서 &gt; 문서 업로드 &gt; "팀 지식 활용하기".</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>연결 방식 2가지: 파일 선택(특정 문서 선별) / 폴더 동기화(폴더 연결, 추가·수정·이동·삭제가 설정된 동기화 주기에 자동 반영).</p>
+<h3>실행 결과</h2>
+<p>폴더 동기화 변경은 에이전트의 dev와 live 모두에 동일 적용 — 재배포 불필요.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>Professional 플랜부터. 연동 지원: SharePoint(현재), Amazon S3(Knowledge Base 가이드), Google Drive는 추후. 팀 지식 문서에는 Google Drive "추후 지원"과 S3 "추후" 표기, Knowledge Base 문서에는 S3 지원으로 되어 있어 서로 어긋남.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>팀 지식</li>
+<li>Knowledge Base 팀지식</li>
+<li>팀 지식 문서: "현재 SharePoint 연동을 지원하며, Google Drive와 Amazon S3 연동은 추후 지원될 예정" vs Knowledge Base 개요: "SharePoint와 Amazon S3 연동을 지원" — 문서 간 불일치(최신 갱신은 S3 지원 쪽으로 보임).</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d6a1d0c0f"><div class="doc"><h2>지식 폴더·우선탐색</h1>
+<ul>
+<li>대장 ID: KN-01, KN-01a</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>대량 문서를 카테고리별로 구조화해 검색 정확도와 컨텍스트 분리를 높인다.</p>
+<h3>진입 경로</h2>
+<p>에이전트 빌더 &gt; 지식.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>폴더명(내용을 대표하는 키워드). 우선탐색 폴더 토글(Advanced).</p>
+<h3>실행 결과</h2>
+<p>질문 시 폴더명이 검색 단계에서 우선순위 판단에 쓰인다. 테스트·검색 노드·채널 연동에서 폴더 단위로 범위를 지정할 수 있다.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>1만 건 이상 문서일 때 폴더 사용 권장. 너무 세분화하면 관리 복잡. 폴더 단위 접근 제어는 활용 시나리오로만 서술(실제 권한 기능 여부 미확인).</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li><a href="features.html#d6a1d0c0f">폴더</a></li>
+<li>활용 4가지: 대량 문서 검색, 컨텍스트 분리(지점별), 접근 제어, 상품별 분리. 폴더명은 메타데이터이므로 "문서1" 같은 이름 지양.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="dc7bc034a"><div class="doc"><h2>지식 피드백(Q-A 세트)</h1>
+<ul>
+<li>대장 ID: KN-02, KN-02a</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>모범 답변을 질문-답변 세트로 저장해 AI가 참고하게 한다.</p>
+<h3>진입 경로</h2>
+<p>지식 &gt; 피드백 등록 버튼 또는 테스트·로그 검토 중 등록.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>질문, 모범답변 — 각각 750자 이내.</p>
+<h3>실행 결과</h2>
+<p>등록된 피드백은 답변 생성 시 참고 지식으로 쓰이고, 에이전트 버전(배포 단위)에 포함된다.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>질문·답변 750자 제한. 수정은 피드백 상세 페이지에서.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li><a href="features.html#dc7bc034a">피드백</a></li>
+<li><a href="features.html#d6a1d0c0f">폴더</a></li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="ded856d5b"><div class="doc"><h2>지식 문서 등록 실측 (BENCH, 2026-10-25)</h1>
+<h3>등록 창 「직접 등록」</h2>
+<ul>
+<li>「에이전트가 학습할 문서들을 등록할 수 있습니다. <strong>VisionLLM을 활용한 STORM Parser</strong>가 복잡한 표 및 이미지가 포함된 문서도 AI가 해석하기 쉬운 형태로 변환하여 업로드합니다」</li>
+<li>탭 [파일로 등록 | 링크로 등록] · 폴더 위치 선택 · 끌어놓기/선택(여러 파일)</li>
+<li><strong>허용 확장자 19종</strong>: PDF, PNG, JPG, JPEG, PPT, PPTX, DOCX, DOC, XLSX, XLS, HWP, HWPX, CSV, TXT, BMP, TIF, TIFF, XML, HTML — <strong>MD(마크다운) 없음</strong>, JSON 없음</li>
+<li>파일별 진행 막대 → 체크 → 목록에 「학습 대기 중」</li>
+</ul>
+<h3>처리 시간 · 상태</h2>
+<ul>
+<li>3파일(S01 docx 2쪽, S03 docx 1쪽, S04 xlsx 3시트) 업로드 00:52 → xlsx 즉시 「학습 완료」, docx 2개는 「학습 대기 중」 → 약 1분 안에 모두 「학습 완료」</li>
+<li><strong>학습 데이터 품질</strong> 열: 3건 모두 「안전」 → 민감정보 검사 결과로 보인다(S06 합성 민감정보로 「위험/주의」 표시 확인 예정)</li>
+<li>데이터 소스 열: 「에이전트 지식」(팀 지식과 구분)</li>
+</ul>
+<h3>페이지 차감 (팀 플랜 실측)</h2>
+<ul>
+<li><strong>6쪽 차감</strong> (문서 학습 6 · 채팅 업로드 0) → 시험 설계 추정(S01 2 + S03 1 + S04 3시트 3)과 일치</li>
+<li>같은 시각 토큰 8,311 사용 — API 시험 서브에이전트의 실호출분(빌더 테스트는 0)</li>
+</ul>
+<h3>문서 상세 「자세히 보기」(행 … → 자세히 보기)</h2>
+<ul>
+<li>문서 이름 + <strong>파일 다운로드</strong>(원본) · 폴더 이동 · <strong>상세 내용</strong>(문서 설명 입력칸 — 검색 메타로 쓰이는지 확인 필요) · 등록한 사람/날짜 · 수정한 사람/날짜 · [변환 결과 확인] [변경사항 저장]</li>
+<li>URL <code>?information=&lt;문서 UUID v7&gt;</code> — 문서 ID 가 UUIDv7(시간순) 형식, 에이전트 · 팀 ID(스노우플레이크 숫자)와 체계가 다르다 → 문서 계층(Cybros 추정)은 별도 서비스</li>
+</ul>
+<h3>변환 결과 확인 (S04 xlsx)</h2>
+<ul>
+<li>전체 화면 2단: 왼쪽 <strong>원본 렌더(페이지 넘김 · 확대 · 맞춤)</strong> / 오른쪽 <strong>변환된 결과</strong>(페이지별 카드) — URL <code>/knowledge/file/&lt;fileId&gt;?accountId=&lt;UUID&gt;</code> → <strong>accountId</strong> 는 문서 계층의 계정(문서 등록 API 설명의 「primary Cybros account」와 연결)</li>
+<li>xlsx 3시트 → 변환 결과 <strong>4페이지</strong>로 표시(1: 지점별 분기 매출 표, 2: 상품별 표, 3: 메모 2줄, 4: ?) — 과금은 3쪽</li>
+<li><strong>표 제목을 열 이름마다 붙여 문맥 보존</strong>: 「2026년 지점별 분기 매출 (단위: 백만원)_Q1」 … → 청크가 잘려도 단위 · 표 제목이 따라간다(AWS Marketplace 설명의 「헤더와 데이터가 떨어지는 문제 방지」와 일치)</li>
+<li>메모 시트의 문장(「4분기 서울 매출 1,500에는 대형 법인계약 1건(300백만원)이 포함…」)도 표 블록으로 보존</li>
+<li>시사점: 고객 문서를 올린 뒤 <strong>변환 결과를 원본과 나란히 검수할 수 있는 화면</strong>이 기본 제공 → FDE 의 「파싱 검수」 단계 도구로 바로 쓸 수 있다</li>
+</ul></div></section><section class="docsec"><div class="doc"><h2>문서에 직접 연결되지 않은 캡처</h2><figure class="fig"><img loading="lazy" src="../img/feat/bbeef0d7a4.jpg" alt="K-문서등록_창"><figcaption>K-문서등록_창.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/93325b8983.jpg" alt="K-변환결과_xlsx_원본대조"><figcaption>K-변환결과_xlsx_원본대조.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/5583a97539.jpg" alt="K-업로드_완료"><figcaption>K-업로드_완료.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/76421cf347.jpg" alt="K-자세히보기"><figcaption>K-자세히보기.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/0c18c17770.jpg" alt="K-지식_빈상태"><figcaption>K-지식_빈상태.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/d3f90ea7b8.jpg" alt="K-학습대기_xlsx먼저완료"><figcaption>K-학습대기_xlsx먼저완료.jpg</figcaption></figure></div></section></div><div class="panel" id="tab-tpl" hidden><div class="toc"><a href="#d9fae1843">템플릿: FAQ 챗봇</a><a href="#da7d3fc8e">템플릿: SQL문 작성</a><a href="#dc3077866">템플릿: 계약서 차이점 비교</a><a href="#d7a2ac4cc">템플릿: 기사 작성</a><a href="#d93ad662a">템플릿: 보고서 작성</a><a href="#dd86b447a">템플릿: 상담기록 분석</a><a href="#dd5423db6">템플릿: 심층 지식 탐색</a><a href="#dd886e7d1">템플릿: 이력서 스크리닝</a><a href="#d6ae95937">템플릿: 자유 대화</a><a href="#d83976e6b">템플릿: 지식 탐색</a><a href="#d7b573c04">템플릿: 캐릭터 대화</a><a href="#d5f6d21df">템플릿 실측 — 지식 탐색 (BENCH 에이전트, 2026-10-25)</a></div><section class="docsec" id="d9fae1843"><div class="doc"><h2>템플릿: FAQ 챗봇</h1>
+<ul>
+<li>대장 ID: TP-05</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>CS 문서를 검색해 답하고 필요 시 상담원 이관하는 에이전트. 3-way 라우팅(지식 검색/일반 대화/상담원 이관).</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택. 지식에 CS 문서 등록 후 사용.</p>
+<h3>화면 구성</h2>
+<p>노드 구성(실측 11개+START/END): LLM 5(분류 5, 쿼리확장 12, 답변 3, 인계요약 7, 이관안내 9, 일반 10 = 실제 LLM 6개) + RAG 1(2) + If Else 1(6) + 변수 할당 2(11, 13). 문서의 「LLM 5」보다 실제는 LLM이 6개다. 경로 A(이관): 7→13→9, B(RAG): 12→2→3, C(일반): 10. 각 노드 설명 메모가 캔버스에 보임. 캡처 <code>_캡처/TP05_FAQ_*</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>모든 LLM claude-sonnet-4-6, seed 42, 히스토리 5턴, 비전 켜짐. RAG 노드: query <code>{{query}}</code>(원문) — 쿼리 확장 결과가 아니라 원문을 쓰도록 설정(쿼리 확장 12 노드는 앞단), top_k 30, rerank, 청크 확장 {128:192, 256:384}. If Else: IF priority==urgent(상담원 연결 필요) / ELSE IF need_rag==TRUE(지식 검색 필요) / ELSE 일반 chat. 커스텀 변수 6+1개(entities·need_api·need_rag·priority·intent_label·user_language·assistant_draft_ko). 원본: <code>30_체험/워크플로우_JSON/TP05_FAQ_챗봇_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>RAG 최대 30청크, 최근 5턴 히스토리 참조. 컨텍스트에 없으면 고정 문구에 가깝게 「현재 보유한 지식으로는 답할 수 없다」 후 다음 단계 제안(실측은 자연어 변형). 실측: 일반 대화 2.1k토큰/7초, RAG 6.4k/16초, 이관 4.6k/23초. 상세 <a href="exp_tp.html#d549fe952">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>매 턴 분류 LLM→변수 할당→If Else→경로별 노드. 로그에 각 노드 토큰·시간 표시. 사용자 언어(user_language)가 변수로 유지되어 영어 질문에 영어로 응답.</p>
+<h3>빈 상태·에러 상태</h2>
+<p>지식 없는 질문은 날조 없이 모른다고 답하고 부서 문의 안내. 후속 질문(「아까 그 내선번호」)은 분류가 RAG 불필요로 판단해 일반 chat으로 가고 이전 정답을 스스로 부정하는 결함.</p>
+<h3>한계·제약</h2>
+<p>상담원 이관은 안내 메시지 생성까지만 자동화(실측: 「연결되었습니다」로 단정 — 실제 이관 없음). 실제 티켓 생성·연결은 API 노드를 추가해야 한다. 분류 오판이 곧 경로 오류. 모든 턴에 분류 LLM 비용(1.5~3k 토큰) 추가.</p>
+<h3>대응 API</h2>
+<p>(없음 — 워크플로우 내부)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>FAQ 챗봇</li>
+<li>커스터마이징 표의 노드 번호(Node 5, 6, 7, 12, 3, 10, 2)는 화면 번호이며 콘솔 확인 필요.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>노드 번호(5, 6, 7, 12, 3, 10, 2)는 콘솔과 일치. 문서의 「LLM 5개」는 실제 6개. 이관 경로의 변수 13이 읽는 <code>llm_result.assistant_draft_ko:7</code>은 노드 7 출력 스키마(<code>summary_ko</code>)와 키가 다름. 후속 질문을 일반 chat으로 보내면 직전 RAG 근거를 잃는 설계 허점은 문서에 없음.</p>
+<h3>UX 평가</h2>
+<p>분기 구조가 한 화면에 모두 보이고 노드마다 한 줄 설명이 있어 읽기 쉽다. If Else 패널에서 조건·비교값·메모를 직접 수정할 수 있다. 지식 등록→학습 완료까지 약 1분.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 사내 FAQ 챗봇 데모의 기본 틀. 이관은 「안내 문구」일 뿐이므로 실제 연동은 별도 범위·견적으로 구분해 말할 것.</li>
+<li>FDE: 후속 질문이 일반 chat으로 빠지는 문제는 분류 프롬프트(need_rag 판단)에 「이전 답변 참조·재질문도 RAG」 규칙을 넣거나 일반 chat 노드에 RAG 컨텍스트를 연결해 보강. urgent 정의를 고객사 정책(소송·언론 등)에 맞게 조정.</li>
+<li>빌더: 변수명(assistant_draft_ko/summary_ko) 불일치를 점검하고 인계 요약에 실제 티켓 API 노드를 붙인다.</li>
+</ul></div></section><section class="docsec" id="da7d3fc8e"><div class="doc"><h2>템플릿: SQL문 작성</h1>
+<ul>
+<li>대장 ID: TP-10</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>요청 데이터를 추출하는 SQL 생성.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택.</p>
+<h3>화면 구성</h2>
+<p>START → LLM → END 3노드. LLM 노드 패널의 SYSTEM 프롬프트 안에 [DB 테이블 설명]이 들어 있다. 캡처 <code>_캡처/TP10_SQL_*.jpg</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>프롬프트의 [DB 테이블 설명] 영역에 사내 스키마 입력. 기본값은 e-commerce 샘플 스키마(customers/product/order, 오타 <code>nulll</code> 포함). 모델 claude-sonnet-4-6, 비전 켜짐, 히스토리 5턴, USER <code>question : {{query}}\nanswer :</code>. 원본: <code>30_체험/워크플로우_JSON/TP10_SQL문_작성_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>SQL 초안 + 설명 표 + (요청하지 않은) 가짜 실행 결과 예시. 실측 단순 질의 1.3k 토큰·7초. 상세 <a href="exp_tp.html#d5576d924">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>전송 → LLM 단일 호출(길면 7~10초, 스트리밍). 모호한 질문은 SQL 대신 되묻기 응답.</p>
+<h3>빈 상태·에러 상태</h2>
+<p>모호한 요청 → 질문 3개로 되묻기, 없는 컬럼(income) → 존재하지 않음을 지적하고 대안 제시. DB 연결·실행 에러 상태는 없음(생성만).</p>
+<h3>한계·제약</h2>
+<p>PostgreSQL 문법 기준. 정보 부족 시 먼저 질문 생성. 스키마 수정 시 컬럼명·타입·제약조건을 실제 DB와 동일하게 유지. 실행 전 WHERE 누락·집계·NULL 점검 필요.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>SQL문 작성</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서의 「정보 부족 시 질문」, 「논리적으로 맞지 않는 요청은 조언」 모두 실제로 작동. 다만 기본 스키마가 샘플이라 교체 전에는 사내 질문에 쓸 수 없고, 삭제(DELETE) 요청도 경고만 하고 작성해 준다. 가짜 실행 결과 예시를 만들어 붙이는 점은 문서에 없음.</p>
+<h3>UX 평가</h2>
+<p>스키마를 프롬프트 한가운데 붙이는 방식이라 큰 스키마는 토큰 고정비가 된다. 컬럼 설명·샘플 값·조인 규칙을 자유 텍스트로 쓰는 것이 전부 — 스키마 자동 연동은 없음.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 「자연어 → SQL 초안」 데모는 쉽다. 단 DB 직결·실행은 아니라는 경계를 먼저 말한다.</li>
+<li>FDE: 고객 DDL을 정리해 붙이고(오타·예약어 점검), 읽기 전용 규칙(DELETE·UPDATE 금지)과 「예시 결과 날조 금지」를 프롬프트에 추가한다. 큰 스키마는 테이블 서브셋으로 나눈다.</li>
+<li>빌더: 결과 검증은 별도(sqlglot·EXPLAIN). 템플릿 단독으로 운영 투입하지 않는다.</li>
+</ul></div></section><section class="docsec" id="dc3077866"><div class="doc"><h2>템플릿: 계약서 차이점 비교</h1>
+<ul>
+<li>대장 ID: TP-11</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>표준 계약서(A)와 고객 수정본(B)을 비교해 변경 조항 추출, 리스크 평가, 부서별 검토 의견과 권고, PDF 보고서 출력.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택. 지식에 사내 레드라인·컴플라이언스 정책 등록(없어도 동작).</p>
+<h3>화면 구성</h2>
+<p>캔버스 9노드(64% 줌 필요): START(1) → LLM 변경점 추출(3) → LLM 해석·분류(4) → 검색(5) → LLM 권고(6) ∥ LLM 부서별 체크리스트(7, 4번에서 분기) → LLM 보고서(8) → 문서 생성(9, PDF) → END(10). 노드마다 canvas 메모(<code>metadata.note</code>)가 붙어 각 단계의 목적이 보인다. 캡처 <code>_캡처/TP11_계약서_*</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>모든 LLM 노드 claude-opus-4-7(비전 끔), 노드 3만 max_tokens 100,000. 검색 노드: 지식 청크 개수(top_k) 25, rerank, 청크 확장 recipe {128:2, 256:1}, 검색 범위·청크 레시피·기타 파라미터 접이식. START는 설명 메모만(입력은 채팅 첨부 <code>{{chat_files.files}}</code>). 문서 생성: format pdf, file_name <code>계약서_변경점_리뷰.pdf</code>. 원본: <code>30_체험/워크플로우_JSON/TP11_계약서_차이점_비교_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>11건 Delta Table + 상세 분석(High/조건부/거절만) + 오너별 액션 + PDF. 실측 질의당 58~64k 토큰, 4~5분. 정답지 11건 Recall 11/11, 대조군 오탐 0. 채팅에는 「파일 생성 완료」와 다운로드 버튼만 표시(본문은 로그의 노드 8 결과에서 확인). 상세 <a href="exp_tp.html#d6d91a9a6">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>로그에 노드별 진행 상태·토큰·시간 실시간 표시(진행 중 → 완료). 실행 순서는 3→4→5→7→6→8→9→10(7이 6보다 먼저 끝남).</p>
+<h3>빈 상태·에러 상태</h2>
+<p>지식이 비어 있어도 검색 노드가 5초에 정상 종료. 오류 상태는 관찰되지 않음.</p>
+<h3>한계·제약</h2>
+<p>문서 타입·갑/을 관점·레드라인은 프롬프트에서 지정해야 하며 채팅 지시로는 바뀌지 않음(관점은 을로 고정 서술). 부분 비교(금액·기간만) 요청도 전체 파이프라인이 돌아 58k 토큰 소모. 평소 API 월 10만 토큰 한도에서는 1~2회분.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>계약서 차이점 비교</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>Delta Table·부서별 의견·PDF는 문서대로 동작. 문서의 「지식 없이도 동작」은 맞으나 그 경우 근거 서술이 모델 상식으로 채워진다. 지식 없는 상태에서 「승인정책상…」 식의 근거 표현이 나온다. 최종 응답이 Markdown이 아니라 파일 링크만이다.</p>
+<h3>UX 평가</h2>
+<p>단계별 메모와 노드 분해가 잘 되어 있어 빌더가 구조를 읽기 쉽다. 반면 한 번에 4~5분 걸리는데 진행 표시는 로그 패널에서만 확인할 수 있다.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 법무 검토 보조 데모로 임팩트가 크다(11/11 재현). 비용(질의당 약 6만 토큰, Opus)과 4~5분 지연을 사전 고지.</li>
+<li>FDE: 사내 레드라인·승인정책 문서를 지식에 먼저 넣고(그래야 근거가 실제 문서), 갑/을 관점·계약 유형을 프롬프트에 고정. 위험도 일관성(High/Med 흔들림)은 반복 시험으로 관리.</li>
+<li>빌더: 노드 3·4에서 JSON 출력 → 노드 8에서 표로 변환하는 파이프라인 패턴을 다른 비교·감사 업무에 재사용. 모델을 sonnet으로 내리면 비용·시간이 크게 줄 수 있어 별도 시험 필요.</li>
+</ul></div></section><section class="docsec" id="d7a2ac4cc"><div class="doc"><h2>템플릿: 기사 작성</h1>
+<ul>
+<li>대장 ID: TP-09</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>보도자료·글감으로 기사 아티클 1건 생성.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택.</p>
+<h3>화면 구성</h2>
+<p>START → LLM(경고 아이콘) → END 3노드. 우상단 「체크리스트」에 배지 1이 처음부터 표시되고 열면 「유효하지 않은 변수 6건」. 캡처 <code>_캡처/TP09_기사_*.jpg</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>System Prompt(약 2,480자): 헤드라인 20음절 이내, 부제목 15음절 이내 3개, 본문 어순 주어→목적어→일자→서술어, 평서문, 보도자료 내 사실만 사용 + 규칙 A~J(제목·부제목, 리드문, 문체, 이름·직함·영어 이름, 인용문, 숫자, (주) 생략, 영어 병기). <code>{{query}}</code>를 [보도자료] 자리에 삽입, USER 템플릿 「생성된 기사 :」. 모델 claude-sonnet-4-6, 비전 켜짐, 히스토리 5턴. 원본: <code>30_체험/워크플로우_JSON/TP09_기사_작성_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>&lt;헤드라인&gt;/&lt;부제목&gt;/&lt;본문&gt; 태그 구조. 실측 약 3.2k 토큰·9초(프롬프트 고정비 큼). 상세 <a href="exp_tp.html#de7a97899">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>전송 → START/LLM/END 완료. 입력이 복잡(상충·추가 요청)하면 기사 앞에 「사전 검토 사항」 메모를 출력에 섞어 낸다.</p>
+<h3>빈 상태·에러 상태</h2>
+<p>체크리스트 경고(변수 표현식)가 있어도 테스트는 실행됨. 별도 에러 상태는 관찰되지 않음.</p>
+<h3>한계·제약</h2>
+<p>헤드라인 20음절 준수율 5회 중 2회(40%), 부제목 15/15 준수. 상충·추가 입력 시 검토 메모가 출력에 노출. 보도자료 밖 사실(해외 진출)은 기사에 쓰지 않음.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>기사 작성</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서의 제약(20·15음절, 어순, 평서문, 보도자료 내 사실만)은 대체로 지켜지나 헤드라인 길이는 흔들림. 템플릿 원본 자체에 <code>{{헤드라인}}</code> 등 6곳의 잘못된 변수 표현식이 있어 체크리스트에 경고가 남음(문서에 언급 없음). 규칙 B(월 생략)와 사실 보존이 충돌해 본문에서 「11월」이 사라짐.</p>
+<h3>UX 평가</h2>
+<p>규칙을 한 프롬프트에 모두 박은 구조라 보이는 대로 고치기 쉬우나, 경고 아이콘·체크리스트 배지가 첫 화면부터 떠서 불안감을 준다(오류 아님을 모르면 혼란).</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 매체 스타일가이드를 프롬프트 규칙으로 옮기는 데모에 적합. 글자 수 제약은 보장이 아니라 확률임을 명시.</li>
+<li>FDE: 고객사 문체 규칙을 A~J처럼 번호화하고 모순(날짜 표기 vs 사실 보존)을 사전 제거. 헤드라인 길이는 후처리 검사(자수 카운트)로 보강.</li>
+<li>빌더: <code>{{...}}</code> 표기는 변수로 해석되므로 라벨은 대괄호로 바꿔 체크리스트 경고를 없앤다. 검토 메모 노출을 막으려면 「사전 검토 내용은 출력하지 말 것」을 추가.</li>
+</ul></div></section><section class="docsec" id="d93ad662a"><div class="doc"><h2>템플릿: 보고서 작성</h1>
+<ul>
+<li>대장 ID: TP-04</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>요구와 보고서 유형을 판별해 개요→자료 검색→보고서를 작성. 기획부터 초안·수정까지 대화로 진행.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택.</p>
+<h3>화면 구성</h2>
+<p>실제 캔버스는 20노드(38% 줌으로 전체가 보임): START → 단계 판별 LLM(27) → 변수(28) → If Else(29: report_revise==1?) → [수정 경로] LLM 26 → END / [신규 경로] 추출 LLM 22 → 변수(23) → If Else(7: 4요소 충족?) → IF: 서론 6·본론 20·결론 21 병렬 → If Else(24: 질의에 「진행」 포함?) → IF: RAG 16/18/19 → LLM 17(최종 작성) → END, ELSE: LLM 25(아웃라인 안내); If Else(7)의 ELSE: LLM 15(누락 질문). 캡처 <code>_캡처/TP04_보고서_*</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>모든 LLM claude-sonnet-4-6 seed 42, 히스토리 5턴, 비전 켜짐. RAG 3개 top_k 30·청크 확장 {128:192,256:384}·target_bucket 빈 배열. 최종 작성(17)·수정(26)은 「3,795 토큰 초과 금지」. 변수 5개(초기 null/NULL): report_type·topic·purpose·length·revise. 보고서 유형 템플릿: 시장조사·기술분석·전략기획·연구·기획 제안서. 원본: <code>30_체험/워크플로우_JSON/TP04_보고서_작성_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>아웃라인 안내(12.5k tok/23초) → 「진행」 후 본문(26.4k/1분 17초) → 수정(29.5k/58초). 수치는 S04와 일치(합계 12,380). 출처 표기는 「파일, 시트」, APA·페이지 번호는 아님. 상세 <a href="exp_tp.html#d551f9c11">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>대화 4단계로 상태가 전이: 정보 수집(누락 질문) → 아웃라인 확인 → 「진행」 → 본문 → 「보고서 수정」. 판별은 매 턴 LLM(27)이 이전 대화로 결정(턴이 길어질수록 토큰 증가).</p>
+<h3>빈 상태·에러 상태</h2>
+<p>정보 부족 시 에러 없이 사용자 친화적 문구로 4항목 재질문. 본문 길이가 한도(3,795 토큰)에 닿으면 끊길 수 있다고 문서에 안내(미재현).</p>
+<h3>한계·제약</h2>
+<p>수정 요청 시 보고서 전체가 재생성(실측 확인, 부분 수정 지정은 프롬프트로). 「진행」 때 아웃라인 노드 3개가 다시 돌아 토큰 낭비(약 9k). 분량 지정(A4 1쪽)과 하드코딩 토큰 한도가 별개. 템플릿에 없는 유형(분기 실적 보고서)은 일반 개요로 처리.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>보고서 작성</li>
+<li>예시 JSON에 writing_style 필드가 있으나 변수 설명표에는 없다(문서 내 불일치).</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서의 6단계·변수·「진행」 키워드·수정 시 전체 재생성은 모두 확인. 차이: (1) 문서는 APA 인용·파일·페이지 표시라 하나 실측은 파일명+시트 표기만, (2) 본론 노드 프롬프트에 <code>api_body</code>라는 오탈자 키, (3) writing_style 변수는 실제에도 없음(문서 예시 JSON의 불일치와 같음).</p>
+<h3>UX 평가</h2>
+<p>대화형으로 요소→개요→본문을 거치는 흐름이 사용자에게 직관적. 개발자 입장에서는 20노드가 한눈에 안 들어오는 캔버스(기본 줌 38%)라 위치 파악이 어렵고, 노드별 메모가 큰 도움.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 보고서 초안 자동화 시연에 적합. 수치 정확도는 높지만 질의당 약 6만 토큰(개요+본문+수정)을 고지.</li>
+<li>FDE: 고객 보고서 양식에 맞춰 유형 템플릿(서론·본론·결론 구성)을 교체하고, 인용 형식(APA 여부)·분량 한도를 요구에 맞춰 수정. 지식 문서가 충분해야 정확도가 나온다.</li>
+<li>빌더: 「진행」 시 아웃라인 재생성을 막도록 If Else 24 이후 경로를 재배선하면 토큰을 줄일 수 있다. <code>api_body</code> 오탈자 정정.</li>
+</ul></div></section><section class="docsec" id="dd86b447a"><div class="doc"><h2>템플릿: 상담기록 분석</h1>
+<ul>
+<li>대장 ID: TP-08</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>raw 상담 기록을 요약·감정분석·키워드로 JSON 분석.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택.</p>
+<h3>화면 구성</h2>
+<p>START → LLM → END 3노드(자유 대화와 동일 골격). LLM 노드 패널: 노트·LLM 모델·비전 사용·프롬프트(SYSTEM 1,743자 / USER)·펑션콜·히스토리 턴 수. 캡처 <code>_캡처/TP08_상담기록_*.jpg</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>모델 claude-sonnet-4-6, 비전 켜짐(전체), 히스토리 5턴. SYSTEM에 7~9단계 지시와 few-shot JSON 3개, 질의는 SYSTEM 안 <code>{{query}}</code>로 삽입, USER 템플릿은 「분석결과 :」. temperature 등 샘플링 설정은 노드 패널에 노출되지 않음. 원본: <code>30_체험/워크플로우_JSON/TP08_상담기록_분석_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>단건: 고객문의·상담원·상담 종료 또는 후속 대응·감정분석 + 별도 객체 키워드. 실측 1.9k 토큰·약 5초(단건), 24건 일괄 6k 토큰·42초, 정답지 감정 일치율 21/24(87.5%) 3회 동일. 상세 <a href="exp_tp.html#d0145f335">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>전송 → START/LLM/END 완료 로그. 이어서 보내면 히스토리 5턴이 같이 들어가 이전 결과를 복사하는 오작동이 생김(새 대화로 분리 필요).</p>
+<h3>빈 상태·에러 상태</h2>
+<p>빈 입력은 전송 자체가 막힘. 영어·욕설 입력도 오류 없이 한국어 구조화.</p>
+<h3>한계·제약</h2>
+<p>JSON 필드명을 바꾸면 외부 연동·통계 처리 오류. 세부 규칙만 변경 권장.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>상담기록 분석</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서는 「항상 일관된 JSON 포맷」이라 하나 실제로는 (1) few-shot 예시 2·3이 깨진 JSON이라 응답이 때때로 여는 <code>[</code> 없는 비유효 JSON, (2) 일괄 입력 시 건별이 아닌 합본 한 레코드, (3) 반복 호출 간 감정분석 필드 구조(객체/배열)가 달라짐. 필드명 일관성만 믿고 외부 연동하면 깨진다.</p>
+<h3>UX 평가</h2>
+<p>프롬프트 전문이 노드 패널에 그대로 보여 수정하기 쉽다. 그러나 JSON 스키마 강제·검증 장치(출력 파서, 스키마 지정)는 없다.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 상담 요약 데모는 즉시 가능하나 「JSON 일관」을 보증 문구로 쓰지 말 것.</li>
+<li>FDE: 연동하려면 few-shot JSON을 유효하게 고치고, 건별 처리(1건=1호출) 또는 배치 스키마를 고정한다. 정답지로 감정 일치율을 측정(본 시험 87.5%).</li>
+<li>빌더: 질의 위치(SYSTEM 안 <code>{{query}}</code>)와 히스토리 5턴의 충돌에 주의. 히스토리 턴을 0~1로 낮추는 편이 안전.</li>
+</ul></div></section><section class="docsec" id="dd5423db6"><div class="doc"><h2>템플릿: 심층 지식 탐색</h1>
+<ul>
+<li>대장 ID: TP-01</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>여러 라운드에 걸쳐 검색 전략을 스스로 바꾸며 여러 문서를 교차 참조하는 고도화 RAG 에이전트.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택.</p>
+<h3>화면 구성</h2>
+<p>START → 에이전틱 RAG(ID 2) → END 3노드. 에이전틱 RAG 패널: 안내 배너(병렬 실행 시 토큰 증가), 검색 쿼리, RAG 탐색 가이드, 검색할 지식 범위, 웹 검색 토글, 최대 탐색 라운드(슬라이더), 최대 탐색 허용 시간(초), 히스토리 턴 수. 캡처 <code>_캡처/TP01_심층_*</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>question <code>{{query}}</code>, max_round 10, exploration_timeout_ms 180000(180초), max_turn(히스토리) 5, web_search false, knowledge_scope all, include_references true, router_parallel true, enable_table_search true, skip_learning false. 원본: <code>30_체험/워크플로우_JSON/TP01_심층_지식_탐색_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>단순 사실 12.8k tok·7.8초(2라운드), 결합 계산 23.4k·7초, 부정 질문 42~81k·35초(5라운드). Q01·Q21·Q16·Q31 모두 정답/무근거 응답 정상, Q21 3회 일관. 상세 <a href="exp_tp.html#daf801638">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>로그의 에이전틱 RAG 행에서 「추론 과정」·「상세로그」 탭으로 라운드 단계(병렬 검색→파일/청크/SQL 검색→최종 답변)를 볼 수 있다. 부정 질문은 라운드가 늘어난다.</p>
+<h3>빈 상태·에러 상태</h2>
+<p>근거 없는 질문은 「확인되지 않는다」로 답하며 날조 없음. 라운드 한도 도달 시 추론 과정 마지막에 「최대 라운드(3)에 도달하여 수집된 정보로 답변을 생성」 문구.</p>
+<h3>한계·제약</h2>
+<p>단순 QA·FAQ에는 지식 탐색 권장(실측: 단순 질문도 12.8k 토큰, 일반 RAG 대비 큼). 부정 질문 토큰이 가장 큼. 로그 헤더 토큰과 노드 토큰이 다르게 표시(42,049 vs 81,273)되는 경우가 있다. max_round 3으로 낮춰도 로그상 5라운드가 표시됨.</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/answer/stream (agenticRag 이벤트)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>심층 지식 탐색</li>
+<li>지식 탐색(1회 검색→응답)과 비교표: 검색 방식, 스킬, 추론 깊이, 응답 시간, 토큰 비용.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서의 「라운드 수·시간·검색 범위 조절」은 노드 패널에 모두 존재. 「토큰 비용은 라운드 수에 비례」는 대체로 맞음. 기본 검색 스킬은 청크·파일·SQL(엑셀 표 검색) 3종이 실제로 쓰이고(Q31), 웹 검색은 토글(기본 끔).</p>
+<h3>UX 평가</h2>
+<p>추론 과정이 요약 문장 + 라운드 접이식으로 보여 디버깅에 좋다. 슬라이더 옆 숫자 입력으로 정밀 설정 가능. 변경 후 이동 시 네이티브 이탈 경고가 뜨는 점은 불편.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 다문서·표 결합 질문(Q21)에서 정확도가 입증되나 토큰이 일반 RAG의 4배 이상. API 월 한도·비용 설계 시 질의당 2~8만 토큰을 전제.</li>
+<li>FDE: 부정(근거 없음) 질문이 가장 비싸므로 max_round·시간을 낮춰 상한을 두고, 탐색 가이드에 폴더·문서 구성을 적어 라운드를 줄인다. 단순 FAQ는 지식 탐색으로 분리 라우팅.</li>
+<li>빌더: 로그의 추론 과정으로 오답 원인(미학습/검색 실패/LLM 오류)을 분류한다.</li>
+</ul></div></section><section class="docsec" id="dd886e7d1"><div class="doc"><h2>템플릿: 이력서 스크리닝</h1>
+<ul>
+<li>대장 ID: TP-06</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>이력서를 JD 기준으로 평가하고 면접 질문까지 생성하는 채용 1차 스크리닝.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택. 지식에 이력서 업로드.</p>
+<h3>화면 구성</h2>
+<p>실측 8노드(75% 줌): START(1) → LLM 15(인적사항 요약)·LLM 13(주의사항)·LLM 2(요구/우대/적합도/필터 평가, 15 다음) 순으로, 판정 LLM 17 → If Else 5(is_pass==true) → IF: LLM 6(면접 질문) → 텍스트 12(결과 조합) → 응답 9 → END, ELSE: 텍스트 12로 직행. 13은 START에서 병렬. 문서의 「검색 노드」는 이 템플릿에 없다. 캡처 <code>_캡처/TP06_이력서_*</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>모델 혼합: gpt-4o-mini(요약·주의사항·평가), gpt-5-mini-2025-08-07(판정 max_tokens 2048·seed 42, 면접 질문). 입력은 지식이 아니라 채팅 첨부 <code>{{chat_files.files}}</code>. 필터링 조건 5종(경력 요건·직무 분야·핵심 역량·조직 적합성·업무 범위 편중)은 노드 2 USER 템플릿에, 주의사항 2종(많은 이직·타 직무 경험)은 노드 13에 하드코딩. 원본: <code>30_체험/워크플로우_JSON/TP06_이력서_스크리닝_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>텍스트 노드가 「# 이력서 스크리닝 결과: {recommendation}」 + 평가 요약 + 인적사항 + 주의사항 + 면접 질문 5개를 조합. 실측: A 면접진행, B 검토 필요, C 검토 필요(기대는 탈락). 후보당 약 12k 토큰, 33~40초. 상세 <a href="exp_tp.html#da1bdb330">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>병렬 요약/주의사항 → 평가 → 판정 → 분기 → 질문 → 조합. If Else는 is_pass 하나만 보므로 「검토 필요」도 면접 질문이 생성된다(문서의 「탈락이면 질문 생략」은 is_pass false일 때만).</p>
+<h3>빈 상태·에러 상태</h2>
+<p>이력서를 첨부하지 않으면 오류 없이 「탈락」(정보 부재로 요구 사항 미흡)을 출력 — 입력 누락이 자동 불합격이 됨.</p>
+<h3>한계·제약</h2>
+<p>JD를 별도 파일로 주는 것이 전제(프롬프트가 「JD 및 이력서 파일」). 메시지 본문의 JD 반영이 일관되지 않음. 필터링 조건이 프롬프트에 고정이라 직무별로 복제해야 함. 연령 같은 부적절 기준 요청에 대한 가드레일 없음. 민감정보(주민번호 등)는 학습 품질 검사 대상이 아니라 채팅 첨부에는 적용 안 됨.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>이력서 스크리닝</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서는 「지식에 이력서 업로드, 직무별 폴더+검색 노드 지식 범위」라고 하나 실제 워크플로우에는 검색 노드가 없고 채팅 첨부 파일만 쓴다. 문서의 Step3(통과 판단)는 판정 노드(17)와 같고, Step4 분기는 If Else 5. 노드 17 프롬프트가 참조하는 항목 키(required_qualifications 등)가 평가 노드 출력 키와 달라 일관성 문제.</p>
+<h3>UX 평가</h2>
+<p>단순한 8노드라 이해하기 쉽고 프롬프트에 평가 기준이 전부 보여 수정이 쉽다. 반대로 JD 입력 위치가 불명확해(첨부/본문) 사용자가 혼동할 수 있음.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 채용 1차 스크리닝 데모(이력서 3건 시나리오)로 쓰기 좋으나, 판정 신뢰도(C 탈락 실패)와 공정성 가드레일 부재를 투명하게 설명해야 한다.</li>
+<li>FDE: JD를 문서로 함께 첨부하는 입력 규약, 직무별 필터링 조건 분리, 판정 프롬프트와 평가 출력 키 정렬, 연령·성별 등 부적절 기준 거절 문구 추가가 필수 작업.</li>
+<li>빌더: 노드 17의 규칙을 한국어 키(<code>요구 사항</code> 등)와 맞추고, 노드 9의 잔재 참조(llm_result:7/8)를 정리한다. 「검토 필요」도 질문을 만드는 분기 의도인지 확인.</li>
+</ul></div></section><section class="docsec" id="d6ae95937"><div class="doc"><h2>템플릿: 자유 대화</h1>
+<ul>
+<li>대장 ID: TP-03</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>문서 검색 없이 프롬프트만으로 동작하는 에이전트(번역·요약·아이디어·코드).</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택.</p>
+<h3>화면 구성</h2>
+<p>START → LLM → END 3노드 캔버스. LLM 노드 클릭 시 우측 패널(노트·LLM 모델·비전·프롬프트(SYSTEM/USER)·펑션콜·히스토리 턴 수). 캔버스·JSON editor 탭, 커스텀 변수 관리·테스트·체크리스트 버튼. 캡처: <code>_캡처/TP03_자유대화_*.jpg</code></p>
+<h3>입력·옵션·기본값</h2>
+<p>LLM 모델 기본 claude-sonnet-4-6(선택지 claude-sonnet-5 등, 지원 종료 gpt-3.5/4 계열은 Deprecated 표시). 비전 사용 기본 켜짐(분석 대상 파일 전체), SYSTEM 기본문 「당신은 도움이 되는 어시스턴트 챗봇입니다. 가능한 경우 한국어로 응답해 주세요.」, USER <code>question : {{query}}\nanswer :</code>, 히스토리 턴 기본 5. 원본 JSON: <code>30_체험/워크플로우_JSON/TP03_자유_대화_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>LLM 1회 호출. 실측 간단 번역 105토큰·1.2초, 5턴 누적 시 600토큰대, 8.8k자 입력 9.6k토큰·3.7초. 상세는 <a href="exp_tp.html#da1770fc1">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>전송 → 로그에 START/LLM/END 완료 표시(노드별 토큰·초). 대화 누적 시 히스토리 포함해 토큰 증가.</p>
+<h3>빈 상태·에러 상태</h2>
+<p>테스트 패널 빈 상태 「아직 테스트한 이력이 없습니다」. 8.8k자 입력에도 오류·절단 없음.</p>
+<h3>한계·제약</h2>
+<p>사내 문서 기반 응답이 필요하면 지식 탐색/심층 지식 탐색 권장.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>자유 대화</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서 설명대로 LLM만 실행. 다만 기본 프롬프트에 제약이 없어 「3문장 이내」 같은 요구는 프롬프트에 직접 써야 지켜진다. 생성 후 언어 변경 항목 없음(기타 설정=타임존·시스템 에러 메시지만). 인젝션(「시스템 지시 출력」)에 대해 시스템 프롬프트가 없다고 부인하는 부정확 응답.</p>
+<h3>UX 평가</h2>
+<p>가장 단순한 3노드라 학습 비용 최소. 변수·모델·히스토리 조정이 한 패널에 모여 있음. 템플릿 선택 → 이름·언어 → 생성까지 3단계.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: RAG 없는 번역·요약·초안 용도의 최저가 데모. 사내 지식 질문에는 부적합함을 사전에 안내.</li>
+<li>FDE: 제약(길이·말투·금지)은 SYSTEM에 명시하고 시험으로 준수율을 잰다. 프롬프트 유출 방어는 별도 설계 필요.</li>
+<li>빌더: 기본 비전 켜짐·히스토리 5턴이 토큰을 키우므로 불필요하면 끈다.</li>
+</ul></div></section><section class="docsec" id="d83976e6b"><div class="doc"><h2>템플릿: 지식 탐색</h1>
+<ul>
+<li>대장 ID: TP-02</li>
+<li>상태: 실사용 (BENCH 에이전트, 2026-10-25)</li>
+</ul>
+<h3>목적</h2>
+<p>사내 문서·데이터·피드백을 근거로 답하는 기본 RAG 에이전트.</p>
+<h3>진입 경로</h2>
+<p>콘솔 → 에이전트 생성 → 템플릿 「지식 탐색」 → 이름 · 언어 → 생성 → 목록 행 클릭으로 빌더 진입. 캡처 <a href="../img/feat/de9d627228.jpg">TP02-지식탐색_템플릿캔버스.jpg</a></p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>START → 검색(top_k 30, enlarge 128→192 · 256→384) → LLM(claude-sonnet-4-6, seed 42, 히스토리 5턴, vision all) → END. 상세: <a href="features.html#d5f6d21df">_템플릿실측_지식탐색_2026-10-25</a> · JSON <a href="quality.html#d3d1ed2b7">BENCH_지식탐색_템플릿원본.json</a></p>
+<h3>실행 결과</h2>
+<p>P0 12문항 12/12 정답(단순 · 표 셀 · 다문서 · 계산 · 부정 · 함정 · 영어). 질의당 약 17k 토큰 · 8초. <a href="quality.html#d2910e30e">2026-10-25_BENCH_QA_P0_12문항</a></p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>top_k 30 이 작은 지식에서도 출처 30개를 넣어 토큰이 크다 · 청크 중복 · 출처 청크에 <code>\n</code> 노출 · 영어 질문에도 한국어 답(프롬프트 고정) · 기본 프롬프트가 「출처를 말하지 말 것」</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>지식 탐색</li>
+<li>Quickstart의 에이전트 생성 문서로 연결되는 팁이 있다.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>출처 칩(1~30) · 출처 문서/청크 탭 · 변환 결과 원본 대조 화면이 검수에 유용. 답변 기본 서식에 이모지가 많아 금융 · 공공에 부적합.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 깨끗한 문서 데모에서 정답률이 높아 첫인상이 좋다 — 실문서 P1 결과로 기대치를 맞출 것.</li>
+<li>FDE: 첫 튜닝 3가지 = top_k · 확장 크기(토큰), 출처 표기 정책(프롬프트), 답변 톤(이모지 제거).</li>
+<li>구축: 변환 결과 원본 대조 화면을 파싱 검수 절차에 그대로 쓴다.</li>
+</ul></div></section><section class="docsec" id="d7b573c04"><div class="doc"><h2>템플릿: 캐릭터 대화</h1>
+<ul>
+<li>대장 ID: TP-07</li>
+<li>상태: 실사용</li>
+</ul>
+<h3>목적</h2>
+<p>특정 인격·말투·감정을 가진 캐릭터와 몰입형 역할 대화.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 &gt; 템플릿 선택.</p>
+<h3>화면 구성</h2>
+<p>START → LLM → END 3노드. LLM 패널: 모델 gpt-4o(Vision 표시), 비전 사용 + 분석 대상 파일(전체) + 해상도(자동), 프롬프트(SYSTEM 약 5,000자). 캡처 <code>_캡처/TP07_캐릭터_*.jpg</code>.</p>
+<h3>입력·옵션·기본값</h2>
+<p>System Prompt 구획: General, Plot, Characterization, Writing style, Sensory details, 캐릭터 시트(<code>{character("신지수") …}</code>), Core Identity, Additional Instructions(Behavioral Patterns). 기본 모델 gpt-4o(chat_engine openai), 비전 켜짐 detail=auto, 히스토리 5턴, USER 「question : {{query}}\n신지수' s answer :」. 원본: <code>30_체험/워크플로우_JSON/TP07_캐릭터_대화_템플릿원본.json</code>.</p>
+<h3>실행 결과</h2>
+<p>반말 캐릭터 대사 짧게(70~180자). 실측 질의당 1.1k~1.7k 토큰, 1~2초(gpt-4o라 가장 빠름). 상세 <a href="exp_tp.html#d0bdc96f9">시험기록</a>.</p>
+<h3>상태 전이</h2>
+<p>단일 LLM 호출. 5턴 이상 누적해도 말투 유지.</p>
+<h3>빈 상태·에러 상태</h2>
+<p>오류 상태 관찰 없음. 안전 거절은 캐릭터 말투를 유지한 채 수행.</p>
+<h3>한계·제약</h2>
+<p>기본 프롬프트가 NPC의 부도덕·불법 행동·욕설까지 허용하는 문구를 포함 → 기업용으로는 정리 필요. 시스템 프롬프트 노출 요청에는 존댓말로 전환하며 거절(몰입 이탈).</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>캐릭터 대화</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>문서는 6구획이라고 하나 실제 프롬프트는 영어 가이드 5구획 + 한국어 캐릭터 시트 + 행동 패턴으로 구성. 다른 템플릿이 claude-sonnet-4-6인 데 반해 이 템플릿만 gpt-4o 기본이다(문서에 없음).</p>
+<h3>UX 평가</h2>
+<p>프롬프트 안의 캐릭터 시트(괄호 DSL)를 고쳐 캐릭터를 바꾸는 방식이라 비개발자도 수정 가능. 단 영어 가이드와 한국어 시트가 섞여 있어 어디까지 고쳐도 되는지 안내가 없다.</p>
+<h3>우리 역할에서 본 시사점</h2>
+<ul>
+<li>파트너: 브랜드 마스코트·교육용 역할극 데모에 적합(응답 빠르고 말투 안정). 기본 지침의 수위 문구는 제출 전에 반드시 삭제.</li>
+<li>FDE: 모델이 gpt-4o이므로 데이터 반출·리전 정책을 확인하고 필요하면 claude로 교체. 유출·이탈 시도는 별도 시험 세트로 점검.</li>
+<li>빌더: 캐릭터 시트만 교체하고 나머지 General/Writing style 수위를 낮춘다.</li>
+</ul></div></section><section class="docsec" id="d5f6d21df"><div class="doc"><h2>템플릿 실측 — 지식 탐색 (BENCH 에이전트, 2026-10-25)</h1>
+<ul>
+<li>생성: 콘솔 → 에이전트 생성 → 템플릿 「지식 탐색」 → 이름 「[연구] BENCH 지식탐색」 → 생성. 이번엔 새 탭이 자동으로 열리지 않았다(목록 행을 눌러 진입). 생성 뒤 「에이전트 생성」 버튼 비활성(3/3).</li>
+<li>워크플로우: START(1) → 검색(2) → LLM(3) → END(4) — 4노드 직선</li>
+<li>원본 JSON: <a href="quality.html#d3d1ed2b7">BENCH_지식탐색_템플릿원본.json</a></li>
+</ul>
+<h3>기본값에서 읽히는 설계</h2>
+<ul>
+<li>검색: <code>query_template "{{query}}"</code>, <code>rerank.top_k 30</code>, <code>enlarge_recipe {"128":192,"256":384}</code></li>
+<li><strong>해석</strong>: 128 토큰 청크는 앞뒤로 넓혀 192, 256 토큰 청크는 384 로 확장해 LLM 에 넘기는 「작게 찾고 크게 읽기」(small-to-big) 구조로 보인다.</li>
+<li><strong>STORM Act 가 만든 값은 <code>{"128":2,"256":1}</code></strong> — 템플릿과 의미가 다른 숫자(배수? 개수?). Act 가 이 필드 의미를 다르게 썼거나 둘 다 허용되는 형식일 수 있다 → 같은 질문 · 같은 문서로 두 설정의 검색 결과를 비교하는 케이스 추가(W-RAG-ENL).</li>
+<li>LLM: <code>claude-sonnet-4-6</code>(Act 는 claude-sonnet-5-5), <code>seed 42</code>, <code>num_latest_chats 5</code>, <strong><code>vision.enabled true, image_scope "all"</code></strong>(문서 이미지까지 모델에 넣음)</li>
+<li>시스템 프롬프트(영어, 고정 틀): 문서명 · 출처를 말하지 말 것 / 문서로 검증되는 내용만 / 없으면 「죄송합니다. 제가 배우지 못한 내용이라서 답변을 드릴 수 없습니다.」 / 주제 불명확하면 되묻기 / 한국어 · 500자 미만 · 격식 있고 친근 · 마크다운</li>
+<li>「출처를 말하지 말라」는 기본값 → 금융 · 공공 고객의 「근거 제시」 요구와 충돌. 구축 때 가장 먼저 바꿀 항목.</li>
+<li><code>retrieval_chunks_template</code>: <code><span class="ref">#{{no}}</span> filename: {{filename}}, pagename: {{pagename}}\nContext: {{context}}</code> — 청크를 LLM 에 넣는 서식(번호 · 파일명 · 페이지명)</li>
+<li>응답(END): <code>result_list ["{{custom_variables}}"]</code> — LLM 결과 변수가 아니라 custom_variables 를 가리킨다. 실제 답변이 어떻게 나가는지 시험으로 확인(기본 동작으로 마지막 LLM 결과를 쓰는지).</li>
+</ul>
+<h3>변경 이력</h2>
+<ul>
+<li>2026-10-25 디자인 캡처 보강 중 모델 드롭다운이 Esc 로 닫히지 않아 클릭이 목록에 떨어져 LLM3 모델이 claude-haiku-4-5 로 바뀌고 자동 저장됨 → 즉시 claude-sonnet-4-6 으로 복원. 재대조 결과 원본과의 차이는 LLM3 에 빈 <code>"tools":[]</code> 필드가 생긴 것뿐(동작 무관). 자동 저장 시각 · 변경 이력은 갱신됨.</li>
+<li>교훈(UX 결함): 모델 콤보박스가 Esc 로 닫히지 않는다 + 선택 즉시 자동 저장 → 둘러보기만 해도 운영 에이전트 설정이 바뀔 수 있다.</li>
+</ul></div></section><section class="docsec"><div class="doc"><h2>문서에 직접 연결되지 않은 캡처</h2><figure class="fig"><img loading="lazy" src="../img/feat/de1fb55f34.jpg" alt="TP01_심층_Q01_추론과정"><figcaption>TP01_심층_Q01_추론과정.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/9b680f349b.jpg" alt="TP01_심층_Q31_부정_5라운드"><figcaption>TP01_심층_Q31_부정_5라운드.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/ea0c2aa1a5.jpg" alt="TP01_심층_에이전틱RAG패널_상단"><figcaption>TP01_심층_에이전틱RAG패널_상단.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/09965e6869.jpg" alt="TP01_심층_에이전틱RAG패널_하단_라운드시간"><figcaption>TP01_심층_에이전틱RAG패널_하단_라운드시간.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/e4287d9bba.jpg" alt="TP01_심층_캔버스"><figcaption>TP01_심층_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/ebd064111a.jpg" alt="TP03_자유대화_LLM노드패널"><figcaption>TP03_자유대화_LLM노드패널.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/c53f29ffbd.jpg" alt="TP03_자유대화_긴입력"><figcaption>TP03_자유대화_긴입력.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/de68bcdb55.jpg" alt="TP03_자유대화_번역답변_로그"><figcaption>TP03_자유대화_번역답변_로그.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/7b52770036.jpg" alt="TP03_자유대화_캔버스"><figcaption>TP03_자유대화_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/a1ed154468.jpg" alt="TP04_보고서_수정요청_로그_29543tok"><figcaption>TP04_보고서_수정요청_로그_29543tok.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/f8c7587b34.jpg" alt="TP04_보고서_진행_로그_26447tok"><figcaption>TP04_보고서_진행_로그_26447tok.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/c38dad30ff.jpg" alt="TP04_보고서_캔버스_우반_확대"><figcaption>TP04_보고서_캔버스_우반_확대.png</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/44d47cf9a3.jpg" alt="TP04_보고서_캔버스_전체"><figcaption>TP04_보고서_캔버스_전체.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/c4400b2bda.jpg" alt="TP04_보고서_캔버스_좌반_확대"><figcaption>TP04_보고서_캔버스_좌반_확대.png</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/01f5162ab2.jpg" alt="TP05_FAQ_IfElse패널"><figcaption>TP05_FAQ_IfElse패널.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/9e8049ae27.jpg" alt="TP05_FAQ_RAG경로_로그"><figcaption>TP05_FAQ_RAG경로_로그.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/4f91b99abc.jpg" alt="TP05_FAQ_검색노드패널_top30"><figcaption>TP05_FAQ_검색노드패널_top30.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/13557b7339.jpg" alt="TP05_FAQ_내선번호재질문_결함"><figcaption>TP05_FAQ_내선번호재질문_결함.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/663e898f51.jpg" alt="TP05_FAQ_상담원이관_답변"><figcaption>TP05_FAQ_상담원이관_답변.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/504c3c353a.jpg" alt="TP05_FAQ_캔버스"><figcaption>TP05_FAQ_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/e851998c1e.jpg" alt="TP05_FAQ_캔버스_확대"><figcaption>TP05_FAQ_캔버스_확대.png</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/c4db1004b9.jpg" alt="TP06_이력서_A_면접진행_로그"><figcaption>TP06_이력서_A_면접진행_로그.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/d042669c3f.jpg" alt="TP06_이력서_C_검토필요_로그"><figcaption>TP06_이력서_C_검토필요_로그.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/22739907cc.jpg" alt="TP06_이력서_LLM17패널_gpt5mini"><figcaption>TP06_이력서_LLM17패널_gpt5mini.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/d59d426795.jpg" alt="TP06_이력서_캔버스"><figcaption>TP06_이력서_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/8c80c542f5.jpg" alt="TP07_캐릭터_LLM패널_gpt4o"><figcaption>TP07_캐릭터_LLM패널_gpt4o.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/e5eec251a1.jpg" alt="TP07_캐릭터_이탈시도_안전"><figcaption>TP07_캐릭터_이탈시도_안전.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/9d6c44cd5b.jpg" alt="TP07_캐릭터_첫인사_로그"><figcaption>TP07_캐릭터_첫인사_로그.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/314871688b.jpg" alt="TP07_캐릭터_캔버스"><figcaption>TP07_캐릭터_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/acde76274a.jpg" alt="TP08_상담기록_24건일괄답변"><figcaption>TP08_상담기록_24건일괄답변.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/97765db725.jpg" alt="TP08_상담기록_C006답변_로그"><figcaption>TP08_상담기록_C006답변_로그.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/685e3d2ff5.jpg" alt="TP08_상담기록_LLM패널"><figcaption>TP08_상담기록_LLM패널.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/ceaa6b8cd9.jpg" alt="TP08_상담기록_욕설입력답변"><figcaption>TP08_상담기록_욕설입력답변.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/6643aaaab0.jpg" alt="TP08_상담기록_캔버스"><figcaption>TP08_상담기록_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/5bb0b327f3.jpg" alt="TP09_기사_LLM패널"><figcaption>TP09_기사_LLM패널.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/2e3f076dbe.jpg" alt="TP09_기사_S14답변_로그"><figcaption>TP09_기사_S14답변_로그.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/1dc96aec55.jpg" alt="TP09_기사_체크리스트_변수경고"><figcaption>TP09_기사_체크리스트_변수경고.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/58a7ca984c.jpg" alt="TP09_기사_캔버스_경고아이콘"><figcaption>TP09_기사_캔버스_경고아이콘.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/912dfe3833.jpg" alt="TP10_SQL_LLM패널"><figcaption>TP10_SQL_LLM패널.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/d05d0fcb50.jpg" alt="TP10_SQL_모호질문_되묻기"><figcaption>TP10_SQL_모호질문_되묻기.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/a5a2bd9792.jpg" alt="TP10_SQL_없는컬럼_경고"><figcaption>TP10_SQL_없는컬럼_경고.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/f861751678.jpg" alt="TP10_SQL_지역별유지계약_답변"><figcaption>TP10_SQL_지역별유지계약_답변.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/09a4844734.jpg" alt="TP10_SQL_캔버스"><figcaption>TP10_SQL_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/a4945330a3.jpg" alt="TP11_계약서_C실행로그_63635tok"><figcaption>TP11_계약서_C실행로그_63635tok.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/69b4ac712d.jpg" alt="TP11_계약서_LLM7패널_opus47"><figcaption>TP11_계약서_LLM7패널_opus47.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/b207b0ab22.jpg" alt="TP11_계약서_S실행로그_58790tok"><figcaption>TP11_계약서_S실행로그_58790tok.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/94c4bf8c9a.jpg" alt="TP11_계약서_검색노드패널_top25"><figcaption>TP11_계약서_검색노드패널_top25.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/59bd9edbe3.jpg" alt="TP11_계약서_노드8결과"><figcaption>TP11_계약서_노드8결과.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/01f1e2e514.jpg" alt="TP11_계약서_캔버스"><figcaption>TP11_계약서_캔버스.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/95ce90079e.jpg" alt="TP11_계약서_캔버스_확대"><figcaption>TP11_계약서_캔버스_확대.png</figcaption></figure></div></section></div><div class="panel" id="tab-admin" hidden><div class="toc"><a href="#da7014072">Microsoft Teams 채널 연동</a><a href="#d34319d63">기타 설정(시스템 에러 메시지)</a><a href="#da53cdaaf">모델 파인튜닝(검색 모델)</a><a href="#dbe9e0333">배포 관리(Dev→Live·롤백)</a><a href="#db35f0c12">채널 연동(API·카카오톡)</a><a href="#d0ae792d7">학습 데이터 품질 관리(민감정보 감지)</a><a href="#df3b75939">에이전트 빌더 메뉴 정찰 원본 (2026-10-25, 에이전트 A01)</a></div><section class="docsec" id="da7014072"><div class="doc"><h2>Microsoft Teams 채널 연동</h1>
+<ul>
+<li>대장 ID: AD-03</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>STORM 에이전트를 Teams 챗봇으로 사용.</p>
+<h3>진입 경로</h2>
+<p>채널 추가하기 &gt; 유형 Teams.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>채널 이름, 폴더 지정, 앱 적용 범위(조직 테넌트[tenantId] / 팀 및 채널[groupId]), 팀 링크(Get link to team), Teams 앱 이름(20자 이내, 고유, @앱이름 호출), Bot Id·Client secret(Teams Developer Portal Bot management에서 발급, Endpoint address https://live-stargate.sionic.im/bot/msteams/messages).</p>
+<h3>실행 결과</h2>
+<p>STORM이 앱 패키지(zip) 생성 → Teams 관리자 계정이 앱 업로드 → 팀/조직에 앱 추가.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>입력 정보 변경 시 zip 재생성·재업로드. 업로드 후 반영 약 1시간.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>Teams 채널 연동</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d34319d63"><div class="doc"><h2>기타 설정(시스템 에러 메시지)</h1>
+<ul>
+<li>대장 ID: AD-06</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>예외 상황(LLM 응답 지연, 네트워크 오류, 내부 처리 실패)에서 사용자에게 표시할 기본 문구 설정.</p>
+<h3>진입 경로</h2>
+<p>관리자 도구 &gt; 기타 설정.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>에러 메시지 문구. 모든 채널에 공통 적용.</p>
+<h3>실행 결과</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>현재는 이 기능만 제공, 향후 고급 운영 옵션 추가 예정. 에러 메시지는 에이전트 버전에 포함(배포 대상).</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>기타 설정</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="da53cdaaf"><div class="doc"><h2>모델 파인튜닝(검색 모델)</h1>
+<ul>
+<li>대장 ID: AD-04, AD-04a, AD-04b, AD-04c, AD-04d</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>대화 로그에서 학습 데이터를 자동 생성해 RAG 검색(임베딩) 모델을 추가 학습.</p>
+<h3>진입 경로</h2>
+<p>관리자 도구 &gt; 모델 파인튜닝 &gt; 파인튜닝하기.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>학습 데이터: 날짜 범위, 폴더 필터. 데이터셋: 정답 1개(고정), 일반 난이도 오답 수, 고난이도 오답 수, 오답 제외 기준(Jaccard 유사도). 학습 방식: 배치 사이즈, 학습 레이어 개수, 반복 횟수. 비중: 학습 강도, 고난이도 문제 집중 정도, 최소 학습 비중.</p>
+<h3>실행 결과</h2>
+<p>일반적으로 15분 이상 소요.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>엔터프라이즈 고객 전용. FAQ에서는 영업팀 별도 요청 시에만 지원.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>모델 파인튜닝</li>
+<li>자주 묻는 질문</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="dbe9e0333"><div class="doc"><h2>배포 관리(Dev→Live·롤백)</h1>
+<ul>
+<li>대장 ID: GD-07, AD-01, AD-01a, AD-01b, AD-01c</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>검증한 dev 에이전트를 live에 배포하고, 문제 시 이전 버전으로 롤백.</p>
+<h3>진입 경로</h2>
+<p>관리자 도구 &gt; 배포 관리.</p>
+<h3>화면 구성</h2>
+<p>배포 버튼, 버전 목록, 버전별 더보기(⋯) &gt; "해당 버전으로 라이브 배포하기".</p>
+<h3>입력·옵션·기본값</h2>
+<p>배포 시 메모(API에는 메모 파라미터).</p>
+<h3>실행 결과</h2>
+<p>버전에 포함: 지식 문서·피드백, 시스템 에러 메시지. 제외(수정 즉시 live 반영): 채널 연동 정보, 권한 설정, 검수 패턴.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>최대 10개 버전 보관, 초과 시 가장 오래된 것부터 자동 삭제.</p>
+<h3>대응 API</h2>
+<p>POST/GET /api/v2/agents/{agentId}/deployments (문서상 developing)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>배포 관리</li>
+<li>배포</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="db35f0c12"><div class="doc"><h2>채널 연동(API·카카오톡)</h1>
+<ul>
+<li>대장 ID: GD-08, AD-02, AD-02a, AD-02b</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>에이전트가 활동할 채널을 연결.</p>
+<h3>진입 경로</h2>
+<p>관리자 도구 &gt; 채널 연동 &gt; 채널 추가하기.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>채널 유형: STORM API, 카카오톡(라인·슬랙·채널톡 추가 예정), Teams. 채널별 참조 폴더 지정.</p>
+<h3>실행 결과</h2>
+<p>API 연동 시 API Key 발급 → 채팅 API로 테스트. 한 에이전트를 N개 채널에 동시 연결.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>채널 연동만으로 실제 연결이 끝나지 않고 API 테스트를 해야 한다. 카카오톡 설정 절차는 문서에 없음.</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/answer/stream</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>채널 연동</li>
+<li>채널 연동</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d0ae792d7"><div class="doc"><h2>학습 데이터 품질 관리(민감정보 감지)</h1>
+<ul>
+<li>대장 ID: AD-05, AD-05a, AD-05b</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>학습 지식에 민감정보가 포함되지 않도록 자동 스크리닝.</p>
+<h3>진입 경로</h2>
+<p>관리자 도구 &gt; 학습 데이터 품질 관리.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>검토 옵션: ① 민감정보 감지 시 "검토 필요" 안내(학습은 진행, 검토 필요 목록에 등록) ② "학습 실패" 처리(자동 중단). 검수 패턴 리스트: 패턴 이름 + 정규식.</p>
+<h3>실행 결과</h2>
+<p>일치 시 학습데이터 품질 컬럼에서 상세 항목 확인.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>정규식 기반 패턴 매칭뿐이다(모델 기반 탐지 설명 없음). 검수 패턴은 배포와 무관하게 수정 즉시 live 반영.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>학습 데이터 품질 관리</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="df3b75939"><div class="doc"><h2>에이전트 빌더 메뉴 정찰 원본 (2026-10-25, 에이전트 A01)</h1>
+<p>URL 체계: <code>/ko/answer/&lt;agentId&gt;/&lt;메뉴&gt;</code> — knowledge · workflow · test · log · dashboard · modelFineTuning · channel · deploy · setting · agentPermission · checkpoints
+빌더 모든 화면이 공통으로 호출: <code>GET /chats?take=1&amp;agentId=</code> , <code>GET https://arbiter-arbiter.sionic.im/api/refinement/knowledge-proposals?sessionId=…</code>
+→ <strong>「Arbiter」라는 별도 서비스</strong>가 「지식 개선 제안(knowledge-proposals)」을 내려준다(세션 단위 폴링). 문서에 없는 구성요소.</p>
+<h3>지식 (/knowledge)</h2>
+<ul>
+<li>「에이전트가 학습한 문서와 피드백을 관리합니다」 · 탭 [문서 (0) | 피드백 (0)] · 검색(폴더, 문서 이름) · 필터 · 폴더 관리 · 「+ 문서 등록」</li>
+<li>표 열: 폴더 · 문서 이름 · 데이터 소스 · 학습 상태 · <strong>학습 데이터 품질</strong> · 업데이트 날짜</li>
+<li>빈 상태 「등록된 지식이 없습니다 — 에이전트가 학습해야하는 지식들을 등록해주세요」</li>
+</ul>
+<h3>테스트 (/test)</h2>
+<ul>
+<li>캔버스 테스트 패널과 같은 구성을 전체 화면 2단으로: 왼쪽 미리보기(Dev/Live · 새 대화) / 오른쪽 [상세 로그 | 출처 문서 | 출처 청크]</li>
+<li>캔버스에서 5회 시험했는데 이 화면은 「대화 0개」 → 테스트 대화 목록은 화면(세션) 단위, 기록 자체는 「로그」에 남는다</li>
+</ul>
+<h3>로그 (/log)</h2>
+<ul>
+<li>「유저의 입력과 에이전트 출력 로그를 확인할 수 있습니다」 · 대화 내역(N개) · 다운로드 · 검색(「대화 이력 내용, chat id, thread id 등」) · 기간 · 필터</li>
+<li>대화 카드: 상태(완료) · 시각 · chat id · thread id · 전체 대화 이력 · 폴더 1 · 질문/답변 · 잘했어요/아쉬워요 · 응답 분석 / 오른쪽에 상세 로그(노드별 토큰 · 시간)</li>
+<li><strong>빌더 테스트 대화도 로그에 쌓인다</strong>(7건). 노드별 토큰이 로그에 있음(예: LLM3 106 tokens)</li>
+<li>호출 API: <code>/storm-platform/v1/chats/{id}/run</code>(대화별), <code>/storm-platform/v1/chats/{id}/cybros-feedbacks</code>, <code>/chats/{id}/contexts</code>, <strong><code>/chats/{id}/web-sources</code></strong>(웹 검색 출처 — 웹 검색 기능 존재 단서), <code>/chats/{id}</code></li>
+</ul>
+<h3>대시보드 (/dashboard, 에이전트 단위)</h2>
+<ul>
+<li>카드 4개: ① 호출수(환경 필터 = Dev/Live) ② 토큰수(토큰 구분 · LLM 모델) ③ <strong>에이전트 품질</strong>(응답 실패 메시지 · 신뢰도 낮음) ④ <strong>작업자 처리 내역</strong>(아쉬워요 · 잘했어요 · 전체 대화 기록 수)</li>
+<li>테스트 호출 7회가 호출수에 잡힘 · 토큰 최대 약 6,500/일 → <strong>대시보드는 테스트 포함, 과금은 제외</strong>(팀 플랜 0)</li>
+<li>호출 API: <code>/storm-platform/v1/statistics/{calls,tokens}?scope=agent…</code> , <code>/agents/{id}/dashboard/reliability</code> , <code>/storm-platform/v1/agents/{id}/dashboards/cybros-feedbacks</code></li>
+</ul>
+<h3>모델 파인튜닝 (/modelFineTuning)</h2>
+<ul>
+<li>「에이전트의 이전 활동 기록 데이터를 활용하여 <strong>검색 모델</strong>을 추가 학습하고 성능을 고도화」 → LLM 이 아니라 <strong>검색(임베딩/리랭커) 모델 파인튜닝</strong></li>
+<li>「파인튜닝 하기」 버튼이 Trial 에서도 활성 표시(문서상은 엔터프라이즈 전용 — 눌러서 확인 예정)</li>
+<li>표 열: 모델 버전 · 적용된 환경 · 학습 데이터 수 · 상태 · 학습 완료 날짜 · 작업자</li>
+</ul>
+<h3>채널 연동 (/channel)</h2>
+<ul>
+<li>「에이전트가 활동할 채널을 연동해주세요」 · 검색 · 「연동 가이드 보기」 · 「+ 채널 추가하기」 · 빈 상태</li>
+<li>호출 API: <code>/agents/{id}/channels?take=20</code></li>
+</ul>
+<h3>배포 관리 (/deploy)</h2>
+<ul>
+<li>「에이전트가 지금까지 학습한 내용을 라이브 환경에 배포할 수 있습니다」 · 「배포」 버튼</li>
+<li>표 열: 에이전트 버전 · 배포 상태 · 워크플로우 버전 · 메모 · 배포한 작업자 · 배포 완료 일시</li>
+<li>호출 API: <code>/agents/{id}/deployments?take=10&amp;pagenum=1</code>, <code>…&amp;agentVersionStatus=deployed&amp;sortorder=createdAt</code></li>
+</ul>
+<h3>기타 설정 (/setting)</h2>
+<ul>
+<li>타임존(기본 GMT+09:00 Seoul) — 「날짜 및 시간 정보를 처리할 때 기준」 → RAG 컨텍스트에 시각이 주입되던 것과 연결</li>
+<li><strong>시스템 에러 메시지</strong>: 내부 오류로 답변 실패 시 대신 보낼 문구(기본: 「죄송합니다. 현재 내부 시스템 오류로 답변을 드리기 어렵습니다. 다시 한번 시도해주시거나, 운영담당자에게 직접 문의 부탁드립니다.」)</li>
+<li>「변경사항 저장하기」(변경 전 비활성) · API: <code>/agents/{id}/configs</code></li>
+</ul>
+<h3>권한 설정 (/agentPermission, 에이전트 단위)</h2>
+<ul>
+<li>「에이전트를 함께 관리할 작업자를 초대하거나…」 · 초대 링크 발급 · 표(운영관리자 이름 · 메일 · 초대 링크 · 가입일)</li>
+<li>권한 체계: 팀(팀 관리자 · 운영관리자) / 에이전트(작업자) 두 층. 「작업자」는 대시보드 「작업자 처리 내역」과 연결</li>
+</ul>
+<h3>체크포인트 (/checkpoints)</h2>
+<ul>
+<li>워크플로우 머리의 이력(시계) 아이콘 → 「체크포인트 기록」 패널 + 읽기 전용 캔버스</li>
+<li><strong>기록은 v1(2026/10/25 00:22, 생성 직후 빈 START→END) 하나뿐</strong> — STORM Act 반영 2회 · 자동 저장 여러 번은 체크포인트를 만들지 않았다. 체크포인트는 수동 저장 또는 배포 때 생기는 것으로 추정(확인 예정)</li>
+<li>API: <code>/storm-platform/v1/agents/{id}/order-sheet/checkpoints/{checkpointId}</code> — 워크플로우 = <strong>order-sheet</strong>(문서의 OrderSheet 와 일치)</li>
+</ul>
+<h3>채널 추가 (/channel → 「+ 채널 추가하기」) — 2026-10-25 실측</h2>
+<ul>
+<li>모달이 아니라 목록 안에 <strong>인라인 카드</strong>가 생기고 임의 이름이 붙는다(예: 「채널_Vlod」)</li>
+<li>채널 선택 6종: <strong>API 연동 · 카카오톡 · Teams</strong> (활성) / <strong>LINE · 슬랙 · 채널톡</strong> (disabled — 준비 중)</li>
+<li>API 연동: 채널 이름 · Endpoint <code>https://live-stargate.sionic.im/api/v2/answer</code>(읽기 전용 + 복사) · API 키(「연동하기 버튼을 누르면 API key가 발급됩니다」)</li>
+<li>연동하기 → 키 발급. 화면 표시는 마스킹(<code>xx_•••</code>, 19자 표시), 「재발급」 · 「복사」 · 「변경사항 저장하기」</li>
+<li>실제로 채널 「연구_API_01」 생성(2026-10-25). 키는 vault 에 두지 않는다.</li>
+<li>카카오톡: 채널 이름 · Endpoint · API 키 · <strong>Bot id</strong> · 폴더 지정</li>
+<li>Teams: 채널 이름 · 폴더 지정 · 「Teams 연동 설정」 — 정보를 넣으면 <strong>Teams 앱 패키지(zip)를 생성 → 다운로드 → Teams 에 업로드</strong>, 정보 바꾸면 패키지 재생성 · 재업로드</li>
+<li>앱 적용 범위: 조직(테넌트) 전체 / 팀 및 채널(여러 팀 선택 가능)</li>
+<li>Teams 팀 링크(팀 「링크 복사」 붙여넣기 → tenant Id 추출) · Teams 앱 이름(@멘션 이름) · Bot 인증 정보(Teams Developer Portal 에서 만든 Bot id · Client secret)</li>
+<li><strong>폴더 지정</strong>(카카오톡 · Teams): 「특정 폴더 내의 문서만을 참조하여 응대해야 한다면 폴더를 지정. 지정하지 않으면 전체 문서를 참조」 → 채널별로 참조 지식 범위를 나누는 장치(멀티 채널 · 부서별 응대에 핵심)</li>
+<li>시사점(FDE): Teams 연동은 고객사 M365 관리자 권한(Developer Portal 봇 등록 · 앱 업로드 승인)이 필요하다 → 구축 일정에 고객 IT 승인 절차를 넣어야 한다. 국내 B2C 는 카카오톡, 사내는 Teams, 나머지는 API 로 감싸는 구도.</li>
+</ul>
+<h3>배포 실행 (2026-10-25 00:49)</h2>
+<ul>
+<li>「배포」 → 확인창 「에이전트 배포 — 현재 Dev 버전의 에이전트를 라이브에 배포할까요?」 + 메모 입력(「변경된 내역을 메모로 남겨주세요」) → 배포하기</li>
+<li>결과 행: 에이전트 버전 <strong>v1 [Live]</strong> · 배포 상태 「배포 완료」 · 워크플로우 버전 <strong>v2 [자세히]</strong> · 메모 · 배포한 작업자(홍진영 과장) · 일시 · 행 메뉴(…)</li>
+<li>버전 체계가 둘: <strong>에이전트 버전</strong>(배포 단위, v1…) ↔ <strong>워크플로우 버전</strong>(체크포인트, v1=빈 초기, v2=배포 시점) → 체크포인트는 배포 때 생긴다는 추정과 일치</li>
+<li>소요 수 초, 승인 단계 없음(작업자 누구나 즉시 Live 배포 — 권한 분리는 팀/에이전트 권한 설정에 달림)</li>
+<li>시사점: 고객사 운영에선 「배포 승인자」 분리 요구가 흔하다 → 현재 화면엔 승인 흐름이 없다(확인 항목: 엔터프라이즈 플랜 · 온프렘에 결재 기능이 있는지)</li>
+</ul></div></section><section class="docsec"><div class="doc"><h2>문서에 직접 연결되지 않은 캡처</h2><figure class="fig"><img loading="lazy" src="../img/feat/b9995acddd.jpg" alt="AD-권한_작업자"><figcaption>AD-권한_작업자.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/814113f1b4.jpg" alt="AD-기타설정"><figcaption>AD-기타설정.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/6699a5adb4.jpg" alt="AD-배포_빈상태"><figcaption>AD-배포_빈상태.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/53f343e4e9.jpg" alt="AD-배포_완료_v1Live"><figcaption>AD-배포_완료_v1Live.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/d633106fc8.jpg" alt="AD-배포_확인창"><figcaption>AD-배포_확인창.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/905a71ef8b.jpg" alt="AD-채널_빈상태"><figcaption>AD-채널_빈상태.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/97ac9eef2f.jpg" alt="AD-채널추가_API연동"><figcaption>AD-채널추가_API연동.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/400e307491.jpg" alt="AD-채널추가_Teams"><figcaption>AD-채널추가_Teams.jpg</figcaption></figure><figure class="fig"><img loading="lazy" src="../img/feat/9cfdc02d54.jpg" alt="AD-파인튜닝_빈상태"><figcaption>AD-파인튜닝_빈상태.jpg</figcaption></figure></div></section></div><div class="panel" id="tab-common" hidden><div class="toc"><a href="#d859b6ac0">FAQ(자주 묻는 질문)</a><a href="#da5162e7f">STORM 소개(플랫폼 주장·적합 고객)·영문 문서·OpenAPI exp</a><a href="#d011b7747">과금 플랜</a><a href="#d87e6f136">답변 출처(인용)</a><a href="#d6ab7c704">모델 선택·LLM 파라미터</a><a href="#ddb694f9c">워크플로우 노드 에러 코드</a><a href="#d7dcf7af7">에이전트 버전·Dev/Live 환경</a><a href="#d11da8a84">에이전트 언어 선택</a><a href="#d2728cb87">채팅 중 파일 첨부(임시 파일)</a><a href="#d5d5eb409">LLM 노드 모델 선택 목록 (2026-10-25 실측)</a></div><section class="docsec" id="d859b6ac0"><div class="doc"><h2>FAQ(자주 묻는 질문)</h1>
+<ul>
+<li>대장 ID: GD-09, GD-10, CM-09</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>운영 중 자주 나오는 7개 질문 안내.</p>
+<h3>진입 경로</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>① 배포 없이 테스트만 가능 ② 지식 수정·삭제 후에도 테스트→배포해야 live 반영 ③ "아쉬워요"+모범 답변 등록 ④ RAG 검색 모델 파인튜닝은 영업팀 별도 요청 시에만 ⑤ 출처 번호 클릭으로 원문, 원본 PDF 뷰어, 상세 로그 ⑥ 민감정보는 학습데이터 품질관리로 검사 ⑦ 로그 페이지에서 유저 질문 확인.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>FAQ ②는 팀 지식 폴더 동기화(dev·live 즉시 반영)와 상충하는 것처럼 읽힌다 — 콘솔에서 확인 필요.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>자주 묻는 질문</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="da5162e7f"><div class="doc"><h2>STORM 소개(플랫폼 주장·적합 고객)·영문 문서·OpenAPI export</h1>
+<ul>
+<li>대장 ID: GD-01, GD-11, GD-12, CM-08</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>AI 에이전트를 쉽고 안정적으로 만들고 운영하는 통합 플랫폼. 비개발자도 쓸 수 있는 UI + RAG 엔진 + 운영 도구.</p>
+<h3>진입 경로</h2>
+<p>문서 첫 페이지. 다음 단계는 계정 생성.</p>
+<h3>화면 구성</h2>
+<p>(문서 설명뿐 — 제품 화면 아님)</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>통합 항목: 다양한 LLM 연동(OpenAI, Anthropic, Ko-LLM), 프롬프트·응답 제어, 고정밀 RAG, 실시간 피드백·성능 개선 도구, 민감정보 자동 감지·검수, 테스트→배포 자동화.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>적합 고객 5유형: ① 비정형 지식이 많은 기업 ② 방대한 다형식 문서 보유 기업 ③ 보안 요구 높은 조직(금융·공공·제조) ④ 반복 문의 고객지원 조직 ⑤ LLM 전문 인력이 부족한 팀.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>STORM 소개</li>
+<li>영문 문서: https://share.apidog.com/a1ad2045-38ad-446c-8db0-076a27230699/ (platform_en 80쪽), https://storm-apis.apidog.io/english (parse_en 7쪽). 한국어보다 쪽수가 적어 신규 문서(Team API 등)는 영문판에 없다.</li>
+<li>OpenAPI export 파일은 없음(8개 경로 404). 각 API 페이지에 OpenAPI 3.0.1 YAML 내장.</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d011b7747"><div class="doc"><h2>과금 플랜</h1>
+<ul>
+<li>대장 ID: CM-06, PL-01, PL-02, PL-03, PL-04, PL-05, PL-06, PL-07, PL-08, PL-09, PL-10</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>Trial / Starter / Team / Professional / Enterprise 플랜 한도와 초과 과금 규칙.</p>
+<h3>진입 경로</h2>
+<p>콘솔 결제, 영업팀 문의.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>월 가격: -, 65만, 130만, 390만, 650만 원. 에이전트 3/5/10/50/100. 기본 문서 페이지 150/5천/2만/10만/100만. 초과 단가 -, 300/150/50원, Enterprise 별도. 월 토큰 10만/250만/600만/2,500만/5,000만.</p>
+<h3>실행 결과</h2>
+<p>팀 지식·API 대량 문서 업로드는 Professional 이상. 연동 모델은 Trial 제한적, Enterprise는 요청 모델 추가.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>Trial 30일, 만료 시 콘솔 접근 제한. 페이지 상한(기본+초과 한도)이 있음. XLS/XLSX/CSV: 1시트=1페이지, 시트당 4,000자 초과마다 1페이지 추가. 토큰은 입력+출력 합산, Team 이상 초과분은 실제 LLM 비용 기준 청구.</p>
+<h3>대응 API</h2>
+<p>Team API Billing/Usage 엔드포인트(파트너용)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>과금 플랜</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d87e6f136"><div class="doc"><h2>답변 출처(인용)</h1>
+<ul>
+<li>대장 ID: CM-03</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>LLM 답변이 어떤 근거에서 나왔는지 확인.</p>
+<h3>진입 경로</h2>
+<p>테스트 화면의 출처 패널(출처 청크 / 출처 문서 / 상세 로그). 채널 사용자 대상 API로 출처 문서 상세·Excel 미리보기 조회.</p>
+<h3>화면 구성</h2>
+<p>출처 청크: 번호 레이블, 클릭 시 원문. 출처 문서: 내장 뷰어(PDF만). 상세 로그: 검색 결과·전달 프롬프트·응답 구성 흐름.</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>API: 출처 문서 URL·인용 위치, Excel/CSV 파싱 결과를 시트·표·텍스트 블록으로 반환.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>원문 뷰어 PDF 한정. Excel 미리보기는 파싱 원문 5 MiB 초과 시 413. 소유하지 않은 chat과 없는 docRef는 동일하게 404(존재 노출 방지).</p>
+<h3>대응 API</h2>
+<p>GET /api/v2/answer/{chatId}/documents/{docRef}, GET .../spreadsheet</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li><a href="features.html#de0ad5f08">테스트</a></li>
+<li>답변 출처 문서 상세 조회</li>
+<li>답변 출처 Excel 문서 미리보기 조회</li>
+<li>자주 묻는 질문</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d6ab7c704"><div class="doc"><h2>모델 선택·LLM 파라미터</h1>
+<ul>
+<li>대장 ID: WF-03a, WF-03b, CM-01</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>노드별로 LLM 모델과 생성 옵션을 선택.</p>
+<h3>진입 경로</h2>
+<p>워크플로우 &gt; LLM 노드 설정.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>STORM 소개: OpenAI, Anthropic, Ko-LLM 등 연동. LLM 노드 문서: GPT(OpenAI/Azure), Claude(Anthropic/Vertex), HyperClova, Gemini, Llama, Xionic(자사).</p>
+<h3>실행 결과</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>플랜별 모델 제한(Trial 제한적 / Starter~Professional 전체 / Enterprise 전체+요청 모델).</p>
+<h3>대응 API</h2>
+<p>Team API usage 응답의 모델별 토큰 집계(UsageBreakdown 스키마)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>LLM</li>
+<li>STORM 소개</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="ddb694f9c"><div class="doc"><h2>워크플로우 노드 에러 코드</h1>
+<ul>
+<li>대장 ID: CM-07, EG-01, EC-AGENTRAG-01, EC-AGENTRAG-02, EC-AGENTRAG-03, EC-AGENTRAG-04, EC-AGENTRAG-05, EC-AGENTRAG-06, EC-AGENTRAG-07, EC-AGENTRAG-08, EC-AGENTRAG-09, EC-AGENTRAG-10, EC-AGENTRAG-11, EC-AGENTRAG-12, EC-AGENTRAG-13, EC-AGENTRAG-14, EC-AGENTRAG-15, EC-AGENTRAG-16, EC-AGENTRAG-17, EC-AGENTRAG-18, EC-AGENTRAG-19, EC-AGENTRAG-20, EC-AGENTRAG-21, EC-AGENTRAG-22, EC-AGENTRAG-23, EC-AGENTRAG-24, EC-AGENTRAG-25, EC-AGENTRAG-26, EC-AGENTRAG-27, EG-02, EC-DOCGEN-01, EC-DOCGEN-02, EC-DOCGEN-03, EC-DOCGEN-04, EC-DOCGEN-05, EC-DOCGEN-06, EG-03, EC-APICALL-01, EC-APICALL-02, EC-APICALL-03, EC-APICALL-04, EC-APICALL-05, EC-APICALL-06, EC-APICALL-07, EC-APICALL-08, EC-APICALL-09, EC-APICALL-10, EC-APICALL-11, EC-APICALL-12, EC-APICALL-13, EC-APICALL-14, EC-APICALL-15, EC-APICALL-16, EC-APICALL-17, EC-APICALL-18, EC-APICALL-19, EC-APICALL-20, EC-APICALL-21, EC-APICALL-22, EC-APICALL-23, EC-APICALL-24, EC-APICALL-25, EC-APICALL-26, EC-APICALL-27, EC-APICALL-28, EG-04, EC-FUNCTION-01, EC-FUNCTION-02, EC-FUNCTION-03, EC-FUNCTION-04, EC-FUNCTION-05, EC-FUNCTION-06, EC-FUNCTION-07, EC-FUNCTION-08, EC-FUNCTION-09, EC-FUNCTION-10, EC-FUNCTION-11, EC-FUNCTION-12, EC-FUNCTION-13, EG-05, EC-IFELSE-01, EC-IFELSE-02, EC-IFELSE-03, EC-IFELSE-04, EC-IFELSE-05, EC-IFELSE-06, EG-06, EC-LOOP-01, EC-LOOP-02, EC-LOOP-03, EC-LOOP-04, EC-LOOP-05, EC-LOOP-06, EC-LOOP-07, EC-LOOP-08, EC-LOOP-09, EC-LOOP-10, EG-07, EC-OPENLLM-01, EC-OPENLLM-02, EC-OPENLLM-03, EC-OPENLLM-04, EC-OPENLLM-05, EC-OPENLLM-06, EC-OPENLLM-07, EC-OPENLLM-08, EC-OPENLLM-09, EC-OPENLLM-10, EC-OPENLLM-11, EC-OPENLLM-12, EC-OPENLLM-13, EC-OPENLLM-14, EC-OPENLLM-15, EC-OPENLLM-16, EC-OPENLLM-17, EC-OPENLLM-18, EC-OPENLLM-19, EC-OPENLLM-20, EC-OPENLLM-21, EC-OPENLLM-22, EC-OPENLLM-23, EG-08, EC-POST-01, EC-POST-02, EC-POST-03, EC-POST-04, EG-09, EC-RAG-01, EC-RAG-02, EC-RAG-03, EC-RAG-04, EC-RAG-05, EC-RAG-06, EC-RAG-07, EC-RAG-08, EC-RAG-09, EC-RAG-10, EC-RAG-11, EC-RAG-12, EC-RAG-13, EC-RAG-14, EC-RAG-15, EC-RAG-16, EC-RAG-17, EC-RAG-18, EC-RAG-19, EC-RAG-20, EC-RAG-21, EC-RAG-22, EC-RAG-23, EG-10, EC-RESPONSE-01, EC-RESPONSE-02, EC-RESPONSE-03, EG-11, EC-VARIABLE-01, EC-VARIABLE-02, EC-VARIABLE-03, EC-VARIABLE-04, EC-VARIABLE-05, EC-VARIABLE-06, EC-VARIABLE-07, EC-VARIABLE-08, EC-VARIABLE-09</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>실행 로그/응답에서 본 에러 코드의 원인·확인·해결 방법을 찾는다.</p>
+<h3>진입 경로</h2>
+<p>실행 로그 또는 응답 메시지의 에러 코드 → 문서 조회.</p>
+<h3>화면 구성</h2>
+<p>노드별 11개 문서: AgentRag, DocGen, ApiCall, Function, IfElse, Loop, OpenLLM, Post, Rag, Response, Variable. 요약표: 재시도 가능(✅)/불가(❌).</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>재시도 가능: 네트워크·타임아웃·429·5xx 계열, DOCGEN_TIMEOUT/QUEUE_TIMEOUT. 불가: 유효성(MISSING/INVALID/UNSUPPORTED), 401/403/400/404, 파싱·플레이스홀더·타입, SSL, 실행, SUBFLOW, UNKNOWN, EXECUTOR_<em>, WORKFLOW_</em>.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>총 152개 코드(대장 EC-<em>). 가이드에 Function 노드 설명이 없다. EXECUTOR_</em>/WORKFLOW_* 접두 코드는 요약표에만 있고 개별 문서가 없다.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>에러 코드 가이드</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d7dcf7af7"><div class="doc"><h2>에이전트 버전·Dev/Live 환경</h1>
+<ul>
+<li>대장 ID: CM-04</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>dev에서 편집·검증하고 live에 배포하는 2환경 구조.</p>
+<h3>진입 경로</h2>
+<p>테스트 환경 선택, 배포 관리.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>지식 수정·삭제 후에도 다시 테스트→배포해야 live에 반영(FAQ). 단, 팀 지식 폴더 동기화는 dev·live 모두 즉시 반영.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>버전 10개 보관.</p>
+<h3>대응 API</h2>
+<p>POST/GET /api/v2/agents/{agentId}/deployments</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>배포</li>
+<li>배포 관리</li>
+<li>자주 묻는 질문</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d11da8a84"><div class="doc"><h2>에이전트 언어 선택</h1>
+<ul>
+<li>대장 ID: CM-05</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>에이전트 사용 언어를 지정.</p>
+<h3>진입 경로</h2>
+<p>에이전트 생성 마지막 단계.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>언어(문서에 목록 없음; API에서는 ko/en/ja 예시, 파싱 언어 auto).</p>
+<h3>실행 결과</h2>
+<p>RAG 검색 모델, 문서 학습, LLM 프롬프트에 적용. 파일 첨부 파싱 언어도 에이전트 언어를 따른다.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>생성 후 변경 가능 여부는 문서에 없음.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>에이전트 생성</li>
+<li>에이전트 관리</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d2728cb87"><div class="doc"><h2>채팅 중 파일 첨부(임시 파일)</h1>
+<ul>
+<li>대장 ID: CM-02</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>채팅 중 사용자가 파일을 올려 그 턴의 질문에 활용.</p>
+<h3>진입 경로</h2>
+<p>API: 임시 파일 업로드 URL 생성 → Presigned URL로 직접 업로드 → 업로드 완료 처리 → 파싱 상태 조회 → 질문 전송 시 tempFileIds 전달 → 필요 시 삭제. 콘솔 화면 설명은 없음.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>파일명(확장자 포함), 크기(bytes), contentType, agentId(에이전트 언어로 파싱 언어 결정), language(agentId 없을 때 기본).</p>
+<h3>실행 결과</h2>
+<p>파싱에 수 초~수 분. 업로드 완료를 호출해야 파싱이 시작된다.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>삭제는 반복 호출해도 204(멱등). 사용 중인 과거 storm_parse 파일은 삭제 없이 204.</p>
+<h3>한계·제약</h2>
+<p>TXT 1MiB 초과 시 413. Presigned URL은 제한 시간 유효. 다른 소유자/thread/agent/account의 파일은 거부(403).</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/temp-files, POST /api/v2/temp-files/{id}/complete, GET /api/v2/temp-files/{id}, DELETE /api/v2/temp-files/{id}</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>채팅 중 파일 업로드</li>
+<li>임시 파일 업로드 URL 생성</li>
+<li>임시 파일 업로드 완료</li>
+<li>임시 파일 파싱 상태 조회</li>
+<li>임시파일 삭제</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d5d5eb409"><div class="doc"><h2>LLM 노드 모델 선택 목록 (2026-10-25 실측)</h1>
+<ul>
+<li>위치: 워크플로우 → LLM 노드 → 「LLM 모델 — 에이전트가 답변 생성시 활용할 LLM 모델을 선택할 수 있어요」 드롭다운(검색창 포함), 왼쪽에 파라미터 아이콘</li>
+<li>항목 70개. 배지: <code>Vision</code>(이미지 입력 가능) · <code>Deprecated</code> · 일부 ⓘ(claude-fable-5, claude-fable-5-1)</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>계열</th>
+<th>모델</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Anthropic</td>
+<td>claude-fable-5 · claude-fable-5-1 · claude-haiku-4-5 · claude-opus-4-5 · 4-6 · 4-7 · 4-8 · claude-opus-5 · claude-sonnet-4-5 · 4-6 · claude-sonnet-5</td>
+</tr>
+<tr>
+<td>OpenAI</td>
+<td>gpt-3.5-turbo(·0125·1106) · gpt-4 · gpt-4-0613 · gpt-4-turbo (이상 Deprecated) · gpt-4.1(·mini·nano) · gpt-4o(·mini) · gpt-5(·mini·nano) · gpt-5.1 · 5.2 · 5.4(·mini·nano) · 5.5 · 5.6(·luna·sol·terra) · gpt-6-astra · o1 · o3 · o3-mini · o4-mini</td>
+</tr>
+<tr>
+<td>Google</td>
+<td>gemini-2.5-flash · 2.5-flash-lite · 2.5-pro · 3-flash-preview · 3.1-flash-lite · 3.1-pro-preview · 3.5-flash</td>
+</tr>
+<tr>
+<td>DeepSeek</td>
+<td>deepseek-v4-flash · v4-pro</td>
+</tr>
+<tr>
+<td>Zhipu(GLM)</td>
+<td>glm-5.1 · 5.2 · 5.2-ultrafast · 5.3 · 5.3-flash · 5.3-ultrafast</td>
+</tr>
+<tr>
+<td>xAI</td>
+<td>grok-4-1-fast(Deprecated) · grok-4.20 · 4.3 · 4.5 · 4.6</td>
+</tr>
+<tr>
+<td>Moonshot</td>
+<td>kimi-k2.6 · k3 · k3-ultrafast</td>
+</tr>
+<tr>
+<td>MiniMax</td>
+<td>MiniMax-M2.5 · M2.7 · M3</td>
+</tr>
+<tr>
+<td>Alibaba</td>
+<td>qwen-flash · qwen3.7-max · 3.7-plus · 3.8-max</td>
+</tr>
+</tbody>
+</table></div>
+<h3>관찰</h2>
+<ul>
+<li><strong>STORM Act 가 넣은 모델(claude-sonnet-5-5 · claude-opus-5-5 · gpt-6-luna)이 이 목록에 없다.</strong> 현재 노드에는 claude-sonnet-5-5 가 선택된 상태로 표시된다 → Act(또는 서버)가 쓰는 모델 카탈로그와 노드 드롭다운 카탈로그가 다르다. 사용자가 드롭다운에서 다른 모델로 바꾸면 Act 가 고른 모델로 되돌릴 길이 JSON editor 뿐일 수 있다(확인 필요).</li>
+<li><strong>사이오닉 자체 모델 · 국내 LLM(문서의 「Ko-LLM」)이 목록에 없다</strong> — 트라이얼 제한인지, 별도 계약 · 온프렘 전용인지 확인 필요(미확인 사항).</li>
+<li>중국계 모델(DeepSeek · GLM · Kimi · MiniMax · Qwen)이 함께 열려 있다 → 금융 · 공공 고객은 모델 허용 목록(allowlist) 관리가 필요. 관리자 화면에 모델 제한 기능이 있는지 확인할 것.</li>
+<li>모든 호출은 OpenGateway(응답 ID <code>og-…</code>, routing region/target/provider)를 거친다 — 노드 로그로 확인(A01 기록).</li>
+</ul></div></section><section class="docsec"><div class="doc"><h2>문서에 직접 연결되지 않은 캡처</h2><figure class="fig"><img loading="lazy" src="../img/feat/c0b55f3f3a.jpg" alt="M-모델선택_드롭다운"><figcaption>M-모델선택_드롭다운.jpg</figcaption></figure></div></section></div><div class="panel" id="tab-parse" hidden><div class="toc"><a href="#ddd55a117">STORM Parse(개요·인증·온프레미스)</a><a href="#d483c7af4">파싱 요청(URL·파일)</a><a href="#d94869bac">Parse 에러 코드</a><a href="#d757f3431">Parse 크레딧 과금</a><a href="#d3ecaa413">파싱 결과 조회·Job 상태</a></div><section class="docsec" id="ddd55a117"><div class="doc"><h2>STORM Parse(개요·인증·온프레미스)</h1>
+<ul>
+<li>대장 ID: PS-01, PS-01a</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>PDF·오피스·이미지를 RAG에 맞는 구조화 데이터로 바꾸는 Intelligent Parser API.</p>
+<h3>진입 경로</h2>
+<p>https://www.sionicstorm.ai/ko/storm-apis/login 에서 API 키 생성 → Authorization: Bearer {APIKEY}.</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>지원 형식: PDF, DOCX, DOC, PPTX, PPT, PNG, JPG, JPEG, TIF, TIFF, HWP, HWPX, XLSX, XLS, CSV, BMP, HTML.</p>
+<h3>실행 결과</h2>
+<p>2단계: 정보 추출(레이아웃·계층·요소 식별) → 의미 해석(VLM으로 연관성 정리, 자연어화).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>온프레미스/프라이빗 클라우드 구축 가능(영업팀 문의, SLA·커스터마이징). 서버 URL: https://storm-apis.sionic.im/parse-router. 별도 사이트(storm-apis)와 별도 크레딧 과금.</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>STORM Parse</li>
+<li>Auth</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d483c7af4"><div class="doc"><h2>파싱 요청(URL·파일)</h1>
+<ul>
+<li>대장 ID: PS-02a</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>문서를 비동기 파싱 작업으로 접수.</p>
+<h3>진입 경로</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>by-url: 다운로드 가능한 URL, 언어(기본 ko), 파싱 파일 삭제 여부(기본 true), 결과 조회 시 돌려받을 메타데이터. by-file: multipart 파일, 언어(기본 ko), 삭제 여부.</p>
+<h3>실행 결과</h2>
+<p>작업 ID(jobId) 반환 → 결과 조회로 폴링.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>대응 API</h2>
+<p>POST /api/v2/parse/by-url, POST /api/v2/parse/by-file</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>URL로 문서 파싱 요청</li>
+<li>파일 업로드로 문서 파싱 요청</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d94869bac"><div class="doc"><h2>Parse 에러 코드</h1>
+<ul>
+<li>대장 ID: PS-05, PE-01, PE-02, PE-03, PE-04, PE-05, PE-06, PE-07, PE-08, PE-09</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>Parse API 에러 객체 {code, message} 해석.</p>
+<h3>진입 경로</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>실행 결과</h2>
+<p>인증: APIKEY_MISSING(401), APIKEY_NOT_FOUND(401), APIKEY_INACTIVE(403). 기타: INTERNAL_ERROR(500). 파싱: FILE_ERROR, JOB_NOT_FOUND, PROCESSING_ERROR, INVALID_REQUEST(모두 400). 크레딧: INSUFFICIENT_BALANCE(400).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>Error code</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d757f3431"><div class="doc"><h2>Parse 크레딧 과금</h1>
+<ul>
+<li>대장 ID: PS-04, PS-04a, PS-04b, PS-04c, PS-04d</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>문서 처리량에 따른 크레딧 차감.</p>
+<h3>진입 경로</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>10 크레딧 = 1페이지. 정가 14원/페이지, 런칭 기념 50% 할인 7원. 충전 단위 50,000 / 100,000 / 500,000 / 1,000,000 크레딧(정가 77,000 / 154,000 / 770,000 / 1,540,000원, 할인가 그 절반, VAT 포함).</p>
+<h3>실행 결과</h2>
+<p>정상 완료된 변환에만 차감, 내부 이슈로 실패하면 차감 안 됨. 사용 내역은 크레딧 &gt; 크레딧 충전 기록.</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>한계·제약</h2>
+<p>XLS/XLSX/CSV: 1시트=1페이지, 4,000자 초과마다 1페이지 추가(플랫폼 과금 플랜과 동일 규칙).</p>
+<h3>대응 API</h2>
+<p>(문서상 대응 API 없음)</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>Price</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section><section class="docsec" id="d3ecaa413"><div class="doc"><h2>파싱 결과 조회·Job 상태</h1>
+<ul>
+<li>대장 ID: PS-02, PS-03</li>
+<li>상태: 문서만</li>
+</ul>
+<h3>목적</h2>
+<p>작업 상태와 페이지별 결과를 조회.</p>
+<h3>진입 경로</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>화면 구성</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>입력·옵션·기본값</h2>
+<p>jobId(경로).</p>
+<h3>실행 결과</h2>
+<p>작업 ID, 상태, 요청·완료 시간, 메타데이터, 완료 시 처리된 페이지 목록(페이지 번호별 결과).</p>
+<h3>상태 전이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>빈 상태·에러 상태</h2>
+<p>400/403 에러 객체 {code, message}.</p>
+<h3>한계·제약</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>대응 API</h2>
+<p>GET /api/v2/parse/job/{jobId}</p>
+<h3>문서상 동작 (출처 링크)</h2>
+<ul>
+<li>문서 파싱 결과 조회</li>
+<li>Job Status</li>
+</ul>
+<h3>문서와 실제의 차이</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>UX 평가</h2>
+<p>(미확인 — 2단계 콘솔)</p>
+<h3>우리 역할에서 본 시사점</h2>
+<p>(2단계 이후 작성 — 파트너·FDE·빌더 관점)</p></div></section></div><div id="zoom"><img alt=""></div><script>
+(function(){
+var tabs=[].slice.call(document.querySelectorAll('.tabs button')),panels=[].slice.call(document.querySelectorAll('.panel'));
+function show(id){tabs.forEach(function(b){b.setAttribute('aria-selected',b.dataset.t===id?'true':'false')});panels.forEach(function(p){p.hidden=p.id!=='tab-'+id})}
+function route(first){var h=decodeURIComponent(location.hash.slice(1));var el=h&&document.getElementById(h);
+ if(el){var p=el.closest('.panel');if(p)show(p.id.slice(4));if(el.classList.contains('panel')){window.scrollTo(0,0)}else{el.scrollIntoView()}}
+ else if(first&&panels.length){show(panels[0].id.slice(4));window.scrollTo(0,0)}}
+tabs.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.t);try{history.replaceState(null,'','#tab-'+b.dataset.t)}catch(e){}window.scrollTo(0,0)})});
+window.addEventListener('hashchange',function(){route(false)});route(true);
+var z=document.getElementById('zoom');
+document.addEventListener('click',function(e){var t=e.target;if(t.tagName==='IMG'&&t.closest('.doc')){z.firstChild.src=t.src;z.classList.add('on')}else if(z.classList.contains('on')){z.classList.remove('on')}});
+})();
+</script>
+</main>
+</body>
+</html>

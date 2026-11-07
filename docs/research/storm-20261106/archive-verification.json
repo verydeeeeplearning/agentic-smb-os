@@ -1,0 +1,17 @@
+{
+  "date_kst": "2026-11-06",
+  "browser_source": "https://claude.ai/artifact/TEQFyKxtVk2fKDzYpuUNct",
+  "html_verified": 35,
+  "body_html": 19,
+  "category_html": 15,
+  "image_verified": 475,
+  "download_failures": 0,
+  "source_hashes_match": true,
+  "source_bytes": 23211885,
+  "analysis_reports": 5,
+  "analysis_local_links_checked": 212,
+  "analysis_tables_and_fences": "passed",
+  "source_provenance_review": "completed_with_original_research_limits",
+  "live_storm_model_api_or_account_operations": "not_executed",
+  "design_implementation": "not_executed"
+}

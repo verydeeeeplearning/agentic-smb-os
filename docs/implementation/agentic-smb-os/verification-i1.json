@@ -1,0 +1,462 @@
+{
+  "scope": "I1 synthetic POS receipt normalization/projection/reconciliation; no supplier or financial/stock posting",
+  "recorded_at_utc": "2026-11-06T12:33:35.800924+00:00",
+  "source_base": "f6229ff5157fc3d417d3b326e1abe0dea1bf93a1",
+  "branch": "codex/smb-os-foundation-20261106",
+  "module_version": "20.0.2.0.0",
+  "environment": {
+    "odoo": "Community source20.0",
+    "python": "3.12.10",
+    "postgresql": "18.4",
+    "platform": "Windows",
+    "databases": "dedicated smb_os_dev / smb_os_test on loopback54329",
+    "web": "http://127.0.0.1:8069"
+  },
+  "test_result": {
+    "passed": true,
+    "process_exit_code": 0,
+    "tests": 63,
+    "module_tests": 75,
+    "failed": 0,
+    "errors": 0,
+    "gate": "exit=0; framework and agentic_smb tests>0; failed=0; errors=0",
+    "log": "C:\\Users\\aquap\\Desktop\\odoo\\.local\\smb-os\\test-20261106T122433105Z-39560-af780acb.log",
+    "log_sha256": "deffda26c8e0f1082497ab5c40ce55a0a40948fcc42586027186a0a1b9423c54"
+  },
+  "test_methods_by_file": {
+    "test_foundation_http.py": 8,
+    "test_foundation_models.py": 22,
+    "test_pos_concurrency.py": 1,
+    "test_pos_http.py": 9,
+    "test_pos_models.py": 23
+  },
+  "milestones": {
+    "I0_regression": 30,
+    "I1_new": 33,
+    "total": 63
+  },
+  "tested_behaviors": [
+    "same event three deliveries one effect",
+    "different event same fact one effect",
+    "same key different raw/fact conflict quarantined",
+    "partial/full/multiple confirmed refunds",
+    "refund before capture without fake payment",
+    "all six permutations of one payment and two valid refunds",
+    "over-refund quarantined, no clamping",
+    "source bytes/hash round-trip",
+    "minor-unit strings including amounts above32bit",
+    "invalid money/schema/time offsets rejected",
+    "current company/store ACL and private/raw/immutable boundaries",
+    "projection-to-receipt injected fault rolls back whole ingest",
+    "lost acknowledgement simulated by identical HTTP retry",
+    "two overlapping real RR transactions retry to one receipt",
+    "changed amount/occurred_at/business_day detected by independent reconciliation",
+    "four native scenario branches and connection Form"
+  ],
+  "browser": {
+    "actions": [
+      "existing store selected in connection form",
+      "connection saved with server identity/status",
+      "refund-first scenario button",
+      "readable expected/actual totals",
+      "same job reloaded",
+      "authenticated separate GET",
+      "independent committed DB query"
+    ],
+    "job_ref": "04dd8c36-daaa-434c-864a-d5fd94a3d1c1",
+    "connection_ref": "13a53e7b-c665-4f15-b465-da29045279b8",
+    "result": {
+      "boundary": {
+        "provider": "synthetic",
+        "stock_moved": false,
+        "target_kind": "synthetic_projection",
+        "accounting_posted": false,
+        "external_api_called": false
+      },
+      "coverage": "received_events_only",
+      "is_match": true,
+      "outbox_count": 2,
+      "receipt_count": 2,
+      "delivery_count": 3,
+      "source_expected": {
+        "net_minor": "8000",
+        "captured_minor": "10000",
+        "refunded_minor": "2000"
+      },
+      "difference_codes": [],
+      "difference_count": 0,
+      "projection_count": 2,
+      "projection_actual": {
+        "net_minor": "8000",
+        "captured_minor": "10000",
+        "refunded_minor": "2000"
+      },
+      "source_event_count": 2,
+      "pending_event_count": 0,
+      "unresolved_event_count": 0,
+      "conflict_delivery_count": 0,
+      "quarantined_event_count": 0
+    },
+    "delivery_outcomes": [
+      "pending",
+      "duplicate",
+      "projected"
+    ],
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "scrollWidth": 1440
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "scrollWidth": 390
+      }
+    ],
+    "console_errors": 0,
+    "all_devices_zoom_accessibility": false
+  },
+  "independent_db_readback": {
+    "connection_ref": "13a53e7b-c665-4f15-b465-da29045279b8",
+    "reconcile_job_ref": "04dd8c36-daaa-434c-864a-d5fd94a3d1c1",
+    "counts": {
+      "smb_source_event": 2,
+      "smb_source_delivery": 3,
+      "smb_external_order": 1,
+      "smb_external_payment": 1,
+      "smb_external_refund": 1,
+      "smb_pos_projection": 2,
+      "smb_projection_receipt": 2,
+      "smb_consumer_inbox": 2,
+      "smb_outbox_event": 2
+    },
+    "delivery_outcomes": [
+      "pending",
+      "duplicate",
+      "projected"
+    ],
+    "result": {
+      "boundary": {
+        "provider": "synthetic",
+        "stock_moved": false,
+        "target_kind": "synthetic_projection",
+        "accounting_posted": false,
+        "external_api_called": false
+      },
+      "coverage": "received_events_only",
+      "is_match": true,
+      "outbox_count": 2,
+      "receipt_count": 2,
+      "delivery_count": 3,
+      "source_expected": {
+        "net_minor": "8000",
+        "captured_minor": "10000",
+        "refunded_minor": "2000"
+      },
+      "difference_codes": [],
+      "difference_count": 0,
+      "projection_count": 2,
+      "projection_actual": {
+        "net_minor": "8000",
+        "captured_minor": "10000",
+        "refunded_minor": "2000"
+      },
+      "source_event_count": 2,
+      "pending_event_count": 0,
+      "unresolved_event_count": 0,
+      "conflict_delivery_count": 0,
+      "quarantined_event_count": 0
+    },
+    "scope_manifest_hash": "a28ab11c62a2ce3dfb8915e88f26d05cf2b9815faa75b4a4a489b256223b60e9",
+    "stream_revision": 3,
+    "source_raw_hashes_verified": [
+      "d66e8e1c8abee876d6f975600009dd202acf233321bf6f3f10cc794067979ec6",
+      "e369e6f03dc21220dee522c3ed846535bd7c47010d5b24c101ccd8a2f335c1f4"
+    ],
+    "actual_posting_modules_installed": [],
+    "independent_committed_db_read": true
+  },
+  "code_review_fixes": [
+    "strict RFC3339 offset ranges",
+    "source/normalized fact/projection date and canonical amount-parent comparison",
+    "current BinaryBytes raw storage API",
+    "new connection lookup uses current allowed-company domain while server binds actual company",
+    "test fixtures retain client-known references across ACL revocation"
+  ],
+  "static_checks": {
+    "python_ast": "passed",
+    "xml_parse": "passed",
+    "ruff": "limited E/F passed, E501 and __init__ F401 excluded",
+    "result_gate_unit_test": {
+      "methods": 1,
+      "scenarios": 7,
+      "passed": true
+    }
+  },
+  "execution_boundary": {
+    "provider": "synthetic",
+    "model": "not_run",
+    "product_agent_trace_reviewed": false,
+    "accounting_posted": false,
+    "stock_moved": false,
+    "external_api_called": false,
+    "public_supplier_webhook_enabled": false,
+    "outbox_external_delivery_or_ack_verified": false,
+    "production_deployment": false,
+    "commit_or_push": false
+  },
+  "remaining": [
+    "real Toss Place/Naver authorization, signatures and provider adapters",
+    "full remote page/window coverage and cross-channel linkage",
+    "tax/fee/settlement and custom business-day policies",
+    "actual pos.order/account.move/stock.move posting and physical returns",
+    "real model-agent execution and trace review",
+    "Windows core attachment GC permission warnings remain"
+  ],
+  "historical_I0_verification": "docs/implementation/agentic-smb-os/verification.json (retained as milestone evidence, not latest source hashes)",
+  "source_files": [
+    {
+      "path": "custom_addons/agentic_smb/__init__.py",
+      "bytes": 47,
+      "sha256": "8d0f9f96d22cd68857b7bb9d0e4909c3387b7246ae416dab6e6bf55ad8374a34"
+    },
+    {
+      "path": "custom_addons/agentic_smb/__manifest__.py",
+      "bytes": 741,
+      "sha256": "c441e31a85e0c589eb95dd41c9be98b96f10e54065f966a6d8a770453a97d39a"
+    },
+    {
+      "path": "custom_addons/agentic_smb/controllers/__init__.py",
+      "bytes": 43,
+      "sha256": "dfd77c4e12882c1e29f04c8d206743da8509353710f5a467249948163ca1dea7"
+    },
+    {
+      "path": "custom_addons/agentic_smb/controllers/foundation.py",
+      "bytes": 5450,
+      "sha256": "a7e0472fb52ae6c7fc5d8acbb5d5796fdee68bccdbf5f33ce5a3d78274b6f10f"
+    },
+    {
+      "path": "custom_addons/agentic_smb/controllers/pos.py",
+      "bytes": 4048,
+      "sha256": "48062951bdfed7a8d01c3f85c1dbc8e6f5d7822537d41dc4e046fed77c2ede43"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/__init__.py",
+      "bytes": 530,
+      "sha256": "00fd18bfb29d8e40f53c42260a82dc21afdaec2d13af44ea5beaf6ebeafb272a"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_connector_connection.py",
+      "bytes": 29578,
+      "sha256": "79681c6dbb647b462a4bf7f30b4c1ea1b03a5c1f608635045e8d9bd4679d98b9"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_consumer_inbox.py",
+      "bytes": 1017,
+      "sha256": "eb9bb6e9d421a5e3803d70d67258ad272546ed2586963b23ed4aa6f91f12a38c"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_external_order.py",
+      "bytes": 1768,
+      "sha256": "bfb07e5789f8c15e629e76109019be04ca4053bf95a80067648976963c2e5c8f"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_external_payment.py",
+      "bytes": 1077,
+      "sha256": "6c2605c015eb53055c01cba42b70f9205f264da737f410cd271157b9b01bbcdc"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_external_refund.py",
+      "bytes": 1639,
+      "sha256": "a8fae1c31843445bf82d34ed970138fc74ef91ce4004ff06d95626631f231b6b"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_idempotency_record.py",
+      "bytes": 783,
+      "sha256": "b69513bbbfe006631222e08c033928bdc8e0fa3e6bfdfa7442ce8c7ae69c54d5"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_outbox_event.py",
+      "bytes": 945,
+      "sha256": "74fc577a1826dde91ae3167e24ca1e0ade355f3437c7909d41cba59d42a1be08"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_projection.py",
+      "bytes": 1162,
+      "sha256": "eee985039b2c7b770e5cc7f2068ba41ac37a337794c7ec12f39a5eff0595870f"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_projection_receipt.py",
+      "bytes": 1620,
+      "sha256": "5fe924062f11d63c295a8b7d492cb4d47edaa16f84c550cff76da872eba4977e"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_reconcile_job.py",
+      "bytes": 2594,
+      "sha256": "b46ee54866a4c6fcedac1834a18d736018c2b45231a4a9ce13d1945dfda8cf81"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_record.py",
+      "bytes": 1998,
+      "sha256": "cb8615e84b4919e2fa270530fdb602d44c403ad88013924260f40fe765c0a3b4"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_source_delivery.py",
+      "bytes": 930,
+      "sha256": "639793bfac265dc53a6c35458593f1b0c97d72d389bef33e74696c44d91e1cc6"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/pos_source_event.py",
+      "bytes": 2003,
+      "sha256": "3c7a196e89d940390e08c5bd2cd69692f9cb4a652cc9722d625fbdf437ed4a22"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/smb_foundation_check.py",
+      "bytes": 6630,
+      "sha256": "f0b0a08ac13b0e634f0c8e64301e21d349e6f2ca9cbc963795c652a88352dbd5"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/smb_store.py",
+      "bytes": 3725,
+      "sha256": "7119cdb40f972a179274a602c9bc0f8e2cf145b3055f8fec2f5cc0a63ef9c0a6"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/smb_synthetic_pos_scenario.py",
+      "bytes": 2827,
+      "sha256": "897625d567c0bf19ba5cd11aeaca014c207c33ee8e9e8d9163c468e4ebb8e365"
+    },
+    {
+      "path": "custom_addons/agentic_smb/README.md",
+      "bytes": 1254,
+      "sha256": "e0f27021d69075c9264c26124211f01359e0d5c6b2258b6fdabe5435cd442904"
+    },
+    {
+      "path": "custom_addons/agentic_smb/security/agentic_smb_security.xml",
+      "bytes": 763,
+      "sha256": "72a7bf990056b56c0cd566e793794ef4a2452cf2e247cc26302375ee2ecf89ec"
+    },
+    {
+      "path": "custom_addons/agentic_smb/security/ir.access.csv",
+      "bytes": 5432,
+      "sha256": "07e52a170f08bb8d6bd5f64a8fdd21e2edc992370d85eed86381adb29c86c253"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/__init__.py",
+      "bytes": 165,
+      "sha256": "b095f57d115ecbb8b766246eb11ed38205254409ae3dd172c579feb3ce38db56"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/test_foundation_http.py",
+      "bytes": 6590,
+      "sha256": "2ed5c9ef540d2b1b92e51936963e901ed31045c9b42e37924bff9d4036267a01"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/test_foundation_models.py",
+      "bytes": 12938,
+      "sha256": "972b8adefef22468e920ac59b755f4a5c16ffccd810dc9fdfe0607f9ffb12250"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/test_pos_concurrency.py",
+      "bytes": 5442,
+      "sha256": "1121659761d351dc8f99c7051710161ec8ed82a9e32e780d00945532d0a07de6"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/test_pos_http.py",
+      "bytes": 11283,
+      "sha256": "2ecb453cfd69134c03665d1f023a59bb845a961596517775c7b42e4e418ea6a2"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/test_pos_models.py",
+      "bytes": 25357,
+      "sha256": "490d855f1615a836ee3fd11fae0cf1cee3819a964e8214c4e39c07cace614f0c"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/agentic_smb_menus.xml",
+      "bytes": 1160,
+      "sha256": "5a7b62f68b82920316a83723c9446bae246be62da9e4d4517a5085bef957909c"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/smb_foundation_check_views.xml",
+      "bytes": 2874,
+      "sha256": "8da1e745c1ca5022e394f5be511258b9df68a3f0324e00583cc76dcc1019ca49"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/smb_pos_views.xml",
+      "bytes": 10270,
+      "sha256": "7a257b47cd1a3ed3cd481db48b57a9efc86477cc5a7f748298b1331e25ec64be"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/smb_store_views.xml",
+      "bytes": 3107,
+      "sha256": "4729faaa60e2fa188bb53ed641febf5498158659873c964e507ac15869fb3cac"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/smb_synthetic_pos_scenario_views.xml",
+      "bytes": 1490,
+      "sha256": "ec25ed2a2f9631ff31a1f7ebe8c8b70d79f7b0a109b93853825f499a7460a191"
+    },
+    {
+      "path": "dev/smb_os/prepare_databases.py",
+      "bytes": 2017,
+      "sha256": "59c380dc3fa65d607684d235c71e898c1366f487a90752c0ae97660142a63baa"
+    },
+    {
+      "path": "dev/smb_os/Start-Local.ps1",
+      "bytes": 6870,
+      "sha256": "7a6148c8d506a6b695d9d772cf249f4625a1735337144ad59418d03aa8dbcb2d"
+    },
+    {
+      "path": "dev/smb_os/test_verify_test_log.py",
+      "bytes": 1163,
+      "sha256": "f06764e48830a107f8bf24d383212d38b7a1c3ba6c8dd1d5ee3f8dd5026ab14b"
+    },
+    {
+      "path": "dev/smb_os/verify_test_log.py",
+      "bytes": 1642,
+      "sha256": "89eaf7e5c96f91ff5fc45eb6e14588436f916d3ecd4df8e7909f60c854f10852"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": ".local/smb-os/test-20261106T122433105Z-39560-af780acb.log",
+      "bytes": 119065,
+      "sha256": "deffda26c8e0f1082497ab5c40ce55a0a40948fcc42586027186a0a1b9423c54"
+    },
+    {
+      "path": ".local/smb-os/test-20261106T122433105Z-39560-af780acb.summary.json",
+      "bytes": 387,
+      "sha256": "31548af113c26187bda41f6bd195ec56167b0c784ae916752f3580325d9c30e0"
+    },
+    {
+      "path": ".local/smb-os/i1/browser/console-errors.txt",
+      "bytes": 43,
+      "sha256": "8244bba88be0b62a7e4395f5ad8839ee394e16c040dcd709e31a5bdd12a704a7"
+    },
+    {
+      "path": ".local/smb-os/i1/browser/pos-refund-first-1440.png",
+      "bytes": 56862,
+      "sha256": "4074609ee14f2fe6d5a9381ea51bfe2b97a7b5ac404d07e32a9404d7bc8ae0ae"
+    },
+    {
+      "path": ".local/smb-os/i1/browser/pos-refund-first-390.png",
+      "bytes": 34023,
+      "sha256": "96a5a4bf32a89e615aed56afe1524a60c5644dd6f39f31ea37f766dd53a7c49a"
+    },
+    {
+      "path": ".local/smb-os/i1/browser/pos-result-1440.md",
+      "bytes": 5935,
+      "sha256": "ecca3ea77b1143aceaa40019ab375cc89ae85f8db43aa72d9bee8d776ae8091e"
+    },
+    {
+      "path": ".local/smb-os/i1/db-readback.json",
+      "bytes": 1767,
+      "sha256": "5424c0d2fa4b3c35470a9815e0bcf7889c30a3fdaa6dae90790736dd83e0fc16"
+    },
+    {
+      "path": ".local/smb-os/i1/http-readback.json",
+      "bytes": 1712,
+      "sha256": "d3baf422cfdfab182726a7403bbff13c214a3404878c94e061d6d848b4735eaf"
+    }
+  ]
+}

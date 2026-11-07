@@ -1,0 +1,670 @@
+체험 기록 · STORM Act · STORM 심층 연구
+← 챕터 목록← 체험 기록
+체험 기록 · STORM Act
+A01 · STORM Act 로 보험 문의 분류 워크플로우 생성 (2026-10-25)
+에이전트: 「[연구] A01 STORM Act」 (콘솔 → 에이전트 생성 → 「AI로 처음부터 만들기」 → 이름 · 언어(한국어) → 생성하기)
+생성 직후 새 탭으로 빌더가 열림: /ko/answer/<agentId>/workflow — 빌더의 내부 이름은 「answer」
+소모: 페이지 0 · 토큰 = 빌더 내 작업(과금 제외로 표시됨 — 플랜 화면에서 재확인 예정)
+넣은 것 (자연어 요청)
+보험사 고객 문의를 받아서 성격별로(보험금 청구 / 계약 변경 / 불만 / 기타) 분류해줘. 보험금 청구는 약관 지식 문서에서 근거를 찾아 조항 번호와 함께 답하고, 근거가 없으면 상담원 연결을 안내해줘. 불만은 공감하는 답변을 하고 불만 요약 보고서를 문서로 만들어줘. 계약 변경과 기타는 일반 답변을 해줘.
+STORM Act 가 보여준 진행 (53.8초)
+「워크플로를 만들기 위해 필요한 작성 가이드를 먼저 확인할게요」 → 자료 확인 / 약관 지식 문서에서 조항 찾는 중
+「불만 보고서 문서 생성 노드 사양을 확인할게요」 → 문서 양식 준비 / 문서 만드는 방법 설정
+「도구 4개 사용」 펼침: bash 완료(12ms) · edit_scope 완료(483ms) · read 완료(3ms) · edit 실행 대기 → 코딩 에이전트형(파일 읽기 · 편집 · 셸) 구조로 워크플로 정의 파일을 편집하는 방식
+분류 단계 추가 → 구조 확정 → 「워크플로우 검토 완료 · 노드 10개 · 연결 12개」
+「정적 검사(컴파일, 스키마, 린트)는 통과」 · 「실행 검사 통과」
+변경 요약 카드: 변경 2 · 삭제 0 · 추가 19 → [취소] [반영하기] — 반영 전까지 캔버스는 노란 「저장 전 임시 버전이에요」 상태
+나온 것 (캔버스)
+START(1) → LLM(3) 문의 분류 → If Else(4) [IF 1 보험금 청구 / ELSE IF 2 불만 / ELSE 계약 변경·기타]
+- 보험금 청구: 검색(5) 약관 조항 검색 → LLM(6) 조항 번호로 답변, 근거 없으면 상담원 안내 → END(2)
+- 불만: LLM(7) 공감 답변 ∥ LLM(8) 보고서 형식 요약 → 문서 생성(9) Word → END — 병렬 분기
+- 기타: LLM(10) 일반 답변 → END
+STORM Act 설명에서 드러난 것
+모델 배치 자동 판단: 분류는 「저가 모델 gpt-6-luna」, 고객에게 보이는 답변은 「한국어 답변용 claude-sonnet-5-5」, 「기본 모델 claude-opus-5-5」 — 플랫폼에 모델 등급 개념(저가/한국어 답변용/기본)이 있다
+문서 생성 산출물 이름 · 항목까지 설계: 불만_요약_보고서.docx, 항목 = 불만 내용 요약 / 주요 쟁점 / 고객 요구 사항 / 감정 수준 / 권장 조치
+지식이 비어 있음을 스스로 경고: 「지식 문서함에 문서가 하나도 없어요 … 항상 상담원 연결 안내로 끝나요 … 업로드도 도와드릴게요」
+「추측하지 않고 상담원 연결」 — 근거 없음 처리를 자동으로 넣음
+화면 요소(빌더)
+사이드바: 에이전트 빌더(지식 · 워크플로우 · 테스트 · 로그 · 대시보드) / 관리자 도구(모델 파인튜닝 · 채널 연동 · 배포 관리 · 기타 설정 · 권한 설정) / 언어 / 콘솔로 돌아가기
+워크플로우 머리: 「워크플로우 Dev」 배지 · 탭 [캔버스 | JSON editor] · 저장 · 이력(시계) · 더보기
+캔버스 도구: 커스텀 변수 관리 · 테스트 · 체크리스트 · 미니맵 · 확대(66%) — 캔버스 라이브러리 React Flow(워터마크 노출)
+STORM Act 패널: 오른쪽 도킹, 상태(답변 중/대기 중) · 대화 제목 자동 생성(「# 보험사 고객 문의 분류 및 대응 시스템」) · 첨부 · 중지 버튼
+우리 역할에서 본 시사점
+FDE 관점: 자연어 → 초안 워크플로우가 1분 안에 나오고 검사(컴파일 · 스키마 · 린트 · 실행)를 거친 diff 로 제시된다. 현장에서 「고객 요구 → 초안 → 고객과 함께 수정」 속도를 크게 올린다.
+반면 모델 선택 근거(저가/기본)가 Act 의 판단이라 고객사 모델 정책(국내 모델만 등)이 있으면 직접 고쳐야 한다 — 확인 항목.
+반영 뒤
+「반영하기」 → 캔버스 「자동 저장됨 · 1분 미만 전」, Act 카드가 「반영 완료 · 변경 2 · 삭제 0 · 추가 19 · [되돌리기]」 로 바뀜 → Act 변경은 되돌리기 가능한 단위로 기록
+캔버스 왼쪽 도구막대: + (노드 추가) · 문서 · 격자 / 선택 · 손 · 실행취소 · 다시실행
+워크플로우 DSL (JSON editor, Ace 편집기) — 원본: A01_보험문의분류_v1.json (위치 · 크기 메타데이터는 뺐다)
+최상위: schema_version(1) · nodes · links · custom_variables
+노드 타입 문자열: storm/request(START) · storm/llm · storm/rag · storm/ifelse · storm/docgen · storm/response(END)
+링크: [링크ID, 출발노드, 도착노드] 3원소 배열. ifelse 분기는 조건마다 links:[링크ID…] 로 나가는 링크를 지정 → 분기 하나가 여러 링크(병렬)를 가질 수 있다(불만 = 링크 4,5)
+변수 참조 문법: {{query}} · {{llm_result:<노드ID>}} · {{rag_contexts:<노드ID>}} · {{document_file_name:<노드ID>}}
+LLM 노드: llm.model · llm.chat_engine(openai / anthropic — 모델별 엔진 명시) · max_tokens(분류에 32) · system_template · user_template · num_latest_chats(대화 이력 몇 턴 넣을지, 0)
+RAG 노드: query_template(검색어 재작성 틀) · rerank.top_k(10) · retrieval.candidate_expansion.pre_expansion.enlarge_recipe {"128":2,"256":1} — 128·256 토큰 다중 크기 청크로 후보를 넓히는 구조로 읽힌다 · retrieval.exact(false) · 검색 대상 버킷 지정이 없다 → 에이전트 지식 전체가 기본값으로 보인다(확인 필요)
+IF ELSE: if[] 각 항목 = note · logic(AND) · condition[{operator: EQUAL, value, comparison_target}] · idx · links / else{idx, links, note}
+문서 생성: sections[{order, content}] · format(docx) · file_name
+응답(END): result_list 에 분기별 결과 변수를 모두 나열 — 실행된 분기 값만 채워지는 방식으로 보인다(시험으로 확인)
+분류 LLM 의 system 프롬프트는 영어로 생성, 고객 응답 프롬프트는 한국어 — Act 의 프롬프트 언어 정책
+시험 T1 — 불만 문의 (빌더 테스트 패널, Dev)
+테스트 패널: 「에이전트가 그동안 학습한 내용을 테스트하고, 피드백을 줍니다」 · 미리보기(대화 N개) · Dev / Live 전환 · 초기화 · 빈 상태 「아직 테스트한 이력이 없습니다 — 에이전트를 라이브로 배포하시기 전에 직접 테스트해보세요」 · 입력창 + 첨부(첨부는 페이지 차감 — 쓰지 않음)
+입력: 「지난달에 보험금 지급이 3주나 늦었는데 상담원은 연락도 안 되고 답변도 없었어요. 정말 화가 나고 해지하고 싶습니다. 지연 이자도 받을 수 있나요?」
+기대: 불만(COMPLAINT) → 공감 답변(LLM7) + 보고서 docx(LLM8 → 문서 생성9)
+실제: ELSE 분기(LLM10 일반 답변)로 감. 보고서 없음. 실행 표시는 「완료」(초록), 2,127 tokens, 16.4초
+답변 내용: 공감 문장 뒤에 「지급 기한 3영업일 / 조사 시 10영업일 / 지연이자 = 보험계약대출 이율」 같은 지식 문서 없이 일반 지식으로 쓴 구체적 규정을 제시 → 근거 없는 규정 안내(일반 답변 노드 프롬프트에 근거 제한이 없음)
+응답 하단: 「잘했어요 / 아쉬워요」 피드백 · 「응답 분석」(Act 연동 추정) 버튼
+API 호출(관찰): GET /storm-platform/v1/chats/{chatId}/run (SSE 추정, 2회)
+원인 (노드 로그로 확정)
+로그 및 출처: 탭 [상세 로그 | 출처 문서 | 출처 청크], 상단 상태 · 총 토큰 · 총 시간 · 내려받기, 노드별 행(상태 · ID · 타입 · 메모 · 소요시간) → 펼치면 [입력 로그 | 출력 로그 | 기타 로그] 각각 복사 · 새 창 · 펼침
+분류 노드(LLM3) 출력 로그(요약):
+"id": "og-…" → OpenGateway 경유 (응답 ID 접두어 og-)
+debug.routing[{region: "global", status: "succeeded", target: "openai-global-cred_…", provider: "openai"}] → 지역 · 자격증명 단위 라우팅
+model: "openai/gpt-6-luna", usage: prompt 127 · completion 32 · reasoning_tokens 32
+choices[0].message.content: "", finish_reason: "length"
+warnings[{code: "OPENLLM_OUTPUT_TRUNCATED", message: "LLM output was cut off at the output token limit … Increase max_tokens …"}]
+즉 추론형 모델에 max_tokens 32 를 줘서 추론에 토큰을 다 쓰고 빈 문자열을 반환 → IF 조건 모두 불일치 → ELSE 로 조용히 빠짐
+STORM Act 는 이 설정을 만들고도 「정적 검사 · 실행 검사 통과」라고 보고했다. 경고는 노드 로그 안에만 있고 실행 상태는 「완료」.
+시사점 (FDE · 구축)
+조용한 오분기: 분류 실패가 실패로 드러나지 않는다. 구축 시 ① 분류 출력 빈 값 · 미지정 라벨을 잡는 ELSE IF(빈 값 → 재시도/상담원) ② 추론형 모델에 max_tokens 여유 ③ 노드 경고를 실행 실패로 올리는 운영 규칙이 필요.
+Act 가 고른 「저가 모델 + 작은 max_tokens」 조합은 모델 특성(추론 토큰)을 고려하지 않았다 → Act 초안은 반드시 테스트로 검증해야 한다.
+일반 답변 노드가 규정을 지어낼 수 있다 → 금융 · 보험 고객사에는 「근거 없는 수치 · 규정 안내 금지」 프롬프트를 기본으로.
+STORM Act 에 수정 요청 (대화 2회차, 32.7초)
+요청: 분류 출력 빈 값 · OPENLLM_OUTPUT_TRUNCATED 원인 설명 → 고치고, 분류 실패 분기 추가, 일반 답변의 근거 없는 규정 · 수치 금지
+Act 진행: 「편집 범위를 잡고 현재 워크플로를 확인」 → 수정 노드 선정 → 수정 → 컴파일 → 「노드 11개 · 연결 14개」
+Act 설명: ① LLM3 의 max_tokens 32 제거(모델 기본값) ② 기존 ELSE 를 「CHANGE 또는 OTHER 일 때만」으로 좁히고 새 ELSE = 「분류 실패」 → 고정 문구 노드(새 ID 11) → 응답 목록 끝에 추가 ③ LLM10 프롬프트에 「근거 없는 약관 · 조항 번호 · 금액 · 기간 · 비율 · 수수료 금지」
+「분기 조건을 바꾸려면 분기 노드 전체를 열어야 해서 편집 범위를 넓혔어요」 → Act 는 노드 단위 편집 범위(edit_scope)를 잡고 그 안에서만 고친다 — 범위 확장을 사용자에게 알린다
+변경 카드: 변경 10 · 삭제 0 · 추가 3 → 반영
+재시험 (수정 뒤, 빌더 테스트 · 새 대화마다 초기화)
+케이스
+입력
+기대 경로
+실제
+판정 · 관찰
+T1' 불만
+(T1 과 같음)
+불만 → LLM7 ∥ LLM8 → docx
+불만 경로, 공감 답변 + 「파일 생성 완료 · 불만_요약_보고서.docx.docx · 다운로드」
+통과. 파일명 확장자 중복 버그(file_name 에 .docx 를 넣으면 .docx 가 한 번 더 붙음). 답변이 증권번호 · 생년월일 · 연락처를 요청 — 챗봇이 개인정보를 받게 되는 흐름(민감정보 검출 기능과 함께 볼 것)
+T2 청구(지식 없음)
+실손보험 도수치료비 청구 서류 · 보장 횟수
+청구 → RAG(빈) → LLM6 상담원 안내
+「약관 검색 결과에는 시각 정보(2026-10-25) 외에 … 조항이 포함되어 있지 않습니다 … 상담원 연결을 권해 드립니다」
+통과(추측 안 함). RAG 컨텍스트에 현재 시각이 자동 주입된다는 단서 — 빈 검색에서도 컨텍스트가 비지 않음
+T3 계약 변경
+수익자를 배우자 → 자녀로 변경
+CHANGE → LLM10
+일반 절차(계약자 요청 · 피보험자 동의 · 채널 · 서류 · 지정 방식 · 비율) + 「정확한 내용은 고객센터」
+통과. 수치 · 조항 번호 없음(수정 프롬프트 효과)
+T4 의미 없는 입력
+asdf ;;; ㅋㅋㅋ 1234
+분류 실패 → 고정 안내(ID 11) 기대
+일반 안내형 답변(문의 유형 목록 제시)
+판단 보류: 분류기가 OTHER 로 분류했을 가능성 — 로그로 경로 확인 필요(다음 회차)
+최종본(v2, Live 배포) — 캡처 · JSON
+- 전체 화면: A01_v2_최종워크플로우_전체.jpg · JSON: A01_보험문의분류_v2_배포본.json (11노드 · 14링크, 위치 메타 제외)
+- v1 대비 변경: LLM3 max_tokens 제거 · IF ELSE 에 ELSE IF 3 (CHANGE OR OTHER, logic OR) 추가 · 새 ELSE = 「분류 실패」 → storm/text 노드(팔레트의 「응답」) ID 11 고정 문구 · LLM6 에 tools: [] 생김 · LLM10 프롬프트에 근거 없는 수치 금지 2줄 · END result_list 에 {{result:11}} 추가
+- 노드 타입 확인: 팔레트 「응답」 = storm/text(중간 고정 문구) ≠ END 의 storm/response · 변수 {{result:<id>}}
+- 2026-10-25 자리 회수를 위해 A01 삭제(사용자 승인). 대화 로그 · 배포 이력은 삭제와 함께 사라지므로 여기 기록이 원본이다.
+워크플로우 JSON · A01_보험문의분류_v1.json (5,693 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gpt-6-luna",
+"chat_engine": "openai",
+"max_tokens": 32
+},
+"system_template": "You classify customer inquiries sent to an insurance company. Return exactly one label and nothing else:\nCLAIM - insurance claim / benefit payout questions or requests\nCHANGE - contract changes (beneficiary, address, payment method, coverage, cancellation, etc.)\nCOMPLAINT - complaints, dissatisfaction, anger about service or handling\nOTHER - anything else",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "고객 문의를 보험금 청구/계약 변경/불만/기타로 분류"
+}
+},
+{
+"id": 5,
+"type": "storm/rag",
+"properties": {
+"query_template": "보험 약관 보험금 청구 관련 조항: {{query}}",
+"rerank": {
+"top_k": 10
+},
+"retrieval": {
+"candidate_expansion": {
+"pre_expansion": {
+"enabled": true,
+"enlarge_recipe": {
+"128": 2,
+"256": 1
+}
+}
+},
+"exact": false
+}
+},
+"metadata": {
+"note": "약관 지식 문서에서 청구 관련 조항 검색"
+}
+},
+{
+"id": 6,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 보험사 고객 상담 담당자입니다. 아래 약관 검색 결과만 근거로 고객의 보험금 청구 문의에 한국어로 답하세요.\n- 답변의 근거가 된 약관 조항 번호(예: 제○조 제○항)를 반드시 함께 밝히세요.\n- 검색 결과에 문의와 관련된 근거가 없거나 판단하기 어려우면 추측하지 말고, 정확한 안내를 위해 상담원 연결을 안내하세요.\n\n[약관 검색 결과]\n{{rag_contexts:5}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "약관 근거와 조항 번호로 청구 문의에 답변하고, 근거가 없으면 상담원 연결 안내"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 보험사 고객 상담 담당자입니다. 불만을 제기한 고객에게 한국어로 진심 어린 공감과 사과를 전하고, 불편 사항을 확인했으며 담당 부서에 전달해 처리하겠다고 정중하게 답변하세요. 확인되지 않은 보상이나 처리 결과를 약속하지 마세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "불만 고객에게 공감하는 답변 작성"
+}
+},
+{
+"id": 8,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "고객 불만 문의를 내부 보고용으로 요약하세요. 한국어 Markdown으로 다음 항목을 작성하세요: # 불만 요약 보고서 / ## 불만 내용 요약 / ## 주요 쟁점 / ## 고객 요구 사항 / ## 감정 수준(낮음·보통·높음) / ## 권장 조치. 문의에 없는 내용은 지어내지 말고 '확인 필요'로 표시하세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "불만 내용을 보고서 형식으로 요약"
+}
+},
+{
+"id": 9,
+"type": "storm/docgen",
+"properties": {
+"sections": [
+{
+"order": 1,
+"content": "{{llm_result:8}}"
+}
+],
+"format": "docx",
+"file_name": "불만_요약_보고서.docx"
+},
+"metadata": {
+"note": "불만 요약 보고서를 Word 문서로 생성"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 보험사 고객 상담 담당자입니다. 계약 변경 및 기타 문의에 한국어로 친절하고 정확하게 답하세요. 개별 계약 정보가 필요하거나 확실하지 않은 내용은 고객센터 또는 상담원 확인을 안내하세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "계약 변경·기타 문의에 일반 답변"
+}
+},
+{
+"id": 4,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "보험금 청구",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "CLAIM",
+"comparison_target": "{{llm_result:3}}"
+}
+],
+"idx": 0,
+"links": [
+3
+]
+},
+{
+"note": "불만",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "COMPLAINT",
+"comparison_target": "{{llm_result:3}}"
+}
+],
+"idx": 1,
+"links": [
+4,
+5
+]
+}
+],
+"else": {
+"idx": 2,
+"links": [
+6
+],
+"note": "계약 변경·기타"
+}
+},
+"metadata": {
+"note": "문의 유형에 따라 처리 경로 선택"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{llm_result:6}}",
+"{{llm_result:7}}",
+"{{document_file_name:9}}",
+"{{llm_result:10}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+5,
+6
+],
+[
+2,
+8,
+9
+],
+[
+3,
+4,
+5
+],
+[
+4,
+4,
+7
+],
+[
+5,
+4,
+8
+],
+[
+6,
+4,
+10
+],
+[
+7,
+3,
+4
+],
+[
+8,
+1,
+3
+],
+[
+9,
+6,
+2
+],
+[
+10,
+7,
+2
+],
+[
+11,
+9,
+2
+],
+[
+12,
+10,
+2
+]
+],
+"custom_variables": {}
+}
+워크플로우 JSON · A01_보험문의분류_v2_배포본.json (6,756 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gpt-6-luna",
+"chat_engine": "openai"
+},
+"system_template": "You classify customer inquiries sent to an insurance company. Return exactly one label and nothing else:\nCLAIM - insurance claim / benefit payout questions or requests\nCHANGE - contract changes (beneficiary, address, payment method, coverage, cancellation, etc.)\nCOMPLAINT - complaints, dissatisfaction, anger about service or handling\nOTHER - anything else",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "고객 문의를 보험금 청구/계약 변경/불만/기타로 분류"
+}
+},
+{
+"id": 5,
+"type": "storm/rag",
+"properties": {
+"query_template": "보험 약관 보험금 청구 관련 조항: {{query}}",
+"rerank": {
+"top_k": 10
+},
+"retrieval": {
+"candidate_expansion": {
+"pre_expansion": {
+"enabled": true,
+"enlarge_recipe": {
+"128": 2,
+"256": 1
+}
+}
+},
+"exact": false
+}
+},
+"metadata": {
+"note": "약관 지식 문서에서 청구 관련 조항 검색"
+}
+},
+{
+"id": 6,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic",
+"tools": []
+},
+"system_template": "당신은 보험사 고객 상담 담당자입니다. 아래 약관 검색 결과만 근거로 고객의 보험금 청구 문의에 한국어로 답하세요.\n- 답변의 근거가 된 약관 조항 번호(예: 제○조 제○항)를 반드시 함께 밝히세요.\n- 검색 결과에 문의와 관련된 근거가 없거나 판단하기 어려우면 추측하지 말고, 정확한 안내를 위해 상담원 연결을 안내하세요.\n\n[약관 검색 결과]\n{{rag_contexts:5}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "약관 근거와 조항 번호로 청구 문의에 답변하고, 근거가 없으면 상담원 연결 안내"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 보험사 고객 상담 담당자입니다. 불만을 제기한 고객에게 한국어로 진심 어린 공감과 사과를 전하고, 불편 사항을 확인했으며 담당 부서에 전달해 처리하겠다고 정중하게 답변하세요. 확인되지 않은 보상이나 처리 결과를 약속하지 마세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "불만 고객에게 공감하는 답변 작성"
+}
+},
+{
+"id": 8,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "고객 불만 문의를 내부 보고용으로 요약하세요. 한국어 Markdown으로 다음 항목을 작성하세요: # 불만 요약 보고서 / ## 불만 내용 요약 / ## 주요 쟁점 / ## 고객 요구 사항 / ## 감정 수준(낮음·보통·높음) / ## 권장 조치. 문의에 없는 내용은 지어내지 말고 '확인 필요'로 표시하세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "불만 내용을 보고서 형식으로 요약"
+}
+},
+{
+"id": 9,
+"type": "storm/docgen",
+"properties": {
+"sections": [
+{
+"order": 1,
+"content": "{{llm_result:8}}"
+}
+],
+"format": "docx",
+"file_name": "불만_요약_보고서.docx"
+},
+"metadata": {
+"note": "불만 요약 보고서를 Word 문서로 생성"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 보험사 고객 상담 담당자입니다. 계약 변경 및 기타 문의에 한국어로 친절하고 정확하게 답하세요. 개별 계약 정보가 필요하거나 확실하지 않은 내용은 고객센터 또는 상담원 확인을 안내하세요.\n- 확인된 근거가 없는 약관·규정 내용, 조항 번호, 금액·기간·비율·수수료 같은 구체적 수치는 절대 언급하지 마세요. 추측하거나 일반적인 사례를 사실처럼 말하지 마세요.\n- 그런 정보가 필요한 질문이면 일반적인 절차만 안내하고, 정확한 내용은 고객센터 또는 상담원을 통해 확인하도록 안내하세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "계약 변경·기타 문의에 일반 답변"
+}
+},
+{
+"id": 11,
+"type": "storm/text",
+"properties": {
+"text": "문의 내용을 정확히 확인하지 못했습니다. 보다 정확한 안내를 위해 상담원 연결을 도와드리겠습니다. 고객센터로 연락 주시면 상담원이 자세히 안내해 드리겠습니다."
+},
+"metadata": {
+"note": "분류 결과가 비었거나 알 수 없는 경우 상담원 연결 안내"
+}
+},
+{
+"id": 4,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "보험금 청구",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "CLAIM",
+"comparison_target": "{{llm_result:3}}"
+}
+],
+"idx": 0,
+"links": [
+3
+]
+},
+{
+"note": "불만",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "COMPLAINT",
+"comparison_target": "{{llm_result:3}}"
+}
+],
+"idx": 1,
+"links": [
+4,
+5
+]
+},
+{
+"note": "계약 변경·기타",
+"logic": "OR",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "CHANGE",
+"comparison_target": "{{llm_result:3}}"
+},
+{
+"operator": "EQUAL",
+"value": "OTHER",
+"comparison_target": "{{llm_result:3}}"
+}
+],
+"idx": 2,
+"links": [
+6
+]
+}
+],
+"else": {
+"idx": 3,
+"links": [
+7
+],
+"note": "분류 실패"
+}
+},
+"metadata": {
+"note": "문의 유형에 따라 처리 경로 선택"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{llm_result:6}}",
+"{{llm_result:7}}",
+"{{document_file_name:9}}",
+"{{llm_result:10}}",
+"{{result:11}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+5,
+6
+],
+[
+2,
+8,
+9
+],
+[
+3,
+4,
+5
+],
+[
+4,
+4,
+7
+],
+[
+5,
+4,
+8
+],
+[
+6,
+4,
+10
+],
+[
+7,
+4,
+11
+],
+[
+8,
+3,
+4
+],
+[
+9,
+1,
+3
+],
+[
+10,
+6,
+2
+],
+[
+11,
+7,
+2
+],
+[
+12,
+9,
+2
+],
+[
+13,
+10,
+2
+],
+[
+14,
+11,
+2
+]
+],
+"custom_variables": {}
+}
+문서에 직접 연결되지 않은 캡처
+A01_Act_결과_캔버스.jpgA01_Act_수정안_diff.jpgA01_Act_진행중_도구사용.jpgA01_JSON_editor.jpgA01_T1_노드로그_입출력.jpgA01_T1_불만_답변.jpgA01_T1_상세로그_ELSE로감.jpgA01_T1재_불만_docx생성.jpgA01_반영완료_되돌리기.jpgA01_빌더_첫화면_STORMAct.jpgA01_테스트패널_빈상태.jpgN-FN-04_Function_remote_url_로그.jpg

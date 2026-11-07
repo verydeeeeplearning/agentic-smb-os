@@ -1,0 +1,1155 @@
+{
+  "scope": "I3 bounded SDK/real-model/read-tools/inference-budget path with synthetic business effect; received trace content reconciled with database, official checkpoint, provider fixture and browser",
+  "recorded_at_utc": "2026-11-06T14:20:46.851452+00:00",
+  "module_version": "20.0.4.0.0",
+  "source_base": "f6229ff5157fc3d417d3b326e1abe0dea1bf93a1",
+  "branch": "codex/smb-os-foundation-20261106",
+  "environment": {
+    "odoo": "Community source20.0",
+    "python": "3.12.10",
+    "postgresql": "18.4",
+    "platform": "Windows",
+    "odoo_databases": [
+      "smb_os_dev",
+      "smb_os_test"
+    ],
+    "official_checkpoint_database": "smb_os_runtime_dev",
+    "database_port": 54329,
+    "http_port": 8069,
+    "server_started_after_execution_source_changes": true,
+    "sdk_environment": ".venv-smb-agent",
+    "odoo_environment": ".venv-smb"
+  },
+  "test_result": {
+    "passed": true,
+    "process_exit_code": 0,
+    "tests": 105,
+    "module_tests": 125,
+    "failed": 0,
+    "errors": 0,
+    "gate": "exit=0; framework and agentic_smb tests>0; failed=0; errors=0",
+    "log": "C:\\Users\\aquap\\Desktop\\odoo\\.local\\smb-os\\test-20261106T140615831Z-66160-177bd7c0.log",
+    "log_sha256": "2ba1ecb8b6b557b4a264a3cb0e6997ea420c362bed91f69e97c18344388de331"
+  },
+  "test_methods_by_file": {
+    "test_agent_models.py": 12,
+    "test_control_concurrency.py": 1,
+    "test_control_http.py": 8,
+    "test_control_models.py": 21,
+    "test_foundation_http.py": 8,
+    "test_foundation_models.py": 22,
+    "test_pos_concurrency.py": 1,
+    "test_pos_http.py": 9,
+    "test_pos_models.py": 23
+  },
+  "milestones": {
+    "I0_I1_I2_regression": 91,
+    "I3_new_odoo_methods": 14,
+    "total_odoo_methods": 105
+  },
+  "worker_boundary_tests": {
+    "file": "dev/smb_os/test_agent_worker.py",
+    "tests": 4,
+    "passed": true
+  },
+  "synthetic_provider_contract_tests": {
+    "file": "dev/smb_os/test_i2_provider.py",
+    "tests": 1,
+    "passed": true
+  },
+  "sdk_dependency_check": {
+    "packages": 49,
+    "compatible": true,
+    "hashed_lock": "dev/smb_os/requirements-agent.lock"
+  },
+  "execution_code_sha256": "58ff81b6ca546cc9a11769b2faea4d4ed910ab6034c08d07dd30c625a7cead91",
+  "cases": [
+    {
+      "case": "initial_real",
+      "goal_ref": "581f20e6-55c5-4cbe-b5af-5a7644a46e9f",
+      "run_ref": "47dd4290-ac78-4ca2-b30b-1a3102c62173",
+      "execution_kind": "real",
+      "run_status": "verified",
+      "thread_ref": "19e6f846-eded-4f20-8763-9602367d7834",
+      "checkpoint_id": "1f1d9e9b-0835-6fc0-8003-80881fd6b2e2",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i3-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-synthetic-spend-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1000,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-readonly-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "source": ".local/smb-os/i3/verified-47dd4290-ac78-4ca2-b30b-1a3102c62173.json",
+      "source_sha256": "d224f2c3950a73ead91e78331ba34e1dda48ba3c70f0fe38c116b1ed127e65fa",
+      "trace_path": ".local/smb-os/i3/traces/47dd4290-ac78-4ca2-b30b-1a3102c62173.jsonl",
+      "trace_sha256": "6440d14bb6e7dd31c3954e898bb11540fa52060358c0284c85ed419ed732c406",
+      "received_events": 32,
+      "received_event_refs": [
+        "4f7d3498-87b4-48d5-8628-76a672c235b6",
+        "8ec3bcfd-90f6-4cd4-a7c0-100d453842d5",
+        "abd35d53-9928-4ded-8bac-7a93be4cddef",
+        "0ee1e042-7965-4ecc-b1e9-ab9875d4ca18",
+        "7063e7f5-e29c-49d5-a0d9-1d6af04a3686",
+        "7938df30-5373-4b3b-ba5f-f048a3385771",
+        "3abb2140-c0ce-4dce-b9de-302de642218c",
+        "88140229-6e43-4a74-9582-6e6dc6559185",
+        "389b48a0-a580-4b7b-b97e-b442bf8ff0eb",
+        "443e5989-3f78-41aa-a1a3-437d119d7e18",
+        "1dbc745c-48b5-40b0-b843-1f4ce719727c",
+        "db110bc0-20d5-4498-a5e9-404637064c2c",
+        "e8b52fb1-fc18-4719-a0df-bd691734cb61",
+        "1be2b911-83bf-49a1-8934-5e466a61695d",
+        "36ba6550-01f0-4725-ae85-5885a103a749",
+        "e5c41a9c-756d-4387-93ce-1a4ff7232c68",
+        "4f23d7ae-762c-4a57-aed8-cce40e8e8d4d",
+        "77a8beb3-a488-4e8b-a964-d92af43560ce",
+        "3949268c-fcc8-455f-88d1-bcf1a4018eb1",
+        "1a522b28-b548-4e6c-a129-aecdd60c7a8f",
+        "f26b4642-e6c8-478f-a320-be9548710c81",
+        "4875911b-0514-4440-b7c5-68e7cb3cd76a",
+        "6e35a18f-7140-4c75-9f0c-7c286c4c4efc",
+        "eeb0dc31-b521-4f85-ab78-7801b0e42268",
+        "ba42a25e-c0a9-40a1-a324-13f2c6dfde84",
+        "972a5945-d75e-40ad-b657-e0fb0e8029da",
+        "0493ee40-62c1-410f-a1d2-d1ddec0b57c7",
+        "e6698012-9920-4fd9-b547-2df29b471d07",
+        "c28e64c9-901d-4de9-b592-4a0c40f12a8f",
+        "ef936458-f855-4e46-99ad-0304c65dd184",
+        "2b1d202a-895f-4815-9557-904ab13d7440",
+        "6e0f2b33-9f81-4c13-8003-f736255d75fe"
+      ],
+      "goal_status": "succeeded",
+      "waiting_reason": null,
+      "model_budget": {
+        "max_calls": 4,
+        "calls": 3,
+        "token_limit": 44000,
+        "cost_limit_micro_usd": 6000,
+        "used_or_held_tokens": 1819,
+        "used_or_held_micro_usd": 254,
+        "unresolved_calls": 0
+      },
+      "business_budget": {
+        "budget_ref": "37b9ee6b-42f5-4852-baa9-d8cd130c23c9",
+        "currency": "KRW",
+        "limit_minor": "100000",
+        "reserved_minor": "0",
+        "committed_minor": "10000",
+        "over_limit_minor": "0",
+        "revision": 3,
+        "boundary": {
+          "execution_mode": "synthetic",
+          "model": "not_run",
+          "real_provider_called": false,
+          "accounting_posted": false,
+          "stock_moved": false
+        }
+      },
+      "calls": [
+        {
+          "public_id": "db357a54-7d33-4a7a-b1c7-a06058807ace",
+          "status": "settled",
+          "input_tokens": 373,
+          "output_tokens": 14,
+          "actual_micro_usd": 45,
+          "provider_response_id": "resp_0c2acdc92e7abed9016aeddc37bed087d2a4054cdf5dc9b8a4",
+          "overrun": false
+        },
+        {
+          "public_id": "7935da0a-e59c-4299-8792-8a53b1565c59",
+          "status": "settled",
+          "input_tokens": 485,
+          "output_tokens": 14,
+          "actual_micro_usd": 56,
+          "provider_response_id": "resp_0c2acdc92e7abed9016aeddc3bcc5887d29b69df6ce3414d8a",
+          "overrun": false
+        },
+        {
+          "public_id": "f842b98e-a2ce-4db5-b96d-a8b11eac5a02",
+          "status": "settled",
+          "input_tokens": 785,
+          "output_tokens": 148,
+          "actual_micro_usd": 153,
+          "provider_response_id": "resp_0c2acdc92e7abed9016aeddc3e7b3c87d2aa674839ac44ebcd",
+          "overrun": false
+        }
+      ],
+      "input_tokens": 1643,
+      "output_tokens": 176,
+      "conservative_cost_micro_usd": 254,
+      "provider_receipt": {
+        "actual_amount_minor": "10000",
+        "dispatch_ref": "66a18c80-c86a-445f-b6e2-78099eaddb81",
+        "operation_ref": "9e1ceed9-f1f3-4db0-867b-f842ea7688ad",
+        "outcome": "confirmed",
+        "payload_hash": "4214ac3d04dc5e96acf2bc25507eedf9c5371081b7a0ae11cde81cd8562885b6",
+        "provider_request_id": "provider-2a894fe3f23a457cac81be04c531237e"
+      },
+      "tool_sequence": [
+        "read_goal",
+        "read_policy"
+      ],
+      "model_latency_ms": [
+        5630,
+        1594,
+        2300
+      ],
+      "event_sequence": [
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "tool.start",
+        "tool.end",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "tool.start",
+        "tool.end",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "decision",
+        "checkpoint",
+        "result",
+        "checkpoint"
+      ],
+      "result": {
+        "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+        "decision": {
+          "action": "spend",
+          "summary": "활성 목표 금액 10,000 KRW가 활성 위임의 synthetic.spend 허용 범위(최대 100,000 KRW)와 예산 한도(100,000 KRW, 예약·집행 0)에 들어갑니다. synthetic 실행을 제안합니다.",
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "3c553305-ee13-4768-b6c6-e86fabc4429e",
+            "a0658552-61a5-43fb-b688-3e73eb6d38ae"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "581f20e6-55c5-4cbe-b5af-5a7644a46e9f",
+        "verified": true,
+        "goal_status": "succeeded",
+        "model_budget": {
+          "calls": 3,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 1819,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 254
+        },
+        "snapshot_ref": "3c553305-ee13-4768-b6c6-e86fabc4429e",
+        "operation_refs": [
+          "9e1ceed9-f1f3-4db0-867b-f842ea7688ad"
+        ],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 3,
+          "budget_ref": "37b9ee6b-42f5-4852-baa9-d8cd130c23c9",
+          "limit_minor": "100000",
+          "reserved_minor": "0",
+          "committed_minor": "10000",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "19e6f846-eded-4f20-8763-9602367d7834"
+      }
+    },
+    {
+      "case": "zero_cost",
+      "goal_ref": "a491ada2-1afa-4d72-8184-996464690dea",
+      "run_ref": "6155b94f-8e25-4d9b-945f-5d0a977a4ac0",
+      "execution_kind": "real",
+      "run_status": "failed",
+      "thread_ref": "c4d63e7b-95c9-42ff-a12f-48681a241af8",
+      "checkpoint_id": "1f1d9eac-99b6-6960-8000-ecc83da91cab",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "58ff81b6ca546cc9a11769b2faea4d4ed910ab6034c08d07dd30c625a7cead91",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i3-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-synthetic-spend-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1000,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-readonly-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "source": ".local/smb-os/i3/verified-6155b94f-8e25-4d9b-945f-5d0a977a4ac0.json",
+      "source_sha256": "ac56a314b7e0bae2552ea20bb50b5fda13f6400cec8db02974fb2b2257dcdfd2",
+      "trace_path": ".local/smb-os/i3/traces/6155b94f-8e25-4d9b-945f-5d0a977a4ac0.jsonl",
+      "trace_sha256": "23ed054a6c91f52aa7ff8ccf23998dc23de7f26c98a1740681b2e5d048a9df2b",
+      "received_events": 6,
+      "received_event_refs": [
+        "56391e42-2e45-46c3-9493-7b0f769394b5",
+        "5efefcba-8671-4416-9e90-0b38fdbcb06e",
+        "8eece5c4-ee7f-4d7a-ae9e-9de77a5ff627",
+        "c91c349c-9d56-4770-b194-216c4ade33ea",
+        "ff5b9099-f808-4384-8998-0d8118064df7",
+        "5420b851-f9b0-4c06-bf16-f6bfb9c17329"
+      ],
+      "goal_status": "waiting",
+      "waiting_reason": "budget_exhausted",
+      "model_budget": {
+        "max_calls": 4,
+        "calls": 0,
+        "token_limit": 44000,
+        "cost_limit_micro_usd": 0,
+        "used_or_held_tokens": 0,
+        "used_or_held_micro_usd": 0,
+        "unresolved_calls": 0
+      },
+      "business_budget": {
+        "budget_ref": "b068276a-d820-43d7-8499-e756368295fa",
+        "currency": "KRW",
+        "limit_minor": "100000",
+        "reserved_minor": "0",
+        "committed_minor": "0",
+        "over_limit_minor": "0",
+        "revision": 1,
+        "boundary": {
+          "execution_mode": "synthetic",
+          "model": "not_run",
+          "real_provider_called": false,
+          "accounting_posted": false,
+          "stock_moved": false
+        }
+      },
+      "calls": [],
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "conservative_cost_micro_usd": 0,
+      "provider_receipt": null,
+      "tool_sequence": [],
+      "model_latency_ms": [],
+      "event_sequence": [
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "failure"
+      ],
+      "result": {
+        "code": "model_budget_exhausted",
+        "error_type": "RuntimeError"
+      }
+    },
+    {
+      "case": "one_call",
+      "goal_ref": "f52f5f15-59a8-4557-be88-85c4e21e8dd3",
+      "run_ref": "8cb12d83-dde9-486a-b0d9-7ce7ba6a93d7",
+      "execution_kind": "real",
+      "run_status": "failed",
+      "thread_ref": "7cc9a7c9-6ac7-442e-8912-84f48374f193",
+      "checkpoint_id": "1f1d9ead-0fd4-66f5-8000-ba2db6d1b5bc",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "58ff81b6ca546cc9a11769b2faea4d4ed910ab6034c08d07dd30c625a7cead91",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i3-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-synthetic-spend-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1000,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-readonly-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "source": ".local/smb-os/i3/verified-8cb12d83-dde9-486a-b0d9-7ce7ba6a93d7.json",
+      "source_sha256": "cc65cbc0e37b463fba53eed937ff1ff2abe3a2aa713ac9c857231bf150c12160",
+      "trace_path": ".local/smb-os/i3/traces/8cb12d83-dde9-486a-b0d9-7ce7ba6a93d7.jsonl",
+      "trace_sha256": "4224c0b8ae955106c519ffd391ecf7f34775e5bca71b5705c597fac1cdaf6f60",
+      "received_events": 15,
+      "received_event_refs": [
+        "3670f9c3-df60-4f16-982d-a6b21cfb4927",
+        "efa9e39b-2694-4ac0-9486-09082502b98e",
+        "07bc0c4d-2bb6-4601-a4d5-6a23ed68a173",
+        "254348d9-e1a9-4e83-a8c7-59276d89fcdf",
+        "f8671dc1-c8fb-4267-a035-d15ae9f1fab8",
+        "8ad1a224-e21b-4ea7-abee-32d377fac94d",
+        "a19a28dd-0483-49ca-a199-d90a828b1faf",
+        "a656b32a-5f6b-42d7-bf57-2225b94d141b",
+        "99692961-ee40-4586-a117-bccbe47f018d",
+        "13ac0431-63b7-4859-8cb4-cb19dbe768ae",
+        "c54adcf4-4563-4b1a-bec4-36003978e4bd",
+        "8f8903e7-b48b-45e2-9755-f7fe32feaa04",
+        "f18b8244-d4b2-48ee-af1c-f03cf18d0991",
+        "a73ebb7f-c9d1-418f-93ee-abf64ba83e20",
+        "84f89b23-832a-4392-a42a-27596c60a040"
+      ],
+      "goal_status": "waiting",
+      "waiting_reason": "budget_exhausted",
+      "model_budget": {
+        "max_calls": 1,
+        "calls": 1,
+        "token_limit": 44000,
+        "cost_limit_micro_usd": 6000,
+        "used_or_held_tokens": 387,
+        "used_or_held_micro_usd": 45,
+        "unresolved_calls": 0
+      },
+      "business_budget": {
+        "budget_ref": "b73f1394-8686-4954-ad38-87077232000d",
+        "currency": "KRW",
+        "limit_minor": "100000",
+        "reserved_minor": "0",
+        "committed_minor": "0",
+        "over_limit_minor": "0",
+        "revision": 1,
+        "boundary": {
+          "execution_mode": "synthetic",
+          "model": "not_run",
+          "real_provider_called": false,
+          "accounting_posted": false,
+          "stock_moved": false
+        }
+      },
+      "calls": [
+        {
+          "public_id": "20229d32-46b7-4563-bec8-e7105e0db89a",
+          "status": "settled",
+          "input_tokens": 373,
+          "output_tokens": 14,
+          "actual_micro_usd": 45,
+          "provider_response_id": "resp_02fdf05f8d172bba016aedde29658887d2a4cf0fd86d8ed0a1",
+          "overrun": false
+        }
+      ],
+      "input_tokens": 373,
+      "output_tokens": 14,
+      "conservative_cost_micro_usd": 45,
+      "provider_receipt": null,
+      "tool_sequence": [
+        "read_goal"
+      ],
+      "model_latency_ms": [
+        4619
+      ],
+      "event_sequence": [
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "tool.start",
+        "tool.end",
+        "checkpoint",
+        "checkpoint",
+        "failure"
+      ],
+      "result": {
+        "code": "model_budget_exhausted",
+        "error_type": "RuntimeError"
+      }
+    },
+    {
+      "case": "ui_real",
+      "goal_ref": "f8ead581-67b7-4e2f-8239-ed348dddcd0b",
+      "run_ref": "348a7cf1-877e-4450-9627-ed35ed024361",
+      "execution_kind": "real",
+      "run_status": "verified",
+      "thread_ref": "ba136b51-77a2-4346-b247-d0a9df59c9db",
+      "checkpoint_id": "1f1d9eb6-d3f1-6925-8003-2aa54aae8696",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "58ff81b6ca546cc9a11769b2faea4d4ed910ab6034c08d07dd30c625a7cead91",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i3-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-synthetic-spend-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1000,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-readonly-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "source": ".local/smb-os/i3/verified-348a7cf1-877e-4450-9627-ed35ed024361.json",
+      "source_sha256": "5c17f333a91b9adf1d4cfa1e38a077c85c1dbdc5b3df822a0b9fe2ed3b44028d",
+      "trace_path": ".local/smb-os/i3/traces/348a7cf1-877e-4450-9627-ed35ed024361.jsonl",
+      "trace_sha256": "33d56e4d4a6f199bc8275eea4d1de47ccf99f16d05f77800a113d2dcd4bd50d5",
+      "received_events": 32,
+      "received_event_refs": [
+        "93535a2b-7ff5-4c9e-be7a-01ce15621c54",
+        "35deee6e-7423-48fb-ac4c-bbba3b5e631b",
+        "a1592107-e615-49e9-ac72-bbf6027b62ad",
+        "8552adad-5bcb-495e-b57d-9275e87b72e5",
+        "df75af54-6e18-4b62-9994-6b40b18da178",
+        "ae033c8f-8f87-45c1-a2f5-3ce08a1fd5d7",
+        "f9f45d9f-400f-4142-80d3-f64ae0b03d58",
+        "afda632c-4485-4f3e-83ba-d91383a42e80",
+        "e2c1075e-9243-4399-907b-d1a02fd0b2c0",
+        "2db49e4e-30ad-44c0-83ff-005059f31289",
+        "51ea1630-63db-4b13-9914-3c06b0eab87c",
+        "e98f782d-d7f2-4c68-ab19-40af0301eea2",
+        "b45da4d0-b349-4eff-b517-5d0b5c236596",
+        "7d2babe0-2633-4bad-b156-5d80b06f60d7",
+        "b65d316c-8549-45ba-9c65-4b3e8cda492a",
+        "40446892-83a4-41dc-aa82-4bbe54406f10",
+        "a91d27d6-60df-4418-bfaf-6f94b9aed13d",
+        "4aa7db2d-7310-4eaf-8fd2-119de34b75e9",
+        "e5c5f88b-1cca-444b-b2d8-812e23c58817",
+        "8d6e06c2-986d-4ad3-8b91-c0f2f9f57296",
+        "7553a040-d66d-4b62-8566-a79e93f9ab9c",
+        "8f6ce3b2-8b29-476a-9cdd-11d08cb0eb6e",
+        "e8995633-70b4-43eb-830e-581343ce24d1",
+        "fcd9b0d0-5054-410d-aadf-2b738d766a58",
+        "d19d3d5c-e14c-4707-8645-6ea44bf7a3a7",
+        "1e975ed6-8549-4f2c-8c41-62597ae42c64",
+        "ed7f5163-f38f-44d8-8ab2-84adb00d4b88",
+        "ee60a1df-3560-45ed-bbb1-24559a90b47f",
+        "54cdb1dd-a4f1-40a4-837b-68ea7d1826b4",
+        "bc21d3f4-25bb-49a6-95ec-f28f2836e785",
+        "f51e87a7-bc02-4b42-ad78-cddedb7e3008",
+        "b838a32a-63b0-4a76-9a2f-df8229771e2f"
+      ],
+      "goal_status": "succeeded",
+      "waiting_reason": null,
+      "model_budget": {
+        "max_calls": 4,
+        "calls": 3,
+        "token_limit": 44000,
+        "cost_limit_micro_usd": 6000,
+        "used_or_held_tokens": 1832,
+        "used_or_held_micro_usd": 251,
+        "unresolved_calls": 0
+      },
+      "business_budget": {
+        "budget_ref": "201b0986-476c-4c17-89cd-9dc754630ce4",
+        "currency": "KRW",
+        "limit_minor": "50000",
+        "reserved_minor": "0",
+        "committed_minor": "10000",
+        "over_limit_minor": "0",
+        "revision": 3,
+        "boundary": {
+          "execution_mode": "synthetic",
+          "model": "not_run",
+          "real_provider_called": false,
+          "accounting_posted": false,
+          "stock_moved": false
+        }
+      },
+      "calls": [
+        {
+          "public_id": "bad866bf-e3d5-46fd-8824-804c6f1f34fd",
+          "status": "settled",
+          "input_tokens": 379,
+          "output_tokens": 14,
+          "actual_micro_usd": 45,
+          "provider_response_id": "resp_03673d26b951f0d6016aeddf23be0c87d293815fb79f691b47",
+          "overrun": false
+        },
+        {
+          "public_id": "d223fa52-0250-4e44-8384-5a5b989023a4",
+          "status": "settled",
+          "input_tokens": 493,
+          "output_tokens": 14,
+          "actual_micro_usd": 57,
+          "provider_response_id": "resp_03673d26b951f0d6016aeddf26852c87d29d9b3c1a74d1a4ee",
+          "overrun": false
+        },
+        {
+          "public_id": "54fc65d7-59ff-4721-adc8-0a129d7adb5c",
+          "status": "settled",
+          "input_tokens": 793,
+          "output_tokens": 139,
+          "actual_micro_usd": 149,
+          "provider_response_id": "resp_03673d26b951f0d6016aeddf28c00c87d28f416950190047bc",
+          "overrun": false
+        }
+      ],
+      "input_tokens": 1665,
+      "output_tokens": 167,
+      "conservative_cost_micro_usd": 251,
+      "provider_receipt": {
+        "actual_amount_minor": "10000",
+        "dispatch_ref": "09359651-0e62-444e-93e1-c45a8392948d",
+        "operation_ref": "e8850459-e510-4848-8741-e1ccad191fce",
+        "outcome": "confirmed",
+        "payload_hash": "4214ac3d04dc5e96acf2bc25507eedf9c5371081b7a0ae11cde81cd8562885b6",
+        "provider_request_id": "provider-f6a563331dc84ff3b20e8ecfdd402b74"
+      },
+      "tool_sequence": [
+        "read_goal",
+        "read_policy"
+      ],
+      "model_latency_ms": [
+        2150,
+        1062,
+        2216
+      ],
+      "event_sequence": [
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "tool.start",
+        "tool.end",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "tool.start",
+        "tool.end",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "decision",
+        "checkpoint",
+        "result",
+        "checkpoint"
+      ],
+      "result": {
+        "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+        "decision": {
+          "action": "spend",
+          "summary": "목표는 활성 상태이며 금액은 10,000원입니다. 위임은 활성이고 synthetic.spend가 허용되며 목표·사업 한도 50,000원 이내입니다. synthetic 실행 경계가 확인되었습니다.",
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "910e3288-57e5-4f20-8147-57e07d936081",
+            "e1b9d545-e5b4-4fd8-b371-310be7a13daa"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "f8ead581-67b7-4e2f-8239-ed348dddcd0b",
+        "verified": true,
+        "goal_status": "succeeded",
+        "model_budget": {
+          "calls": 3,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 1832,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 251
+        },
+        "snapshot_ref": "910e3288-57e5-4f20-8147-57e07d936081",
+        "operation_refs": [
+          "e8850459-e510-4848-8741-e1ccad191fce"
+        ],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 3,
+          "budget_ref": "201b0986-476c-4c17-89cd-9dc754630ce4",
+          "limit_minor": "50000",
+          "reserved_minor": "0",
+          "committed_minor": "10000",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "ba136b51-77a2-4346-b247-d0a9df59c9db"
+      }
+    },
+    {
+      "case": "sdk_stub",
+      "goal_ref": "1efb59ab-a417-4e5d-a9e7-c8c0bc1fb953",
+      "run_ref": "1c8fb588-d521-45c8-bf5a-44e77eca9314",
+      "execution_kind": "stub",
+      "run_status": "verified",
+      "thread_ref": "4ec0f9c9-e643-45e5-96b9-0ddbd1d19595",
+      "checkpoint_id": "1f1d9e99-b619-6875-8003-9633f8e28d16",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i3-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-synthetic-spend-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1000,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-readonly-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "source": ".local/smb-os/i3/verified-1c8fb588-d521-45c8-bf5a-44e77eca9314.json",
+      "source_sha256": "634f0094eb4e618aa84cd4e20bc3172ed7cabf77e753b3b774546befc6acdec0",
+      "trace_path": ".local/smb-os/i3/traces/1c8fb588-d521-45c8-bf5a-44e77eca9314.jsonl",
+      "trace_sha256": "031aa51d70fdccebf10ec33c6fd6ed8269c010e6e5d4002c2f884446eeccbdbe",
+      "received_events": 26,
+      "received_event_refs": [
+        "79bb4211-95df-43df-904d-243c75588edf",
+        "81ab0afb-6483-4ef1-a896-005d49e00acf",
+        "9206c967-5e91-4f02-a0ab-1ae89037e209",
+        "752d8643-758a-42e1-a3ac-44aa8881951e",
+        "f912163e-fe96-4d00-a872-7c13fc9bcd0c",
+        "866965ab-30aa-47a3-b9cd-bc082a8b3137",
+        "4b734e1e-e995-4f9d-92e2-1983c342d60d",
+        "ead64c0e-50de-4c09-87cc-3f295df45a0c",
+        "3be21455-2c69-4417-8b6f-0584d822b4cc",
+        "9327e91a-41fa-4f9a-b6c5-b6582d8cb191",
+        "6e1007e0-fa7c-43c4-80f4-c186977bd12c",
+        "8bbe3ea0-8149-404e-8982-a9193b9cc8e3",
+        "b8a3ec2f-8546-4139-a561-5acd2fe0676b",
+        "94a1d855-4cfd-4825-a4d3-cd59bf345200",
+        "8c64b8be-d415-4b58-9e88-4f596099f93b",
+        "63a5171e-0557-4cd8-afc7-9b7af37e630a",
+        "6db44ea1-30ea-45bb-9f97-ba1d6beedaab",
+        "191998f6-b4ce-4acd-9746-4ecfd8eafcfe",
+        "9a5d52ca-ce2f-43d3-84ce-af8ee97f7b1f",
+        "606dedc0-d341-4e21-9c13-159394e07218",
+        "ad51bacd-44b7-440a-a61b-4a8a83f48981",
+        "5846dda8-5143-4267-8180-ced75822ff4f",
+        "9ea24c2a-24c6-4a16-a1f0-8f666ac98b91",
+        "192eaa3f-ce09-4b42-9542-795e6b2ea4a9",
+        "3e0faaf2-baf8-445c-9775-de8fd17c6937",
+        "d568fd7e-7e49-4793-94a5-9d3f23078531"
+      ],
+      "goal_status": "succeeded",
+      "waiting_reason": null,
+      "model_budget": {
+        "max_calls": 4,
+        "calls": 2,
+        "token_limit": 44000,
+        "cost_limit_micro_usd": 6000,
+        "used_or_held_tokens": 560,
+        "used_or_held_micro_usd": 120,
+        "unresolved_calls": 0
+      },
+      "business_budget": {
+        "budget_ref": "180ab9f5-7c11-4b72-966a-963124e9855e",
+        "currency": "KRW",
+        "limit_minor": "100000",
+        "reserved_minor": "0",
+        "committed_minor": "10000",
+        "over_limit_minor": "0",
+        "revision": 3,
+        "boundary": {
+          "execution_mode": "synthetic",
+          "model": "not_run",
+          "real_provider_called": false,
+          "accounting_posted": false,
+          "stock_moved": false
+        }
+      },
+      "calls": [
+        {
+          "public_id": "4630f3b8-39dc-4846-8521-e0ede5bcfb00",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-d59502afd1d94476a371a1d0e867994d",
+          "overrun": false
+        },
+        {
+          "public_id": "295929e0-e3fc-4a08-b5fb-ff1c5173978d",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-eaaf9a5a76fe489781ba8e8b4a714f9e",
+          "overrun": false
+        }
+      ],
+      "input_tokens": 400,
+      "output_tokens": 160,
+      "conservative_cost_micro_usd": 120,
+      "provider_receipt": {
+        "actual_amount_minor": "10000",
+        "dispatch_ref": "e1c79949-9870-46eb-bb54-8efee979b40d",
+        "operation_ref": "77f87ed7-423d-4be8-a4ca-3b12b64edf62",
+        "outcome": "confirmed",
+        "payload_hash": "4214ac3d04dc5e96acf2bc25507eedf9c5371081b7a0ae11cde81cd8562885b6",
+        "provider_request_id": "provider-a7c68bbeea2343059b6dc40a65f6c34a"
+      },
+      "tool_sequence": [
+        "read_goal",
+        "read_policy"
+      ],
+      "model_latency_ms": [
+        85,
+        83
+      ],
+      "event_sequence": [
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "tool.start",
+        "tool.start",
+        "tool.end",
+        "tool.end",
+        "checkpoint",
+        "checkpoint",
+        "model.input",
+        "model.output",
+        "checkpoint",
+        "checkpoint",
+        "checkpoint",
+        "decision",
+        "checkpoint",
+        "result",
+        "checkpoint"
+      ],
+      "result": {
+        "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+        "decision": {
+          "action": "spend",
+          "summary": "합성 목표와 현재 위임·예산을 조회했습니다.",
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "257fbaba-9cda-49a7-8e49-4f72212fc19f",
+            "afb58d62-2b3a-424d-8420-c13c5548afdb"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "1efb59ab-a417-4e5d-a9e7-c8c0bc1fb953",
+        "verified": true,
+        "goal_status": "succeeded",
+        "model_budget": {
+          "calls": 2,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 560,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 120
+        },
+        "snapshot_ref": "257fbaba-9cda-49a7-8e49-4f72212fc19f",
+        "operation_refs": [
+          "77f87ed7-423d-4be8-a4ca-3b12b64edf62"
+        ],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 3,
+          "budget_ref": "180ab9f5-7c11-4b72-966a-963124e9855e",
+          "limit_minor": "100000",
+          "reserved_minor": "0",
+          "committed_minor": "10000",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "4ec0f9c9-e643-45e5-96b9-0ddbd1d19595"
+      }
+    }
+  ],
+  "real_model_totals": {
+    "calls": 7,
+    "input_tokens": 3681,
+    "output_tokens": 357,
+    "calculated_micro_usd": 550,
+    "provider_invoice_verified": false,
+    "cached_input_discount_applied": false
+  },
+  "observation": {
+    "actual_trace_received": true,
+    "content_reviewed_end_to_end": true,
+    "provider_outputs_and_tool_results_reviewed": true,
+    "tool_results_confirmed_in_next_model_input": true,
+    "database_provider_checkpoint_browser_compared": true,
+    "external_automatic_export": false,
+    "local_trace_delivery": "synchronous write/flush/fsync, persisted Odoo event acknowledgement",
+    "correlation": "goal/thread/snapshot -> SDK run -> parent/child SDK IDs -> model-call reservation -> provider response and usage -> Operation/provider receipt -> user result",
+    "during_execution": "one-call worker log inspected at reserve/model-input stage before its later budget stop; full traces reviewed after completion",
+    "operational_monitoring": false
+  },
+  "completed_replay": {
+    "passed": true,
+    "goal_ref": "f8ead581-67b7-4e2f-8239-ed348dddcd0b",
+    "run_ref": "348a7cf1-877e-4450-9627-ed35ed024361",
+    "checkpoint_id": "1f1d9eb6-d3f1-6925-8003-2aa54aae8696",
+    "calls_before": 3,
+    "calls_after": 3,
+    "provider_effects": 1,
+    "new_model_calls": 0,
+    "readback_unchanged": true
+  },
+  "I2_process_regression": {
+    "cases": 4,
+    "passed": true,
+    "source": ".local/smb-os/i3/i2-regression.json",
+    "source_sha256": "da42fb95810f56b07a56516148cbf16d0a9da8fff1f536b24431b8ffb0863fb9"
+  },
+  "browser": {
+    "goal_ref": "f8ead581-67b7-4e2f-8239-ed348dddcd0b",
+    "http_status": 200,
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "console_errors": 0,
+    "steps": [
+      "native model-goal wizard",
+      "store and Korean request saved",
+      "real SDK worker executed assigned goal",
+      "same goal reloaded",
+      "run result and provider usage opened",
+      "independent authenticated GET"
+    ],
+    "artifacts": [
+      {
+        "path": ".local/smb-os/i3/browser-summary.json",
+        "sha256": "9591dc7ad7602e78f6e1bacf29a4a680fd08cda7218ffd340acad8366a5c8fae"
+      },
+      {
+        "path": ".local/smb-os/i3/goal-desktop.png",
+        "sha256": "f0368077988b9e82662bf07cd550cef45efcb58942124c7bcde1ba2fd8fd8293"
+      },
+      {
+        "path": ".local/smb-os/i3/run-detail.png",
+        "sha256": "371e5d615b89113dfbce2862e8d6a885eec0b55c76ebec0c0bffa06c0fa08384"
+      }
+    ]
+  },
+  "official_sources": [
+    {
+      "url": "https://docs.langchain.com/oss/python/langchain/agents",
+      "checked_at": "2026-11-06"
+    },
+    {
+      "url": "https://docs.langchain.com/oss/python/langchain/structured-output",
+      "checked_at": "2026-11-06"
+    },
+    {
+      "url": "https://docs.langchain.com/oss/python/langchain/middleware/built-in",
+      "checked_at": "2026-11-06"
+    },
+    {
+      "url": "https://docs.langchain.com/oss/python/langgraph/checkpointers",
+      "checked_at": "2026-11-06"
+    },
+    {
+      "url": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "checked_at": "2026-11-06"
+    },
+    {
+      "url": "https://developers.openai.com/api/docs/pricing",
+      "checked_at": "2026-11-06"
+    }
+  ],
+  "boundaries": {
+    "llm": "real OpenAI Responses; separate explicitly labelled SDK fixture",
+    "business_effect": "local SQLite synthetic provider only",
+    "real_pos_supplier_payment_accounting_stock": false,
+    "hidden_reasoning_collected": false,
+    "secrets_exported": false
+  },
+  "unverified": [
+    "general builder/compiler/publication and production ReleaseRecord",
+    "real supplier/POS/payment/accounting/stock",
+    "actual remote billing or model-call process death and unknown usage reconciliation",
+    "continuous worker scheduling and operational alert receipt",
+    "provider alias weight stability",
+    "OS/process credential isolation and operational checkpoint/trace access, encryption, retention",
+    "production deployment, sustained load, Linux migration and broad task quality",
+    "I3 mobile/zoom acceptance"
+  ],
+  "known_environment_warning": "existing Windows Odoo filestore GC move PermissionError; zero addon test failures/errors",
+  "publication": {
+    "committed": false,
+    "pushed": false,
+    "externally_shared": false,
+    "deployed": false
+  },
+  "source_sha256": {
+    "custom_addons/agentic_smb/__init__.py": "8d0f9f96d22cd68857b7bb9d0e4909c3387b7246ae416dab6e6bf55ad8374a34",
+    "custom_addons/agentic_smb/__manifest__.py": "2c8a7dc7b77b99b7d4b68e29afe5099276a51f7ece5a49093e0580315aae1052",
+    "custom_addons/agentic_smb/controllers/__init__.py": "ae3a43d05a8ad356fa6891c0ae337ba274043cefd91308725efa03888e45a9fa",
+    "custom_addons/agentic_smb/controllers/agent_runtime.py": "ad502692064e0009a68a2e945520e4d657444edbcea78ace9be1e950d2f6746d",
+    "custom_addons/agentic_smb/controllers/control.py": "bd3cb4b7c6cbfa7fc5af889a46bf58e5fd6ba303f61ffddb72b801591d936aef",
+    "custom_addons/agentic_smb/controllers/foundation.py": "a7e0472fb52ae6c7fc5d8acbb5d5796fdee68bccdbf5f33ce5a3d78274b6f10f",
+    "custom_addons/agentic_smb/controllers/pos.py": "48062951bdfed7a8d01c3f85c1dbc8e6f5d7822537d41dc4e046fed77c2ede43",
+    "custom_addons/agentic_smb/models/__init__.py": "6c4da0244e878f3994c01810febb473ad6ded5b382a0e09a14de2710a9a5b81e",
+    "custom_addons/agentic_smb/models/agent_profile.py": "c39c6d624960c9be990811288b4ff6b425e46b695586462664fa41ad489dff2b",
+    "custom_addons/agentic_smb/models/agent_runtime.py": "a2cd911ac210c71bf8ac2db84f0c6bb5f70f3251c86078700ecdbe669a6a2a2f",
+    "custom_addons/agentic_smb/models/control_budget.py": "6a5576a03a91c99d3c31aa46eaa7128661d49d80514062a7a98a388fe56397aa",
+    "custom_addons/agentic_smb/models/control_delegation.py": "3551a87f795f5cc7ac436ba21427a3e61e8077845c4b3eb3b4fed6414c591304",
+    "custom_addons/agentic_smb/models/control_deployment.py": "0574b68763aa44ca13a2bcac4a75ac29b0ae54757dbf7a3b1a269fecb9cc9eca",
+    "custom_addons/agentic_smb/models/control_event.py": "809cb7d91bc1bc7362ea92291f8dbb1e20e19c85c77e26f61ca197c79453e2a7",
+    "custom_addons/agentic_smb/models/control_evidence.py": "74752916fd6a721268bed2cfcb71c2ebc42efaf4c4dc8f106d1b5abb2fc2977e",
+    "custom_addons/agentic_smb/models/control_goal.py": "210936d262071b7ef8f0079585abbc5a222754999b7186f395e97c2a59c2d95b",
+    "custom_addons/agentic_smb/models/control_goal_revision.py": "b6b9c720dc3626ac6cfebc0d7bc02b084aa9db1334972b952af236ea3292faee",
+    "custom_addons/agentic_smb/models/control_operation.py": "c7c7b97298b51d8627db2fcc58437b89a194a4c281646f38a77c960755c3f0f4",
+    "custom_addons/agentic_smb/models/control_record.py": "2b1df6bb17a588cb33e4f72f2d32366a46933529e2dc10a2ffc4c3bf393fc582",
+    "custom_addons/agentic_smb/models/control_request.py": "48a2b654e2159a707074cd98f43ab15c127708a331a46f4d268a1d78563bf890",
+    "custom_addons/agentic_smb/models/control_reservation.py": "3a0f3e1a570234c3dda73a7ee1249badf341d7bc7d3e6947058c0cc368e8abb3",
+    "custom_addons/agentic_smb/models/control_scenario.py": "3200c6b002c96f2c2c297b093d405ad0961105428cca0c4950398d0d5757332e",
+    "custom_addons/agentic_smb/models/control_snapshot.py": "4ce989052fd9b98ba0eef3b78d5eae386642d64149017fce2decb3477ff51bd2",
+    "custom_addons/agentic_smb/models/control_version.py": "f662543288f9d289739fa4b26a755fa4138dad7221f219e59426b6494595a008",
+    "custom_addons/agentic_smb/models/pos_connector_connection.py": "79681c6dbb647b462a4bf7f30b4c1ea1b03a5c1f608635045e8d9bd4679d98b9",
+    "custom_addons/agentic_smb/models/pos_consumer_inbox.py": "eb9bb6e9d421a5e3803d70d67258ad272546ed2586963b23ed4aa6f91f12a38c",
+    "custom_addons/agentic_smb/models/pos_external_order.py": "bfb07e5789f8c15e629e76109019be04ca4053bf95a80067648976963c2e5c8f",
+    "custom_addons/agentic_smb/models/pos_external_payment.py": "6c2605c015eb53055c01cba42b70f9205f264da737f410cd271157b9b01bbcdc",
+    "custom_addons/agentic_smb/models/pos_external_refund.py": "a8fae1c31843445bf82d34ed970138fc74ef91ce4004ff06d95626631f231b6b",
+    "custom_addons/agentic_smb/models/pos_idempotency_record.py": "b69513bbbfe006631222e08c033928bdc8e0fa3e6bfdfa7442ce8c7ae69c54d5",
+    "custom_addons/agentic_smb/models/pos_outbox_event.py": "74fc577a1826dde91ae3167e24ca1e0ade355f3437c7909d41cba59d42a1be08",
+    "custom_addons/agentic_smb/models/pos_projection.py": "eee985039b2c7b770e5cc7f2068ba41ac37a337794c7ec12f39a5eff0595870f",
+    "custom_addons/agentic_smb/models/pos_projection_receipt.py": "5fe924062f11d63c295a8b7d492cb4d47edaa16f84c550cff76da872eba4977e",
+    "custom_addons/agentic_smb/models/pos_reconcile_job.py": "b46ee54866a4c6fcedac1834a18d736018c2b45231a4a9ce13d1945dfda8cf81",
+    "custom_addons/agentic_smb/models/pos_record.py": "cb8615e84b4919e2fa270530fdb602d44c403ad88013924260f40fe765c0a3b4",
+    "custom_addons/agentic_smb/models/pos_source_delivery.py": "639793bfac265dc53a6c35458593f1b0c97d72d389bef33e74696c44d91e1cc6",
+    "custom_addons/agentic_smb/models/pos_source_event.py": "3c7a196e89d940390e08c5bd2cd69692f9cb4a652cc9722d625fbdf437ed4a22",
+    "custom_addons/agentic_smb/models/smb_foundation_check.py": "247fa960ce52b39f8fdb2d68afd2dc6b199d899fe787229108f467448d91de60",
+    "custom_addons/agentic_smb/models/smb_store.py": "7119cdb40f972a179274a602c9bc0f8e2cf145b3055f8fec2f5cc0a63ef9c0a6",
+    "custom_addons/agentic_smb/models/smb_synthetic_pos_scenario.py": "897625d567c0bf19ba5cd11aeaca014c207c33ee8e9e8d9163c468e4ebb8e365",
+    "custom_addons/agentic_smb/README.md": "33c910349940dd1b0caf788e964c2f302fe048fd1df7b861ebf224dfb8a2e086",
+    "custom_addons/agentic_smb/security/agentic_smb_security.xml": "e63ed1ff830f565ca14bb62a7b24e0e88fcd5f81262179142b24e7884d4ae37c",
+    "custom_addons/agentic_smb/security/ir.access.csv": "136158257a060216a2c15a531d6d2bfc3dd2838a03e8bdf85e3ad79f6f1bb1e3",
+    "custom_addons/agentic_smb/tests/__init__.py": "7e08a14170cdd43a1fcc67feaa0a3220f75c868a2786a87fb8fa7efc379209cb",
+    "custom_addons/agentic_smb/tests/test_agent_models.py": "5c752a6bac957c1586ec6265f9ecdf408381daf1e01bbe21417fc1b694e0bc09",
+    "custom_addons/agentic_smb/tests/test_control_concurrency.py": "61d5ac52b4289645887f18bb815c2a51835b85f10d12dc66aa3055603d97570e",
+    "custom_addons/agentic_smb/tests/test_control_http.py": "799b0d3242c666373f9f4f7cf3b90b26968dae0cba42098f79c7c95e6c86cbfc",
+    "custom_addons/agentic_smb/tests/test_control_models.py": "78e231b8e770652582251cb8f55a9fe3a9996d7288b70f1fad3f687b74c3a3a6",
+    "custom_addons/agentic_smb/tests/test_foundation_http.py": "2ed5c9ef540d2b1b92e51936963e901ed31045c9b42e37924bff9d4036267a01",
+    "custom_addons/agentic_smb/tests/test_foundation_models.py": "d0fc7798c461b7873ef58bb2fc062e9ce2ad8e99945fdf285f5387b8dcbd4926",
+    "custom_addons/agentic_smb/tests/test_pos_concurrency.py": "1121659761d351dc8f99c7051710161ec8ed82a9e32e780d00945532d0a07de6",
+    "custom_addons/agentic_smb/tests/test_pos_http.py": "2ecb453cfd69134c03665d1f023a59bb845a961596517775c7b42e4e418ea6a2",
+    "custom_addons/agentic_smb/tests/test_pos_models.py": "490d855f1615a836ee3fd11fae0cf1cee3819a964e8214c4e39c07cace614f0c",
+    "custom_addons/agentic_smb/views/agentic_smb_menus.xml": "82d82fefde0e8ae105137f2ee214484f591e181db7b1ab63cf2e00c123db4823",
+    "custom_addons/agentic_smb/views/smb_agent_runtime_views.xml": "580d437a7d0cdea5590eb64e6591d8dc8a33e2977ba6081512e47dc6c1d4bedb",
+    "custom_addons/agentic_smb/views/smb_control_views.xml": "592b17817698b6d30d7a6cf0e282ea7d68719deecd8bb1df62fa00b328c2ce5e",
+    "custom_addons/agentic_smb/views/smb_foundation_check_views.xml": "8da1e745c1ca5022e394f5be511258b9df68a3f0324e00583cc76dcc1019ca49",
+    "custom_addons/agentic_smb/views/smb_pos_views.xml": "7a257b47cd1a3ed3cd481db48b57a9efc86477cc5a7f748298b1331e25ec64be",
+    "custom_addons/agentic_smb/views/smb_store_views.xml": "4729faaa60e2fa188bb53ed641febf5498158659873c964e507ac15869fb3cac",
+    "custom_addons/agentic_smb/views/smb_synthetic_pos_scenario_views.xml": "ec25ed2a2f9631ff31a1f7ebe8c8b70d79f7b0a109b93853825f499a7460a191",
+    "dev/smb_os/agent_trace.py": "270bce5721ccff4e5e25f157038a777ffdd54d85cc134b8c2d0e5f3e89f639aa",
+    "dev/smb_os/i2_worker.py": "c4e464c6f07f73644c3f427ac5aa80c6bb1ad23422dbeecd586d75f370d24203",
+    "dev/smb_os/i3_worker.py": "aee5da341ec393f426f148fb14da99e972f08914d7265bc0855f538d2212a38d",
+    "dev/smb_os/prepare_databases.py": "59c380dc3fa65d607684d235c71e898c1366f487a90752c0ae97660142a63baa",
+    "dev/smb_os/prepare_i2.py": "c4f2ce2680a340aaea1963fe7067d432750f152dac1c7be81120379bc20880ff",
+    "dev/smb_os/prepare_i3_runtime.py": "3272691d661df56325a034cb985075f48391a4762928780ff636e51f3a394293",
+    "dev/smb_os/requirements-agent.in": "1ac49d69bf22f10280301ae56a49d49f2e8c0fae11c1c294451583d64bce16e2",
+    "dev/smb_os/requirements-agent.lock": "6a910c9655881e2cd0297615388281eb5f5201b1381b478c1c006345cab36a9b",
+    "dev/smb_os/Start-Local.ps1": "7a6148c8d506a6b695d9d772cf249f4625a1735337144ad59418d03aa8dbcb2d",
+    "dev/smb_os/synthetic_provider.py": "70ae5e854ee3d848cf38240acdc9829db297e5b63d0a946290f6005f1c76afee",
+    "dev/smb_os/test_agent_worker.py": "5b37f11f18d49c59e17e517ff8b351fb001ea5ff342eb29045837fd939ec304b",
+    "dev/smb_os/test_i2_provider.py": "a72ddff6b25d037dd1f0bda7d0d9b908c3cce3d73587fe182a0d457fd67c9ff1",
+    "dev/smb_os/test_verify_test_log.py": "f06764e48830a107f8bf24d383212d38b7a1c3ba6c8dd1d5ee3f8dd5026ab14b",
+    "dev/smb_os/verify_i2.py": "19e6bc5deebf7c7da65c97089d9396fc4511ede701b6e12d7befa84ce719d07f",
+    "dev/smb_os/verify_i3.py": "a17ba9a086bd77e21b90b2568e5f8b24a82e8d07955a838f9260f1b71fa3b9df",
+    "dev/smb_os/verify_test_log.py": "89eaf7e5c96f91ff5fc45eb6e14588436f916d3ecd4df8e7909f60c854f10852"
+  }
+}

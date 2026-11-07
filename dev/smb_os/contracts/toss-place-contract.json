@@ -1,0 +1,26 @@
+{
+  "provider": "toss_place",
+  "normalized_contract_version": "toss-place-payments@1",
+  "official_spec_version": "2026-11-01",
+  "official_spec_url": "https://open-api.tossplace.com/swagger/v2/api-docs/v1",
+  "official_spec_sha256": "1b2de403ee9af35cadb3508a97052771928e7947c4841cf1583fc5524fd31623",
+  "public_spec_archive": ".local/smb-os/i7/contracts/toss-place-openapi-2026-11-01.json",
+  "checked_client_date": "2026-11-07",
+  "official_base_url": "https://open-api.tossplace.com",
+  "implemented_methods": ["GET"],
+  "implemented_resources": ["merchant", "orders_with_embedded_payments"],
+  "pagination": "Bounded 1-based requests through an observed empty terminal page; total_pages is client-derived, not provider metadata.",
+  "window_semantics": "Orders selected by payment-history change time. Embedded sibling payments can have older creation and update timestamps. Aggregates describe the observed payment set, not guaranteed business-day revenue.",
+  "payment_statuses": ["APPROVED", "CANCELLED"],
+  "unknown_status_policy": "Quarantine and leave the window incomplete.",
+  "partial_refund_policy": "No independent refund event or partial-refund identifier is invented from payment snapshots.",
+  "raw_storage": "Original response bytes remain only in ignored local provider-raw files. The normalized envelope omits customer and card details.",
+  "payment_raw_hash_semantics": "SHA-256 of canonical original payment JSON object; page raw_hash is SHA-256 of exact HTTP response bytes.",
+  "actual_merchant_call_verified": false,
+  "sources": [
+    "https://docs.tossplace.com/reference/open-api/common.html",
+    "https://docs.tossplace.com/reference/open-api/order/order-methods.html",
+    "https://docs.tossplace.com/reference/open-api/payment.html",
+    "https://docs.tossplace.com/guide/pos-integration/open-api/service-install.html"
+  ]
+}

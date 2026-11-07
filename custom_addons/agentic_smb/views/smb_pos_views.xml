@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_connector_connection_view_list" model="ir.ui.view">
+        <field name="name">smb.connector.connection.view.list</field>
+        <field name="model">smb.connector.connection</field>
+        <field name="arch" type="xml">
+            <list string="합성 POS 연결" delete="0">
+                <field name="name" string="연결 이름"/>
+                <field name="store_id" string="매장"/>
+                <field name="external_store_id" string="합성 매장 번호"/>
+                <field name="status" string="상태"/>
+            </list>
+        </field>
+    </record>
+    <record id="smb_connector_connection_view_form" model="ir.ui.view">
+        <field name="name">smb.connector.connection.view.form</field>
+        <field name="model">smb.connector.connection</field>
+        <field name="arch" type="xml">
+            <form string="합성 POS 연결" delete="0">
+                <header>
+                    <button name="%(smb_synthetic_pos_scenario_action)d" type="action" string="합성 시나리오 실행"
+                            class="oe_highlight" context="{'default_connection_id': id}"
+                            groups="agentic_smb.group_smb_manager" invisible="not id or status != 'active'"/>
+                    <button name="action_reconcile" type="object" string="받은 거래 대조" invisible="not id"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="status">
+                        합성 거래의 수신·중복·취소 순서를 확인합니다.
+                        실제 POS에 연결하거나 회계 전표·재고 이동을 만들지 않습니다.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="name" string="연결 이름"/>
+                            <!-- The server assigns the binding company on create; search uses current allowed companies. -->
+                            <field name="store_id" string="매장" readonly="id"
+                                   domain="[('company_id', 'in', allowed_company_ids)]"
+                                   options="{'no_create': True}"/>
+                            <field name="external_store_id" string="합성 매장 번호" readonly="id"/>
+                            <field name="status" string="상태" readonly="not id" required="0"/>
+                        </group>
+                        <group string="저장 정보">
+                            <field name="public_id" string="연결 참조" readonly="1" required="0"/>
+                            <field name="provider" string="자료 종류" readonly="1"/>
+                            <field name="revision" string="설정 수정 번호" readonly="1"/>
+                            <field name="stream_revision" string="처리 순번" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="smb_connector_connection_action" model="ir.actions.act_window">
+        <field name="name">합성 POS 연결</field>
+        <field name="res_model">smb.connector.connection</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p>매장을 선택해 합성 POS 연결을 만듭니다.</p>
+            <p>결제·취소 샘플을 접수하고 저장 결과를 대조합니다. 실제 공급자 연결과 구분합니다.</p>
+        </field>
+    </record>
+    <record id="smb_external_order_view_list" model="ir.ui.view">
+        <field name="name">smb.external.order.view.list</field>
+        <field name="model">smb.external.order</field>
+        <field name="arch" type="xml">
+            <list string="받은 합성 거래" create="0" edit="0" delete="0">
+                <field name="external_id" string="주문 번호"/>
+                <field name="store_id" string="매장"/>
+                <field name="connection_id" string="연결"/>
+                <field name="captured_minor" string="결제 금액(원)"/>
+                <field name="refunded_minor" string="취소 금액(원)"/>
+                <field name="net_minor" string="남은 결제액(원)"/>
+            </list>
+        </field>
+    </record>
+    <record id="smb_external_order_view_form" model="ir.ui.view">
+        <field name="name">smb.external.order.view.form</field>
+        <field name="model">smb.external.order</field>
+        <field name="arch" type="xml">
+            <form string="합성 거래 결과" create="0" edit="0" delete="0">
+                <sheet>
+                    <div class="alert alert-info" role="status">접수한 합성 결제·금전 취소의 합계입니다. 매출·회계·재고 확정을 뜻하지 않습니다.</div>
+                    <group>
+                        <group>
+                            <field name="external_id" string="주문 번호"/>
+                            <field name="connection_id" string="연결"/>
+                            <field name="store_id" string="매장"/>
+                        </group>
+                        <group>
+                            <field name="captured_minor" string="결제 금액(원)"/>
+                            <field name="refunded_minor" string="취소 금액(원)"/>
+                            <field name="net_minor" string="남은 결제액(원)"/>
+                            <field name="public_id" string="거래 참조"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="smb_external_order_action" model="ir.actions.act_window">
+        <field name="name">받은 합성 거래</field>
+        <field name="res_model">smb.external.order</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="smb_source_event_view_list" model="ir.ui.view">
+        <field name="name">smb.source.event.view.list</field>
+        <field name="model">smb.source.event</field>
+        <field name="arch" type="xml">
+            <list string="합성 수신 사건" create="0" edit="0" delete="0">
+                <field name="connection_id" string="연결"/>
+                <field name="dedupe_key" string="사건 번호"/>
+                <field name="processing_status" string="처리 상태"/>
+                <field name="waiting_reason" string="대기 이유"/>
+                <field name="received_at" string="접수 시각"/>
+            </list>
+        </field>
+    </record>
+    <record id="smb_source_event_action" model="ir.actions.act_window">
+        <field name="name">합성 수신 사건</field>
+        <field name="res_model">smb.source.event</field>
+        <field name="view_mode">list</field>
+    </record>
+    <record id="smb_reconcile_job_view_list" model="ir.ui.view">
+        <field name="name">smb.reconcile.job.view.list</field>
+        <field name="model">smb.reconcile.job</field>
+        <field name="arch" type="xml">
+            <list string="합성 거래 대조" create="0" edit="0" delete="0">
+                <field name="connection_id" string="연결"/>
+                <field name="store_id" string="매장"/>
+                <field name="status" string="대조 작업 상태"/>
+                <field name="match_state" string="대조 결과"/>
+                <field name="unresolved_event_count" string="미해결 사건"/>
+                <field name="public_id" string="대조 참조"/>
+            </list>
+        </field>
+    </record>
+    <record id="smb_reconcile_job_view_form" model="ir.ui.view">
+        <field name="name">smb.reconcile.job.view.form</field>
+        <field name="model">smb.reconcile.job</field>
+        <field name="arch" type="xml">
+            <form string="합성 거래 대조 결과" create="0" edit="0" delete="0">
+                <sheet>
+                    <div class="alert alert-info" role="status">
+                        이 연결에서 받은 합성 자료만 대조합니다. 작업 종료와 금액 일치를 구분하며,
+                        대기·격리된 사건은 미해결로 표시합니다. 실제 공급자의 전체 거래·회계·재고 검증 결과가 아닙니다.
+                    </div>
+                    <group>
+                        <field name="connection_id" string="연결"/>
+                        <field name="store_id" string="매장"/>
+                        <field name="status" string="대조 작업 상태"/>
+                        <field name="match_state" string="대조 결과"/>
+                        <field name="unresolved_event_count" string="미해결 사건"/>
+                        <field name="public_id" string="대조 참조"/>
+                    </group>
+                    <group>
+                        <group string="받은 사실의 예상 합계">
+                            <field name="source_captured_minor" string="결제 금액(원)"/>
+                            <field name="source_refunded_minor" string="취소 금액(원)"/>
+                            <field name="source_net_minor" string="남은 결제액(원)"/>
+                        </group>
+                        <group string="실제 저장된 투영 합계">
+                            <field name="projected_captured_minor" string="결제 금액(원)"/>
+                            <field name="projected_refunded_minor" string="취소 금액(원)"/>
+                            <field name="projected_net_minor" string="남은 결제액(원)"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="상세 검증 근거" name="reconciliation_evidence">
+                            <field name="result" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="smb_reconcile_job_action" model="ir.actions.act_window">
+        <field name="name">합성 거래 대조</field>
+        <field name="res_model">smb.reconcile.job</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

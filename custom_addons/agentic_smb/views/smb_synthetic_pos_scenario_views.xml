@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_synthetic_pos_scenario_view_form" model="ir.ui.view">
+        <field name="name">smb.synthetic.pos.scenario.view.form</field>
+        <field name="model">smb.synthetic.pos.scenario</field>
+        <field name="arch" type="xml">
+            <form string="합성 POS 시나리오">
+                <div class="alert alert-info" role="status">
+                    매번 새 합성 주문 번호로 10,000원 결제 샘플을 만듭니다.
+                    같은 거래의 재수신과 금전 취소를 확인하며 회계 전표·재고 이동은 생성하지 않습니다.
+                </div>
+                <group>
+                    <field name="connection_id" string="합성 POS 연결" options="{'no_create': True}"/>
+                    <field name="scenario"/>
+                </group>
+                <footer>
+                    <button name="action_run" string="접수하고 결과 보기" type="object" class="btn-primary"/>
+                    <button string="닫기" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="smb_synthetic_pos_scenario_action" model="ir.actions.act_window">
+        <field name="name">합성 시나리오 실행</field>
+        <field name="res_model">smb.synthetic.pos.scenario</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

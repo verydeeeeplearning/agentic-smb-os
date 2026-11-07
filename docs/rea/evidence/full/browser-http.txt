@@ -1,0 +1,3 @@
+2026-11-05 13:53:34,091 48760 INFO odoo_full_rea odoo.addons.iap.tools.iap_tools: iap jsonrpc https://partner-autocomplete.odoo.com/api/dnb/1/enrich_by_domain responded in 3.368 seconds
+2026-11-05 13:56:59,324 48760 INFO odoo_full_rea odoo.http.server: 127.0.0.1 - [05/Nov/2026 13:56:59] "POST /web/dataset/call_kw/sale.order/web_search_read#sale.order.web_search_read HTTP/1.1" 200 9583 21 0.067 0.045 rw
+2026-11-05 13:57:20,427 48760 INFO odoo_full_rea odoo.http.server: 127.0.0.1 - [05/Nov/2026 13:57:20] "POST /web/dataset/call_kw/sale.order/web_read#sale.order.web_read HTTP/1.1" 200 11456 70 0.156 0.095 rw

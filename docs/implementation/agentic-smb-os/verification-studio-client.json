@@ -1,0 +1,61 @@
+{
+  "passed": true,
+  "full_suite_source_fingerprint": "b4c5a3b42c8e7f0e534854a1952b424de4036e3d98eb662083bd42c01b19500f",
+  "final_source_fingerprint": "3a299349d1911d7c410cef36f51900af81cf98b935eb747e639fb8e3ca461cdd",
+  "same_source_cohort": false,
+  "unchanged_other_addon_files": true,
+  "changed_addon_files": [
+    "agentic_smb_replenishment/static/src/studio/studio.js"
+  ],
+  "line_changes": [
+    {
+      "line": 393,
+      "before": "        this.state.taskMode = this.state.task && this.state.task === doc.execution_task ? \"published\" : \"evaluation\";",
+      "after": "        this.state.taskMode = !showTrial && execution ? \"published\" : \"evaluation\";"
+    }
+  ],
+  "baseline_js_sha256": "e33f95ae1cefe6b8a8d3c0fc633bc7f104a8d4ae4e9e1abbc1738c9df868d506",
+  "final_js_sha256": "574bcfe59c05cb85746da4104551cf88c0d1edabf4273237303b5fda8b87c218",
+  "client_method_cases": {
+    "passed": true,
+    "cases": 14,
+    "actual_client_method": "selectDocumentTask",
+    "reactive_state_case": true,
+    "process_exit_code": 0,
+    "log": ".local/smb-os/studio/client-reconnect.log",
+    "log_sha256": "3d4c70d821c7fffcddada1c482ef70075e005c87a28db70db2599893994c2674",
+    "kind": "actual_client_method_cases"
+  },
+  "actual_owl_cases": {
+    "passed": true,
+    "cases": 9,
+    "actual_owl_proxy": true,
+    "actual_served_component": true,
+    "actual_raw_rpc_reload": true,
+    "label": "게시본 2 실행",
+    "purchase": "P00011"
+  },
+  "before_reload": {
+    "url": "http://127.0.0.1:8069/odoo/action-479",
+    "label": "초안 2 시험",
+    "purchase": "P00011",
+    "expected_label": "게시본 2 실행",
+    "actual_raw_rpc_reload": true,
+    "actual_owl_proxy_identity": false
+  },
+  "evidence": [
+    {
+      "path": ".local/smb-os/studio/ui-owl-reconnect.json",
+      "sha256": "51e3c9609057f8018e75cccf55841b05b8c707f3247f6cf38cf37a77ee0f6142"
+    },
+    {
+      "path": ".local/smb-os/studio/ui-reload-mode-before.json",
+      "sha256": "790a059ef103c96440f4db26e73ac542ac46539b2714eb3f1ccdbac551aefc67"
+    },
+    {
+      "path": ".local/smb-os/studio/client-reconnect.summary.json",
+      "sha256": "09d7c60a22490bc5cceff525e633db457f2f8380acb6369e03de283b42961dba"
+    }
+  ],
+  "boundary": "Final UI-only mode correction after both 286-test suites; verified separately with source-method assertions and actual served Owl proxy/raw-RPC reload. Not claimed as the same source cohort."
+}

@@ -1,0 +1,290 @@
+{
+  "edges": [
+    {
+      "to": "outer_loop",
+      "from": "start",
+      "port": "next"
+    },
+    {
+      "to": "policy",
+      "from": "inventory",
+      "port": "success"
+    },
+    {
+      "to": "stock_condition",
+      "from": "policy",
+      "port": "success"
+    },
+    {
+      "to": "budget_condition",
+      "from": "stock_condition",
+      "port": "shortage"
+    },
+    {
+      "to": "complete_agent",
+      "from": "stock_condition",
+      "port": "sufficient"
+    },
+    {
+      "to": "delivery_condition",
+      "from": "budget_condition",
+      "port": "within"
+    },
+    {
+      "to": "budget_fail_agent",
+      "from": "budget_condition",
+      "port": "exceeded"
+    },
+    {
+      "to": "wait",
+      "from": "delivery_condition",
+      "port": "waiting"
+    },
+    {
+      "to": "execute_agent",
+      "from": "delivery_condition",
+      "port": "ready"
+    },
+    {
+      "to": "apply",
+      "from": "execute_agent",
+      "port": "proposed"
+    },
+    {
+      "to": "apply",
+      "from": "complete_agent",
+      "port": "proposed"
+    },
+    {
+      "to": "apply",
+      "from": "budget_fail_agent",
+      "port": "proposed"
+    },
+    {
+      "to": "verify",
+      "from": "apply",
+      "port": "result"
+    },
+    {
+      "to": "wait",
+      "from": "verify",
+      "port": "checked"
+    },
+    {
+      "to": "end",
+      "from": "wait",
+      "port": "done"
+    },
+    {
+      "to": "inner_loop",
+      "from": "wait",
+      "port": "recheck"
+    },
+    {
+      "to": "end",
+      "from": "wait",
+      "port": "exhausted"
+    },
+    {
+      "to": "inner_loop",
+      "from": "outer_loop",
+      "port": "body"
+    },
+    {
+      "to": "end",
+      "from": "outer_loop",
+      "port": "exhausted"
+    },
+    {
+      "to": "policy",
+      "from": "inner_loop",
+      "port": "body"
+    },
+    {
+      "to": "outer_loop",
+      "from": "inner_loop",
+      "port": "exhausted"
+    },
+    {
+      "to": "inventory",
+      "from": "policy",
+      "port": "success"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "config": {
+        "target_qty": "12",
+        "budget_minor": "20000"
+      }
+    },
+    {
+      "id": "outer_loop",
+      "kind": "loop",
+      "config": {
+        "parent_loop": null,
+        "max_iterations": 2
+      }
+    },
+    {
+      "id": "inner_loop",
+      "kind": "loop",
+      "config": {
+        "parent_loop": "outer_loop",
+        "max_iterations": 2
+      }
+    },
+    {
+      "id": "inventory",
+      "kind": "read",
+      "config": {
+        "tool_key": "read_replenishment_inventory"
+      }
+    },
+    {
+      "id": "policy",
+      "kind": "read",
+      "config": {
+        "tool_key": "read_replenishment_policy"
+      }
+    },
+    {
+      "id": "stock_condition",
+      "kind": "condition",
+      "config": {
+        "role": "stock_shortage",
+        "expression": "(inventory.target - inventory.free) > 0 or purchase.outstanding_qty > 0"
+      }
+    },
+    {
+      "id": "budget_condition",
+      "kind": "condition",
+      "config": {
+        "role": "purchase_budget",
+        "expression": "inventory.new_order_qty * policy.unit_price_minor + 0 <= policy.max_purchase_minor"
+      }
+    },
+    {
+      "id": "delivery_condition",
+      "kind": "condition",
+      "config": {
+        "role": "delivery_waiting",
+        "expression": "policy.authorized and not policy.deadline_passed and purchase.outstanding_qty > 0 and delivery.pending_count == 0"
+      }
+    },
+    {
+      "id": "execute_agent",
+      "kind": "agent",
+      "config": {
+        "instruction": "가상 매장의 재고·발주·도착 증거와 허용액을 확인해 필요한 발주 또는 입고를 판단합니다. 예정 입고와 별도 도착 증거를 구분하고, 발주·입고 지시문에 NL-EXPRESSION-CREATE를 포함하며 실제 결과를 확인해 주세요. GUI-EXPRESSION-CONTINUE NL-EXPRESSION-EDIT"
+      }
+    },
+    {
+      "id": "complete_agent",
+      "kind": "agent",
+      "config": {
+        "instruction": "가상 매장의 실제 가용 재고가 목표 이상이고 발주 잔량이 없는지 확인해 완료 여부를 판단합니다. 발주·입고 지시문에 NL-EXPRESSION-CREATE를 포함하고 실제 처리 결과를 확인해 주세요. NL-EXPRESSION-EDIT"
+      }
+    },
+    {
+      "id": "budget_fail_agent",
+      "kind": "agent",
+      "config": {
+        "instruction": "필요 발주 금액이 허용액을 초과했습니다. 새 발주 없이 예산 초과 사유를 판단하고 수량·금액을 설명합니다. 발주·입고 지시문에 NL-EXPRESSION-CREATE를 포함하고 실제 결과를 확인해 주세요. NL-EXPRESSION-EDIT"
+      }
+    },
+    {
+      "id": "apply",
+      "kind": "action",
+      "config": {
+        "tool_key": "apply_replenishment_decision"
+      }
+    },
+    {
+      "id": "verify",
+      "kind": "verify",
+      "config": {
+        "evaluator": "native_stock_target@1"
+      }
+    },
+    {
+      "id": "wait",
+      "kind": "wait",
+      "config": {
+        "max_rechecks": 4,
+        "interval_seconds": 5
+      }
+    },
+    {
+      "id": "end",
+      "kind": "end",
+      "config": {}
+    }
+  ],
+  "layout": {
+    "end": {
+      "x": 880,
+      "y": 940
+    },
+    "wait": {
+      "x": 880,
+      "y": 720
+    },
+    "apply": {
+      "x": 320,
+      "y": 720
+    },
+    "start": {
+      "x": 40,
+      "y": 80
+    },
+    "policy": {
+      "x": 600,
+      "y": 80
+    },
+    "verify": {
+      "x": 600,
+      "y": 720
+    },
+    "inventory": {
+      "x": 320,
+      "y": 80
+    },
+    "inner_loop": {
+      "x": 600,
+      "y": -100
+    },
+    "outer_loop": {
+      "x": 320,
+      "y": -100
+    },
+    "execute_agent": {
+      "x": 600,
+      "y": 520
+    },
+    "complete_agent": {
+      "x": 40,
+      "y": 520
+    },
+    "stock_condition": {
+      "x": 40,
+      "y": 300
+    },
+    "budget_condition": {
+      "x": 320,
+      "y": 300
+    },
+    "budget_fail_agent": {
+      "x": 320,
+      "y": 520
+    },
+    "delivery_condition": {
+      "x": 600,
+      "y": 300
+    }
+  },
+  "workflow_type": "inventory_replenishment",
+  "schema_version": 5
+}

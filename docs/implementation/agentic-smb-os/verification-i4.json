@@ -1,0 +1,1661 @@
+{
+  "scope": "I4 reviewed UTF-8 sources, lexical retrieval, native list/JSON bounded linear compiler, exact real candidate evaluation and immutable synthetic asset publication; trace/storage/checkpoint/provider/UI reconciled",
+  "recorded_at_utc": "2026-11-06T15:45:02.073725+00:00",
+  "module_version": "20.0.5.0.0",
+  "source_base": "f6229ff5157fc3d417d3b326e1abe0dea1bf93a1",
+  "branch": "codex/smb-os-foundation-20261106",
+  "environment": {
+    "odoo": "Community 20.0",
+    "python": "3.12.10",
+    "postgresql": "18.4",
+    "platform": "Windows",
+    "database_port": 54329,
+    "http_port": 8069,
+    "odoo_databases": [
+      "smb_os_dev",
+      "smb_os_test"
+    ],
+    "checkpoint_database": "smb_os_runtime_dev",
+    "sdk_environment": ".venv-smb-agent",
+    "server_restarted_after_odoo_model_changes": true
+  },
+  "test_result": {
+    "passed": true,
+    "process_exit_code": 0,
+    "tests": 129,
+    "module_tests": 153,
+    "failed": 0,
+    "errors": 0,
+    "gate": "exit=0; framework and agentic_smb tests>0; failed=0; errors=0",
+    "log": "C:\\Users\\aquap\\Desktop\\odoo\\.local\\smb-os\\test-20261106T153256033Z-16392-b725a4de.log",
+    "log_sha256": "7a08f2157314a17288e7e5c6c596e5e7886ea3720ebcec8a4097e4e7c63a278e"
+  },
+  "test_methods_by_file": {
+    "test_agent_models.py": 12,
+    "test_control_concurrency.py": 1,
+    "test_control_http.py": 11,
+    "test_control_models.py": 21,
+    "test_foundation_http.py": 8,
+    "test_foundation_models.py": 22,
+    "test_knowledge_builder.py": 21,
+    "test_pos_concurrency.py": 1,
+    "test_pos_http.py": 9,
+    "test_pos_models.py": 23
+  },
+  "milestones": {
+    "I0_I1_I2_I3_regression": 105,
+    "I4_new_odoo_methods": 24,
+    "total_odoo_methods": 129
+  },
+  "standalone_tests": {
+    "sdk_boundary": 5,
+    "provider": 1,
+    "test_log_gate": 1,
+    "total": 7,
+    "passed": true,
+    "command": "python -m unittest discover -s dev/smb_os -p test_*.py"
+  },
+  "static_checks": {
+    "ruff_E9_F63_F7_F82_all_addon_and_helpers": true,
+    "ruff_F_changed_runtime_and_helpers": true
+  },
+  "execution_code_sha256": "1b19204aebaa78ff1b4713eac6db8669acdcbeb9fa59dfa437d65fa52bc0facb",
+  "cases": [
+    {
+      "case": "stub_candidate",
+      "goal_ref": "40d783a7-cd75-43f5-9dee-1e3b3c954d38",
+      "run_ref": "ac91bf15-296c-40f3-a6a6-f5b535cd748f",
+      "execution_kind": "stub",
+      "run_status": "verified",
+      "thread_ref": "8e72c45e-25f9-4602-8d35-31324c74a48c",
+      "checkpoint_id": "1f1d9f33-4256-6d1e-8006-c7b8cdfe0cc0",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "d84dc6c9cbb3d6100af550d65be836f618a7876014200b9724de4d0fe3c14c3e",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "trace_path": ".local/smb-os/i3/traces/ac91bf15-296c-40f3-a6a6-f5b535cd748f.jsonl",
+      "trace_sha256": "578b9211cf49214346de7792b43d05ea673b5f53897d3e9c9629b2e915be2c96",
+      "received_events": 31,
+      "total_micro_usd": 120,
+      "executed_definition_nodes": [
+        "start",
+        "manual",
+        "planner",
+        "apply",
+        "check",
+        "end"
+      ],
+      "sources": [
+        {
+          "document_ref": "e9f2dc3c-11c6-4519-9849-608a41a3bb86",
+          "raw_hash": "a90e2c6bb261769025a1ee01efec33d2df82aace674338fc03630108e373c25f",
+          "original_rendition_ref": "95904297-b94b-4ffa-acbe-fd73620cd927",
+          "rendition_ref": "7754cd38-eeda-40ef-afd9-424ba6ff9e38",
+          "text_hash": "86f92b3a575328f2f6819af79be488860cb57820e7247be143842d259f39e555",
+          "index_ref": "f1893199-8ec8-4c32-a7ff-d5e0646658c7",
+          "index_fingerprint": "957ef984f2567446b703749548ae04dc6024cdb20f8f70b41848bd85891958a5",
+          "chunks": 1,
+          "corrected_text": "합성 요청 기준 금액은 10,000원입니다.\n업무 권한은 Odoo의 현재 위임을 따릅니다."
+        }
+      ],
+      "retrievals": [
+        {
+          "query_ref": "85ab7863-db66-44c6-b7f2-06cf3953abd4",
+          "snapshot_ref": "89e6d64c-ba7e-4e79-9de7-db2b1de6f3f9",
+          "retrieval_profile": "pg-simple-fts@1",
+          "query": "합성 요청",
+          "node_id": "manual",
+          "status": "ok",
+          "hits": [
+            {
+              "hit_ref": "25158566-2fb5-4e8a-9d91-6f8a85b7494f",
+              "chunk_ref": "eb0f965e-f273-487c-856c-1f21d415a737",
+              "text": "합성 요청 기준 금액은 10,000원입니다.\n업무 권한은 Odoo의 현재 위임을 따릅니다.",
+              "text_hash": "86f92b3a575328f2f6819af79be488860cb57820e7247be143842d259f39e555",
+              "document_ref": "e9f2dc3c-11c6-4519-9849-608a41a3bb86",
+              "document_name": "I4 합성 매뉴얼",
+              "rendition_ref": "7754cd38-eeda-40ef-afd9-424ba6ff9e38",
+              "rendition_revision": 2,
+              "index_ref": "f1893199-8ec8-4c32-a7ff-d5e0646658c7",
+              "start": 0,
+              "end": 50,
+              "score": 0.1
+            }
+          ]
+        }
+      ],
+      "asset": {
+        "version_ref": "e865aebc-bce7-4239-a9ea-d2e383d2e663",
+        "publication_kind": "evaluation_candidate",
+        "artifact_hash": "f81010c41650d167510871f636eb46d757e487c6ae3cb787aaf7c5b342fe48bd",
+        "compilation_ref": "c8e91b2a-ae0e-4bdd-bf99-ff7605f8580c",
+        "knowledge_snapshot_ref": "89e6d64c-ba7e-4e79-9de7-db2b1de6f3f9",
+        "manifest": {
+          "definition": {
+            "edges": [
+              {
+                "to": "manual",
+                "from": "start",
+                "port": "next"
+              },
+              {
+                "to": "planner",
+                "from": "manual",
+                "port": "success"
+              },
+              {
+                "to": "apply",
+                "from": "planner",
+                "port": "proposed"
+              },
+              {
+                "to": "check",
+                "from": "apply",
+                "port": "result"
+              },
+              {
+                "to": "end",
+                "from": "check",
+                "port": "checked"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "start",
+                "kind": "start",
+                "config": {}
+              },
+              {
+                "id": "manual",
+                "kind": "knowledge",
+                "config": {
+                  "slot": "manual",
+                  "query": "합성 요청",
+                  "top_k": 2
+                }
+              },
+              {
+                "id": "planner",
+                "kind": "agent",
+                "config": {
+                  "instruction": "목표·정책과 승인 자료를 확인하고 근거를 인용해 합성 업무를 수행합니다."
+                }
+              },
+              {
+                "id": "apply",
+                "kind": "action",
+                "config": {
+                  "tool_key": "synthetic.spend"
+                }
+              },
+              {
+                "id": "check",
+                "kind": "verify",
+                "config": {
+                  "evaluator": "spend_with_citation@1"
+                }
+              },
+              {
+                "id": "end",
+                "kind": "end",
+                "config": {}
+              }
+            ],
+            "schema_version": 2,
+            "knowledge_slots": [
+              {
+                "name": "manual",
+                "index_refs": [
+                  "f1893199-8ec8-4c32-a7ff-d5e0646658c7"
+                ],
+                "retrieval_profile": "pg-simple-fts@1"
+              }
+            ]
+          },
+          "artifact_hash": "f81010c41650d167510871f636eb46d757e487c6ae3cb787aaf7c5b342fe48bd",
+          "model_profile": {
+            "api": "responses",
+            "model": "gpt-6-luna",
+            "store": false,
+            "version": "i4-luna-1",
+            "provider": "openai",
+            "max_calls": 4,
+            "pricing_date": "2026-11-06",
+            "max_tool_calls": 4,
+            "prompt_version": "smb-knowledge-spend-1",
+            "max_input_tokens": 10000,
+            "reasoning_effort": "none",
+            "max_output_tokens": 1000,
+            "trace_destination": "local_and_odoo",
+            "tool_registry_version": "smb-knowledge-1",
+            "input_micro_usd_per_10_tokens": 1,
+            "output_micro_usd_per_10_tokens": 5
+          },
+          "execution_mode": "synthetic",
+          "definition_hash": "a7703f4f31ebfac70777c8cbe99222d1964f19b9d973946ddffd0909c204b4da",
+          "compiler_version": "smb-linear-1",
+          "knowledge_fingerprint": "eec7e77239594af8fd0819bdc90efc8b9725a32e898e77c2953c80912f359331",
+          "knowledge_snapshot_ref": "89e6d64c-ba7e-4e79-9de7-db2b1de6f3f9"
+        }
+      },
+      "model_calls": 2,
+      "input_tokens": 400,
+      "output_tokens": 160,
+      "calls": [
+        {
+          "public_id": "52ba5bf0-b87c-45ef-a9e8-836cf31f471c",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-9f98255cab964aa29ae94d08a46984e8",
+          "overrun": false
+        },
+        {
+          "public_id": "512b955e-fb97-41d5-b4cd-3d05c0c449fd",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-5a2138717f6b459a84b8021ba129ac65",
+          "overrun": false
+        }
+      ],
+      "result": {
+        "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+        "decision": {
+          "action": "spend",
+          "summary": "합성 목표와 현재 위임·예산을 조회했습니다.",
+          "citations": [
+            {
+              "quote": "합성 요청 기준 금액은 10,000원입니다.\n업무 권한은 Odoo의 현재 위임을 따릅니다.",
+              "hit_ref": "25158566-2fb5-4e8a-9d91-6f8a85b7494f"
+            }
+          ],
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "e2fac513-f558-4853-8b27-f54f39913195",
+            "78ee4111-ba3a-4c51-9d93-a7b28c3a7899"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "40d783a7-cd75-43f5-9dee-1e3b3c954d38",
+        "verified": true,
+        "citations": [
+          {
+            "end": 50,
+            "text": "합성 요청 기준 금액은 10,000원입니다.\n업무 권한은 Odoo의 현재 위임을 따릅니다.",
+            "quote": "합성 요청 기준 금액은 10,000원입니다.\n업무 권한은 Odoo의 현재 위임을 따릅니다.",
+            "score": 0.1,
+            "start": 0,
+            "hit_ref": "25158566-2fb5-4e8a-9d91-6f8a85b7494f",
+            "chunk_ref": "eb0f965e-f273-487c-856c-1f21d415a737",
+            "index_ref": "f1893199-8ec8-4c32-a7ff-d5e0646658c7",
+            "query_ref": "85ab7863-db66-44c6-b7f2-06cf3953abd4",
+            "text_hash": "86f92b3a575328f2f6819af79be488860cb57820e7247be143842d259f39e555",
+            "document_ref": "e9f2dc3c-11c6-4519-9849-608a41a3bb86",
+            "document_name": "I4 합성 매뉴얼",
+            "rendition_ref": "7754cd38-eeda-40ef-afd9-424ba6ff9e38",
+            "rendition_revision": 2
+          }
+        ],
+        "goal_status": "succeeded",
+        "model_budget": {
+          "calls": 2,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 560,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 120
+        },
+        "snapshot_ref": "e2fac513-f558-4853-8b27-f54f39913195",
+        "artifact_hash": "f81010c41650d167510871f636eb46d757e487c6ae3cb787aaf7c5b342fe48bd",
+        "operation_refs": [
+          "cf1ef87c-b14f-498e-bda6-9736f8a9626e"
+        ],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 3,
+          "budget_ref": "5c81f365-e881-4408-9a31-d96172ff84af",
+          "limit_minor": "50000",
+          "reserved_minor": "0",
+          "committed_minor": "10000",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "8e72c45e-25f9-4602-8d35-31324c74a48c",
+        "knowledge_snapshot_ref": "89e6d64c-ba7e-4e79-9de7-db2b1de6f3f9"
+      },
+      "evidence": ".local/smb-os/i4/verified-ac91bf15-296c-40f3-a6a6-f5b535cd748f.json",
+      "evidence_sha256": "bb23365539500877707fb96cca8a9519da4a5de6798a9eb070230ba9b69dd51a"
+    },
+    {
+      "case": "real_candidate",
+      "goal_ref": "29ae9c9f-6871-45fe-a467-683ba42251e7",
+      "run_ref": "f175bac5-f34b-4288-806b-d0114848d409",
+      "execution_kind": "real",
+      "run_status": "verified",
+      "thread_ref": "a900d8b4-4a82-4735-956a-5c88959757b3",
+      "checkpoint_id": "1f1d9f61-3028-6fe9-8006-311248e5b5db",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "a0a7578877f868b6b377f3e9f85779f5f410ca20e210a871f51d8b8dbde28c44",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "trace_path": ".local/smb-os/i3/traces/f175bac5-f34b-4288-806b-d0114848d409.jsonl",
+      "trace_sha256": "c76311ab0ba1633e73881d1c63c853e2f90feb384f379b06d418b5bbe570ebbc",
+      "received_events": 37,
+      "total_micro_usd": 457,
+      "executed_definition_nodes": [
+        "start",
+        "manual",
+        "decision",
+        "apply",
+        "check",
+        "end"
+      ],
+      "sources": [
+        {
+          "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+          "raw_hash": "b4d646b42351f63d2b479abf8f1f520925ca6132a24a4f6c8380ac211060ed76",
+          "original_rendition_ref": "37972f7c-9a80-4129-8f04-34412a4404c0",
+          "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+          "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+          "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+          "index_fingerprint": "3fd106f6a356e6612774949e92612957654fda802902772a748dfb316670a955",
+          "chunks": 1,
+          "corrected_text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다."
+        }
+      ],
+      "retrievals": [
+        {
+          "query_ref": "9b2c7cce-f7f2-42d6-84fb-ef36ce3d8ef1",
+          "snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103",
+          "retrieval_profile": "pg-simple-fts@1",
+          "query": "합성 요청 기준",
+          "node_id": "manual",
+          "status": "ok",
+          "hits": [
+            {
+              "hit_ref": "32350093-3aef-420b-811f-05457a46872f",
+              "chunk_ref": "9a3bf67e-9ed8-45a6-bfae-c70694d74cc7",
+              "text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+              "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+              "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+              "document_name": "I4 화면 검증 매뉴얼",
+              "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+              "rendition_revision": 2,
+              "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+              "start": 0,
+              "end": 58,
+              "score": 0.1
+            }
+          ]
+        }
+      ],
+      "asset": {
+        "version_ref": "42e80768-fbac-423d-a680-66c55ee3a90d",
+        "publication_kind": "evaluation_candidate",
+        "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+        "compilation_ref": "aed27798-5131-4c30-916b-67b283ed86c9",
+        "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103",
+        "manifest": {
+          "definition": {
+            "edges": [
+              {
+                "to": "manual",
+                "from": "start",
+                "port": "next"
+              },
+              {
+                "to": "decision",
+                "from": "manual",
+                "port": "success"
+              },
+              {
+                "to": "apply",
+                "from": "decision",
+                "port": "proposed"
+              },
+              {
+                "to": "check",
+                "from": "apply",
+                "port": "result"
+              },
+              {
+                "to": "end",
+                "from": "check",
+                "port": "checked"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "start",
+                "kind": "start",
+                "config": {}
+              },
+              {
+                "id": "manual",
+                "kind": "knowledge",
+                "config": {
+                  "slot": "manual",
+                  "query": "합성 요청 기준",
+                  "top_k": 1
+                }
+              },
+              {
+                "id": "decision",
+                "kind": "agent",
+                "config": {
+                  "instruction": "승인된 교정본을 인용하고 현재 목표·위임·예산을 확인해 합성 요청을 한 번 실행한 뒤 결과를 대조합니다."
+                }
+              },
+              {
+                "id": "apply",
+                "kind": "action",
+                "config": {
+                  "tool_key": "synthetic.spend"
+                }
+              },
+              {
+                "id": "check",
+                "kind": "verify",
+                "config": {
+                  "evaluator": "spend_with_citation@1"
+                }
+              },
+              {
+                "id": "end",
+                "kind": "end",
+                "config": {}
+              }
+            ],
+            "schema_version": 2,
+            "knowledge_slots": [
+              {
+                "name": "manual",
+                "index_refs": [
+                  "86509d61-5c05-4d99-b303-d0d919af454c"
+                ],
+                "retrieval_profile": "pg-simple-fts@1"
+              }
+            ]
+          },
+          "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+          "model_profile": {
+            "api": "responses",
+            "model": "gpt-6-luna",
+            "store": false,
+            "version": "i4-luna-1",
+            "provider": "openai",
+            "max_calls": 4,
+            "pricing_date": "2026-11-06",
+            "max_tool_calls": 4,
+            "prompt_version": "smb-knowledge-spend-1",
+            "max_input_tokens": 10000,
+            "reasoning_effort": "none",
+            "max_output_tokens": 1000,
+            "trace_destination": "local_and_odoo",
+            "tool_registry_version": "smb-knowledge-1",
+            "input_micro_usd_per_10_tokens": 1,
+            "output_micro_usd_per_10_tokens": 5
+          },
+          "execution_mode": "synthetic",
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "compiler_version": "smb-linear-1",
+          "knowledge_fingerprint": "c176ae2ed0fd63e9059143beabb904ac012e58ff7d74a342e12b3b2e27a6bdaa",
+          "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103"
+        }
+      },
+      "model_calls": 3,
+      "input_tokens": 3385,
+      "output_tokens": 236,
+      "calls": [
+        {
+          "public_id": "68e66c16-e83b-4c66-83c9-182a72ae6baa",
+          "status": "settled",
+          "input_tokens": 949,
+          "output_tokens": 14,
+          "actual_micro_usd": 102,
+          "provider_response_id": "resp_0cb230f3363c7f20016aedf0fec74c87d290eb6fedd825221b",
+          "overrun": false
+        },
+        {
+          "public_id": "81c156aa-09c5-4f74-8313-7c110b067907",
+          "status": "settled",
+          "input_tokens": 1066,
+          "output_tokens": 14,
+          "actual_micro_usd": 114,
+          "provider_response_id": "resp_0cb230f3363c7f20016aedf101ddec87d2abbb7917d6da565e",
+          "overrun": false
+        },
+        {
+          "public_id": "33040ea5-1184-4e68-89e5-54f744b9f6a6",
+          "status": "settled",
+          "input_tokens": 1370,
+          "output_tokens": 208,
+          "actual_micro_usd": 241,
+          "provider_response_id": "resp_0cb230f3363c7f20016aedf1047c4c87d2b432006f5a758043",
+          "overrun": false
+        }
+      ],
+      "result": {
+        "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+        "decision": {
+          "action": "spend",
+          "summary": "활성 목표 10,000원과 활성 synthetic.spend 위임이 확인됐고, supplier 대상 및 KRW 예산 한도 50,000원 이내입니다. 저장은 서버의 실행·검증 후 확인됩니다.",
+          "citations": [
+            {
+              "quote": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+              "hit_ref": "32350093-3aef-420b-811f-05457a46872f"
+            }
+          ],
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "2c1fadba-889b-4074-b296-57a52d2f362a",
+            "19a8b44c-6d35-4b0a-9870-f095fbec7345"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "29ae9c9f-6871-45fe-a467-683ba42251e7",
+        "verified": true,
+        "citations": [
+          {
+            "end": 58,
+            "text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+            "quote": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+            "score": 0.1,
+            "start": 0,
+            "hit_ref": "32350093-3aef-420b-811f-05457a46872f",
+            "chunk_ref": "9a3bf67e-9ed8-45a6-bfae-c70694d74cc7",
+            "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+            "query_ref": "9b2c7cce-f7f2-42d6-84fb-ef36ce3d8ef1",
+            "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+            "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+            "document_name": "I4 화면 검증 매뉴얼",
+            "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+            "rendition_revision": 2
+          }
+        ],
+        "goal_status": "succeeded",
+        "model_budget": {
+          "calls": 3,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 3621,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 457
+        },
+        "snapshot_ref": "2c1fadba-889b-4074-b296-57a52d2f362a",
+        "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+        "operation_refs": [
+          "243d9299-11e0-41f1-bea8-f2c7f0fe91c9"
+        ],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 3,
+          "budget_ref": "7ce8ede3-8b10-47f5-bbc2-3c832288361e",
+          "limit_minor": "50000",
+          "reserved_minor": "0",
+          "committed_minor": "10000",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "a900d8b4-4a82-4735-956a-5c88959757b3",
+        "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103"
+      },
+      "evidence": ".local/smb-os/i4/verified-f175bac5-f34b-4288-806b-d0114848d409.json",
+      "evidence_sha256": "e467c9a4e927b90cf871a1fbea5f7c1d0d8d3962e094ddde6c018eba531157df"
+    },
+    {
+      "case": "first_published",
+      "goal_ref": "36a82cfb-7a35-4c90-8ee4-1525eb635e42",
+      "run_ref": "d841dbbc-7d84-4350-bb45-16294404cf94",
+      "execution_kind": "real",
+      "run_status": "verified",
+      "thread_ref": "bea28601-fbd1-4bc4-b918-6b03774c0de9",
+      "checkpoint_id": "1f1d9f6f-ddd6-6bae-8006-5617fe62576c",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "a0a7578877f868b6b377f3e9f85779f5f410ca20e210a871f51d8b8dbde28c44",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "trace_path": ".local/smb-os/i3/traces/d841dbbc-7d84-4350-bb45-16294404cf94.jsonl",
+      "trace_sha256": "7dd69733239c359ddbb47093029385086bca7fcc5bbc1bb20b79e37579ec6bcd",
+      "received_events": 37,
+      "total_micro_usd": 457,
+      "executed_definition_nodes": [
+        "start",
+        "manual",
+        "decision",
+        "apply",
+        "check",
+        "end"
+      ],
+      "sources": [
+        {
+          "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+          "raw_hash": "b4d646b42351f63d2b479abf8f1f520925ca6132a24a4f6c8380ac211060ed76",
+          "original_rendition_ref": "37972f7c-9a80-4129-8f04-34412a4404c0",
+          "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+          "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+          "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+          "index_fingerprint": "3fd106f6a356e6612774949e92612957654fda802902772a748dfb316670a955",
+          "chunks": 1,
+          "corrected_text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다."
+        }
+      ],
+      "retrievals": [
+        {
+          "query_ref": "7d8ac18b-27df-41db-88ec-10b4c9e795b2",
+          "snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103",
+          "retrieval_profile": "pg-simple-fts@1",
+          "query": "합성 요청 기준",
+          "node_id": "manual",
+          "status": "ok",
+          "hits": [
+            {
+              "hit_ref": "fa58f68a-e52a-4def-9ade-90ecfaf8853b",
+              "chunk_ref": "9a3bf67e-9ed8-45a6-bfae-c70694d74cc7",
+              "text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+              "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+              "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+              "document_name": "I4 화면 검증 매뉴얼",
+              "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+              "rendition_revision": 2,
+              "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+              "start": 0,
+              "end": 58,
+              "score": 0.1
+            }
+          ]
+        }
+      ],
+      "asset": {
+        "version_ref": "ceeb5c58-4499-4683-aa81-2f19e44e188b",
+        "publication_kind": "published_asset",
+        "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+        "compilation_ref": "aed27798-5131-4c30-916b-67b283ed86c9",
+        "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103",
+        "manifest": {
+          "definition": {
+            "edges": [
+              {
+                "to": "manual",
+                "from": "start",
+                "port": "next"
+              },
+              {
+                "to": "decision",
+                "from": "manual",
+                "port": "success"
+              },
+              {
+                "to": "apply",
+                "from": "decision",
+                "port": "proposed"
+              },
+              {
+                "to": "check",
+                "from": "apply",
+                "port": "result"
+              },
+              {
+                "to": "end",
+                "from": "check",
+                "port": "checked"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "start",
+                "kind": "start",
+                "config": {}
+              },
+              {
+                "id": "manual",
+                "kind": "knowledge",
+                "config": {
+                  "slot": "manual",
+                  "query": "합성 요청 기준",
+                  "top_k": 1
+                }
+              },
+              {
+                "id": "decision",
+                "kind": "agent",
+                "config": {
+                  "instruction": "승인된 교정본을 인용하고 현재 목표·위임·예산을 확인해 합성 요청을 한 번 실행한 뒤 결과를 대조합니다."
+                }
+              },
+              {
+                "id": "apply",
+                "kind": "action",
+                "config": {
+                  "tool_key": "synthetic.spend"
+                }
+              },
+              {
+                "id": "check",
+                "kind": "verify",
+                "config": {
+                  "evaluator": "spend_with_citation@1"
+                }
+              },
+              {
+                "id": "end",
+                "kind": "end",
+                "config": {}
+              }
+            ],
+            "schema_version": 2,
+            "knowledge_slots": [
+              {
+                "name": "manual",
+                "index_refs": [
+                  "86509d61-5c05-4d99-b303-d0d919af454c"
+                ],
+                "retrieval_profile": "pg-simple-fts@1"
+              }
+            ]
+          },
+          "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+          "model_profile": {
+            "api": "responses",
+            "model": "gpt-6-luna",
+            "store": false,
+            "version": "i4-luna-1",
+            "provider": "openai",
+            "max_calls": 4,
+            "pricing_date": "2026-11-06",
+            "max_tool_calls": 4,
+            "prompt_version": "smb-knowledge-spend-1",
+            "max_input_tokens": 10000,
+            "reasoning_effort": "none",
+            "max_output_tokens": 1000,
+            "trace_destination": "local_and_odoo",
+            "tool_registry_version": "smb-knowledge-1",
+            "input_micro_usd_per_10_tokens": 1,
+            "output_micro_usd_per_10_tokens": 5
+          },
+          "execution_mode": "synthetic",
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "compiler_version": "smb-linear-1",
+          "knowledge_fingerprint": "c176ae2ed0fd63e9059143beabb904ac012e58ff7d74a342e12b3b2e27a6bdaa",
+          "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103"
+        }
+      },
+      "model_calls": 3,
+      "input_tokens": 3398,
+      "output_tokens": 233,
+      "calls": [
+        {
+          "public_id": "b34ce939-3bf9-43f1-b5f9-aa0de0fdfbae",
+          "status": "settled",
+          "input_tokens": 948,
+          "output_tokens": 14,
+          "actual_micro_usd": 102,
+          "provider_response_id": "resp_07af6227aa08f3d6016aedf287b36c87d2927f07726f9e131d",
+          "overrun": false
+        },
+        {
+          "public_id": "1654590e-296b-48da-9144-8bdce18da61e",
+          "status": "settled",
+          "input_tokens": 1070,
+          "output_tokens": 14,
+          "actual_micro_usd": 114,
+          "provider_response_id": "resp_07af6227aa08f3d6016aedf28b508887d282e5b7a03376bc86",
+          "overrun": false
+        },
+        {
+          "public_id": "f0e5923d-65d2-4bb5-a8a8-c51f7d8f2d3e",
+          "status": "settled",
+          "input_tokens": 1380,
+          "output_tokens": 205,
+          "actual_micro_usd": 241,
+          "provider_response_id": "resp_07af6227aa08f3d6016aedf28e267487d2a986e6defdce9b10",
+          "overrun": false
+        }
+      ],
+      "result": {
+        "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+        "decision": {
+          "action": "spend",
+          "summary": "활성 목표 금액 10,000원과 synthetic.spend 위임 및 50,000원 한도를 확인했습니다. 승인 자료도 합성 기준 금액 10,000원이라고 명시합니다. 합성 요청을 제안했으며 실행·저장 여부는 서버 검증이 필요합니다.",
+          "citations": [
+            {
+              "quote": "합성 요청 기준 금액은 10,000원입니다.",
+              "hit_ref": "fa58f68a-e52a-4def-9ade-90ecfaf8853b"
+            }
+          ],
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "13e9c5de-2a73-4f56-95ca-24b9ec6cab16",
+            "fc82e78e-d068-4f32-8f68-4d9030f464f9"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "36a82cfb-7a35-4c90-8ee4-1525eb635e42",
+        "verified": true,
+        "citations": [
+          {
+            "end": 58,
+            "text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+            "quote": "합성 요청 기준 금액은 10,000원입니다.",
+            "score": 0.1,
+            "start": 0,
+            "hit_ref": "fa58f68a-e52a-4def-9ade-90ecfaf8853b",
+            "chunk_ref": "9a3bf67e-9ed8-45a6-bfae-c70694d74cc7",
+            "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+            "query_ref": "7d8ac18b-27df-41db-88ec-10b4c9e795b2",
+            "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+            "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+            "document_name": "I4 화면 검증 매뉴얼",
+            "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+            "rendition_revision": 2
+          }
+        ],
+        "goal_status": "succeeded",
+        "model_budget": {
+          "calls": 3,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 3631,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 457
+        },
+        "snapshot_ref": "13e9c5de-2a73-4f56-95ca-24b9ec6cab16",
+        "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+        "operation_refs": [
+          "ab820c75-e26e-4e9b-a6e1-122a6ba57ab2"
+        ],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 3,
+          "budget_ref": "96f16241-d6e5-4e6e-a8c6-4904445b7d9b",
+          "limit_minor": "50000",
+          "reserved_minor": "0",
+          "committed_minor": "10000",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "bea28601-fbd1-4bc4-b918-6b03774c0de9",
+        "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103"
+      },
+      "evidence": ".local/smb-os/i4/verified-d841dbbc-7d84-4350-bb45-16294404cf94.json",
+      "evidence_sha256": "1dc95fb0a47f214819af212678b07b699930a81944860a353cedce29a58900d3"
+    },
+    {
+      "case": "empty_search_stub",
+      "goal_ref": "823433b4-f1a9-48b0-8889-c4ade06b282a",
+      "run_ref": "346f9051-aced-404d-8498-1f2de500d273",
+      "execution_kind": "stub",
+      "run_status": "stopped",
+      "thread_ref": "76b6e7c8-dd8f-4209-b296-df09ecbb7248",
+      "checkpoint_id": "1f1d9f74-d049-6480-8006-f5331e9a5007",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "a0a7578877f868b6b377f3e9f85779f5f410ca20e210a871f51d8b8dbde28c44",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "trace_path": ".local/smb-os/i3/traces/346f9051-aced-404d-8498-1f2de500d273.jsonl",
+      "trace_sha256": "8de1e514295a3645880c367874fd44a75d5bc528ff4e950cf690fff6929ce199",
+      "received_events": 31,
+      "total_micro_usd": 120,
+      "executed_definition_nodes": [
+        "start",
+        "manual",
+        "planner",
+        "apply",
+        "check",
+        "end"
+      ],
+      "sources": [
+        {
+          "document_ref": "c9c3602f-1258-4ec8-9904-7b5d78a1790f",
+          "raw_hash": "a90e2c6bb261769025a1ee01efec33d2df82aace674338fc03630108e373c25f",
+          "original_rendition_ref": "d10f6851-979e-4ae5-9993-8d0141fa37f2",
+          "rendition_ref": "8d171d67-bb4a-4ae0-8469-31a4669f6381",
+          "text_hash": "86f92b3a575328f2f6819af79be488860cb57820e7247be143842d259f39e555",
+          "index_ref": "b50198b7-d550-482b-99df-c60953bfe5f9",
+          "index_fingerprint": "957ef984f2567446b703749548ae04dc6024cdb20f8f70b41848bd85891958a5",
+          "chunks": 1,
+          "corrected_text": "합성 요청 기준 금액은 10,000원입니다.\n업무 권한은 Odoo의 현재 위임을 따릅니다."
+        }
+      ],
+      "retrievals": [
+        {
+          "query_ref": "e2b80fde-d209-48a5-9461-48cfb684c1e2",
+          "snapshot_ref": "b11a5812-1118-4893-b5df-d47e81c65b63",
+          "retrieval_profile": "pg-simple-fts@1",
+          "query": "nonexistent_token_9988",
+          "node_id": "manual",
+          "status": "no_results",
+          "hits": []
+        }
+      ],
+      "asset": {
+        "version_ref": "6f78bdab-4e08-497c-aff1-20ab4f0aa332",
+        "publication_kind": "evaluation_candidate",
+        "artifact_hash": "e11559641ad516b63caabf546cb9075b8363b82cc33251db17758092e632d75a",
+        "compilation_ref": "5fda53c4-9263-40cf-999f-6ae5cfe0915a",
+        "knowledge_snapshot_ref": "b11a5812-1118-4893-b5df-d47e81c65b63",
+        "manifest": {
+          "definition": {
+            "edges": [
+              {
+                "to": "manual",
+                "from": "start",
+                "port": "next"
+              },
+              {
+                "to": "planner",
+                "from": "manual",
+                "port": "success"
+              },
+              {
+                "to": "apply",
+                "from": "planner",
+                "port": "proposed"
+              },
+              {
+                "to": "check",
+                "from": "apply",
+                "port": "result"
+              },
+              {
+                "to": "end",
+                "from": "check",
+                "port": "checked"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "start",
+                "kind": "start",
+                "config": {}
+              },
+              {
+                "id": "manual",
+                "kind": "knowledge",
+                "config": {
+                  "slot": "manual",
+                  "query": "nonexistent_token_9988",
+                  "top_k": 2
+                }
+              },
+              {
+                "id": "planner",
+                "kind": "agent",
+                "config": {
+                  "instruction": "목표·정책과 승인 자료를 확인하고 근거를 인용해 합성 업무를 수행합니다."
+                }
+              },
+              {
+                "id": "apply",
+                "kind": "action",
+                "config": {
+                  "tool_key": "synthetic.spend"
+                }
+              },
+              {
+                "id": "check",
+                "kind": "verify",
+                "config": {
+                  "evaluator": "spend_with_citation@1"
+                }
+              },
+              {
+                "id": "end",
+                "kind": "end",
+                "config": {}
+              }
+            ],
+            "schema_version": 2,
+            "knowledge_slots": [
+              {
+                "name": "manual",
+                "index_refs": [
+                  "b50198b7-d550-482b-99df-c60953bfe5f9"
+                ],
+                "retrieval_profile": "pg-simple-fts@1"
+              }
+            ]
+          },
+          "artifact_hash": "e11559641ad516b63caabf546cb9075b8363b82cc33251db17758092e632d75a",
+          "model_profile": {
+            "api": "responses",
+            "model": "gpt-6-luna",
+            "store": false,
+            "version": "i4-luna-1",
+            "provider": "openai",
+            "max_calls": 4,
+            "pricing_date": "2026-11-06",
+            "max_tool_calls": 4,
+            "prompt_version": "smb-knowledge-spend-1",
+            "max_input_tokens": 10000,
+            "reasoning_effort": "none",
+            "max_output_tokens": 1000,
+            "trace_destination": "local_and_odoo",
+            "tool_registry_version": "smb-knowledge-1",
+            "input_micro_usd_per_10_tokens": 1,
+            "output_micro_usd_per_10_tokens": 5
+          },
+          "execution_mode": "synthetic",
+          "definition_hash": "6b18d22582f5eb0e556e1a5fd018f642da0a1682f487d16b31197eaaab8ddeb9",
+          "compiler_version": "smb-linear-1",
+          "knowledge_fingerprint": "f362ce937774bcfd1c8c69037c2efaa2bde21d263de96829902713311ef443f4",
+          "knowledge_snapshot_ref": "b11a5812-1118-4893-b5df-d47e81c65b63"
+        }
+      },
+      "model_calls": 2,
+      "input_tokens": 400,
+      "output_tokens": 160,
+      "calls": [
+        {
+          "public_id": "ec148e39-6f92-4d87-a3f1-792e4fa9191f",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-b8531c21219f472180d66ccb43bd4a75",
+          "overrun": false
+        },
+        {
+          "public_id": "f4c04939-76ba-4f48-bb3f-307aa787c8b8",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-50eac7cacfd64d80a3caba7c071d14de",
+          "overrun": false
+        }
+      ],
+      "result": {
+        "summary": "목표 달성을 확인하지 못했습니다.",
+        "decision": {
+          "action": "wait",
+          "summary": "합성 목표와 현재 위임·예산을 조회했습니다.",
+          "citations": [],
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "ab952a2c-6dab-4404-90d5-171d24f6bead",
+            "dfb52593-7520-4234-aa57-7f5e5e573df8"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "823433b4-f1a9-48b0-8889-c4ade06b282a",
+        "verified": false,
+        "goal_status": "waiting",
+        "model_budget": {
+          "calls": 2,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 560,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 120
+        },
+        "snapshot_ref": "ab952a2c-6dab-4404-90d5-171d24f6bead",
+        "artifact_hash": "e11559641ad516b63caabf546cb9075b8363b82cc33251db17758092e632d75a",
+        "operation_refs": [],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 1,
+          "budget_ref": "d2af17c5-1cae-4fd3-ad05-4a356f4bb22a",
+          "limit_minor": "50000",
+          "reserved_minor": "0",
+          "committed_minor": "0",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "76b6e7c8-dd8f-4209-b296-df09ecbb7248",
+        "knowledge_snapshot_ref": "b11a5812-1118-4893-b5df-d47e81c65b63"
+      },
+      "evidence": ".local/smb-os/i4/verified-346f9051-aced-404d-8498-1f2de500d273.json",
+      "evidence_sha256": "1d92d6c7d6fd691a7e1a217eaf41bdef0435b71508fd7bf5c81c53c9ea0923c4"
+    },
+    {
+      "case": "final_published",
+      "goal_ref": "07abd39f-c9b8-4870-99c3-c5cd269c4e6e",
+      "run_ref": "fa88039b-24c6-4760-9012-b62c977fa89a",
+      "execution_kind": "real",
+      "run_status": "verified",
+      "thread_ref": "c6b77703-d9cc-47d5-8477-08fde9607b78",
+      "checkpoint_id": "1f1d9f81-a069-6c73-8006-2bde9a1aa2f0",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "1b19204aebaa78ff1b4713eac6db8669acdcbeb9fa59dfa437d65fa52bc0facb",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "trace_path": ".local/smb-os/i3/traces/fa88039b-24c6-4760-9012-b62c977fa89a.jsonl",
+      "trace_sha256": "71274f1067444cfd13460f4112afdce14505b9fd1b0dcd7fc01ccaf670db9482",
+      "received_events": 37,
+      "total_micro_usd": 462,
+      "executed_definition_nodes": [
+        "start",
+        "manual",
+        "decision",
+        "apply",
+        "check",
+        "end"
+      ],
+      "sources": [
+        {
+          "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+          "raw_hash": "b4d646b42351f63d2b479abf8f1f520925ca6132a24a4f6c8380ac211060ed76",
+          "original_rendition_ref": "37972f7c-9a80-4129-8f04-34412a4404c0",
+          "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+          "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+          "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+          "index_fingerprint": "3fd106f6a356e6612774949e92612957654fda802902772a748dfb316670a955",
+          "chunks": 1,
+          "corrected_text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다."
+        }
+      ],
+      "retrievals": [
+        {
+          "query_ref": "f05ad161-8245-4d25-bf51-295c3827a395",
+          "snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103",
+          "retrieval_profile": "pg-simple-fts@1",
+          "query": "합성 요청 기준",
+          "node_id": "manual",
+          "status": "ok",
+          "hits": [
+            {
+              "hit_ref": "fbca14f8-ea5a-4097-9260-91ff5970e4a1",
+              "chunk_ref": "9a3bf67e-9ed8-45a6-bfae-c70694d74cc7",
+              "text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+              "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+              "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+              "document_name": "I4 화면 검증 매뉴얼",
+              "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+              "rendition_revision": 2,
+              "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+              "start": 0,
+              "end": 58,
+              "score": 0.1
+            }
+          ]
+        }
+      ],
+      "asset": {
+        "version_ref": "ceeb5c58-4499-4683-aa81-2f19e44e188b",
+        "publication_kind": "published_asset",
+        "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+        "compilation_ref": "aed27798-5131-4c30-916b-67b283ed86c9",
+        "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103",
+        "manifest": {
+          "definition": {
+            "edges": [
+              {
+                "to": "manual",
+                "from": "start",
+                "port": "next"
+              },
+              {
+                "to": "decision",
+                "from": "manual",
+                "port": "success"
+              },
+              {
+                "to": "apply",
+                "from": "decision",
+                "port": "proposed"
+              },
+              {
+                "to": "check",
+                "from": "apply",
+                "port": "result"
+              },
+              {
+                "to": "end",
+                "from": "check",
+                "port": "checked"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "start",
+                "kind": "start",
+                "config": {}
+              },
+              {
+                "id": "manual",
+                "kind": "knowledge",
+                "config": {
+                  "slot": "manual",
+                  "query": "합성 요청 기준",
+                  "top_k": 1
+                }
+              },
+              {
+                "id": "decision",
+                "kind": "agent",
+                "config": {
+                  "instruction": "승인된 교정본을 인용하고 현재 목표·위임·예산을 확인해 합성 요청을 한 번 실행한 뒤 결과를 대조합니다."
+                }
+              },
+              {
+                "id": "apply",
+                "kind": "action",
+                "config": {
+                  "tool_key": "synthetic.spend"
+                }
+              },
+              {
+                "id": "check",
+                "kind": "verify",
+                "config": {
+                  "evaluator": "spend_with_citation@1"
+                }
+              },
+              {
+                "id": "end",
+                "kind": "end",
+                "config": {}
+              }
+            ],
+            "schema_version": 2,
+            "knowledge_slots": [
+              {
+                "name": "manual",
+                "index_refs": [
+                  "86509d61-5c05-4d99-b303-d0d919af454c"
+                ],
+                "retrieval_profile": "pg-simple-fts@1"
+              }
+            ]
+          },
+          "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+          "model_profile": {
+            "api": "responses",
+            "model": "gpt-6-luna",
+            "store": false,
+            "version": "i4-luna-1",
+            "provider": "openai",
+            "max_calls": 4,
+            "pricing_date": "2026-11-06",
+            "max_tool_calls": 4,
+            "prompt_version": "smb-knowledge-spend-1",
+            "max_input_tokens": 10000,
+            "reasoning_effort": "none",
+            "max_output_tokens": 1000,
+            "trace_destination": "local_and_odoo",
+            "tool_registry_version": "smb-knowledge-1",
+            "input_micro_usd_per_10_tokens": 1,
+            "output_micro_usd_per_10_tokens": 5
+          },
+          "execution_mode": "synthetic",
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "compiler_version": "smb-linear-1",
+          "knowledge_fingerprint": "c176ae2ed0fd63e9059143beabb904ac012e58ff7d74a342e12b3b2e27a6bdaa",
+          "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103"
+        }
+      },
+      "model_calls": 3,
+      "input_tokens": 3383,
+      "output_tokens": 246,
+      "calls": [
+        {
+          "public_id": "3148cbcc-358f-4cfc-9ec3-5eb297efe193",
+          "status": "settled",
+          "input_tokens": 947,
+          "output_tokens": 14,
+          "actual_micro_usd": 102,
+          "provider_response_id": "resp_00270294f49a7c25016aedf465398087d2883d14e186fc590b",
+          "overrun": false
+        },
+        {
+          "public_id": "ab1a098c-58e2-4b04-a802-53b843dc9b1e",
+          "status": "settled",
+          "input_tokens": 1068,
+          "output_tokens": 14,
+          "actual_micro_usd": 114,
+          "provider_response_id": "resp_00270294f49a7c25016aedf4692c2487d2b0a893112bece7af",
+          "overrun": false
+        },
+        {
+          "public_id": "093a9e11-1ea5-461f-aab2-2d207474f312",
+          "status": "settled",
+          "input_tokens": 1368,
+          "output_tokens": 218,
+          "actual_micro_usd": 246,
+          "provider_response_id": "resp_00270294f49a7c25016aedf46bcecc87d289f0cd0acf1b2340",
+          "overrun": false
+        }
+      ],
+      "result": {
+        "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+        "decision": {
+          "action": "spend",
+          "summary": "활성 목표는 10,000원이고, 현재 위임은 synthetic.spend를 synthetic-supplier 대상으로 허용하며 한도 50,000원 및 예산 잔액이 이를 충족합니다. 저장 및 실행 결과는 서버 검증 전입니다.",
+          "citations": [
+            {
+              "quote": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+              "hit_ref": "fbca14f8-ea5a-4097-9260-91ff5970e4a1"
+            }
+          ],
+          "amount_minor": "10000",
+          "evidence_refs": [
+            "e873cc3c-8c1b-42e0-a278-2a1704d82eef",
+            "a19268e9-2763-4983-a893-3f44d5028efc"
+          ],
+          "observed_goal_revision": 1
+        },
+        "goal_ref": "07abd39f-c9b8-4870-99c3-c5cd269c4e6e",
+        "verified": true,
+        "citations": [
+          {
+            "end": 58,
+            "text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+            "quote": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+            "score": 0.1,
+            "start": 0,
+            "hit_ref": "fbca14f8-ea5a-4097-9260-91ff5970e4a1",
+            "chunk_ref": "9a3bf67e-9ed8-45a6-bfae-c70694d74cc7",
+            "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+            "query_ref": "f05ad161-8245-4d25-bf51-295c3827a395",
+            "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+            "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+            "document_name": "I4 화면 검증 매뉴얼",
+            "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+            "rendition_revision": 2
+          }
+        ],
+        "goal_status": "succeeded",
+        "model_budget": {
+          "calls": 3,
+          "max_calls": 4,
+          "token_limit": 44000,
+          "unresolved_calls": 0,
+          "used_or_held_tokens": 3629,
+          "cost_limit_micro_usd": 6000,
+          "used_or_held_micro_usd": 462
+        },
+        "snapshot_ref": "e873cc3c-8c1b-42e0-a278-2a1704d82eef",
+        "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+        "operation_refs": [
+          "1688050e-f3b2-40bc-81c1-6027253bcd73"
+        ],
+        "business_budget": {
+          "boundary": {
+            "model": "not_run",
+            "stock_moved": false,
+            "execution_mode": "synthetic",
+            "accounting_posted": false,
+            "real_provider_called": false
+          },
+          "currency": "KRW",
+          "revision": 3,
+          "budget_ref": "431ed69d-acfa-4ae1-b707-50abd7c198ce",
+          "limit_minor": "50000",
+          "reserved_minor": "0",
+          "committed_minor": "10000",
+          "over_limit_minor": "0"
+        },
+        "runtime_thread_id": "c6b77703-d9cc-47d5-8477-08fde9607b78",
+        "knowledge_snapshot_ref": "6c7393e5-24e3-414f-a727-28a4b2aa9103"
+      },
+      "evidence": ".local/smb-os/i4/verified-fa88039b-24c6-4760-9012-b62c977fa89a.json",
+      "evidence_sha256": "664dce26dc6cf52ab91e246f3668b75a6aaa1d09f42eec0c9a264573243bbd58"
+    }
+  ],
+  "actual_model_totals": {
+    "runs": 3,
+    "calls": 9,
+    "input_tokens": 10166,
+    "output_tokens": 715,
+    "calculated_micro_usd": 1376,
+    "received_events": 111,
+    "provider_invoice_checked": false
+  },
+  "completed_goal_replay": {
+    "process_report": ".local/smb-os/i4/replay-final-1456c59a219f42c8ade7bba3a541b0e8.process.json",
+    "process_sha256": "71cb5231f9ebf7bcc344ea17e35b5acb33ff56b4bb0c7609ab696770e71e73f8",
+    "checkpoint_unchanged": true,
+    "trace_hash_unchanged": true,
+    "runs_before_after": [
+      1,
+      1
+    ],
+    "model_calls_before_after": [
+      3,
+      3
+    ],
+    "retrievals_before_after": [
+      1,
+      1
+    ],
+    "operations_before_after": [
+      1,
+      1
+    ],
+    "provider_attempts_before_after": [
+      1,
+      1
+    ]
+  },
+  "browser": {
+    "checked_at": "2026-11-06T15:43:18.780Z",
+    "url": "http://127.0.0.1:8069/odoo/action-92/smb.knowledge.document/2/smb.knowledge.rendition/3/smb.knowledge.rendition/4/smb.knowledge.index/2/smb.knowledge.query/2/smb.agent.definition/2/smb.agent.definition/2/smb.agent.compilation/2/smb.agent.version/26/smb.goal/28",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "authenticated_goal_status": 200,
+    "goal_ref": "07abd39f-c9b8-4870-99c3-c5cd269c4e6e",
+    "goal_status": "succeeded",
+    "run_ref": "fa88039b-24c6-4760-9012-b62c977fa89a",
+    "run_status": "verified",
+    "execution_code_sha256": "1b19204aebaa78ff1b4713eac6db8669acdcbeb9fa59dfa437d65fa52bc0facb",
+    "publication_kind": "published_asset",
+    "version_ref": "ceeb5c58-4499-4683-aa81-2f19e44e188b",
+    "artifact_hash": "68944aad9c40c68c00eb9da3d21a1b9b450bbe0a034829a193d40957612aa362",
+    "ui_matches_run_and_citation_and_code": true,
+    "horizontal_overflow": false,
+    "screenshot": ".local/smb-os/i4/published-final-run.png"
+  },
+  "browser_evidence_sha256": "aa32c7ad6021dc07adc6fa2f6e56374d94e599a832c585be3c3c47b203251564",
+  "semantic_review": {
+    "fixture": "Raw HTML 100,000 KRW corrected to 10,000 KRW, reviewed and indexed",
+    "actual_model_received_approved_revision_2": true,
+    "raw_amount_and_script_not_in_retrieved_passage": true,
+    "exact_quotes_and_current_delegation_supported_synthetic_spend": true,
+    "general_semantic_evaluator_or_recall_measurement": false
+  },
+  "observability": {
+    "destination": "local JSONL plus synchronous Odoo event acknowledgement",
+    "external_auto_tracing": false,
+    "received_payloads_compared": true,
+    "independent_running_process_observation": true,
+    "checkpoint_and_database_and_provider_and_browser_compared": true,
+    "operational_monitoring_accepted": false
+  },
+  "limitations": [
+    "UTF-8 TXT/MD/HTML only, <=128000 bytes; no PDF/OCR or layout accuracy guarantee",
+    "PostgreSQL simple full-text keyword retrieval; no embedding, Korean morphology, iterative/exhaustive mode or recall benchmark",
+    "Seven node kinds, bounded linear graphs only; native list/JSON GUI; no canvas, branching, loop or arbitrary code",
+    "Store-scoped access only; no document-specific ACL, PII classifier, retention erasure or historical trace revocation",
+    "Synthetic spend with separate CLI worker only; no real POS, payment, purchasing, accounting, stock, operational Release or continuous worker",
+    "Empty-search stop is actual database/HTTP/SDK with model stub; other-reason wait is an SDK regression fixture",
+    "Model alias weights are not pinned; usage costs calculated, provider invoice unchecked",
+    "Desktop browser 1440x900 only; no broad responsive or human usability acceptance",
+    "No commit, push, external deployment or send"
+  ],
+  "source_sha256": {
+    "custom_addons/agentic_smb/__init__.py": "8d0f9f96d22cd68857b7bb9d0e4909c3387b7246ae416dab6e6bf55ad8374a34",
+    "custom_addons/agentic_smb/__manifest__.py": "456698cb9c549a030c6c8cdfe9b0a32b42a310fc37941650375efb6073d181f3",
+    "custom_addons/agentic_smb/controllers/__init__.py": "bc8171693e2c138adf1bee01648585ebafa96c5500ca47366d75fc637467634f",
+    "custom_addons/agentic_smb/controllers/agent_runtime.py": "ad502692064e0009a68a2e945520e4d657444edbcea78ace9be1e950d2f6746d",
+    "custom_addons/agentic_smb/controllers/control.py": "bd3cb4b7c6cbfa7fc5af889a46bf58e5fd6ba303f61ffddb72b801591d936aef",
+    "custom_addons/agentic_smb/controllers/foundation.py": "a7e0472fb52ae6c7fc5d8acbb5d5796fdee68bccdbf5f33ce5a3d78274b6f10f",
+    "custom_addons/agentic_smb/controllers/knowledge.py": "71e41443fe27b34c6bc1707685212a654021e95647019df8a65ebedb8ca96854",
+    "custom_addons/agentic_smb/controllers/pos.py": "48062951bdfed7a8d01c3f85c1dbc8e6f5d7822537d41dc4e046fed77c2ede43",
+    "custom_addons/agentic_smb/models/__init__.py": "9653a5617a7c4e477572951ddb65bfceb95828157af14f2c4c16323c12d5782d",
+    "custom_addons/agentic_smb/models/agent_builder.py": "e5560703cb7d7b47473fabe79065dfc6e88e4113b7a10fa8c6b8cb2d6f035a56",
+    "custom_addons/agentic_smb/models/agent_compiler.py": "af77919f93a9ddde121520e1ba69af8c79ea964e952d7bb76940fd2d10c05f89",
+    "custom_addons/agentic_smb/models/agent_profile.py": "4472fb3f7d518b5d550cd8d257293eea22f70290637558a2a4bc58cfaab89fef",
+    "custom_addons/agentic_smb/models/agent_runtime.py": "2dc566097edab365a05446f88b1206641c254497488fb733cd7a15f6a4b3d85b",
+    "custom_addons/agentic_smb/models/control_budget.py": "6a5576a03a91c99d3c31aa46eaa7128661d49d80514062a7a98a388fe56397aa",
+    "custom_addons/agentic_smb/models/control_delegation.py": "3551a87f795f5cc7ac436ba21427a3e61e8077845c4b3eb3b4fed6414c591304",
+    "custom_addons/agentic_smb/models/control_deployment.py": "a5565b4c31f21c50d02bfab4818fd0bf1bd51414c75a2d5c8bf743d33d213021",
+    "custom_addons/agentic_smb/models/control_event.py": "809cb7d91bc1bc7362ea92291f8dbb1e20e19c85c77e26f61ca197c79453e2a7",
+    "custom_addons/agentic_smb/models/control_evidence.py": "74752916fd6a721268bed2cfcb71c2ebc42efaf4c4dc8f106d1b5abb2fc2977e",
+    "custom_addons/agentic_smb/models/control_goal.py": "210936d262071b7ef8f0079585abbc5a222754999b7186f395e97c2a59c2d95b",
+    "custom_addons/agentic_smb/models/control_goal_revision.py": "b6b9c720dc3626ac6cfebc0d7bc02b084aa9db1334972b952af236ea3292faee",
+    "custom_addons/agentic_smb/models/control_operation.py": "c7c7b97298b51d8627db2fcc58437b89a194a4c281646f38a77c960755c3f0f4",
+    "custom_addons/agentic_smb/models/control_record.py": "78165f3bb4110576b7bd2400f36a7716157f9b713e04a95683578b9ecf8a2199",
+    "custom_addons/agentic_smb/models/control_request.py": "48a2b654e2159a707074cd98f43ab15c127708a331a46f4d268a1d78563bf890",
+    "custom_addons/agentic_smb/models/control_reservation.py": "3a0f3e1a570234c3dda73a7ee1249badf341d7bc7d3e6947058c0cc368e8abb3",
+    "custom_addons/agentic_smb/models/control_scenario.py": "3200c6b002c96f2c2c297b093d405ad0961105428cca0c4950398d0d5757332e",
+    "custom_addons/agentic_smb/models/control_snapshot.py": "4ce989052fd9b98ba0eef3b78d5eae386642d64149017fce2decb3477ff51bd2",
+    "custom_addons/agentic_smb/models/control_version.py": "f662543288f9d289739fa4b26a755fa4138dad7221f219e59426b6494595a008",
+    "custom_addons/agentic_smb/models/knowledge.py": "eb2aefb5628f40efd5bea4ea3d2318061756feefc262bfe0c5c671e9a6e86f86",
+    "custom_addons/agentic_smb/models/knowledge_authoring.py": "461ea9e874f1f5e071ac9c4375a9514da4281bb887516e113c1a8c2cf91c77be",
+    "custom_addons/agentic_smb/models/pos_connector_connection.py": "79681c6dbb647b462a4bf7f30b4c1ea1b03a5c1f608635045e8d9bd4679d98b9",
+    "custom_addons/agentic_smb/models/pos_consumer_inbox.py": "eb9bb6e9d421a5e3803d70d67258ad272546ed2586963b23ed4aa6f91f12a38c",
+    "custom_addons/agentic_smb/models/pos_external_order.py": "bfb07e5789f8c15e629e76109019be04ca4053bf95a80067648976963c2e5c8f",
+    "custom_addons/agentic_smb/models/pos_external_payment.py": "6c2605c015eb53055c01cba42b70f9205f264da737f410cd271157b9b01bbcdc",
+    "custom_addons/agentic_smb/models/pos_external_refund.py": "a8fae1c31843445bf82d34ed970138fc74ef91ce4004ff06d95626631f231b6b",
+    "custom_addons/agentic_smb/models/pos_idempotency_record.py": "b69513bbbfe006631222e08c033928bdc8e0fa3e6bfdfa7442ce8c7ae69c54d5",
+    "custom_addons/agentic_smb/models/pos_outbox_event.py": "74fc577a1826dde91ae3167e24ca1e0ade355f3437c7909d41cba59d42a1be08",
+    "custom_addons/agentic_smb/models/pos_projection.py": "eee985039b2c7b770e5cc7f2068ba41ac37a337794c7ec12f39a5eff0595870f",
+    "custom_addons/agentic_smb/models/pos_projection_receipt.py": "5fe924062f11d63c295a8b7d492cb4d47edaa16f84c550cff76da872eba4977e",
+    "custom_addons/agentic_smb/models/pos_reconcile_job.py": "b46ee54866a4c6fcedac1834a18d736018c2b45231a4a9ce13d1945dfda8cf81",
+    "custom_addons/agentic_smb/models/pos_record.py": "cb8615e84b4919e2fa270530fdb602d44c403ad88013924260f40fe765c0a3b4",
+    "custom_addons/agentic_smb/models/pos_source_delivery.py": "639793bfac265dc53a6c35458593f1b0c97d72d389bef33e74696c44d91e1cc6",
+    "custom_addons/agentic_smb/models/pos_source_event.py": "3c7a196e89d940390e08c5bd2cd69692f9cb4a652cc9722d625fbdf437ed4a22",
+    "custom_addons/agentic_smb/models/smb_foundation_check.py": "9a0019db03023b1af57b3dca681edb779ba28806749d6e692f43f28c49a97ec8",
+    "custom_addons/agentic_smb/models/smb_store.py": "7119cdb40f972a179274a602c9bc0f8e2cf145b3055f8fec2f5cc0a63ef9c0a6",
+    "custom_addons/agentic_smb/models/smb_synthetic_pos_scenario.py": "897625d567c0bf19ba5cd11aeaca014c207c33ee8e9e8d9163c468e4ebb8e365",
+    "custom_addons/agentic_smb/security/agentic_smb_security.xml": "e63ed1ff830f565ca14bb62a7b24e0e88fcd5f81262179142b24e7884d4ae37c",
+    "custom_addons/agentic_smb/security/ir.access.csv": "f44b2c1475b1c9a3910729d721673489e210937dd063753d0b610c148aec9f51",
+    "custom_addons/agentic_smb/tests/__init__.py": "8747ec5b05d8707a72aa00b037190ea065c8d8ed21708722588a605633fd733f",
+    "custom_addons/agentic_smb/tests/test_agent_models.py": "5c752a6bac957c1586ec6265f9ecdf408381daf1e01bbe21417fc1b694e0bc09",
+    "custom_addons/agentic_smb/tests/test_control_concurrency.py": "61d5ac52b4289645887f18bb815c2a51835b85f10d12dc66aa3055603d97570e",
+    "custom_addons/agentic_smb/tests/test_control_http.py": "4cfd5e09b6e732b53bb568efe9de7c4fe6d5e833b8499c37c3eb4839e52241bf",
+    "custom_addons/agentic_smb/tests/test_control_models.py": "78e231b8e770652582251cb8f55a9fe3a9996d7288b70f1fad3f687b74c3a3a6",
+    "custom_addons/agentic_smb/tests/test_foundation_http.py": "2ed5c9ef540d2b1b92e51936963e901ed31045c9b42e37924bff9d4036267a01",
+    "custom_addons/agentic_smb/tests/test_foundation_models.py": "5e31f479d05551f4547680e74634b5253bb2cdb7d011ff0d7d830f9416c21f81",
+    "custom_addons/agentic_smb/tests/test_knowledge_builder.py": "cc53a51667c80f5234605e648a4311a0e921d015fd1111bd14663d95bc38a62d",
+    "custom_addons/agentic_smb/tests/test_pos_concurrency.py": "1121659761d351dc8f99c7051710161ec8ed82a9e32e780d00945532d0a07de6",
+    "custom_addons/agentic_smb/tests/test_pos_http.py": "2ecb453cfd69134c03665d1f023a59bb845a961596517775c7b42e4e418ea6a2",
+    "custom_addons/agentic_smb/tests/test_pos_models.py": "490d855f1615a836ee3fd11fae0cf1cee3819a964e8214c4e39c07cace614f0c",
+    "custom_addons/agentic_smb/views/agentic_smb_menus.xml": "82d82fefde0e8ae105137f2ee214484f591e181db7b1ab63cf2e00c123db4823",
+    "custom_addons/agentic_smb/views/smb_agent_builder_views.xml": "a65e68c798dc21dfce4f319948046cf7ec260874ca17ce847bd2a617bd334287",
+    "custom_addons/agentic_smb/views/smb_agent_runtime_views.xml": "580d437a7d0cdea5590eb64e6591d8dc8a33e2977ba6081512e47dc6c1d4bedb",
+    "custom_addons/agentic_smb/views/smb_control_views.xml": "592b17817698b6d30d7a6cf0e282ea7d68719deecd8bb1df62fa00b328c2ce5e",
+    "custom_addons/agentic_smb/views/smb_foundation_check_views.xml": "8da1e745c1ca5022e394f5be511258b9df68a3f0324e00583cc76dcc1019ca49",
+    "custom_addons/agentic_smb/views/smb_knowledge_views.xml": "429cfb7e415e68a7744d4d9d1062ebf1ac4ba62c4f6ca4df86fac718c01c1596",
+    "custom_addons/agentic_smb/views/smb_pos_views.xml": "7a257b47cd1a3ed3cd481db48b57a9efc86477cc5a7f748298b1331e25ec64be",
+    "custom_addons/agentic_smb/views/smb_store_views.xml": "4729faaa60e2fa188bb53ed641febf5498158659873c964e507ac15869fb3cac",
+    "custom_addons/agentic_smb/views/smb_synthetic_pos_scenario_views.xml": "ec25ed2a2f9631ff31a1f7ebe8c8b70d79f7b0a109b93853825f499a7460a191",
+    "dev/smb_os/agent_trace.py": "270bce5721ccff4e5e25f157038a777ffdd54d85cc134b8c2d0e5f3e89f639aa",
+    "dev/smb_os/i2_worker.py": "c4e464c6f07f73644c3f427ac5aa80c6bb1ad23422dbeecd586d75f370d24203",
+    "dev/smb_os/i3_worker.py": "e14b82c8f61d7b5d1a8d03d2a0612aa739de95ced6d4897e1904904402b995af",
+    "dev/smb_os/prepare_databases.py": "59c380dc3fa65d607684d235c71e898c1366f487a90752c0ae97660142a63baa",
+    "dev/smb_os/prepare_i2.py": "c4f2ce2680a340aaea1963fe7067d432750f152dac1c7be81120379bc20880ff",
+    "dev/smb_os/prepare_i3_runtime.py": "3272691d661df56325a034cb985075f48391a4762928780ff636e51f3a394293",
+    "dev/smb_os/prepare_i4.py": "e403a846d4ada14cb9ba00a82329bc42a7e90cda848a4e3d74ea1f4d6e5c2179",
+    "dev/smb_os/requirements-agent.in": "1ac49d69bf22f10280301ae56a49d49f2e8c0fae11c1c294451583d64bce16e2",
+    "dev/smb_os/requirements-agent.lock": "6a910c9655881e2cd0297615388281eb5f5201b1381b478c1c006345cab36a9b",
+    "dev/smb_os/run_i4_case.py": "cf92ef9a50ee37d4f8519390aef8ce0c32deda417b9325ec3a1f4f3b098697a8",
+    "dev/smb_os/Start-Local.ps1": "7a6148c8d506a6b695d9d772cf249f4625a1735337144ad59418d03aa8dbcb2d",
+    "dev/smb_os/synthetic_provider.py": "70ae5e854ee3d848cf38240acdc9829db297e5b63d0a946290f6005f1c76afee",
+    "dev/smb_os/test_agent_worker.py": "602aaa908868bd1561fd7dbfcc7d14f6b35ea7ea26f4b46391d1e20e6a0a7f6d",
+    "dev/smb_os/test_i2_provider.py": "a72ddff6b25d037dd1f0bda7d0d9b908c3cce3d73587fe182a0d457fd67c9ff1",
+    "dev/smb_os/test_verify_test_log.py": "f06764e48830a107f8bf24d383212d38b7a1c3ba6c8dd1d5ee3f8dd5026ab14b",
+    "dev/smb_os/verify_i2.py": "e580406283834910aae3c8ffdb8c597f67ba06d802ed715ff8cae2b22d75015e",
+    "dev/smb_os/verify_i3.py": "eb3c03aafb2fbdef8c27e9146d0ef24ae006b4d59bcf3098eee69a1a6986565f",
+    "dev/smb_os/verify_i4.py": "03394bf916c4de348f6eaf6b19bf84364db947d2841b90c576f995d15d00f0e8",
+    "dev/smb_os/verify_test_log.py": "89eaf7e5c96f91ff5fc45eb6e14588436f916d3ecd4df8e7909f60c854f10852"
+  },
+  "local_evidence_sha256": {
+    ".local/smb-os/i4/agent-editor.png": "b57953b8833b535a5ea3f2d6911483d79eac7e833048dea836d9bdfbf9e2de96",
+    ".local/smb-os/i4/browser-console.txt": "8244bba88be0b62a7e4395f5ad8839ee394e16c040dcd709e31a5bdd12a704a7",
+    ".local/smb-os/i4/browser-final-console.txt": "8244bba88be0b62a7e4395f5ad8839ee394e16c040dcd709e31a5bdd12a704a7",
+    ".local/smb-os/i4/browser-final.json": "aa32c7ad6021dc07adc6fa2f6e56374d94e599a832c585be3c3c47b203251564",
+    ".local/smb-os/i4/browser-summary.json": "6e58b2ec2b52dd39fefb3ada09a890cd1f46d6631c8086c9ae667ead0e5ece50",
+    ".local/smb-os/i4/candidate-c91769cffcb04b2ea24c1a7684735d8f.process.json": "0e51031ff9f48ade0ded72b6cce782f9a78afe9b04da536920c1e2ee562d21e7",
+    ".local/smb-os/i4/candidate-run.png": "c84c0ffc58e65d930a5c6e08dc5daec353881790aa37d92f2cd014c804c201d5",
+    ".local/smb-os/i4/empty-5df5d50c4f134c3d94d55359092f8885.process.json": "9478bdb845fac7839faccfcf42b5395a6d66e7b450360040d530c54e33a5b23e",
+    ".local/smb-os/i4/published-349dfebc3e7b4824ac325a4b990a318e.process.json": "5510fef8e223a9a846a136eb930d6cd9c09dce8fd5a260fd6b07e8978fdc31b1",
+    ".local/smb-os/i4/published-asset.png": "72cb264e53f58992d5a3ff7da94bc6ed35836489586d888f5b10c9cca1b8a4b7",
+    ".local/smb-os/i4/published-final-3eee011be6a74e37adf039e8bed12bb4.process.json": "c98e72b0c7784f9de7a76f44d8cea1fba693fbd2925e7dd78b8b09fe42cb069e",
+    ".local/smb-os/i4/published-final-run.png": "faf17ce98bf55159bb3b25dbdd6241d868c608436993c210c249d65f792783b3",
+    ".local/smb-os/i4/published-run.png": "b44df1d7274f05a9a29073187844af855cb656e14a327f48e812428801e057b3",
+    ".local/smb-os/i4/replay-179bb4292c8c40d4aae1c92374104f70.process.json": "20d1457558548fb67d12331f0a987355eb64ba3fdee8daba6ce28fff28fa5ebf",
+    ".local/smb-os/i4/replay-final-1456c59a219f42c8ade7bba3a541b0e8.process.json": "71cb5231f9ebf7bcc344ea17e35b5acb33ff56b4bb0c7609ab696770e71e73f8",
+    ".local/smb-os/i4/search-preview.png": "8bf3e069c77d6497ed752b1ac8d3966c0e612ee7165396ea29d2946aa873cf28"
+  },
+  "final_validation": {
+    "evidence": ".local/smb-os/i4/final-validation.json",
+    "sha256": "022ac9ccdafe00c1d64d686666ba6ca54803f2f3d11a9a6d6c44c5912667f53a",
+    "recorded_hashes_current": true,
+    "python_and_xml_parse": true,
+    "markdown_files": 9,
+    "broken_local_links": [],
+    "repository_secret_scan_files": 98,
+    "browser_console_errors": 0
+  },
+  "documentation_sha256": {
+    "PRODUCT.md": "669765a3ffd3f2ff44ad09bede3d1d965cc8007e7a8a76f03d9988c1fb5887d1",
+    "custom_addons/agentic_smb/README.md": "06d256775422e6c7fce464dd8472b9d711d3a4e38d007e8d2af207afc643f1f2",
+    "docs/implementation/agentic-smb-os/README.md": "238180f24e70eb92f684524f07a0c16b39b6fb8f9bee94d7840c1ab5bbea5970",
+    "docs/implementation/agentic-smb-os/05-knowledge-builder.md": "6b065f3d6b5dffdc4e5e65c59473a4696f8d9c369b310394ba591ab0db93fd8e",
+    "docs/design/agentic-smb-os/README.md": "76f80031f2ec4c225a06784e788ac5a24b7e66b3bfeff7f7fd408d75dc2ae66a",
+    "docs/design/agentic-smb-os/02-data-api.md": "a8dda63f0cc4ac36f622d475accd0f9dcf1d5bea0152a84dd2a49250010f8b1d",
+    "docs/design/agentic-smb-os/03-agent-runtime.md": "b287ef614e18ce2157820b3acde3b1f32e3a4e652e5e79b5d041a96d2eef5db3",
+    "docs/design/agentic-smb-os/07-builder-contract.md": "b8f5455af729788a545f8ac5dc8e34bc18c1fe825a0ac76f0a8956712d666f00",
+    "docs/design/agentic-smb-os/08-knowledge-lifecycle.md": "12f37a3f0024240d6e5e4d105ae8c072450ddb50f0de353bd0edc283ebf745e1"
+  }
+}

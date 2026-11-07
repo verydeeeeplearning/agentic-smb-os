@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_knowledge_registration_form" model="ir.ui.view">
+        <field name="name">smb.knowledge.registration.form</field><field name="model">smb.knowledge.registration</field>
+        <field name="arch" type="xml"><form string="자료 등록">
+            <div class="alert alert-info" role="status">UTF-8 텍스트·Markdown·HTML을 등록합니다. 원문을 보존하고 변환본을 검수·교정한 뒤 색인합니다. 이 매장에 배정한 사용자가 자료와 감사 기록을 볼 수 있습니다.</div>
+            <group><field name="store_id" options="{'no_create': True}"/><field name="name"/><field name="filename"/>
+                <field name="file_data" filename="filename"/><field name="text"/></group>
+            <footer><button name="action_register" type="object" string="원문 등록" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
+        </form></field>
+    </record>
+    <record id="smb_knowledge_registration_action" model="ir.actions.act_window">
+        <field name="name">자료 등록</field><field name="res_model">smb.knowledge.registration</field><field name="view_mode">form</field><field name="target">new</field>
+    </record>
+    <record id="smb_knowledge_document_list" model="ir.ui.view">
+        <field name="name">smb.knowledge.document.list</field><field name="model">smb.knowledge.document</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/>
+            <field name="current_rendition_id"/><field name="current_index_id"/><field name="withdrawn"/></list></field>
+    </record>
+    <record id="smb_knowledge_document_form" model="ir.ui.view">
+        <field name="name">smb.knowledge.document.form</field><field name="model">smb.knowledge.document</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_convert" type="object" string="변환·검수 열기" class="btn-primary" invisible="withdrawn" groups="agentic_smb.group_smb_manager"/>
+            <button name="action_withdraw" type="object" string="새 검색·사용 철회" invisible="withdrawn" groups="agentic_smb.group_smb_manager"/>
+            </header><sheet><group><field name="name"/><field name="store_id"/><field name="filename"/><field name="raw_hash"/>
+                <field name="revision" string="자료 수정 번호"/><field name="current_rendition_id"/><field name="current_index_id"/><field name="withdrawn"/></group>
+            <div class="alert alert-info" role="status">교정은 새 본문 버전을 만듭니다. 기존 게시 Agent는 고정한 본문을 계속 사용하며, 새 검색·사용 철회는 이후 검색·인용·새 실행을 차단합니다. 기존 감사 기록은 보존합니다.</div>
+            <field name="rendition_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="revision"/><field name="reason"/><field name="review_status"/><field name="reviewed_by"/></list></field>
+            </sheet></form></field>
+    </record>
+    <record id="smb_knowledge_document_action" model="ir.actions.act_window">
+        <field name="name">지식 자료</field><field name="res_model">smb.knowledge.document</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="smb_knowledge_rendition_form" model="ir.ui.view">
+        <field name="name">smb.knowledge.rendition.form</field><field name="model">smb.knowledge.rendition</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_approve" type="object" string="본문 검수 승인" class="btn-primary" invisible="review_status != 'pending'" groups="agentic_smb.group_smb_manager"/>
+            <button name="action_reject" type="object" string="사용 거절" invisible="review_status != 'pending'" groups="agentic_smb.group_smb_manager"/>
+            <button name="action_correct" type="object" string="새 교정본 만들기" groups="agentic_smb.group_smb_manager"/>
+            <button name="action_index" type="object" string="승인 본문 색인" class="btn-primary" invisible="review_status != 'approved'" groups="agentic_smb.group_smb_manager"/>
+            </header><sheet><group><field name="document_id"/><field name="revision"/><field name="review_status"/><field name="reason"/>
+                <field name="reviewed_by"/><field name="reviewed_at"/></group><field name="text"/>
+            <group string="변환·교정 근거"><field name="text_hash"/><field name="parent_id"/><field name="converter_version"/><field name="conversion_report"/></group>
+            </sheet></form></field>
+    </record>
+    <record id="smb_knowledge_correction_form" model="ir.ui.view">
+        <field name="name">smb.knowledge.correction.form</field><field name="model">smb.knowledge.correction</field>
+        <field name="arch" type="xml"><form string="새 교정본"><group><field name="rendition_id"/><field name="expected_revision" invisible="1"/>
+            <field name="reason"/></group><field name="text"/>
+            <footer><button name="action_correct" type="object" string="교정본 저장·재검수" class="btn-primary"/><button string="닫기" special="cancel"/></footer></form></field>
+    </record>
+    <record id="smb_knowledge_index_form" model="ir.ui.view">
+        <field name="name">smb.knowledge.index.form</field><field name="model">smb.knowledge.index</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_search" type="object" string="검색 미리보기" class="btn-primary" groups="agentic_smb.group_smb_manager"/></header>
+            <sheet><group><field name="name"/><field name="rendition_id"/><field name="chunk_profile"/><field name="fingerprint"/><field name="indexed_at"/></group>
+            <field name="chunk_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="ordinal" string="단락"/><field name="start" string="시작 위치"/><field name="end" string="끝 위치"/><field name="content" string="색인 본문"/></list></field></sheet></form></field>
+    </record>
+    <record id="smb_knowledge_preview_form" model="ir.ui.view">
+        <field name="name">smb.knowledge.preview.form</field><field name="model">smb.knowledge.preview</field>
+        <field name="arch" type="xml"><form string="키워드 검색"><group><field name="index_id" options="{'no_create': True}"/><field name="query"/><field name="top_k"/></group>
+            <footer><button name="action_search" type="object" string="검색" class="btn-primary"/><button string="닫기" special="cancel"/></footer></form></field>
+    </record>
+    <record id="smb_knowledge_query_form" model="ir.ui.view">
+        <field name="name">smb.knowledge.query.form</field><field name="model">smb.knowledge.query</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet>
+            <group><field name="query_text" string="검색어"/><field name="searched_at" string="검색 시각"/><field name="snapshot_id" string="고정 자료 집합"/><field name="goal_id"/><field name="run_id"/></group>
+            <div class="alert alert-info" role="status">일치하는 키워드가 없으면 결과가 비어 있습니다. 검색 일치와 자료 내용의 정확성은 별도로 확인합니다.</div>
+            <field name="hit_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="source_name"/><field name="preview_text"/><field name="rank" string="검색 점수"/><field name="public_id" string="인용 참조"/></list></field>
+            </sheet></form></field>
+    </record>
+    <menuitem id="smb_knowledge_menu" name="지식" parent="agentic_smb_menu_root" sequence="120"/>
+    <menuitem id="smb_knowledge_sources_menu" name="지식 자료" parent="smb_knowledge_menu" action="smb_knowledge_document_action" sequence="10"/>
+    <menuitem id="smb_knowledge_register_menu" name="자료 등록" parent="smb_knowledge_menu" action="smb_knowledge_registration_action" sequence="20" groups="agentic_smb.group_smb_manager"/>
+</odoo>

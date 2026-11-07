@@ -1,0 +1,109 @@
+<odoo>
+    <record id="supplier_option_intake_form" model="ir.ui.view">
+        <field name="name">smb.replenishment.supplier.option.intake.form</field>
+        <field name="model">smb.replenishment.supplier.option.intake</field>
+        <field name="arch" type="xml">
+            <form string="대안 공급자 후보 등록">
+                <div class="alert alert-info" role="status">
+                    가상 매장의 상품에 대안 공급자를 후보로 등록합니다. 후보는 판단에 쓰는 자료일 뿐이며 공급자에게 주문을 보내거나 연락하지 않습니다. 이메일이 있는 연락처는 등록할 수 없습니다.
+                </div>
+                <group>
+                    <field name="environment_id" options="{'no_create': True}"/>
+                    <field name="supplier_id" options="{'no_create': True}"/>
+                    <field name="unit_price_minor"/>
+                    <field name="lead_days"/>
+                    <field name="request_key" invisible="1"/>
+                </group>
+                <footer>
+                    <button name="action_register" type="object" string="후보로 등록" class="btn-primary"/>
+                    <button string="닫기" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="supply_notice_intake_form" model="ir.ui.view">
+        <field name="name">smb.replenishment.supply.notice.intake.form</field>
+        <field name="model">smb.replenishment.supply.notice.intake</field>
+        <field name="arch" type="xml">
+            <form string="가상 공급 통지 기록">
+                <div class="alert alert-warning" role="status">
+                    품절이나 납기 지연을 가정한 시험 입력입니다. 실제 공급자가 보낸 사건이 아니며, 이 기록만으로 발주나 재고가 바뀌지 않습니다.
+                </div>
+                <group>
+                    <field name="environment_id" options="{'no_create': True}"/>
+                    <field name="supplier_id" options="{'no_create': True}"/>
+                    <field name="kind"/>
+                    <field name="delay_days" invisible="kind != 'delayed'"/>
+                    <field name="external_ref"/>
+                    <field name="request_key" invisible="1"/>
+                </group>
+                <footer>
+                    <button name="action_register" type="object" string="가상 통지 기록" class="btn-primary"/>
+                    <button string="닫기" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="supplier_option_list" model="ir.ui.view">
+        <field name="name">smb.replenishment.supplier.option.list</field>
+        <field name="model">smb.replenishment.supplier.option</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="environment_id" string="가상 환경"/>
+                <field name="supplier_id" string="대안 공급자"/>
+                <field name="unit_price_minor" string="단가(KRW)"/>
+                <field name="lead_days" string="예상 납기(일)"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="supply_notice_list" model="ir.ui.view">
+        <field name="name">smb.replenishment.supply.notice.list</field>
+        <field name="model">smb.replenishment.supply.notice</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="environment_id" string="가상 환경"/>
+                <field name="supplier_id" string="공급자"/>
+                <field name="kind" string="통지 종류" widget="badge"/>
+                <field name="delay_days" string="지연 일수"/>
+                <field name="source" string="출처"/>
+                <field name="observed_at" string="기록 시각"/>
+                <field name="external_ref" string="통지 참조"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="supplier_option_intake_action" model="ir.actions.act_window">
+        <field name="name">대안 공급자 후보 등록</field>
+        <field name="res_model">smb.replenishment.supplier.option.intake</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="supply_notice_intake_action" model="ir.actions.act_window">
+        <field name="name">가상 공급 통지 기록</field>
+        <field name="res_model">smb.replenishment.supply.notice.intake</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="supplier_option_action" model="ir.actions.act_window">
+        <field name="name">대안 공급자 후보</field>
+        <field name="res_model">smb.replenishment.supplier.option</field>
+        <field name="view_mode">list</field>
+    </record>
+    <record id="supply_notice_action" model="ir.actions.act_window">
+        <field name="name">가상 공급 통지</field>
+        <field name="res_model">smb.replenishment.supply.notice</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <menuitem id="supplier_option_intake_menu" name="대안 공급자 후보 등록" parent="replenishment_menu"
+              action="supplier_option_intake_action" sequence="30"/>
+    <menuitem id="supplier_option_menu" name="대안 공급자 후보" parent="replenishment_menu"
+              action="supplier_option_action" sequence="31"/>
+    <menuitem id="supply_notice_intake_menu" name="가상 공급 통지 기록" parent="replenishment_menu"
+              action="supply_notice_intake_action" sequence="32"/>
+    <menuitem id="supply_notice_menu" name="가상 공급 통지" parent="replenishment_menu"
+              action="supply_notice_action" sequence="33"/>
+</odoo>

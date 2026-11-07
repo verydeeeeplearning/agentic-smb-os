@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!dev
+!dev/smb_os
+!dev/smb_os/requirements-addon.lock
+!dev/smb_os/docker
+!dev/smb_os/docker/Dockerfile

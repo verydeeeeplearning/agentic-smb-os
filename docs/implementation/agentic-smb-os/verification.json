@@ -1,0 +1,256 @@
+{
+  "recorded_at_utc": "2026-11-06T11:46:10.412664+00:00",
+  "scope": "I0 local foundation; no product model-agent verification",
+  "source_base": "f6229ff5157fc3d417d3b326e1abe0dea1bf93a1",
+  "branch": "codex/smb-os-foundation-20261106",
+  "module_version": "20.0.1.0.0",
+  "environment": {
+    "odoo": "20.0",
+    "python": "3.12.10",
+    "postgresql": "18.4",
+    "platform": "Windows",
+    "database": "isolated dev/test cluster on loopback54329",
+    "http": "http://127.0.0.1:8069",
+    "db_binding": "single dbfilter per process; cross-database login rejected"
+  },
+  "odoo_test_result": {
+    "passed": true,
+    "process_exit_code": 0,
+    "tests": 30,
+    "module_tests": 36,
+    "failed": 0,
+    "errors": 0,
+    "gate": "exit=0; framework and agentic_smb tests>0; failed=0; errors=0",
+    "log": "C:\\Users\\aquap\\Desktop\\odoo\\.local\\smb-os\\test-20261106T114143983Z-43676-2c47d341.log",
+    "log_sha256": "3dc3674d4f3a7203e3eb04087c18b0cb155338a69e7cc9419c6578e97557c6cc"
+  },
+  "test_breakdown": {
+    "http": 8,
+    "model_acl_form": 21,
+    "overlapping_actual_db_transactions": 1,
+    "framework_total": 30,
+    "addon_lifecycle_statistics_not_added": 36
+  },
+  "other_checks": {
+    "result_gate_unit_tests": 1,
+    "result_gate_scenarios": 7,
+    "limited_ruff_E_F": "passed; __init__ F401 and line length excluded",
+    "python_ast": "passed",
+    "browser_console_errors": 0,
+    "cross_database_authentication": "rejected"
+  },
+  "reviewed_fixes": [
+    "ConcurrencyError preserves built-in Odoo retry handling",
+    "Server-assigned readonly public_id does not block unsaved store form",
+    "Repeat test execution upgrades module and rejects zero-test success",
+    "Concurrency regression uses overlapping real transactions without test-runner registry thread deadlock",
+    "Current public odoo.tests.Form import"
+  ],
+  "browser": {
+    "steps": [
+      "session login",
+      "new store form save",
+      "diagnostic button",
+      "persisted result",
+      "reload same result",
+      "separate authenticated GET",
+      "independent DB readback",
+      "events tab"
+    ],
+    "checked_viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "page_scroll_width": 1440
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "page_scroll_width": 390
+      }
+    ],
+    "all_devices_or_accessibility_verified": false
+  },
+  "diagnostic_readback": {
+    "check_ref": "2ab66d2f-74d8-4bca-823a-56df6aea7f46",
+    "request_id": "60b3cbcb-a1bb-488f-9e6d-89056a36f92f",
+    "status": "passed",
+    "result": {
+      "store_access": "passed",
+      "company_scope": "passed",
+      "store_revision": 1
+    },
+    "events": [
+      {
+        "at": "2026-11-06T11:35:46Z",
+        "kind": "diagnostic.started",
+        "sequence": 1
+      },
+      {
+        "kind": "store.read",
+        "input": {
+          "store_ref": "1024cf2c-eb0a-41bf-82d8-be726a5b9b62"
+        },
+        "output": {
+          "active": true,
+          "revision": 1,
+          "store_ref": "1024cf2c-eb0a-41bf-82d8-be726a5b9b62",
+          "company_match": true
+        },
+        "sequence": 2
+      },
+      {
+        "at": "2026-11-06T11:35:46Z",
+        "kind": "diagnostic.finished",
+        "status": "passed",
+        "sequence": 3
+      }
+    ]
+  },
+  "execution_boundary": {
+    "model": "not_run",
+    "model_api_calls": false,
+    "external_effects": "none",
+    "trace_kind": "foundation_diagnostic",
+    "product_agent_trace_received_and_reviewed": false,
+    "external_tracing_enabled": false,
+    "pos_or_naver_connected": false,
+    "production_deployment": false,
+    "git_commit_or_push": false
+  },
+  "known_limits": [
+    "Windows core filestore GC file move/unlink permission messages observed; attachment lifecycle not accepted",
+    "Optional markdown2 unavailable; no markdown processing used",
+    "Loopback disposable trust PostgreSQL and initial local admin configuration are development-only",
+    "Operational Goal, deployment, Operation and live worker authentication remain unimplemented"
+  ],
+  "source_files": [
+    {
+      "path": "custom_addons/agentic_smb/__init__.py",
+      "bytes": 47,
+      "sha256": "8d0f9f96d22cd68857b7bb9d0e4909c3387b7246ae416dab6e6bf55ad8374a34"
+    },
+    {
+      "path": "custom_addons/agentic_smb/__manifest__.py",
+      "bytes": 515,
+      "sha256": "31d1423072266008e79b3f6b336fcecac5f574bb92bfa56d21c7ba3cbec3fc45"
+    },
+    {
+      "path": "custom_addons/agentic_smb/controllers/__init__.py",
+      "bytes": 25,
+      "sha256": "6fe835e6f7eb49a6df0614f3ca1087cfb79956a1fcd95faa9c9417b16646e2e8"
+    },
+    {
+      "path": "custom_addons/agentic_smb/controllers/foundation.py",
+      "bytes": 5450,
+      "sha256": "a7e0472fb52ae6c7fc5d8acbb5d5796fdee68bccdbf5f33ce5a3d78274b6f10f"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/__init__.py",
+      "bytes": 59,
+      "sha256": "1e65e45e0098a9bdbce155b69701268153663ef4c8c7dc95d0e4029d41970364"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/smb_foundation_check.py",
+      "bytes": 6630,
+      "sha256": "3b77e084a02dcb2d2b1b4b783989f4d27c7bb4f2bce1275f3c9f29f06a9f3169"
+    },
+    {
+      "path": "custom_addons/agentic_smb/models/smb_store.py",
+      "bytes": 3725,
+      "sha256": "7119cdb40f972a179274a602c9bc0f8e2cf145b3055f8fec2f5cc0a63ef9c0a6"
+    },
+    {
+      "path": "custom_addons/agentic_smb/README.md",
+      "bytes": 889,
+      "sha256": "a18d30fce9c1614a4c24dea8273930cbf5e4e3035822e3b1a6c8f4026b617f7b"
+    },
+    {
+      "path": "custom_addons/agentic_smb/security/agentic_smb_security.xml",
+      "bytes": 763,
+      "sha256": "72a7bf990056b56c0cd566e793794ef4a2452cf2e247cc26302375ee2ecf89ec"
+    },
+    {
+      "path": "custom_addons/agentic_smb/security/ir.access.csv",
+      "bytes": 781,
+      "sha256": "a01bea848038464fc342c9a1cb18ef89d0534fd434616ba65403ec14a781e743"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/__init__.py",
+      "bytes": 72,
+      "sha256": "3d5c4a722121ca2b9cc648869cf003ac0e5e589ae3974d4e40794b0bf6b8f767"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/test_foundation_http.py",
+      "bytes": 6590,
+      "sha256": "2ed5c9ef540d2b1b92e51936963e901ed31045c9b42e37924bff9d4036267a01"
+    },
+    {
+      "path": "custom_addons/agentic_smb/tests/test_foundation_models.py",
+      "bytes": 12938,
+      "sha256": "4cec6ad770dbc213cd0373af5b7415597e23bbf25bbd7dcecaca05a17307224d"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/agentic_smb_menus.xml",
+      "bytes": 496,
+      "sha256": "08e622a736e10c3c5b9a2bd56289dcd057b271eaf027bb5853bd9510abbc8a99"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/smb_foundation_check_views.xml",
+      "bytes": 2874,
+      "sha256": "8da1e745c1ca5022e394f5be511258b9df68a3f0324e00583cc76dcc1019ca49"
+    },
+    {
+      "path": "custom_addons/agentic_smb/views/smb_store_views.xml",
+      "bytes": 3107,
+      "sha256": "4729faaa60e2fa188bb53ed641febf5498158659873c964e507ac15869fb3cac"
+    },
+    {
+      "path": "dev/smb_os/prepare_databases.py",
+      "bytes": 2017,
+      "sha256": "59c380dc3fa65d607684d235c71e898c1366f487a90752c0ae97660142a63baa"
+    },
+    {
+      "path": "dev/smb_os/Start-Local.ps1",
+      "bytes": 6870,
+      "sha256": "7a6148c8d506a6b695d9d772cf249f4625a1735337144ad59418d03aa8dbcb2d"
+    },
+    {
+      "path": "dev/smb_os/test_verify_test_log.py",
+      "bytes": 1163,
+      "sha256": "f06764e48830a107f8bf24d383212d38b7a1c3ba6c8dd1d5ee3f8dd5026ab14b"
+    },
+    {
+      "path": "dev/smb_os/verify_test_log.py",
+      "bytes": 1642,
+      "sha256": "89eaf7e5c96f91ff5fc45eb6e14588436f916d3ecd4df8e7909f60c854f10852"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": ".local/smb-os/test-20261106T114143983Z-43676-2c47d341.log",
+      "bytes": 29584,
+      "sha256": "3dc3674d4f3a7203e3eb04087c18b0cb155338a69e7cc9419c6578e97557c6cc"
+    },
+    {
+      "path": ".local/smb-os/browser/console-errors.txt",
+      "bytes": 43,
+      "sha256": "8244bba88be0b62a7e4395f5ad8839ee394e16c040dcd709e31a5bdd12a704a7"
+    },
+    {
+      "path": ".local/smb-os/browser/foundation-events-snapshot.md",
+      "bytes": 4777,
+      "sha256": "03a2776cabd9f69193e706249f99b9cb84ed467560a3dc74ef3685e28924ac34"
+    },
+    {
+      "path": ".local/smb-os/browser/foundation-result-1440.png",
+      "bytes": 41845,
+      "sha256": "4bf640f19d110acbd51aed0746f928236a52f58511f47d019f74f9901ab484e8"
+    },
+    {
+      "path": ".local/smb-os/browser/foundation-result-390.png",
+      "bytes": 31640,
+      "sha256": "ca3e5e0740f51a2a49416854c51c0e368b9ae3cb931921ff2f09eb6625228573"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_agent_scenario_form" model="ir.ui.view">
+        <field name="name">smb.control.scenario.agent</field><field name="model">smb.control.scenario</field>
+        <field name="inherit_id" ref="smb_control_scenario_view_form"/>
+        <field name="arch" type="xml"><xpath expr="//form/div" position="after">
+            <div class="alert alert-info" role="status" invisible="not use_agent_sdk">실제 모델로 업무를 판단하는 시험 Goal입니다. 모델 호출에는 아래 비용 한도를 적용합니다. 발주·결제 효과는 합성 자료로만 검증하며, 실행은 별도 시험 worker가 수행합니다.</div>
+            </xpath><xpath expr="//form/group[1]" position="after">
+            <group string="SDK·모델 시험"><field name="use_agent_sdk"/>
+                <field name="agent_instruction" invisible="not use_agent_sdk" required="use_agent_sdk"/>
+                <field name="agent_max_calls" invisible="not use_agent_sdk"/>
+                <field name="agent_token_limit" invisible="not use_agent_sdk"/>
+                <field name="agent_cost_usd" invisible="not use_agent_sdk"/>
+            </group>
+        </xpath></field>
+    </record>
+    <record id="smb_agent_goal_form" model="ir.ui.view">
+        <field name="name">smb.goal.agent</field><field name="model">smb.goal</field>
+        <field name="inherit_id" ref="smb_goal_view_form"/>
+        <field name="arch" type="xml"><xpath expr="//field[@name='operation_ids']" position="after">
+            <group string="Agent 업무·실행 근거" invisible="not agent_instruction">
+                <field name="agent_instruction"/><field name="agent_max_calls"/><field name="agent_token_limit"/>
+            </group>
+            <field name="agent_run_ids" invisible="not agent_instruction" nolabel="1"><list create="0" edit="0" delete="0">
+                <field name="execution_kind" string="모델 구분"/><field name="status" string="검증 상태"/>
+                <field name="started_at" string="시작"/><field name="public_id" string="실행·trace 참조"/>
+            </list></field>
+        </xpath></field>
+    </record>
+    <record id="smb_agent_run_form" model="ir.ui.view">
+        <field name="name">smb.agent.run.form</field><field name="model">smb.agent.run</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group>
+            <field name="goal_id"/><field name="execution_kind"/><field name="status"/><field name="public_id" string="실행·trace 참조"/>
+            <field name="started_at"/><field name="finished_at"/><field name="result" string="저장 결과 대조"/>
+            <field name="profile" string="고정 모델 설정"/><field name="sdk_versions" string="실행 SDK 버전"/>
+            </group><field name="call_ids" nolabel="1"><list create="0" edit="0" delete="0">
+                <field name="status"/><field name="input_tokens"/><field name="output_tokens"/>
+                <field name="actual_micro_usd" string="계산 비용(백만분의1 USD)"/>
+                <field name="provider_response_id"/><field name="overrun"/>
+            </list></field></sheet></form></field>
+    </record>
+    <record id="smb_agent_scenario_action" model="ir.actions.act_window">
+        <field name="name">모델 시험 Goal 만들기</field><field name="res_model">smb.control.scenario</field>
+        <field name="view_mode">form</field><field name="target">new</field><field name="context">{'default_use_agent_sdk': True}</field>
+    </record>
+    <menuitem id="smb_agent_scenario_menu" name="모델 시험 Goal 만들기" parent="agentic_smb_menu_root" action="smb_agent_scenario_action" sequence="110" groups="agentic_smb.group_smb_manager"/>
+</odoo>

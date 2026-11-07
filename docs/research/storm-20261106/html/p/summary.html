@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="ko">
+<head><!-- frame-runtime --><script>window.__FRAME_PREAMBLE={"v":1,"capabilities":{"artifact":"artifact.CVa6a1-R.js","assets":"assets.DG69nuOE.js","comments":"comments.qVx8Vk_N.js","db":"db.CCPy_cYa.js","desktop":"desktop.CXuIZ5Ts.js","dictation":"dictation.C9bJoIZV.js","downloads":"downloads.BLg1QCW0.js","embed":"embed.DL8CVLpf.js","endpoints":"endpoints.Cgd32w2P.js","files":"files.BWjhUR2a.js","mcp":"mcp.RT0IhfK0.js","network":"network.B5UA9Su4.js","paste":"paste.BXT-6GsY.js","permissions":"permissions.YN66judO.js","reads":"reads.Ch7Jwxh7.js","room":"room.DcZfm17Q.js","sample":"sample.DwGzO02I.js","self":"artifact.CVa6a1-R.js","tts":"tts.DT7xqCtz.js","user":"user.DWCNmu2k.js"},"transforms":"_transforms.BPE9GyQv.js","comments":"_comments.BA-4Fjvp.js","translate":"_translate.DnEmLa3t.js","ldx":"_ldx.CwGHU7dr.js"}                                                                                                                                                                                        </script><script>(function(){"use strict";function pr(t){return t==="cookie"||t==="query"?t:void 0}function mr(t){return typeof t=="number"&&Number.isSafeInteger(t)&&t>0?t:void 0}var so=3e5;function vr(t,e){try{const r=t("navigation")[0],n=[r.responseStart,r.redirectEnd-r.redirectStart,r.domContentLoadedEventStart,e(),r.connectEnd-r.domainLookupStart,r.responseStart-r.requestStart];r.requestStart>0||(n.length=4);for(let a=0;a<n.length;a++)if(n[a]>=0&&n[a]<=3e5)n[a]=n[a]|0;else{if(a<4)return;n.length=4}return n}catch{return}}var _r=["light","dark","system"],yr=/^[A-Za-z0-9_-]{1,64}$/,Ot=/^[a-zA-Z_:][a-zA-Z0-9_:.-]{0,127}$/,gr=new Set(["class","hidden","value","checked","style","title","alt","placeholder","lang","dir","role","tabindex","disabled","readonly","contenteditable","open","colspan","rowspan"]);function wr(t){const e=t.toLowerCase();return e.startsWith("data-")||e.startsWith("aria-")||gr.has(e)}var Pt="data-ldx-props";function br(t,e){if(e.toLowerCase()===Pt)return!0;const r=t.getAttribute(Pt);if(r===null)return!1;try{const n=JSON.parse(r);if(n===null||typeof n!="object"||Array.isArray(n))return!0;const a=e.toLowerCase();return Object.keys(n).some(s=>s.toLowerCase()===a)}catch{return!0}}var io="http://www.w3.org/1999/xhtml",Er="http://www.w3.org/2000/svg",Sr=new Set(["script","style","iframe","noscript","noframes","noembed","xmp","plaintext","template","title","textarea","object","embed"]),kr=new Set(["script","style"]);function Ar(t){const e=t.localName.toLowerCase();return t.namespaceURI==="http://www.w3.org/1999/xhtml"?!Sr.has(e):t.namespaceURI===Er?!kr.has(e):!1}function at(t,e){return t===e||(t===160||t===32)&&(e===160||e===32)}function Rr(t,e){const r=t.length,n=e.length;let a=0;for(;a<r&&a<n&&at(t.charCodeAt(a),e.charCodeAt(a));)a++;let s=0;for(;s<r-a&&s<n-a&&at(t.charCodeAt(r-1-s),e.charCodeAt(n-1-s));)s++;return{p:a,s}}function Tr(t,e){const r=t.firstChild;if(t.childNodes.length!==1||r===null||r.nodeType!==Node.TEXT_NODE){t.textContent=e;return}const n=r.data,a=n.length,s=e.length,{p:l,s:u}=Rr(n,e);l===a&&u===0&&a===s||r.replaceData(l,a-l-u,e.slice(l,s-u));const A=r.data,E=t.ownerDocument.getSelection?.()??null,v=E!==null&&E.rangeCount>0&&(E.anchorNode===r||E.focusNode===r)?{anchor:E.anchorNode,anchorOffset:E.anchorOffset,focus:E.focusNode,focusOffset:E.focusOffset}:null;let h=-1,R=-1;for(let g=0;g<A.length&&g<e.length;g++){const O=A.charCodeAt(g),S=e.charCodeAt(g);O!==S&&at(O,S)&&(h<0&&(h=g),R=g)}const M=h>=0;if(M&&r.replaceData(h,R-h+1,e.slice(h,R+1)),M&&v!==null&&v.anchor!==null&&v.focus!==null)try{E.setBaseAndExtent(v.anchor,v.anchorOffset,v.focus,v.focusOffset)}catch{}}var Lr=new Set(["html","head","body","frameset"]);function Or(t){return t.namespaceURI==="http://www.w3.org/1999/xhtml"&&Lr.has(t.localName)}function Pr(t){if(t===null||typeof t!="object")return!1;const e=t;if(typeof e.target!="string"||!yr.test(e.target)||e.text!==void 0&&typeof e.text!="string")return!1;if(e.attrsSet!==void 0){if(e.attrsSet===null||typeof e.attrsSet!="object")return!1;for(const[r,n]of Object.entries(e.attrsSet))if(!Ot.test(r)||typeof n!="string")return!1}if(e.attrsRemoved!==void 0){if(!Array.isArray(e.attrsRemoved))return!1;for(const r of e.attrsRemoved)if(typeof r!="string"||!Ot.test(r))return!1}return!0}function Mr(t,e){if(t===null||typeof t!="object")return!1;const{seq:r,elements:n}=t;if(typeof r!="number"||!Number.isSafeInteger(r)||!Array.isArray(n)||n.length===0||n.length>64)return!1;for(let a=0;a<n.length;a++)if(!e(n[a]))return!1;return!0}function Nr(t){return t===null||typeof t!="object"?!1:Mr(t.__frame_patch,Pr)}function Cr(t){if(t===null||typeof t!="object")return!1;const e=t.__frame_init;return e!==null&&typeof e=="object"}function Fr(t){return t!==null&&typeof t=="object"&&t.__frame_size_poke===!0}function Hr(t){if(t===null||typeof t!="object")return!1;const e=t.__frame_host_visible;return e!==null&&typeof e=="object"&&typeof e.visible=="boolean"}function Ir(t){if(t===null||typeof t!="object")return!1;const e=t.__frame_theme;if(e===null||typeof e!="object")return!1;const r=e.theme;return typeof r=="string"&&_r.includes(r)}var jr=["ok","empty","snapshot_error","snapshot_timeout","unclonable","oversize","unavailable","restore_error","withheld"],xr=["TypeError","RangeError","ReferenceError","SyntaxError","DataCloneError","QuotaExceededError","AbortError","TimeoutError","SecurityError","Error","other"];function Dr(t){return typeof t=="string"&&xr.includes(t)?t:"other"}var Br=Object.freeze({until:null,now:!1}),qr="__claude_hot",Ur="__claude_hot_in",Kr=/^__claude_hot(?:_in)?(?::|$)/,Mt=/^[0-9a-z]{1,32}$/,st=t=>t===void 0?qr:"__claude_hot:"+t,Me=t=>t===void 0?Ur:"__claude_hot_in:"+t;function $r(t,e){const r=[];for(let n=0;n<t.length;n++){const a=t.key(n);a!==null&&a!==e&&Kr.test(a)&&r.push(a)}for(const n of r)t.removeItem(n)}function zr(t){let e=null;try{e=q(JSON.parse(t)?.hot)}catch{return null}return e===null||typeof e.k!="string"||!Mt.test(e.k)?null:ve(e.g)?{k:e.k,g:e.g}:{k:e.k}}var lo=262144,Gr=3e3,Wr=5e3,Nt=/^[a-z0-9._:-]{1,64}$/,Vr=["none","hot-restart","hard-reload"],Xr=["asset","doc","added","removed"],Yr=1500,Jr=/^[0-9a-f]{64}$/;function q(t){return t!==null&&typeof t=="object"?t:null}function ve(t){return typeof t=="number"&&Number.isInteger(t)&&t>=0&&t<2**31}function Ct(t){return t===void 0||typeof t=="number"&&Number.isFinite(t)}function Zr(t){return t===void 0||typeof t=="string"&&Nt.test(t)}function Ft(t){const e=q(t);return e!==null&&(e.until===null||typeof e.until=="number"&&Number.isFinite(e.until))&&typeof e.now=="boolean"}function it(t){const e=q(t);return e!==null&&typeof e.ver=="string"&&e.ver.length<=128&&Ct(e.seq)&&typeof e.handoff=="string"&&jr.includes(e.handoff)&&Zr(e.note)}function Ht(t){const e=q(t);return e!==null&&ve(e.gen)&&(e.phase==="final"||e.phase==="pending")&&(e.from===null||it(e.from))}function Qr(t){const e=q(t);return e!==null&&e.kv===1&&ve(e.gen)&&it(e.from)&&Object.hasOwn(e,"data")}function en(t){const e=q(t);return e!==null&&e.__frame_hot_snapshot===!0&&ve(e.gen)&&typeof e.timeoutMs=="number"&&e.timeoutMs>=0&&e.timeoutMs<=6e4&&(e.handoff===void 0||typeof e.handoff=="boolean")&&(e.deadline===void 0||Ft(e.deadline))&&Ct(e.seq)&&(e.note===void 0||typeof e.note=="string")&&(e.key===void 0||typeof e.key=="string")}function tn(t){const e=q(t);return e!==null&&e.__frame_hot_start===!0&&ve(e.gen)&&it(e.from)}function rn(t){return typeof t=="string"&&t.length>=1&&t.length<=128}function It(t){return q(t)!==null&&!Array.isArray(t)}function nn(t){const e=q(t);return e!==null&&e.__frame_cap_grant===!0&&typeof e.cap=="string"&&rn(e.ver)&&(e.grant===void 0||It(e.grant))&&(e.budgets===void 0||It(e.budgets)&&Object.values(e.budgets).every(Number.isFinite))&&(e.brokerGen===void 0||ve(e.brokerGen))}function on(t){const e=q(t);return e!==null&&e.__frame_cap_rewired===!0&&(e.caps===void 0||Array.isArray(e.caps)&&e.caps.every(r=>typeof r=="string"))&&(e.brokerGen===void 0||ve(e.brokerGen))}function We(t){const e=q(t);return e!==null&&typeof e.ver=="string"&&e.ver.length<=128&&Number.isFinite(e.seq)}function jt(t){if(t==null||typeof t=="string")return!0;const e=q(t);return e!==null&&typeof e.doc=="string"&&typeof e.profile=="string"}function an(t){const e=q(t);return e!==null&&typeof e.path=="string"&&Xr.includes(e.kind)&&jt(e.from)&&jt(e.to)}function sn(t){return t===null?null:Object.freeze(t.filter(an))}function ln(t){const e=q(t);return e!==null&&e.__frame_hot_update===!0&&Number.isFinite(e.id)&&We(e.from)&&We(e.to)&&(e.changed===null||Array.isArray(e.changed))&&Vr.includes(e.required)&&Ft(e.deadline)&&typeof e.verdictTimeoutMs=="number"&&e.verdictTimeoutMs>=0&&e.verdictTimeoutMs<=6e4&&(e.preflight===void 0||typeof e.preflight=="string"&&Jr.test(e.preflight))}function cn(t){const e=q(t);return e!==null&&e.__frame_hot_readdress===!0&&We(e.from)&&We(e.to)}var _e=/^[\w.-]+\.js$/;function un(t,e,r){return r?"inert":typeof e=="string"&&_e.test(e)?t?[e]:"inert":t?"inert":"framed"}var xt=Object.freeze({[Symbol("claude.hot.restart")]:!0});function Dt(t,e){let r;try{r=t??sessionStorage}catch{return null}const n=st(e?.k),a=Me(e?.k);let s=null;try{s=r.getItem(n)}catch{}try{r.removeItem(n)}catch{}try{$r(r,a)}catch{}let l=null;if(s!==null&&!(e!==null&&e.g===void 0))try{const u=JSON.parse(s);Qr(u)&&(e===null||u.gen===e.g)&&(l=u)}catch{}if(l===null)try{r.removeItem(a)}catch{}return l}function Bt(){const t=/^\/_f\/([^/]{1,128})\//.exec(location.pathname);return t?t[1]:""}var fn=/^[^/\\?#]{1,128}$/,lt=t=>fn.test(t)&&t!=="."&&t!=="..";function qt(t,e,r){const n=new URL(t),a="/_f/"+e+"/";if(!e||!n.pathname.startsWith(a)||!lt(r))return null;const s=n.search.slice(1).split("&").filter(l=>!/^__frame_t(?:=|$)/.test(l)).join("&");return n.origin+"/_f/"+r+"/"+n.pathname.slice(a.length)+(s?"?"+s:"")+n.hash}var Ve="{}";function Ne(t){if(!t)return null;const e={ver:t.ver,handoff:t.handoff};return t.seq!==void 0&&(e.seq=t.seq),t.note!==void 0&&(e.note=t.note),e}function Ut(t,e){return t!==null&&t.note===void 0&&e?.note!==void 0?{...t,note:e.note}:t}function Kt(t){const e=t?.k;return e!==null&&typeof e=="object"?e:void 0}function dn(t,e,r,n=null){const a=setTimeout,s=clearTimeout,l=queueMicrotask,u=performance.now.bind(performance),A=new TextEncoder;let E=null,v=null;try{E=history,v=E.replaceState.bind(E)}catch{}const h=(...o)=>{try{console.warn(...o)}catch{}};let R=Bt(),M=null;try{M=sessionStorage}catch{}const g={storage:M,fetch:typeof fetch=="function"?fetch.bind(globalThis):null,entry:location.origin+location.pathname+location.search,ver:R,priors:[],key:n?.k};let O=n?.k;const S=typeof requestAnimationFrame=="function"?requestAnimationFrame:o=>a(()=>o(u()),16);let p=e?.data??{},B=Ne(e?.from),z=e?.gen??0,G=e!==null,J=!1,W=!1,D=null,T=!1;const x=new AbortController;let V=null,j=null,ne=null,ge=!1,se=()=>{};const X=new Promise(o=>{se=o});let we=!1,Qe=!1,Ae=!1,c,m=null,w=!1,N=!1,H=!1,U=!1,K=!1,oe=!1;const le=o=>{for(const f of[st(o),Me(o)])try{M?.removeItem(f)}catch{}},$=(o,f)=>{try{f!==null&&r.post(o,f)}catch{}},be=()=>K||=H&&(j===null||U),ie=()=>{const o={__frame_hot:!0,ready:j!==null,accept:ne!==null,demand:!0};oe=!K,oe&&(o.booting=!0),we&&(o.readData=!0),Ae&&(o.threw=!0),m?.assess&&(o.preflight=!0),$(o,D)};let xe=!1,De=!1,me=!1,Be=!1;const ce=()=>{xe||!T||me||(xe=!0,$({__frame_reveal_hold:!0},"*"))},Re=()=>new Promise(o=>{let f,d=0;const y=C=>{if(f===void 0)f=C;else if(C!==f||++d>=8){o();return}try{S(y)}catch{o()}};try{S(y)}catch{o()}}),qe=()=>{me=!0,$({__frame_reveal_ready:!0},"*")},Ue=o=>{De||(De=!0,o.then(f=>{if(f===!1)return;let d=null;try{d=m?.settle?.()??null}catch{}return(d===null?Re():new Promise(y=>{a(y,50),Promise.resolve(d).then(y,y)}).then(Re)).then(qe)}))},Ke=()=>{if(Be||!me)return;Be=!0;const o=()=>{try{m?.afterReveal?.()}catch{}};o(),Re().then(()=>{o(),qe()})},Ee=(o=!1)=>{if(ge||j===null||!G||!W)return;ge=!0;const f=j,d=p;l(()=>{let y;try{y=f(d)}catch(F){throw se(!1),F}let C=!1;try{C=typeof y?.then=="function"}catch{}if(!C){se(!0);return}Promise.resolve(y).then(()=>se(!0),F=>{se(!1),l(()=>{throw F})})}),Ue(o?X:r.dcl.then(()=>X))},Se=o=>typeof o=="string"&&Nt.test(o)?o:void 0,$e=o=>{const f={__frame_hot_restart:!0},d=Se(o?.note);d!==void 0&&(f.note=d),o?.required==="hard-reload"&&(f.required="hard-reload"),$(f,D)},et=Object.freeze({get data(){return W||(Qe=!0),!G&&!we&&(we=!0,W&&ie()),p},get from(){return B},get gen(){return z},signal:x.signal,snapshot(o){typeof o=="function"&&(V=o)},ready(o){typeof o!="function"||j!==null||(j=o,ce(),ie(),J&&$({__frame_hot_ready:!0,gen:z},D),Ee())},accept(o){typeof o=="function"&&(ne=o,ie())},restart(o){const f={note:o?.note,required:o?.required};if(W){$e(f);return}const d=c;c={note:Se(d?.note)??f.note,required:d?.required==="hard-reload"||f.required==="hard-reload"?"hard-reload":void 0}}});let ae=null,Te=()=>{};const tt=new Promise(o=>{Te=o});let Et=null;const ze=()=>Et??=r.dcl.then(()=>{let o=!1;try{o=ae!==null&&ae.expect()}catch{}if(!o)return;const f=ae.maxMs;return new Promise(d=>{tt.then(d),a(d,f)})}),Ge=()=>{if(!w||N||m===null)return;N=!0;const o=m;ze().then(()=>{try{me||o.afterStart(Kt(e),!1)}catch{}})},i=o=>{e!==null&&Qe&&(we=!0),p={},B=null,z=0;try{M?.removeItem(Me(n?.k))}catch{}e!==null&&!o&&Ue(r.dcl.then(()=>j!==null?X:void 0))},_=()=>{w=!0,Ue(ze().then(()=>j!==null?X:void 0)),Ge()};try{addEventListener("error",()=>{Ae||j!==null||(Ae=!0,ie())})}catch{}const b=()=>{a(()=>{!K&&be()&&oe&&ie()},0)};try{H=document.readyState==="complete",H||addEventListener("load",()=>{H=!0,b()},{once:!0})}catch{H=!0}be(),X.then(()=>{U=!0,b()});let k=-1,te,Y,Z=!0,St=!1,kt,rt=null;const At=o=>{const f=rt===null;rt=Z&&o[0]!=="withheld"?o:["withheld",o[1],Ve];let d=o[0];if(Z&&d!=="withheld"){const C={ver:R,handoff:d};te!==void 0&&(C.seq=te),Y!==void 0&&(C.note=Y);try{if(M===null)throw new Error("no storage");M.setItem(st(O),'{"kv":1,"gen":'+k+',"from":'+JSON.stringify(C)+(kt!==void 0?',"k":'+JSON.stringify(kt):"")+',"data":'+(d==="ok"?o[2]:Ve)+"}")}catch{d="unavailable"}}else{d="withheld",le(O);try{m?.release?.()}catch{}}const y={__frame_hot_snapshotted:!0,gen:k,handoff:d,bytes:o[1]};o[3]!==void 0&&(y.errName=o[3]),$(y,D),f&&(d==="snapshot_error"||d==="unclonable"||d==="oversize")&&h("claude.hot: snapshot",d,o[3])},Le=o=>{try{return Dr(o?.name)}catch{return"other"}},Oe=(o,f,d=0)=>At(f===void 0?[o,d,Ve]:[o,d,Ve,Le(f)]),Jn=o=>{if(o.gen<=k)return;const f=k>=0;if(k=o.gen,te=o.seq,Y=Se(o.note),typeof o.key=="string"&&Mt.test(o.key)&&o.key!==O&&(le(O),O=o.key),Z&&=o.handoff!==!1,f){rt!==null?At(rt):St&&$({__frame_hot_held:!0,gen:k},D);return}x.abort();const d=Object.freeze({handoff:Z,timeoutMs:o.timeoutMs,deadline:o.deadline??Br}),y=V,C=()=>{if(Z)try{kt=m?.capture()}catch{}if(y===null){Oe("empty");return}let L=!1;const Q=a(()=>{L||(L=!0,Oe("snapshot_timeout"))},Math.max(0,d.timeoutMs));Promise.resolve().then(()=>y(d)).then(Pe=>{if(L)return;L=!0,s(Q);let ue;try{ue=JSON.stringify(Pe)}catch(Rt){Oe("unclonable",Rt);return}if(typeof ue!="string"){Oe("unclonable");return}let fe=ue.length;try{fe=A.encode(ue).length}catch{}if(fe>262144){Oe("oversize",void 0,fe);return}At(["ok",fe,ue])},Pe=>{L||(L=!0,s(Q),Oe("snapshot_error",Pe))})};let F=null;try{F=m?.holdForIme()??null}catch{}if(F===null)C();else{St=!0,$({__frame_hot_held:!0,gen:k},D);const L=()=>{St=!1,C()};F.then(L,L)}},Zn=o=>{if(!J||G||j===null||o.gen!==z)return;let f=null;try{f=Dt(M,n&&{k:n.k,g:o.gen})}catch{}if(f!==null&&f.gen!==o.gen){f=null;try{M?.removeItem(Me(n?.k))}catch{}}p=f?.data??{},B=Ut(Ne(f?.from??o.from),Ne(o.from)),f!==null&&(z=f.gen),G=!0,J=!1;const d=Kt(f);X.then(y=>{try{y&&m?.afterStart(d,!0)}catch{}}),Ee(!0)},ur=o=>{const f=R,d=g.entry;let y="",C,F=null;try{if(y=location.href,C=E.state,F=qt(y,f,o),F!==null)if(v(C,"",F),location.pathname.startsWith("/_f/"+o+"/"))F=location.href;else return{failed:"navigate event canceled"}}catch(L){return{failed:Le(L)}}R=g.ver=o,g.priors.push(f)>8&&g.priors.splice(1,1);try{g.entry=qt(d,f,o)??d}catch{}return[F,f,d,y,C]},Qn=({from:o,to:f})=>{let d,y;if(!lt(f.ver))d="adopt_failed",y="not a version path segment";else if(f.ver===R)d="adopted";else if(!R||o.ver!==R)d="stale";else{const F=ur(f.ver);"failed"in F?(d="adopt_failed",y=F.failed):d=F[0]===null?"adopt_skipped":"adopted"}y!==void 0&&h(`claude.hot: could not move this page's URL to its new version folder /_f/${f.ver}/ (${y})`);const C={__frame_hot_readdressed:!0,to:f.ver,at:R,outcome:d};$(C,D)};let nt=0;const eo=o=>{const f=ne;if(f===null||o.id<=nt)return;nt=o.id;const d=m?.assess;if(o.preflight===void 0||d===void 0){fr(o,f);return}let y=!1;const C=Q=>{y||(y=!0,s(L),o.id===nt&&fr(o,f,Q))},F=()=>C(d.timeout(o)),L=a(F,Yr+100);d.run(o,window).then(C,F)},fr=(o,f,d)=>{let y,C=!1,F=!1,L,Q,Pe=null;const ue=I=>{if(F)return!1;if(L!==void 0&&L!==I)return h(`claude.hot: u.${I}() ignored - u.${L}() was called first`),!1;const de=L===void 0;return L=I,de},fe=I=>{L="restart",h(`claude.hot: ${I} - restarting`)},Rt=()=>{if(!ue("adopt")||o.id!==nt)return;const I=o.to.ver;if(ot.required!=="none"){fe(`u.adopt() needs required 'none', it is '${ot.required}'`);return}if(!lt(I)){fe("u.adopt() cannot address this version");return}if(!R||I===R)return;const de=ur(I);if("failed"in de){Q="adopt_failed",fe(`adopt_failed ${de.failed}; URL not changed`);return}const[re,Lt,no,hr,oo]=de;re===null?(Q="adopt_skipped",h(`claude.hot: adopt_skipped - page already left /_f/${Lt}/; URL not changed, update still applied`)):Q="adopted",Pe=()=>{if(R===I){if(re!==null)try{if(location.href!==re)h("claude.hot: adopt_revert_skipped - update not applied; URL left where the page navigated");else{if(v(oo,"",hr),location.href!==hr){h("claude.hot: adopt_revert_failed navigate event canceled - URL still at the new version");return}Q="adopt_reverted",h("claude.hot: adopt_reverted - adopt() was called but the handler threw; URL restored")}}catch(ao){h(`claude.hot: adopt_revert_failed ${Le(ao)} - URL still at the new version`);return}R=g.ver=Lt,g.entry=no,g.priors[g.priors.length-1]===Lt&&g.priors.pop(),re===null&&(Q=void 0)}}},ot=Object.freeze({from:{ver:o.from.ver,seq:o.from.seq},to:{ver:o.to.ver,seq:o.to.seq},changed:sn(o.changed),required:o.required,deadline:o.deadline,adopt:Rt,defer(){return ue("defer")&&ot.deadline.now&&fe("u.defer() past the deadline"),xt},restart(I){return ue("restart"),L==="restart"&&!F&&(y??=Se(I?.note),C||=I?.required==="hard-reload"),xt},...d?.update}),to=(I,de)=>{F=!0,I==="threw"?(Pe?.(),y??=Le(de).toLowerCase()):L===void 0&&h(I==="timeout"?"claude.hot: accept handler did not answer in time - restarting":"claude.hot: accept handler settled without defer/restart/adopt - restarting");const re={__frame_hot_verdict:!0,id:o.id};re.verdict=I==="threw"||L===void 0||L==="restart"?"restart":L==="adopt"?"applied":"deferred",re.verdict==="restart"&&(C&&(re.required="hard-reload"),y!==void 0&&(re.note=y)),Q!==void 0&&(re.verdict==="applied"||Q!=="adopted")&&(re.adopt=Q),$(Object.assign(re,d?.verdict),D)};let dr=!1;const Tt=(I,de)=>dr?!1:(dr=!0,s(ro),to(I,de),!0),ro=a(()=>Tt("timeout"),o.verdictTimeoutMs);Promise.resolve().then(()=>f(ot)).then(()=>Tt("settled"),I=>{!Tt("threw",I)&&L==="adopt"&&$e({note:Le(I).toLowerCase()}),h("claude.hot: accept",Le(I))})};try{t.hot===void 0&&Object.defineProperty(t,"hot",{value:et,writable:!1,configurable:!1,enumerable:!1})}catch{}return{hot:et,boot:g,afterConnect(){T=!0,(e!==null||j!==null)&&ce()},onInit(o,f){D=f,W=!0;const d=Ht(o)?o:null;d?.phase==="final"&&e!==null&&e.gen===d.gen?(G=!0,B=Ut(B,Ne(d.from)),_()):(J=d?.phase==="pending",i(J),G=!J,z=d?.gen??0,B=Ne(d?.from)),ie(),oe&&a(()=>{K||(K=!0,ie())},Wr),J&&j!==null&&$({__frame_hot_ready:!0,gen:z},f),c!==void 0&&($e(c),c=void 0),Ee()},onNoInit(){W=!0,i(!1),G=!0,Ee()},onShell(o){return o?.__frame_revealed===!0?(Ke(),!1):en(o)?(Jn(o),!0):tn(o)?(Zn(o),!0):ln(o)?(eo(o),!0):cn(o)?(Qn(o),!0):!1},attachExtras(o){m=o,Ge(),o.assess&&ie()},inSlot:()=>Me(O),hydration(o,f){ae??={expect:o,maxMs:f}},hydrated(){Te()},carried(){return G?p:{}},presented:()=>me}}var co="frame_ldx_runtime",hn="frame_ldx_build",uo="script#an-form",pn=256;function ct(t,e,r){for(const n of t)r(n)&&t.delete(n);t.size>=pn&&!t.has(e)&&t.delete(t.values().next().value),t.add(e)}function Ce(t,e,r,n){try{const a=t[e];if(typeof a!="function")return;t[e]=function(...s){if(n){let u;try{u=n(this)}catch{}if(u!==void 0)return u}const l=a.apply(this,s);try{r?.(this)}catch{}return l}}catch{}}var mn=()=>{},ut;function vn(){if(ut)return ut;const t={media:new Set,contexts:new Set,wakeLocks:new Set,gate:null,refuse:null,onStart:null,onStop:null};ut=t;const e=l=>t.gate?.(l),r=l=>{t.onStop?.(l)},n=window.HTMLMediaElement?.prototype;n&&(Ce(n,"play",l=>{ct(t.media,l,u=>u.paused),t.onStart?.(l)},e),Ce(n,"pause",r));const a=window.AudioContext,s=window.AudioNode?.prototype;a&&s&&(Ce(s,"connect",l=>{const u=l.context;u instanceof a&&(ct(t.contexts,u,A=>A.state==="closed"),t.onStart?.(u))}),Ce(a.prototype,"resume",void 0,e),Ce(a.prototype,"suspend",r));try{const l=window.WakeLock?.prototype,u=l?.request;l&&typeof u=="function"&&(l.request=function(...A){if(t.refuse)return t.refuse();const E=u.apply(this,A);return Promise.resolve(E).then(v=>{ct(t.wakeLocks,v,h=>h.released),t.onStart?.(v)},mn),E})}catch{}return t}function _n(t){let e=window;for(let r=0;e.parent&&e.parent!==e&&r<8;r++)if(e=e.parent,t(e))return!0;return!1}function yn(){let t=null;const e=()=>t??parent,r=n=>t?n===t:_n(a=>a===n);return{post(n,a){if(t){e().postMessage(n,a);return}let s=parent;for(let l=0;l<8&&(s.postMessage(n,a),!(!s.parent||s.parent===s));l++)s=s.parent},on(n){const a=s=>{const l=s.source;r(l)&&n(s.data,s.origin,s.isTrusted,()=>{t??=l})};return addEventListener("message",a),()=>removeEventListener("message",a)},port:n=>({post(a,s){if(s?.activation){e().postMessage(a,{targetOrigin:n,includeUserActivation:!0});return}if(s?.transfer){e().postMessage(a,n,s.transfer);return}e().postMessage(a,n)},on(a,s){const l=u=>{r(u.source)&&u.origin===n&&a(u.data,u)};return addEventListener("message",l,s),()=>removeEventListener("message",l,s)}})}}function gn(){const t={post:()=>{},on:()=>()=>{}};return{...t,port:()=>t}}var wn=500,bn=2e4,En="data-token-reads",Sn="data-frame-refused-watch",kn="data-frame-unsupported",An=/(?:^|\s)stylesheet(?:\s|$)/i;function Rn(t,e){let r="";if(t instanceof HTMLScriptElement?r=t.src:t instanceof HTMLLinkElement&&An.test(t.rel)&&(r=t.href),!r)return null;try{const n=new URL(r);return n.origin===location.origin&&n.pathname.startsWith(e)?n.origin+n.pathname:null}catch{return null}}function Tn(t,e,r){if(!t||e!=="query")return;const n="/_f/"+t+"/";document.documentElement.setAttribute(Sn,"");const a=location.href,s=fetch,l=setTimeout,u={method:"HEAD",cache:"no-store",credentials:"same-origin"},A=g=>g.ok||g.status===304;let E=!1,v=!1;const h=()=>removeEventListener("error",M,!0),R=async g=>{const O=await s(g,u);if(A(O))v=!0;else if(O.status===403){const S=await s(a,u);if(A(S)){const p=(await s(g,u)).status;p===403?(v=!0,document.documentElement.setAttribute(kn,""),r()):p<500&&(v=!0)}else S.status>=400&&S.status<500&&(v=!0)}},M=g=>{if(v||E)return;if(document.documentElement.hasAttribute(En)){v=!0,h();return}const O=Rn(g.target,n);O&&(E=!0,l(()=>{R(O).catch(()=>{}).finally(()=>{E=!1,v&&h()})},wn))};addEventListener("error",M,!0),addEventListener("load",h,{once:!0}),l(h,bn)}var $t="__frame_scroll",zt="__frame_scroll_framed",Ln=150,On=310,Pn=160,Mn=3e4,Gt="p,h1,h2,h3,h4,h5,h6,li,pre,blockquote,tr,dt,dd,figcaption,summary",Wt=()=>innerWidth<=On&&innerHeight<=Pn,Vt=t=>{const e=document.createTreeWalker(t,NodeFilter.SHOW_TEXT);let r="";for(;r.length<600&&e.nextNode();)r+=e.currentNode.nodeValue.slice(0,600-r.length);const n=r.replace(/\s+/g," ").trim().slice(0,120);let a=2166136261;for(let s=0;s<n.length;s++)a=Math.imul(a^n.charCodeAt(s),16777619);return n.length>11?a>>>0||1:0},Xt=t=>{for(let e=t;e&&e!==document.scrollingElement;e=e.parentElement){const r=getComputedStyle(e).position;if(r==="fixed"||r==="sticky"||e!==t&&e.scrollTop)return!1}return!0},Nn=()=>{const t=[],e=[];try{for(let r=0;r<16;r++){const n=document.elementFromPoint(innerWidth/(r%2?4:2),innerHeight*(r>>1)/8+1);let a=n?.closest(Gt)??n;for(;a&&!a.matches(Gt)&&![...a.childNodes].some(l=>l.nodeType===3&&l.nodeValue?.trim());)a=a.parentElement;const s=a&&!e.includes(a)?Vt(a):0;s&&!t.some(l=>l[0]===s&&l[2]===a.tagName)&&Xt(a)&&(e.push(a),t.push([s,Math.round(a.getBoundingClientRect().top),a.tagName]))}}catch{}return t.sort((r,n)=>+(r[1]<0)-+(n[1]<0)),t.length?t.slice(0,3):void 0},Cn=t=>{try{for(const[e,r,n]of t.a??[]){const a=document.getElementsByTagName(n);let s;for(let u=0;u<a.length&&a.length<5e3;u++)Vt(a[u])===e&&(s=s===void 0||s?.contains(a[u])?a[u]:null);const l=s?.getBoundingClientRect();if(l?.height&&s.checkVisibility?.()!==!1&&Xt(s)&&isFinite(r))return Math.max(0,Math.round(scrollY+l.top-r))}}catch{}return t.y};function Fn(){try{const t=location.ancestorOrigins;return t&&(origin==="null"||t[0]!==origin)?{frame:null}:{frame:frameElement??null,nested:t&&t[1]===origin}}catch{return{frame:null}}}function Hn(){const{frame:t,nested:e}=Fn(),r=t!==null,n=()=>{try{return t.inert===!0||(e??!!t?.ownerDocument.defaultView?.frameElement)}catch{return!0}};let a;const s=()=>{if(a===void 0)try{a=location.pathname.replace(/^\/_f\/[^/]{1,128}\//,"")}catch{a=null}return a};let l=0,u=!1,A=!1,E=!1,v={y:0},h=null;const R=T=>{try{if(!r){sessionStorage.setItem($t,JSON.stringify(T));return}const x=s();x!==null&&!n()&&sessionStorage.setItem(zt,JSON.stringify({...T,p:x}))}catch{}},M=T=>{if(clearTimeout(l),h===null)return;const x=h;h=null,R({y:x,a:T&&x>0?Nn():void 0})},g=()=>{if(u){u=!1;return}A=!0,h=scrollY,clearTimeout(l),l=setTimeout(M,Ln,!0)};try{addEventListener("scroll",g,{passive:!0}),addEventListener("pagehide",()=>M())}catch{}const O=()=>{if(r&&n())return null;const T=r?zt:$t;let x;try{x=sessionStorage.getItem(T)}catch{return null}if(x===null)return null;let V;try{V=JSON.parse(x)}catch{V=null}const{y:j,a:ne,p:ge}=V??{};if(!(typeof j=="number"&&Number.isFinite(j)&&j>=0)){try{sessionStorage.removeItem(T)}catch{}return null}if(r&&ge!==s())return null;const se=X=>Array.isArray(X)&&typeof X[0]=="number"&&Number.isFinite(X[1])&&typeof X[2]=="string";return{y:j,a:Array.isArray(ne)&&ne.length<4&&ne.every(se)?ne:void 0}};let S=!1,p=-1;const B=T=>{try{const x=scrollY,V=Cn(T);scrollTo({top:V,left:0,behavior:"instant"}),v=Wt()?T:{y:V,a:T.a},E=!0,clearTimeout(l),h=null,R(v),p=scrollY,p!==x&&(u=!0);const j=V!==T.y&&document.readyState!=="complete";(p!==V||j)&&!S&&(S=!0,addEventListener("load",()=>{try{scrollY===p&&B(O()??v)}catch{}},{once:!0}))}catch{}},z=()=>{try{return!!location.hash}catch{return!0}};let G=!1;const J=()=>{try{if(G||!Wt())return;G=!0;const T=Date.now(),x=()=>{try{removeEventListener("resize",x)}catch{}Date.now()-T>Mn||A||z()||B(O()??v)};addEventListener("resize",x)}catch{}};let W=!1,D=!1;return{restore(){if(W)return;if(W=!0,r&&O()===null){R({y:0});return}if(z())return;const T=O();T!==null&&(B(T),J())},promoted(){if(D||(D=!0,z()))return;const T=O();T!==null?(B(T),J()):E&&B(v)}}}function In(t,e,r,n){let a=null;try{a=window.trustedTypes?.createPolicy("frame-runtime",{createScriptURL:A=>A})??null}catch{}const s=window.Worker,l=s?.prototype,u=Object.freeze({Worker:s,workerOn:l?.addEventListener,workerPost:l?.postMessage,workerTerminate:l?.terminate,fetch:window.fetch.bind(window),preventDefault:Event.prototype.preventDefault,now:Date.now,policy:a,origins:e});r(t).then(A=>A?.bootTopLevel?A.bootTopLevel(u,n):n.settle()).catch(()=>n.settle())}var fo="modulepreload",ho=function(t){return"/"+t},po={},mo=function(e){return e.pathname.endsWith(".css")},vo=function(e,r,n){if(r in e)return e[r];const a=n();if(!a){e[r]=void 0;return}const s=a.then(()=>{e[r]=void 0},l=>{throw e[r]=void 0,l});return e[r]=s,s},jn=function(e,r,n){let a=Promise.resolve();function s(l){const u=new Event("vite:preloadError",{cancelable:!0});if(u.payload=l,window.dispatchEvent(u),!u.defaultPrevented)throw l}return a.then(l=>{for(const u of l||[])u.status==="rejected"&&s(u.reason);return e().catch(s)})},xn=window===top,Yt=Object.getOwnPropertyDescriptor(window,"claude"),Xe=un(xn,window.__FRAME_PREAMBLE?.topLevel,Yt?.writable===!1),ft=typeof Xe=="object"&&Xe[0],P=ft?gn():yn();(function(){const t=Object.defineProperty,e=globalThis,r=["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCIceCandidate","RTCSessionDescription","RTCRtpSender","RTCRtpReceiver"];let n=0;for(let a=0;a<r.length;a++){const s=r[a];try{t(e,s,{value:void 0,writable:!1,configurable:!1})}catch{try{delete e[s]}catch{}try{t(e,s,{value:void 0,writable:!1,configurable:!0})}catch{}}typeof e[s]=="function"&&n++}if(n&&Xe==="framed")try{P.post({__frame_rtc_lockdown_failed:n},"*")}catch{}})();var Jt=1e4,Dn=2e3,dt=2e3,ht=Object.freeze([...window.__FRAME_PREAMBLE?.origins??["https://claude.ai","https://preview.claude.ai"]]),Bn="https://*.";function Zt(t){for(const e of ht)if(e.endsWith(":*"))try{const r=new URL(t);if(`${r.protocol}//${r.hostname}:*`===e)return!0}catch{}else if(e.startsWith(Bn)){if(qn(e.slice(10),t))return!0}else if(t===e)return!0;return!1}function qn(t,e){if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t))return!1;let r;try{r=new URL(e)}catch{return!1}if(r.protocol!=="https:"||r.port!==""||r.origin!==e)return!1;const n=r.hostname;if(!n.endsWith(`.${t}`))return!1;const a=n.slice(0,n.length-t.length-1);return/^[a-z0-9-]+$/.test(a)}var Fe=Object.freeze({...window.__FRAME_PREAMBLE?.capabilities}),He=window.__FRAME_PREAMBLE?.transforms,pt=window.__FRAME_PREAMBLE?.comments,mt=window.__FRAME_PREAMBLE?.translate,ye=window.__FRAME_PREAMBLE?.ldx,Ye=pr(window.__FRAME_PREAMBLE?.cred),Qt=(()=>{try{const[t]=performance.getEntriesByType("navigation"),e=t?.serverTiming?.find(r=>r.name==="frame-cred-exp");return e!==void 0&&/^\d{1,15}$/.test(e.description)?mr(Number(e.description)):void 0}catch{return}})();function er(t){return jn(()=>import("/_runtime/"+t),void 0)}var Ie=new Set,tr=setTimeout,Un=fetch,Kn=AbortController,$n=800+800*Math.random(),zn=3e3,Je=null,rr=new Map;function Gn(t,e){let r=rr.get(t);return r||rr.set(t,r=Wn(t,e)),r}function Wn(t,e){if(Je?.has(t))return Promise.resolve("csp");if(navigator.onLine===!1)return Promise.resolve("offline");const r=new Kn;let n=!1;return tr(()=>{n=!0,r.abort()},zn),Un("/_runtime/"+t,{signal:r.signal}).then(a=>(r.abort(),a.ok?/javascript/i.test(a.headers.get("content-type")??"")?e instanceof Error&&/:\d+:\d+\)?$/m.test(e.stack??"")?"eval":"served":"mime":"http"),()=>n?"timeout":Je?.has(t)?"csp":"net")}function he(t){if(!Je){const e=Je=new Set;try{document.addEventListener("securitypolicyviolation",r=>{const n=/\/_runtime\/([^/?#]+)/.exec(r.blockedURI);n&&r.disposition!=="report"&&e.add(n[1])})}catch{}}return er(t).catch(()=>new Promise(e=>tr(e,$n)).then(()=>er(t+"?r=1")).then(e=>(e!==void 0&&Ie.add(t),e)))}function nr(t,e,r){return{contract:t.contract,changes:new Set(t.changes??[]),flags:new Set(t.flags??[]),capabilities:t.capabilities??{},capBudgets:t.capBudgets??{},brokerGen:t.brokerGen,transforms:new Map,shellOrigin:e,shell:r,mount:bt,hooks:Ze,pipe:()=>({wrap:(n,a)=>(...s)=>{try{return a(...s)}catch(l){return Promise.reject(l)}}})}}var ke=null,ee=null;function or(t,e,r){try{Object.defineProperty(t,e,{value:r,writable:!1,configurable:!1,enumerable:!0})}catch{try{Object.defineProperty(t,e,{value:r,writable:!1,configurable:!0,enumerable:!0})}catch{}}}var vt=!1,Ze={editBefore:null,edit:null};function Vn(t,e,r=!1){const n=[];let a;if(r)try{Ze.editBefore?.(t)}catch{}for(const s of t.elements){const l=document.querySelector(`[data-id="${s.target}"]`);if(!l){a=s.target;break}if([...Object.keys(s.attrsSet??{}),...s.attrsRemoved??[]].some(u=>!wr(u)||br(l,u))){a=s.target;break}if(s.text!==void 0&&(!Ar(l)||Or(l))){a=s.target;break}for(const[u,A]of Object.entries(s.attrsSet??{}))if(!sr(l,u)){try{l.setAttribute(u,A)}catch{}ar(l,u,A)}for(const u of s.attrsRemoved??[])sr(l,u)||(l.removeAttribute(u),ar(l,u,null));typeof s.text=="string"&&Tr(l,s.text),n.push(s.target)}if(r)try{Ze.edit?.(t.seq,n,a)}catch{}if(a!==void 0){P.post({__frame_patch_miss:{seq:t.seq}},e);return}try{document.dispatchEvent(new CustomEvent("claude:edit",{detail:{seq:t.seq,targets:n}}))}catch{}}function ar(t,e,r){if(!(t instanceof HTMLInputElement))return;const n=e.toLowerCase();n==="checked"?t.checked=r!==null:n==="value"&&t.type!=="file"&&(t.value=r??"")}function sr(t,e){const r=e.toLowerCase(),n=t;return r==="data-id"||(r==="value"||r==="checked")&&(n.__artifactSecret===!0||/^(password|hidden|file)$/.test(n.type??"")||/(^|\s)(cc-|one-time-code|current-password|new-password)/i.test(`${t.getAttribute("autocomplete")??""} ${n.autocomplete??""}`))}function ir(t){const e=document.documentElement;t==="light"||t==="dark"?(e.dataset.theme=t,e.style.colorScheme=t,vt=!0):vt&&(delete e.dataset.theme,e.style.colorScheme="",vt=!1)}var pe=new Map,lr=(t,e)=>Array.isArray(t)&&t.includes(e),_t=null;function yt(){let t;const e={u:new Promise(r=>{t=r}),r:r=>{e.done=!0,t(r)},done:!1,nulled:!1};return e}function je(t,e){t.nulled=!0,t.ver=e,t.r(null)}function gt(t,e){for(const[r,n]of pe)n.done||(e&&n.asked?e(r,n):je(n,t))}function Xn(){for(const t of pe.values())if(t.asked&&!t.done)return!0;return!1}var Yn=Object.freeze(Object.assign(Object.create(null),{call:Function.prototype.call,apply:Function.prototype.apply,bind:Function.prototype.bind})),wt=!1,bt=(t,e)=>{let r=pe.get(t);if(r?.nulled&&wt)r=yt(),pe.set(t,r);else if(!r||r.done){r?.nulled&&ee&&P.post({__frame_cap_telemetry:{kind:"cap-load-error",cap:t,phase:"install"}},ee);return}const n=typeof e=="function"?Object.setPrototypeOf(e,Yn):Object.assign(Object.create(null),e);typeof n.then=="function"&&delete n.then,r.want=void 0,r.r(Object.freeze(n))};function cr(){const t=Yt?.value??{};or(window,"claude",t);for(const e of Object.keys(Fe)){if(t[e]!==void 0){or(t,e,t[e]);continue}pe.set(e,yt())}if(t.use===void 0){const e=r=>{if(typeof r!="string"||!Object.hasOwn(Fe,r))return Promise.resolve(null);let n=pe.get(r);return n?(_t&&(n.nulled||n.want!==void 0)&&(n=_t(r,n)),n.asked=!0,n.u):Promise.resolve(t[r]??null)};try{Object.defineProperty(t,"use",{value:e,writable:!0,configurable:!0,enumerable:!1})}catch{}}return t}if(Xe==="framed"){let t;const e=He&&_e.test(He)?he(He).catch(c=>{t={f:He,e:c}}):Promise.resolve(void 0),r=c=>{if(c.type==="auxclick"&&c.button!==1)return;const m=c.target,w=m&&m.closest?m.closest("a[href],area[href]"):null;if(!w)return;const N=w.getAttribute("href");if(!N)return;let H;try{H=new URL(N,document.baseURI)}catch{return}if((H.protocol==="http:"||H.protocol==="https:")&&H.origin!==location.origin){c.preventDefault();const U=(w.getAttribute("target")??"").toLowerCase(),K=c.type==="auxclick"||c.metaKey||c.ctrlKey||c.shiftKey||c.altKey||!["","_self","_top","_parent"].includes(U);P.post({__frame_nav:!0,url:H.href,newTab:K},"*")}};addEventListener("click",r,!0),addEventListener("auxclick",r,!0);const n={},a=c=>{c.isTrusted&&(n.pointer=!0)},s=c=>{c.isTrusted&&(n.click=!0)};addEventListener("pointermove",a,{capture:!0,passive:!0}),addEventListener("click",s,{capture:!0,passive:!0});const l={cb:null};addEventListener("keydown",c=>l.cb?.(c),!0);const u={cb:null};addEventListener("keydown",c=>u.cb?.(c));const A=vn();e.then(c=>c?.installEscapeForward?.(l,m=>{ee&&P.post(m,ee)})),e.then(c=>{try{c?.installFocusKeep?.()}catch{}}),e.then(c=>{if(!c?.wireNav)return;const m=P.port("*");c.wireNav(m,()=>p&&Object.hasOwn(p,"nativeNewTab")?p.nativeNewTab:void 0),removeEventListener("click",r,!0),removeEventListener("auxclick",r,!0),removeEventListener("pointermove",a,!0),removeEventListener("click",s,!0),c.wireEngagement?.(n,m,A)});let E=null;try{E=Hn()}catch{}const v=document.readyState==="loading"?new Promise(c=>document.addEventListener("DOMContentLoaded",()=>c(),{once:!0})):Promise.resolve();let h="dcl",R=!1;v.then(()=>{R=!0});let M=null,g=null;try{g=zr(window.name),M=Dt(null,g)}catch{}const O=cr();let S=null;try{S=dn(O,M,{post:(c,m)=>P.post(c,m),dcl:v},g)}catch{}e.then(c=>{try{S&&c?.installHotExtras?.(S)}catch{}});let p=null;const B=()=>lr(p?.flags,"frame_ldx_runtime")&&!!ye&&_e.test(ye)&&document.querySelector("script#an-form")!==null;try{S?.hydration(B,Gr)}catch{}let z=null,G=0;const J=P.on((c,m,w,N)=>{Zt(m)&&Cr(c)&&(N(),p=c.__frame_init,ee=m,J(),clearTimeout(G),z?.())});if(Ye){const c=Qt===void 0?{__frame_cred:Ye}:{__frame_cred:Ye,exp:Qt};for(const m of ht)try{m.includes("*")||P.post(c,m)}catch{}}P.post({__frame_connect:!0},"*");try{S?.afterConnect()}catch{}const W=setTimeout,D=clearTimeout,T=()=>new Promise(c=>W(c,0));let x=()=>NaN,V=()=>[];try{x=performance.now.bind(performance),V=performance.getEntriesByType.bind(performance)}catch{}let j=0;const ne=()=>{try{P.post({__frame_alive:!0},"*")}catch{}j=W(ne,Dn)},ge=()=>D(j);ne(),addEventListener("load",ge,{once:!0});const se=new Promise(c=>{z=c,G=setTimeout(()=>{J(),c()},Jt)}),X=new WeakSet;addEventListener("error",c=>{c.target&&X.add(c.target)},!0);try{Tn(Bt(),Ye,()=>{e.then(c=>{try{c?.drawRefusedNotice?.()}catch{}})})}catch{}const we=()=>{let c=[];try{c=[...document.querySelectorAll("link[rel~=stylesheet]:not([rel~=alternate])")].filter(w=>!w.sheet&&!w.disabled&&!X.has(w)&&w.getAttribute("href")&&URL.canParse(w.href)&&(!w.media||matchMedia(w.media).matches))}catch{}let m=c.length;return m===0?Promise.resolve():new Promise(w=>{try{const N=dt-x();N>0&&(h="sheets");const H=W(w,N>0?N<dt?N:dt:0),U=()=>{--m===0&&(D(H),w())};for(const K of c)K.addEventListener("load",U,{once:!0}),K.addEventListener("error",U,{once:!0})}catch{w()}})};v.then(()=>{try{E?.restore()}catch{}});const Qe=Promise.all([se,v,e]).then(c=>{if(p?.hostOverlays!==!0||!ee)return;const m=c[2],w=U=>{try{return U?.()===!0}catch{return!1}},N={cover:w(m?.declaresCover),...p.hostSides===!0&&{sides:w(m?.declaresSides)},...m?.answerLayoutCheck&&{checks:!0}};if(P.post({__frame_layout:N},ee),p.hostBackground!==!0)return;const H=ee;return T().then(we).then(()=>{try{m?.watchBackground?.(U=>P.post({__frame_layout:{...N,background:U}},H))}catch{}})}),Ae={cb:null};P.on((c,m)=>{if(Zt(m)&&Fr(c)){try{E?.promoted()}catch{}Ae.cb?.()}}),se.then(async()=>{if(!p||!ee){gt();try{S?.onNoInit()}catch{}return}if(ir(p.theme),p.hostVisible===!1&&e.then(i=>i?.applyHostVisible?.(!1,A)),p.hostKeys!==void 0){const i=ee,_=p.hostKeys;e.then(b=>b?.installHostKeyForward?.(u,_,k=>P.post(k,i),P.port(i)))}try{S?.onInit(p.hot,ee)}catch{}let c;const m=()=>{try{!c&&ye&&B()&&(c=he(ye),c.then(i=>i?.prefetch?.()).catch(()=>{}))}catch{}};m(),v.then(m);const w=ee,N=P.port(w),H=(i,_)=>P.post({__frame_cap_telemetry:{kind:"cap-load-error",cap:i,phase:_}},w),U=(i,_,b)=>{new Promise(k=>k(Gn(_,b))).then(k=>H(i,k),()=>H(i))},K=i=>P.post({__frame_cap_recovered:{cap:i}},w);let oe=p.brokerGen;const le=()=>S?.boot.ver??"",$=le(),be=(i,_)=>{const b=le();D(_.t),_.sent=!0,_.want=b,_.t=W(()=>{_.done||(_.sent=!1,je(_,b))},Jt),P.post({__frame_cap_want:!0,cap:i,ver:b},w)},ie=(i,_)=>{const b=pe.get(i.cap),k=Fe[i.cap];if(!_||!b||b.done||b.want!==i.ver||!_e.test(k))return;if(D(b.t),b.want=void 0,oe=i.brokerGen??oe,i.ver!==le()){be(i.cap,b);return}if(!i.grant||i.cap==="network"){je(b,i.ver);return}const te=ke,Y=ke={...te,capabilities:{...te.capabilities,[i.cap]:i.grant},capBudgets:{...te.capBudgets,[i.cap]:{...te.capBudgets[i.cap],...i.budgets}}};he(k).then(Z=>{Ie.has(k)&&K(i.cap),Y.brokerGen=oe,wt=!0;try{Z?.install?.(Y)}catch{H(i.cap,"install")}finally{wt=!1}},Z=>U(i.cap,k,Z)).then(()=>{b.done||je(b,i.ver)})};let xe=!1,De=!1;P.on((i,_,b)=>{if(_!==w)return;try{if(S?.onShell(i))return}catch{}if(Ir(i)&&ir(i.__frame_theme.theme),nn(i)&&ie(i,b),b&&on(i)&&(oe=i.brokerGen??oe),Hr(i)){const Y=i.__frame_host_visible.visible;e.then(Z=>Z?.applyHostVisible?.(Y,A))}i?.__frame_native_new_tab_off&&delete p?.nativeNewTab,i?.__frame_layout_check&&e.then(Y=>Y?.answerLayoutCheck?.(i,Z=>P.post({__frame_layout_verdict:Z},w))),Nr(i)&&Vn(i.__frame_patch,w,b);const k=i?.__fc_mode;k&&typeof k=="object"&&!xe&&pt&&_e.test(pt)&&(xe=!0,he(pt).then(Y=>Y.install?.(w,k.on===!0,N)).catch(()=>{}));const te=i?.__ft_cmd;te&&typeof te=="object"&&!De&&mt&&_e.test(mt)&&(De=!0,he(mt).then(Y=>Y.install?.(w,te,N)).catch(()=>{}))});const me=Object.keys(p.capabilities??{}),Be=me.filter(i=>Object.hasOwn(Fe,i)).map(i=>[i,Fe[i]]).filter(i=>typeof i[1]=="string"&&_e.test(i[1])),ce=w;let Re=!1,qe=()=>{};const Ue=new Promise(i=>{qe=()=>{Re=!0,i()}}),Ke=()=>(Re||(h="caps"),Ue),Ee=M!==null||Ht(p.hot)||p.hostVisible===!1||p.hostOverlays===!0;R&&(h="init");const Se=p.hostBackground===!0,$e=v.then(()=>(Se&&Ke(),Se?Qe:void 0)).then(()=>Ee?Ke():T()).then(we).then(()=>{let i=!0;try{i=Ee||Xn()}catch{}return i?Ke():void 0}).then(()=>{ge();const i=vr(V,x);P.post(i?{__frame_ready:!0,nav:i,gate:h}:{__frame_ready:!0,gate:h},ce),e.then(_=>{_?.installSizeReporter?.(ce,Ae,N),_?.installPaintReporter?.(N)})}),et=await Promise.allSettled(Be.map(([,i])=>he(i))),ae=await e;if(ae?.buildBoot||(t?U("_transforms",t.f,t.e):H("_transforms")),ae?.buildBoot)try{ke=ae.buildBoot(p,ae.TRANSFORMS??{},{shellOrigin:ce,mount:bt,hooks:Ze,shell:N},i=>P.post({__frame_cap_telemetry:i},ce))}catch{H("_transforms","install"),ke=nr(p,ce,N)}else ke=nr(p,ce,N);ae?.buildBoot&&Ie.has(He??"")&&K("_transforms");const Te=ke;Te.brokerGen=oe;try{ae?.installAnchorMirror?.(N)}catch{}et.forEach((i,_)=>{const[b,k]=Be[_];if(i.status!=="fulfilled"){U(b,k,i.reason);return}Ie.has(k)&&K(b);try{i.value?.install?.(Te)}catch{H(b,"install")}});const tt=p.capWants===!0,Et=p.usable,ze=i=>!!le()&&lr(Et,i)&&!me.includes(i);tt&&(_t=(i,_)=>{const b=le();if(!b)return _;if(!_.nulled)return _.want!==b&&be(i,_),_;if(b===_.ver&&(_.sent||!ze(i)))return _;const k=yt();return pe.set(i,k),be(i,k),k}),gt($,tt?(i,_)=>le()!==$||ze(i)?be(i,_):je(_,$):void 0),qe(),await $e;let Ge=!1;try{Ge=B()}catch{}ye&&Ge?(c??he(ye)).then(i=>i?.boot?.({shellOrigin:w,build:Te.flags.has(hn),hot:S?.hot??null,carried:S?.carried(),presented:()=>S?.presented()??!0})).catch(()=>!1).then(i=>{S?.hydrated(),i!==!0?H("_ldx"):Ie.has(ye)&&K("_ldx")}):S?.hydrated()})}else ft&&(cr(),In(ft,ht,he,{settle:gt,mount:bt}))})();</script><!-- /frame-runtime -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>종합 보고 · STORM 심층 연구</title>
+<style>
+:root{--primary:#1264F5;--strong:#101F3D;--muted:#4A5F82;--border:#E3E9F1;--canvas:#F7F9FC;--surface:#FFFFFF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--primary:#6BA3FF;--strong:#E8EEF9;--muted:#9DB0CE;--border:#2B3A55;--canvas:#10192B;--surface:#16213A;color-scheme:dark}}
+:root[data-theme="dark"]{--primary:#6BA3FF;--strong:#E8EEF9;--muted:#9DB0CE;--border:#2B3A55;--canvas:#10192B;--surface:#16213A;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--strong);font:14px/22px -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
+.wrap{max-width:880px;margin:0 auto;padding:24px 16px 64px}h1{font-size:24px;line-height:32px;margin:0 0 8px}
+h2{font-size:16px;line-height:24px;margin:32px 0 8px;color:var(--muted)}
+a{color:var(--primary)}
+.back{display:inline-block;margin:0 0 12px;font-size:13px;text-decoration:none}
+a.card{display:block;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;margin-bottom:12px;color:inherit;text-decoration:none}
+a.card b{color:var(--primary);font-size:16px}a.card p{margin:4px 0 0;color:var(--muted)}
+a.card:hover,a.cat:hover{border-color:var(--primary)}
+.date{display:block;margin-top:6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}.links a{font-size:13px;color:var(--primary);text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:0 10px}
+.note{margin:0 0 12px;color:var(--muted)}
+.rel{margin:-4px 0 16px;font-size:13px;color:var(--muted)}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:4px}
+h2+.note{margin-top:-4px}
+a.cat{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;color:inherit;text-decoration:none;min-height:160px}
+a.cat b{color:var(--primary);font-size:18px;line-height:26px}a.cat p{margin:0;color:var(--muted);flex:1}
+.meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.wrap.kanban{max-width:1320px}
+.board{scroll-snap-type:x proximity;scrollbar-width:thin;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(280px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;margin-top:8px;align-items:start}
+.kcol{background:var(--canvas);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kcolh{display:flex;align-items:center;gap:8px}
+.kcolh b{font-size:14px;flex:1}
+.kn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--primary);color:var(--surface);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.kcnt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.kcold{margin:-4px 0 0;font-size:12.5px;color:var(--muted)}
+.kc{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.kc:hover{border-color:var(--primary)}
+a.kca{display:block;color:inherit;text-decoration:none}
+a.kca b{color:var(--primary);font-size:15px;line-height:22px;display:block}
+a.kca p{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:20px}
+.kh{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.kv{font-size:11.5px;font-weight:700;padding:0 8px;border-radius:999px;background:var(--primary);color:var(--surface)}
+.ks{font-size:11.5px;padding:0 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+.ks-cur{border-color:var(--primary);color:var(--primary)}
+.ks-old{text-decoration:line-through}
+.kc .links{margin:8px 0 0}.kc .rel{margin:6px 0 0}
+.kflow{margin:0 0 8px;color:var(--muted);font-size:13px}
+@media (max-width:640px){.board{grid-auto-flow:row;grid-auto-columns:auto}}
+.kempty{margin:0;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:12.5px;text-align:center}
+.kc .links a{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kcol{scroll-snap-align:start}
+.board::-webkit-scrollbar{height:10px}.board::-webkit-scrollbar-thumb{background:var(--border);border-radius:999px}
+.kscroll{margin:0 0 6px;font-size:12px;color:var(--muted)}
+
+
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--strong);padding-block:0;overflow-x:hidden}
+.wrap{padding-top:24px;padding-bottom:64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap.doc-page{max-width:1180px}
+.topbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.topbar a{font-size:13px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:2px 12px;background:var(--surface);color:var(--primary)}
+.topbar a:hover{border-color:var(--primary)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:10px 0 14px;border-bottom:1px solid var(--border);scrollbar-width:thin}
+.tabs button{flex:none;font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:999px;padding:3px 12px;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--primary);color:var(--surface);border-color:var(--primary);font-weight:700}
+.panel[hidden]{display:none}
+.doc{min-width:0;overflow-wrap:anywhere}
+.docsec{margin:0 0 40px;padding-top:4px;border-top:1px solid var(--border);scroll-margin-top:12px}
+.doc h2{font-size:20px;line-height:28px;color:var(--strong);margin:28px 0 8px}
+.doc h3{font-size:17px;line-height:26px;color:var(--strong);margin:24px 0 6px}
+.doc h4,.doc h5,.doc h6{font-size:14.5px;color:var(--strong);margin:18px 0 4px}
+.doc p,.doc li{overflow-wrap:anywhere}
+.doc code{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:0 4px;word-break:break-all}
+.doc pre{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;max-width:100%}
+.doc pre code{border:0;padding:0;background:none;word-break:normal;white-space:pre}
+.doc blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid var(--border);color:var(--muted)}
+.doc img{max-width:100%;height:auto;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:zoom-in;vertical-align:top}
+.tw{overflow-x:auto;max-width:100%;margin:10px 0;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.tw.tall{max-height:70vh;overflow:auto}
+.tw table{border-collapse:collapse;font-size:13px;line-height:20px;min-width:100%}
+.tw th,.tw td{border-bottom:1px solid var(--border);padding:6px 10px;text-align:left;vertical-align:top;min-width:64px}
+.tw th{background:var(--canvas);position:sticky;top:0;z-index:1;white-space:nowrap}
+.tw td img{display:block;margin:4px 0;max-width:min(100%,260px)}
+.tw td{min-width:96px}
+td.nw{white-space:nowrap}
+td.note-c{min-width:260px}
+figure.fig{display:inline-block;vertical-align:top;width:min(100%,300px);margin:8px 12px 8px 0}
+figure.fig img{max-width:100%}
+figure.fig figcaption{font-size:12.5px;color:var(--muted);line-height:18px;margin-top:4px;overflow-wrap:anywhere}
+.missing,.ref{color:var(--muted)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--border);vertical-align:-2px;margin-right:6px}
+details.tok,details.src,details.json{background:var(--surface);border:1px solid var(--border);border-radius:8px;margin:6px 0;padding:6px 12px}
+details>summary{cursor:pointer;font-weight:600}
+details.json pre{max-height:60vh;overflow:auto}
+.srcl{margin:6px 0;padding-left:20px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.ctl input,.ctl select{font:inherit;font-size:14px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface);color:var(--strong);max-width:100%}
+.ctl input{flex:1 1 220px;min-width:0}
+.chip{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px;border:1px solid var(--border)}
+.s-use{background:var(--c-use);color:var(--c-use-t);border-color:transparent}.s-obs{background:var(--c-obs);color:var(--c-obs-t);border-color:transparent}
+.s-no{background:var(--c-no);color:var(--c-no-t);border-color:transparent}.s-doc{color:var(--muted)}
+:root{--c-use:#DDF3E4;--c-use-t:#14532D;--c-obs:#DCEBFF;--c-obs-t:#0B3B8C;--c-no:#FDE2E2;--c-no-t:#7F1D1D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-use:#16402A;--c-use-t:#B7EBC9;--c-obs:#15325F;--c-obs-t:#BBD6FF;--c-no:#4A1C1C;--c-no-t:#FBCACA}}
+:root[data-theme="dark"]{--c-use:#16402A;--c-use-t:#B7EBC9;--c-obs:#15325F;--c-obs-t:#BBD6FF;--c-no:#4A1C1C;--c-no-t:#FBCACA}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}.toc a{font-size:12.5px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:0 10px;background:var(--surface)}
+.pnote{color:var(--muted);margin:0 0 8px}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:50;padding:16px;cursor:zoom-out}
+#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%;background:#fff;border-radius:6px}
+.wrap.kanban .kca{overflow-wrap:anywhere}
+.kscroll{display:none}
+.board{grid-auto-columns:minmax(232px,1fr)}
+
+</style>
+</head>
+<body>
+<main class="wrap doc-page">
+<div class="topbar"><a href="../index.html">← 챕터 목록</a><a href="../c/summary.html">← 종합</a></div><h1>종합 보고</h1><div class="panel" id="tab-main"><section class="docsec" id="d64129e7b"><div class="doc"><h2>STORM 심층 연구 종합 (2026-10-25 초안)</h1>
+<p>내부 연구 문서다. 대상은 사이오닉에이아이(Sionic AI)의 엔터프라이즈 에이전트 플랫폼 STORM. 해석 관점은 「우리 조직이 STORM 의 파트너 · FDE(현장 엔지니어) · 구축을 맡는다」이고, 영업 자료가 아니다.</p>
+<p>표기 규칙
+- 모든 주장 끝 괄호에 근거 파일(이 폴더 기준 상대 경로)을 단다. 근거 파일이 여럿이면 <code>·</code> 로 잇는다.
+- 「회사 주장」 = 사이오닉 공개 자료의 말(검증 안 됨). 「추정」 = 관찰에서 우리가 추론한 것. 표시가 없으면 우리가 직접 보거나 돌려 본 관찰이다.
+- 측정 계정은 Trial(STORM Platform V 20261024.1, 한국어), 시험 자료는 짧고 깨끗한 합성 자료다. 이 한계는 11절에 모았다.</p>
+<hr>
+<h3>1. 결론</h2>
+<p>STORM 은 「문서 학습(VLM 파서) + 노코드 워크플로우 캔버스 + AI 워크플로우 작성기(STORM Act) + 다채널 배포」를 한 SaaS 콘솔에 묶은 한국어 중심 엔터프라이즈 에이전트 빌더다(<code>50_아키텍처_추정.md</code> · <code>00_원천/외부자료.md</code>). 깨끗한 문서에서 RAG 정확도는 높다 — 지식 탐색 12/12, 계약서 차이 Recall 11/11·오탐 0, 약관 Q&amp;A 분기 8/8·환각 0(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code> · <code>30_체험/2026-10-25_TP11_계약서_차이점_비교.md</code> · <code>30_체험/2026-10-25_W01_약관QA_근거없음거절.md</code>). 표를 문장으로 풀어 청크화하는 파싱이 그 정확도를 받치는 것으로 보이고(추정 — 파싱 방식만 바꾼 비교 실험은 없음), 원본 · 변환본 대조 화면으로 검수할 수 있다(<code>10_기능/빌더_지식/_문서등록_실측_2026-10-25.md</code>). 첫 에이전트부터 배포 · API 키 발급까지는 우리 연구자 기준으로 막힘 없이 끝났다(고객 혼자 가능 판정 — 소표본 관찰)(<code>30_UX여정/90_여정_종합.md</code>). 맞는 고객은 한국어 문서 Q&amp;A·약관·계약 검토·상담 분류처럼 「문서 근거 + 정해진 분기」 업무를 가진 금융·공공·대기업 현업이고, 워크플로우 설계·검수를 맡을 FDE 가 붙는다는 조건이 있다. 가장 큰 단서 세 가지. <strong>① 조용한 실패</strong>: 분류 출력이 비거나 루프가 최대 횟수에서 잘려도 실행 상태는 「완료」이고 다른 분기로 빠지거나 일부만 출력된다. 외부 API 가 깨지면 흐름이 멈추지만 사용자에게는 원인 없는 「내부 서비스 오류」만 보이고 status 로 분기할 수 없다(<code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code> · <code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>). <strong>② STORM Act 의 취약성</strong>: Act 시도 9회(A01 2회 + 복합 워크플로우 5종에 7회) 중 성공 5회(간소판 1 포함), 실패 4회였다. 실패 4회는 모두 같은 날(10-25) <code>runtime_smoke_failed</code> 로 끝났고 Act 스스로 <code>gpt-6-luna</code> 제공처 500 을 원인으로 지목했다 — 하루 관찰이라 평상시 성공률은 따로 재야 한다. 성공한 초안에도 추론형 모델 + <code>max_tokens 32</code> 같은 위험한 기본값이 들어갔다(<code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>). <strong>③ 토큰 비용</strong>: 템플릿 기본값 그대로면 질의당 약 17k(지식 탐색), 27k(에이전틱 RAG, 문서에 없는 질문), 60k(계약서 비교) 토큰을 쓴다. Starter 플랜 월 제공 토큰으로는 기본 지식 탐색 약 147회다(<code>60_가격과_경쟁.md</code> · <code>55_품질평가/템플릿_종합_2026-10-25.md</code>). 세 가지 모두 구축 단계의 튜닝 · 설계 규칙으로 줄일 수 있을 것으로 본다(추정 — 튜닝 효과는 경량 구성 1회 측정뿐이고 장애 대응 패턴은 아직 검증 전). 그래서 STORM 단독 판매보다 「STORM + FDE 표준 설계」로 들어가는 편이 맞다(추정).</p>
+<hr>
+<h3>2. 제품 지도와 성숙도</h2>
+<p>모든 판정은 2026-10-25 하루 · Trial · 합성/공개 자료 · 빌더 테스트 중심 관찰이다. 운영 안정성(부하 · 장기 운영 · 권한 격리 · 롤백)은 시험하지 않았다.</p>
+<p>판정 기준: <strong>안정</strong> = 여러 번 돌려 결함이 없거나 사소함 / <strong>쓸 만함</strong> = 동작하나 알려진 결함을 설계로 피해야 함 / <strong>미성숙</strong> = 성공률이 낮거나 핵심 동작이 깨짐 / <strong>미제공</strong> = 화면·기능이 없음 / <strong>미확인</strong> = 이번에 돌려 보지 못함.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>영역</th>
+<th>무엇</th>
+<th>판정</th>
+<th>근거(요지 · 파일)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>콘솔(에이전트 관리 · 팀 플랜 · 대시보드)</td>
+<td>에이전트 목록·생성·삭제, 한도 현황, 팀 대시보드</td>
+<td>안정</td>
+<td>생성 약 2초·5클릭. 한도 3종(에이전트·쪽수·토큰)이 한 화면에 있다. 삭제 확인창에 대상 이름이 없다(<code>30_UX여정/J2_첫_에이전트.md</code> · <code>30_UX여정/J9_팀운영.md</code>)</td>
+</tr>
+<tr>
+<td>빌더 · 캔버스</td>
+<td>React Flow 캔버스 + JSON editor, 자동 저장, 체크리스트</td>
+<td>쓸 만함</td>
+<td>기능은 충분하다. 조작 마찰 5곳(ELSE 연결 방향, 변수 칩 라벨 혼입 등)으로 J5 마찰 합 16, 여정 중 최고다(<code>30_UX여정/J5_워크플로우_캔버스직접.md</code> · <code>30_UX여정/90_여정_종합.md</code>). JSON 구조 오류를 경고 없이 되돌린다(<code>30_체험/2026-10-25_W05_상담분류_분기별응답.md</code>)</td>
+</tr>
+<tr>
+<td>지식(문서 학습 · 내장 Parse)</td>
+<td>19개 확장자(HWP·HWPX 포함, MD·JSON 없음), VLM 파서, 변환 결과 대조·편집</td>
+<td>안정(깨끗한 문서 한정)</td>
+<td>3파일 약 1분 학습, xlsx 표 제목·단위를 열마다 붙인다(<code>10_기능/빌더_지식/_문서등록_실측_2026-10-25.md</code>). HWP·스캔·병합 셀은 미시험(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code>)</td>
+</tr>
+<tr>
+<td>워크플로우 노드 11종</td>
+<td>LLM·검색·에이전틱 RAG·If Else·변수·후처리·문서 생성·응답·루프·API·Function</td>
+<td>쓸 만함</td>
+<td>11종 모두 실사용했다. 조용한 실패, 문서 생성 표에서 빌더 크래시, ADD 연산의 문자열 미지원, IF 연산자 이름 함정이 있다(<code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>)</td>
+</tr>
+<tr>
+<td>STORM Act</td>
+<td>자연어 → 워크플로우 diff(코딩 에이전트형 bash/read/edit/edit_scope)</td>
+<td>미성숙</td>
+<td>성공 2 · 간소판 1 · 실패 4. 실패 원인은 모두 제공처 500 → <code>runtime_smoke_failed</code>(<code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>). 성공하면 35초~1분 44초에 끝난다(<code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>30_체험/2026-10-25_W01_약관QA_근거없음거절.md</code>)</td>
+</tr>
+<tr>
+<td>테스트 · 로그</td>
+<td>Dev/Live 테스트 패널, 노드별 입력·출력·토큰·시간, 에이전틱 라운드 추론 과정, 출처 청크</td>
+<td>안정</td>
+<td>시험 → 로그 → 출처가 3클릭이다(<code>30_UX여정/J6_시험_디버깅.md</code>). 빌더 테스트는 과금되지 않는다(<code>README.md</code> · <code>55_품질평가/템플릿_종합_2026-10-25.md</code>)</td>
+</tr>
+<tr>
+<td>대시보드 · 응답 분석</td>
+<td>호출·토큰·품질·작업자 처리 차트, Act 기반 응답 분석</td>
+<td>쓸 만함</td>
+<td>대시보드는 테스트를 포함하고 플랜 토큰은 제외해 기준이 다르다. 작업자 처리 차트가 비어 보인다. 응답 분석은 방금 한 대화의 로그를 비었다고 읽는다(<code>30_UX여정/J8_운영_개선.md</code>)</td>
+</tr>
+<tr>
+<td>피드백 · 파인튜닝 · Arbiter</td>
+<td>아쉬워요 → 보완답변 → 즉시 지식화, 임베딩(bge-m3) 파인튜닝, 지식 개선 제안</td>
+<td>피드백 쓸 만함 / 파인튜닝 미확인 / Arbiter 미제공(화면)</td>
+<td>보완답변이 검토 없이 곧바로 「학습 완료」된다. Arbiter 는 폴링만 보이고 사용자 화면이 없다(<code>30_UX여정/J8_운영_개선.md</code>)</td>
+</tr>
+<tr>
+<td>배포</td>
+<td>Dev → Live, 메모, 에이전트 버전 ↔ 워크플로우 리비전</td>
+<td>쓸 만함</td>
+<td>클릭 3·약 5초. 승인 단계가 없고 롤백은 미시험(<code>30_UX여정/J7_배포_연동.md</code> · <code>50_아키텍처_추정.md</code>)</td>
+</tr>
+<tr>
+<td>채널</td>
+<td>API · 카카오톡 · Teams 활성, LINE · 슬랙 · 채널톡 「준비 중」</td>
+<td>API 쓸 만함 / 카카오·Teams 미확인 / 그 외 미제공</td>
+<td>화면에는 6종, 문서에는 일부 「예정」으로 어긋난다(<code>30_UX여정/J7_배포_연동.md</code> · <code>20_디자인/상태와_피드백.md</code>). Teams 는 Bot Framework zip 패키지 방식이다(<code>10_기능/관리자/Teams_채널_연동.md</code>)</td>
+</tr>
+<tr>
+<td>플랫폼 API</td>
+<td><code>/api/v2/answer(/stream)</code>, 문서·버킷·워크플로우(order-sheet)·배포·임시파일, OpenAI 호환</td>
+<td>쓸 만함(어댑터 필요)</td>
+<td>27개 전부 호출했고 성공 경로 18개다. 문서와 다른 곳이 7개다(<code>40_API/엔드포인트_카탈로그.md</code>). OpenAI SDK 는 수정 없이 붙지 않는다(<code>40_API/OpenAI호환_검증.md</code>)</td>
+</tr>
+<tr>
+<td>Team API(파트너)</td>
+<td>팀·사용량·청구 조회(Tier 1/2)</td>
+<td>미확인</td>
+<td><code>tak_</code> 키가 없어 호출한 8개 경로 전부 401, teamId 를 몰라 4개는 미호출(<code>40_API/엔드포인트_카탈로그.md</code>)</td>
+</tr>
+<tr>
+<td>STORM Parse(공개 API)</td>
+<td>별도 호스트·로그인·크레딧</td>
+<td>미확인</td>
+<td>문서만 봤다(<code>10_기능/Parse/STORM_Parse_개요.md</code> · <code>50_아키텍처_추정.md</code>)</td>
+</tr>
+<tr>
+<td>가격 · 과금</td>
+<td>4개 유료 플랜 + Trial, 토큰 월 초기화, 쪽수 누적</td>
+<td>투명함(가격) / 미확인(초과 단가 · 파트너 조건)</td>
+<td>콘솔 화면과 문서가 3곳에서 다르다(<code>60_가격과_경쟁.md</code>)</td>
+</tr>
+<tr>
+<td>UI 품질(a11y · 반응형 · 다크 · 다국어)</td>
+<td>ko/en/ja/th UI</td>
+<td>다국어 쓸 만함 / 모바일 · 다크 미제공</td>
+<td>1440px 미만에서 오른쪽이 잘리고 다크 모드는 토큰만 있다(<code>20_디자인/반응형_접근성_다국어.md</code> · <code>20_디자인/디자인시스템.md</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h3>3. 강점 (근거 있는 것만)</h2>
+<ol>
+<li><strong>표 → 문장 파싱과 문맥 보존.</strong> 표를 「이 표는 월 보험료표에 관한 정보를… 30세 남자 42,300원…」처럼 문장으로 풀어 청크화한다. 표 셀 질문 4건이 모두 정답이었다(파싱과 정답의 인과는 비교 실험 없이 추정)(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code>). xlsx 는 열 이름마다 표 제목·단위를 붙여(「…(단위: 백만원)_Q1」) 청크가 잘려도 단위가 따라간다(<code>10_기능/빌더_지식/_문서등록_실측_2026-10-25.md</code>). Parse 의 「2-Pass(레이아웃 → VLM)·표 → 서술형」은 「회사 주장」이지만 이번 관찰과 맞는다(<code>00_원천/외부자료.md</code>).</li>
+<li><strong>출처 UI 와 변환 결과 뷰어.</strong> 답 아래 출처 번호 칩, 출처 청크(폴더 : 파일명(페이지)), 출처 문서 페이지 뷰가 있다(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code>). 원본과 변환 Markdown 을 나란히 놓고 고칠 수 있는 화면이 기본 제공이라 파싱 검수 도구로 바로 쓸 수 있다(<code>20_디자인/표면별/지식_변환뷰어.md</code>).</li>
+<li><strong>깨끗한 문서에서 RAG 정확도.</strong> 지식 탐색 P0 12/12(합성 문서 6쪽 · 12문항 · 1회 · 연구자 채점 — 실문서 · 대표본 일반화 불가). 2시트를 결합한 계산, 감액 함정, 영어 질문 → 한국어 문서 모두 맞혔다(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code>). 심층 지식 탐색은 결합 질문 3회 반복 답이 같았다(<code>30_체험/2026-10-25_TP01_심층_지식_탐색.md</code>). 약관 Q&amp;A 워크플로우는 근거 없는 질문 2건을 모두 거절했다(환각 0)(<code>30_체험/2026-10-25_W01_약관QA_근거없음거절.md</code>).</li>
+<li><strong>계약서 차이 재현율.</strong> 계약서 비교 템플릿은 변경 11건 Recall 11/11·대조군 오탐 0에 부서별 의견과 PDF 까지 냈다(<code>30_체험/2026-10-25_TP11_계약서_차이점_비교.md</code>). 직접 만든 경량판(10k 토큰)은 9/11 이었다. 누락은 검색이 문서 끝을 못 가져와서 생겼다(<code>30_체험/2026-10-25_W04_계약서비교_위험분류_보고서.md</code>).</li>
+<li><strong>STORM Act 가 될 때의 속도.</strong> 자연어 한 문단에서 10노드 워크플로우가 53.8초 만에 나왔고, 정적·실행 검사를 거친 변경 카드(반영 · 되돌리기)로 제시됐다(<code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code>). 명세와 문구가 글자까지 일치했고(1분 44초), 제공처 장애를 스스로 진단해 모델을 바꿔 우회했다(<code>30_체험/2026-10-25_W01_약관QA_근거없음거절.md</code>). 노드 단위 편집 범위(edit_scope)를 잡고 범위를 넓히면 사용자에게 알린다(<code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code>).</li>
+<li><strong>OpenGateway 를 통한 모델 폭.</strong> 노드 드롭다운에 9개 공급사 70개 모델이 있고, 모든 호출은 OpenGateway(<code>og-…</code>, 지역·자격증명 라우팅)를 거친다(<code>10_기능/공통/_모델목록_2026-10-25.md</code> · <code>50_아키텍처_추정.md</code>). 노드마다 모델을 섞을 수 있다(분류는 저가, 답변은 상위)(<code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code>).</li>
+<li><strong>한국어 템플릿과 4개 언어 UI.</strong> 업무형 템플릿 11종(약관·FAQ·상담기록·계약서·보고서·SQL 등)이 바로 동작하는 완성 워크플로우로 온다(<code>30_UX여정/J2_첫_에이전트.md</code> · <code>55_품질평가/템플릿_종합_2026-10-25.md</code>). UI 는 ko/en/ja/th 로 번역된다(<code>20_디자인/반응형_접근성_다국어.md</code>). 한국어 임베딩 자체 보유와 벤치마크 1위는 「회사 주장」이고, 기반 모델 대비 우위는 약 0.01 이다(<code>00_원천/외부자료.md</code>).</li>
+<li><strong>채널 · 연동 선택지.</strong> API(비스트림 · SSE · OpenAI 호환), 카카오톡, Teams 가 화면에서 활성이다. API 채널 키 발급은 클릭 2~3번이면 된다(<code>30_UX여정/J7_배포_연동.md</code> · <code>50_아키텍처_추정.md</code>). 워크플로우 JSON 을 API 로 읽고 새 리비전을 올릴 수 있어 「워크플로우를 코드로 관리」하는 것이 가능하다(<code>40_API/엔드포인트_카탈로그.md</code>).</li>
+<li><strong>관측성.</strong> 응답의 <code>nodeExecutions</code>/<code>x_sionic</code> 에 노드별 경로·모델·토큰·시간이 오고, 모든 응답에 <code>x-sionic-task-id</code>·<code>traceId</code> 가 있다. 회귀 시험과 장애 문의에 바로 쓸 수 있다(<code>40_API/OpenAI호환_검증.md</code> · <code>40_API/호출기록_2026-10-25.md</code>). 단, 같은 정보가 최종 사용자에게도 노출된다(4절 9).</li>
+<li><strong>반복 시험 비용이 0.</strong> 빌더 테스트 패널과 Act 는 플랜 토큰에 잡히지 않는다(계약서 비교 6만 토큰 실행 전후 동일)(<code>55_품질평가/템플릿_종합_2026-10-25.md</code> · <code>README.md</code>).</li>
+</ol>
+<hr>
+<h3>4. 약점 · 결함 (고객 도입 영향 순)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>순위</th>
+<th>결함</th>
+<th>영향</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>조용한 실패.</strong> 추론형 분류 모델이 <code>max_tokens 32</code> 에서 빈 문자열을 내도 「완료」 → ELSE 오분기(A01). 분류 JSON 이 깨지면 사내 분기로 빠짐(W-01 ⓒ). 비 JSON API 응답·오타 변수는 빈 값으로 진행(W-02 F4·F6). 루프 최대 횟수에 닿으면 3행만 출력하고 알림 없음(W-03 F5). <code>NOT_EQUAL ""</code> 가 빈 슬롯에서 참(W-07). JSON editor 가 구조 오류를 경고 없이 되돌림(W-05). 에이전틱 RAG 라운드·시간 한도를 지키지 않음(W-01 ⓑ, TP01)</td>
+<td>틀린 답이 정상 응답처럼 나간다. 운영에서 가장 잡기 어렵다</td>
+<td><code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code> · <code>30_체험/2026-10-25_W01_약관QA_근거없음거절.md</code> · <code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>30_체험/2026-10-25_W03_루프_상품표_후처리_응답.md</code> · <code>30_체험/2026-10-25_W07_청약슬롯필링_멀티턴.md</code> · <code>30_체험/2026-10-25_W05_상담분류_분기별응답.md</code> · <code>30_체험/2026-10-25_TP01_심층_지식_탐색.md</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>오류 경로를 설계할 수 없음.</strong> 외부 API 500·타임아웃 때 사용자에게는 원인 없는 「내부 서비스 오류…」만 보인다. 노드 status 가 0 이라 상태로 분기할 수 없고, 재시도·대체 경로도 없다. 긴급 에스컬레이션 고객이 접수 확인을 못 받는다</td>
+<td>SLA 가 걸린 연동(접수·티켓)에 치명적</td>
+<td><code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>30_체험/2026-10-25_W05_상담분류_분기별응답.md</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>근거 없는 생성.</strong> 근거 제한이 없는 일반 분기에서 규정·수치를 지어낸다(지연이자 규정, A01 T1). 주어진 수치 외의 시장 해석을 덧붙인다(W-02). 지식이 없는데 「승인정책상…」처럼 내부 기준을 지어낸다(TP11-X). 맞힌 내선번호를 스스로 「임의 생성」이라 부정한다(TP05 ⑥). 실제 연동 없이 「상담원에게 연결되었습니다」라고 말한다(TP05 ③). SQL 템플릿은 요청하지 않은 실행 결과를 지어낸다(TP10)</td>
+<td>금융·보험에서 허위 안내 위험</td>
+<td><code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code> · <code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>30_체험/2026-10-25_TP11_계약서_차이점_비교.md</code> · <code>30_체험/2026-10-25_TP05_FAQ_챗봇.md</code> · <code>55_품질평가/템플릿_종합_2026-10-25.md</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>STORM Act 취약성.</strong> 복합 워크플로우 5종 · 7회 시도 중 완전 성공 2, 간소판 성공 1, 실패 4(A01 2회는 성공). 실패 4회는 모두 10-25 하루에 <code>runtime_smoke_failed</code> 로 끝났고 Act 가 <code>gpt-6-luna</code> 제공처 500 을 원인으로 지목했다(하루 관찰). 위험한 기본값을 넣는다(추론형 모델 + <code>max_tokens 32</code>, 비싼 opus 자동 선택). 자기 설명이 틀린다(타임아웃 「제한 없음」인데 실제 5000ms 표시·미적용). 「승인해 달라」면서 카드는 「반영 안 됨」이라 다음 행동이 없다. Dev 테스트 로그를 못 읽는다(<code>data: []</code>)</td>
+<td>데모에서 실패할 수 있고, 초안을 그대로 믿으면 1번 결함이 생긴다</td>
+<td><code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code> · <code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>30_UX여정/J4_워크플로우_STORM_Act.md</code> · <code>30_UX여정/J8_운영_개선.md</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>질의당 토큰 비용.</strong> 지식 탐색 기본 약 17k(top_k 30 + 확장 192/384, 6쪽 문서에도 출처 30개). 에이전틱 RAG 결합 질문 23k, 문서에 없는 질문 27k~81k(노드 합). 보고서 26~30k, 계약서 59~64k. 겹치는 청크 중복도 낭비 원인이다</td>
+<td>플랜 제공 토큰 대비 질의 수가 작다(6절)</td>
+<td><code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code> · <code>30_체험/2026-10-25_TP01_심층_지식_탐색.md</code> · <code>30_UX여정/90_여정_종합.md</code> · <code>55_품질평가/템플릿_종합_2026-10-25.md</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>문서 생성 노드에 마크다운 표 → 빌더 크래시</strong>(재현 2/2). Act 가 표를 만들어 넣으니 문제가 커지고, 고치는 길은 JSON editor 뿐이다. 파일명 확장자가 중복된다(<code>.docx.docx</code>·<code>.pdf.pdf</code>). 차이가 없어도 빈 보고서 PDF 를 만든다</td>
+<td>보고서형 업무 구축 지연</td>
+<td><code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code> · <code>30_체험/2026-10-25_W04_계약서비교_위험분류_보고서.md</code> · <code>40_API/엔드포인트_카탈로그.md</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>보안 · 개인정보.</strong> 입력 마스킹을 해도 START 원문 PII 가 로그·이력에 남는다. 임시파일 삭제가 403 <code>CYBROS_FORBIDDEN</code> 으로 실패하고 내부 경로가 노출된다(문서는 204). 응답 <code>x_sionic</code>/<code>nodeExecutions</code> 로 워크플로우 구조·모델이 노출되고 CORS <code>*</code> 다. 오류에 DTO 클래스명이 나온다. 콘솔이 제3자 텔레메트리(Clarity 세션 녹화, GA4 에 uid·teamIds·plan, Sentry Replay)를 보낸다. Arbiter 는 별도 호스트로 세션 ID 를 보낸다. 중국계 모델이 같은 드롭다운에 열려 있다. 배포 승인 단계가 없다</td>
+<td>금융·공공 보안 심사 쟁점</td>
+<td><code>30_체험/2026-10-25_W09_가드레일_입출력_후처리.md</code> · <code>40_API/에러코드_재현.md</code> · <code>40_API/OpenAI호환_검증.md</code> · <code>50_아키텍처_추정.md</code> · <code>10_기능/공통/_모델목록_2026-10-25.md</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>피드백이 검토 없이 지식이 된다.</strong> 아쉬워요 보완답변이 즉시 「학습 완료」되어 다음 답을 바꾼다. 사유 선택이 없고, 시험용 문구(「(가상 테스트 답변)」)가 사용자에게 그대로 노출됐다. 노드 수정 효과와 섞여 원인을 구분할 수 없다</td>
+<td>현업 피드백이 지식을 오염시킬 수 있음</td>
+<td><code>30_UX여정/J8_운영_개선.md</code> · <code>30_UX여정/J6_시험_디버깅.md</code> · <code>30_UX여정/90_여정_종합.md</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>템플릿 품질.</strong> 상담기록 few-shot JSON 이 깨져 비유효 JSON 을 출력한다. SQL 샘플 스키마에 오타가 있다. 보고서 노드에 <code>api_body</code> 오탈자가 있다. FAQ·보고서·이력서에서 노드 간 변수 키가 어긋난다. 캐릭터 기본 지침에 불법·부도덕 행동과 욕설을 허용하는 문구가 있다. 이력서 템플릿은 문서와 동작이 다르다. 지식 탐색 기본 서식은 이모지를 쓴다</td>
+<td>그대로 고객에 내면 품질·평판 사고</td>
+<td><code>55_품질평가/템플릿_종합_2026-10-25.md</code> · <code>30_체험/2026-10-25_TP07_캐릭터_대화.md</code> · <code>30_체험/2026-10-25_TP04_보고서_작성.md</code> · <code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>API 사용성.</strong> OpenAI 호환이 <code>Authorization: Bearer</code> 를 받지 않는다. <code>stream</code> 생략 시 기본이 스트림이라 SDK 가 문자열을 그대로 돌려준다. 오류 형식이 OpenAI 형식이 아니다. <code>model</code>·<code>system</code>·<code>temperature</code> 를 조용히 무시한다. 오류 본문 형식이 3종이다. 「필수」 파라미터를 빼면 계정 전체를 돌려준다. <code>size=1000</code> 이 500 으로 조용히 잘린다. 에이전트·버킷·채널 관리 API 와 사용량 API(채널 키)가 없다. API 로 올린 문서가 RAG 에서 <code>accessDenied:true</code> 로 나온다(미해결)</td>
+<td>연동마다 어댑터를 만들어야 함</td>
+<td><code>40_API/OpenAI호환_검증.md</code> · <code>40_API/에러코드_재현.md</code> · <code>40_API/엔드포인트_카탈로그.md</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td><strong>검색 구조의 한계.</strong> 검색 범위가 폴더 단위라 문서를 고를 수 없다. 「모든 조항」 열거에서 문서 끝이 빠진다. 청크에 조항 번호가 없어 「제○조」를 인용하지 못한다. 거절 답에도 출처 칩 30개가 붙는다. 청크 본문에 <code>\n</code> 문자가 보인다. 검색은 범위 밖 질문에도 청크를 돌려줘 ELSE 분기에 사실상 도달하지 못한다</td>
+<td>열거·인용형 업무 정확도 상한</td>
+<td><code>30_체험/2026-10-25_W04_계약서비교_위험분류_보고서.md</code> · <code>30_체험/2026-10-25_W01_약관QA_근거없음거절.md</code> · <code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code> · <code>30_UX여정/90_여정_종합.md</code></td>
+</tr>
+<tr>
+<td>12</td>
+<td><strong>문서와 제품의 불일치.</strong> 채널 지원 범위, 임시파일 삭제(204 ↔ 403), Trial 에서도 되는 by-file(문서는 Professional 전용), 파인튜닝 플랜, IF 연산자 이름(오류 메시지 ↔ UI), 「미저장 시 이전 설정 유지」(실제는 탭 전환 시 반영), 에이전틱 RAG 한도, 비밀번호 재설정이 다르다. 핵심 v2 API 대부분이 apidog 에서 <code>developing</code> 이다</td>
+<td>문서를 믿고 약속하면 틀림</td>
+<td><code>40_API/엔드포인트_카탈로그.md</code> · <code>60_가격과_경쟁.md</code> · <code>30_체험/2026-10-25_W06_SQL작성_자기검토_차단.md</code> · <code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>30_UX여정/90_여정_종합.md</code> · <code>50_아키텍처_추정.md</code></td>
+</tr>
+<tr>
+<td>13</td>
+<td><strong>캔버스 조작 마찰.</strong> ELSE 핸들은 받는 쪽에서 끌어야 연결된다(4회 실패). 변수 칩 라벨이 프롬프트 본문에 섞인다. 모델 선택 레이아웃이 밀려 엉뚱한 모델이 골라진다. 모델 콤보박스는 Esc 로 닫히지 않는다. 자동 정렬이 없다. 빈 캔버스로 시작할 수 없다</td>
+<td>고객 혼자 캔버스 설계 불가(판정 2)</td>
+<td><code>30_UX여정/J5_워크플로우_캔버스직접.md</code> · <code>20_디자인/상태와_피드백.md</code> · <code>30_UX여정/J2_첫_에이전트.md</code></td>
+</tr>
+<tr>
+<td>14</td>
+<td><strong>접근성 · 반응형 · 다크.</strong> 포커스 링 대비 1.34, 모달 안 포커스 링이 없다. 이름 없는 버튼 7개, 성공 배지 대비 3.01 이다. 본문 최소 폭 약 1066px 이라 1440px 미만에서 오른쪽이 잘리고 모바일 UX 가 없다. 다크 모드는 토큰만 있고 앱에 연결되지 않았다(강제하면 본문이 사라짐)</td>
+<td>공공 접근성 요건·모바일 요구에 대응 불가</td>
+<td><code>20_디자인/반응형_접근성_다국어.md</code> · <code>20_디자인/디자인시스템.md</code></td>
+</tr>
+<tr>
+<td>15</td>
+<td><strong>다국어 누출.</strong> 토스트에 번역 키(<code>execution.message:info.copySuccess</code>)가 그대로 보인다. 노드 이름이 ko 「검색」 ↔ en 「RAG」 로 갈린다. 태국어에는 가이드 링크가 없고 폰트가 폴백된다. 플랜 카드는 영어 고정, 합쇼체·해요체가 섞인다</td>
+<td>해외·다국어 고객 데모 전 점검 필요</td>
+<td><code>20_디자인/반응형_접근성_다국어.md</code> · <code>20_디자인/문구.md</code> · <code>20_디자인/상태와_피드백.md</code></td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h3>5. 아키텍처 이해 (요약)</h2>
+<p>전체 그림과 근거는 <code>50_아키텍처_추정.md</code>. 아래는 구축·보안 대화에 필요한 것만 추렸다.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+<th>라벨</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>단일 게이트웨이</td>
+<td>콘솔·빌더·외부 API·Teams 봇이 모두 Stargate(<code>live-stargate.sionic.im</code>) 한 호스트로 간다</td>
+<td>관찰</td>
+</tr>
+<tr>
+<td>뒤쪽 서비스</td>
+<td>문서 계층 Cybros, 채팅 실행 Carrier, 워크플로우 실행기, LLM 라우터 OpenGateway, 지식 개선 제안 Arbiter(별도 호스트), 파서 STORM Parse</td>
+<td>이름은 관찰, 역할은 추정</td>
+</tr>
+<tr>
+<td>두 ID 체계</td>
+<td>에이전트·팀·워크플로우는 19자리 숫자, 문서·임시파일은 UUID(v7). 경계가 곧 서비스 경계로 보인다</td>
+<td>관찰 / 해석은 추정</td>
+</tr>
+<tr>
+<td>이행 중</td>
+<td>옛 <code>/teams/…</code>·<code>/api/v1</code> 과 새 <code>/storm-platform/v1</code> 가 공존하고, Pylon → Cybros 로 이행 중이다</td>
+<td>관찰 / 추정</td>
+</tr>
+<tr>
+<td>워크플로우 = order-sheet</td>
+<td>리비전이 쌓이는 정의, 배포 = (에이전트 버전 ↔ 리비전) 짝, Live 는 배포된 리비전만 읽는다</td>
+<td>관찰 / 추정(불변 레코드)</td>
+</tr>
+<tr>
+<td>검색</td>
+<td>128·256 토큰 두 크기 청크를 찾고 이웃 문맥으로 넓히는 small-to-big 구조, 컨텍스트에 현재 시각 자동 주입. 임베딩·벡터 DB·하이브리드 구현은 화면에 안 보인다</td>
+<td>관찰(JSON·응답) / 추정(구조) / 하이브리드는 「회사 주장」</td>
+</tr>
+<tr>
+<td>STORM Act</td>
+<td>코딩 에이전트형(<code>bash·read·edit·edit_scope</code>)으로 order-sheet 를 편집하고, 노드 드롭다운과 다른 별도 모델 카탈로그(sonnet-5-5·opus-5-5·gpt-6-luna)를 쓴다</td>
+<td>관찰</td>
+</tr>
+<tr>
+<td>오류 형식 3종</td>
+<td>서로 다른 백엔드 모듈이 같은 게이트웨이 뒤에 있다는 흔적</td>
+<td>관찰 / 해석 추정</td>
+</tr>
+<tr>
+<td>프런트엔드</td>
+<td>Next.js + vanilla-extract 계열 토큰(Radix Colors 3층), React Flow, Ace. 당일 배포 주기(<code>stargate-web@20261024.1</code>)</td>
+<td>관찰</td>
+</tr>
+<tr>
+<td>온프렘 구성</td>
+<td>웹+Stargate(CPU), 관계형 DB, S3 호환 저장소, Parse VLM(GPU 가능성 큼), 임베딩·리랭커, LLM(사내 모델 또는 외부). 폐쇄망이면 VLM·임베딩·LLM 이 GPU 구간이다</td>
+<td>추정. 「컨테이너 원클릭 설치」·「Private sLLM」은 「회사 주장」(<code>00_원천/외부자료.md</code>)</td>
+</tr>
+<tr>
+<td>장애 도메인</td>
+<td>게이트웨이 장애는 전 채널에 번진다. OpenGateway·공급사 장애는 LLM 노드 전부와 Act 에 영향을 준다(10-25 실제 발생)</td>
+<td>추정 · 관찰(10-25 Act 실패)</td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h3>6. 비용 감각</h2>
+<h4>6.1 입력값</h3>
+<ul>
+<li>플랜 월 제공 토큰과 가격: Starter ₩650,000 / 250만, Team ₩1,300,000 / 600만, Professional ₩3,900,000 / 2,500만, Enterprise ₩6,500,000 / 5,000만, Trial 10만. 토큰은 입력+출력 합이고 월마다 초기화된다. 빌더 테스트는 집계하지 않는다. 문서 쪽수는 누적이고 삭제해도 환급되지 않는다(<code>60_가격과_경쟁.md</code>). 화면 금액에 VAT 표기는 없다.</li>
+<li>질의당 토큰(실측):</li>
+<li><strong>경량 7.1k</strong> — 검색 + If Else + LLM 직접 구성, Live 시험 1건(<code>30_UX여정/J7_배포_연동.md</code>)</li>
+<li><strong>기본 17k</strong> — 지식 탐색 템플릿 기본값(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code>)</li>
+<li><strong>에이전틱 27k</strong> — 심층 탐색, 문서에 없는 질문(<code>30_UX여정/90_여정_종합.md</code>)</li>
+<li><strong>계약 60k</strong> — 계약서 비교 템플릿(<code>55_품질평가/템플릿_종합_2026-10-25.md</code>)</li>
+</ul>
+<h4>6.2 플랜별 월 질의 용량 (괄호 = 월 정액 ÷ 질의 수, 질의당 원가 감각)</h3>
+<blockquote>
+<p>계산 기준: 월 제공 토큰 ÷ 질의당 토큰(정수 내림). 7.1k 는 J7 Live 1회, 17k 는 빌더 테스트 2회, 27k 는 J8 1회, 60k 는 TP11 2회 평균 — 측정 기준(빌더 로그 vs 과금)이 섞여 있고 과금 차감과 1:1 인지는 미검증이라 범위로 읽는다.</p>
+</blockquote>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>플랜</th>
+<th style="text-align: right;">경량 7.1k</th>
+<th style="text-align: right;">기본 17k</th>
+<th style="text-align: right;">에이전틱 27k</th>
+<th style="text-align: right;">계약 60k</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trial(10만)</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>Starter</td>
+<td style="text-align: right;">352 (₩1,846)</td>
+<td style="text-align: right;">147 (₩4,420)</td>
+<td style="text-align: right;">93 (₩7,020)</td>
+<td style="text-align: right;">42 (₩15,600)</td>
+</tr>
+<tr>
+<td>Team</td>
+<td style="text-align: right;">845 (₩1,538)</td>
+<td style="text-align: right;">353 (₩3,683)</td>
+<td style="text-align: right;">222 (₩5,850)</td>
+<td style="text-align: right;">100 (₩13,000)</td>
+</tr>
+<tr>
+<td>Professional</td>
+<td style="text-align: right;">3,521 (₩1,108)</td>
+<td style="text-align: right;">1,471 (₩2,652)</td>
+<td style="text-align: right;">926 (₩4,212)</td>
+<td style="text-align: right;">417 (₩9,360)</td>
+</tr>
+<tr>
+<td>Enterprise</td>
+<td style="text-align: right;">7,042 (₩923)</td>
+<td style="text-align: right;">2,941 (₩2,210)</td>
+<td style="text-align: right;">1,852 (₩3,510)</td>
+<td style="text-align: right;">833 (₩7,800)</td>
+</tr>
+</tbody>
+</table></div>
+<p>가정(모두 추정)
+- 질의가 한 가지 구성에서만 나온다고 본다. 실제로는 섞인다.
+- 경량 7.1k 는 문서 6쪽 에이전트에서 한 번 잰 값이다. 문서가 많아지거나 top_k 를 줄이면 달라진다. top_k 10·확장 축소 재측정은 아직 하지 않았다(10절).
+- 멀티턴 히스토리(기본 5턴)가 쌓이면 늘어난다(<code>30_체험/2026-10-25_TP04_보고서_작성.md</code>).
+- 토큰 초과분은 「실비 청구」인데 단가는 공개되지 않았다(<code>60_가격과_경쟁.md</code>). 초과분을 쓰면 위 표보다 더 많이 질의할 수 있다.
+- 영업일 22일 기준 하루 질의 수: 기본 구성이면 Starter 약 7회, Team 약 16회, Professional 약 67회, Enterprise 약 134회. 경량 구성이면 Enterprise 약 320회.</p>
+<h4>6.3 읽는 법</h3>
+<ul>
+<li>월 정액보다 <strong>질의당 토큰과 문서 갱신 주기</strong>가 실제 비용을 정한다(<code>60_가격과_경쟁.md</code>). 템플릿 기본값을 경량 구성으로 바꾸면 같은 플랜에서 질의 수가 약 2.4배가 된다(17k → 7.1k, 추정).</li>
+<li>문서 쪽수는 누적이라 재학습이 잦은 고객은 토큰보다 쪽수가 먼저 찬다(Starter 5,000쪽, Team 20,000쪽)(<code>60_가격과_경쟁.md</code>).</li>
+<li>팀 지식(SharePoint 연동)은 Professional(월 ₩3,900,000)부터다(<code>60_가격과_경쟁.md</code>).</li>
+</ul>
+<hr>
+<h3>7. 경쟁 대비 위치 (근거가 있는 것만)</h2>
+<p>근거는 모두 <code>60_가격과_경쟁.md</code>(출처 번호 포함)와 <code>00_원천/외부자료.md</code>. 경쟁사 칸은 대부분 <code>미확인</code>이다.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>구도</th>
+<th>확인된 것</th>
+<th>미확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>정면 경쟁 Allganize</td>
+<td>노코드 에이전트 빌더·MCP·에이전틱 RAG·온프레미스를 모두 공개했다</td>
+<td>HWP 지원, 가격, 한국어 성능</td>
+</tr>
+<tr>
+<td>대형 SI 삼성SDS FabriX</td>
+<td>Agent Studio, 온프레미스 구축, 「70여 고객·13만 사용자」(회사 주장)</td>
+<td>빌더 세부, 가격</td>
+</tr>
+<tr>
+<td>기준선 MS Copilot Studio</td>
+<td>MCP GA, Teams 연동(지식 소스로는 제한, 비공식 답변)</td>
+<td>국내 규제 대응</td>
+</tr>
+<tr>
+<td>자체 LLM 보유 CLOVA Studio</td>
+<td>HyperCLOVA X, 요금제별 튜닝 범위(PEFT/SFT/RLHF)</td>
+<td>빌더·RAG 비교</td>
+</tr>
+<tr>
+<td>STORM 차별 후보</td>
+<td>HWP 입력 명시, 한국어 임베딩 자체 보유, 온프레미스 동시 지원, 근거 하이라이팅 — 모두 「회사 주장」. 표 → 문장 파싱과 변환 뷰어는 우리가 관찰했다(3절 1·2)</td>
+<td>경쟁사의 HWP 지원 여부가 확인되지 않아 HWP 우위는 단정할 수 없다</td>
+</tr>
+<tr>
+<td>STORM 약점 후보</td>
+<td>임베딩은 평균은 앞서지만 서브셋 6개에서 다른 모델이 앞선다. 가중치가 비상업 라이선스다(「회사 주장」 수치를 우리가 대조). 공개 MCP 서버는 2025-03 이후 갱신이 없다</td>
+<td>경쟁사 실사용 비교</td>
+</tr>
+</tbody>
+</table></div>
+<p>판단(추정): 기능 목록만 보면 Allganize·Copilot Studio 와 차이가 크지 않다. STORM 이 실제로 차별될 수 있는 곳은 「한국어 문서 파싱 품질 + 출처 검수 화면 + 온프레미스」 조합이다. 다만 파싱 우위는 HWP·스캔 같은 어려운 문서로 검증하기 전에는 주장 수준이다(10절 P1).</p>
+<hr>
+<h3>8. 우리 역할에서 본 시사점</h2>
+<h4>8.1 파트너</h3>
+<p><strong>고객에게 약속할 수 있는 것</strong>
+- PoC 시작 경로: 템플릿 → 지식 업로드 → 테스트 → 배포 → API 키는 UX 여정에서 「고객 혼자 가능(판정 0)」으로 관찰됐다. 단 측정자는 우리 연구자 1명 · 합성 자료 기준이라, 고객사 실문서 · 실사용자로는 시간을 약속하지 말고 PoC 에서 재측정한다(<code>30_UX여정/90_여정_종합.md</code>).
+- 깨끗한 한국어 문서 Q&amp;A·표 셀 질의의 높은 정확도, 근거 없는 질문 거절, 출처 칩과 원본 대조 화면(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code> · <code>20_디자인/표면별/지식_변환뷰어.md</code>).
+- 계약서 변경점 추출(재현율 높음), 상담 분류(분류 정의를 넣으면 8/8)(<code>30_체험/2026-10-25_TP11_계약서_차이점_비교.md</code> · <code>30_체험/2026-10-25_W05_상담분류_분기별응답.md</code>). 상담 분류 8/8 은 시험 케이스에 맞춘 정의라 과적합 가능성이 있다.
+- 노드별 모델 선택(70종)과 Dev/Live 분리 배포(<code>10_기능/공통/_모델목록_2026-10-25.md</code> · <code>30_UX여정/J7_배포_연동.md</code>).</p>
+<p><strong>약속하면 안 되는 것</strong>
+- 「AI 가 워크플로우를 알아서 만든다」 — 복합 워크플로우에서 완전 성공 2/7 시도(장애일 관찰), 성공 초안에도 결함이 있다(<code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>).
+- 「OpenAI SDK 그대로 연동」 — 헤더·stream 수정이 필요하고 tools·response_format 은 미시험이다(<code>40_API/OpenAI호환_검증.md</code>).
+- LINE·슬랙·채널톡, 그리고 확인 전의 카카오톡·Teams 실제 동작(<code>30_UX여정/J7_배포_연동.md</code>).
+- 다크 모드, 모바일, 화이트라벨(토큰 교체만으로 끝나지 않는다)(<code>20_디자인/디자인시스템.md</code>).
+- 「API 로 올린 문서로 API 가 답한다」 — <code>accessDenied</code> 미해결(<code>40_API/엔드포인트_카탈로그.md</code>).
+- 첨부 파일 삭제 보장, 로그에서 PII 제거(<code>40_API/에러코드_재현.md</code> · <code>30_체험/2026-10-25_W09_가드레일_입출력_후처리.md</code>).
+- 월 질의 수 — 튜닝 후 재측정 전에는 6절 표를 범위로만 말한다.
+- 온프렘·폐쇄망 구성, 국내·자체 LLM 제공 — 「회사 주장」만 있고 트라이얼 모델 목록에 없다(<code>10_기능/공통/_모델목록_2026-10-25.md</code>).</p>
+<p><strong>견적 · 플랜 산정</strong>
+- 사전 진단에서 「예상 질의 수 × 튜닝 후 질의당 토큰」과 「문서 쪽수 × 갱신 횟수」로 플랜을 고른다(<code>60_가격과_경쟁.md</code>).
+- 사내 저장소 연동이 필요하면 Professional 부터다. Trial 만료일(2026-11-18)을 PoC 일정에 넣는다(<code>30_UX여정/J9_팀운영.md</code>).</p>
+<h4>8.2 FDE (현장 엔지니어)</h3>
+<p><strong>표준 튜닝 체크리스트</strong> (모든 고객 에이전트에 적용)
+1. 검색: top_k 30 → 10 안팎, 확장 레시피 축소, 중복 청크 확인. 튜닝 전후 토큰과 정답률을 같은 질문 세트로 잰다(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code>).
+2. 에이전틱 RAG: 최대 라운드 3, 탐색 가이드 작성. 단 한도가 지켜지지 않으므로 비용 상한은 따로 감시한다. 비용에 민감하면 검색 + LLM 경량 구성을 쓴다(<code>30_UX여정/90_여정_종합.md</code> · <code>30_체험/2026-10-25_TP01_심층_지식_탐색.md</code>).
+3. 프롬프트 기본값: 출처 표기 켜기(템플릿은 「출처를 말하지 말 것」), 이모지 끄기, 「근거 없는 약관·조항 번호·금액·기간·비율 금지」, 「주어진 수치 외 해석 금지」(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code> · <code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code> · <code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code>).
+4. 분류 노드: 「빈 값 · 미지정 라벨 → 분류 실패」 분기를 필수로 둔다. 분류 정의(라벨 기준·긴급도 기준)를 고객과 문서화해 프롬프트에 넣는다(<code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code> · <code>30_체험/2026-10-25_W05_상담분류_분기별응답.md</code>).
+5. 추론형 모델: <code>max_tokens</code> 를 제거하거나 여유 있게 준다. Act 초안의 모델(opus 등)을 고객 모델 정책과 대조한다(<code>30_체험/2026-10-25_W01_약관QA_근거없음거절.md</code>).
+6. 빈 값 검사는 <code>IS_NOT_NULL_OR_EMPTY</code>(문자열)·<code>GREATER_THAN 0</code>(숫자)로 한다. <code>NOT_EQUAL ""</code> 는 쓰지 않는다. IF 연산자는 UI 이름만 유효하고, 후처리 치환은 <code>$1</code> 이다(<code>30_체험/2026-10-25_W07_청약슬롯필링_멀티턴.md</code> · <code>30_체험/2026-10-25_W06_SQL작성_자기검토_차단.md</code>).
+7. 오류 경로(제안 — 효과 미검증): API 노드 앞에 헬스체크 · 빈 값 IF 를 두고, 실패 시 사용자 문구는 기타 설정의 「시스템 에러 메시지」로 바꾼다. 완료 플래그 변수로 중복 호출(접수 API 재실행)을 막는다(<code>30_체험/2026-10-25_W02_공개API_변수_요약_문서생성.md</code> · <code>30_체험/2026-10-25_W07_청약슬롯필링_멀티턴.md</code> · <code>20_디자인/상태와_피드백.md</code>).
+8. 노드 경고(<code>OPENLLM_OUTPUT_TRUNCATED</code> 등)를 운영 알림으로 올린다. 로그는 실행 상태 「완료」가 아니라 노드 출력으로 판정한다(<code>30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md</code>).
+9. 문서 생성: 표는 목록으로 대체하고 파일명에 확장자를 쓰지 않는다(<code>10_기능/빌더_워크플로우/노드_문서_생성.md</code>).
+10. 피드백 거버넌스: 보완답변 입력 가이드, 폴더 분리, 주기적 검토, 「한 번에 하나만 바꾼다」 시험 규칙(<code>30_UX여정/J8_운영_개선.md</code> · <code>30_UX여정/J6_시험_디버깅.md</code>).
+11. 배포 전 점검표: 체크리스트 0건, 오답·범위 밖·PII·인젝션 시험, JSON 백업(체크포인트), 배포 승인자를 따로 둔다(<code>30_UX여정/J7_배포_연동.md</code> · <code>50_아키텍처_추정.md</code>).</p>
+<p><strong>FDE 노력이 몰리는 곳</strong> (<code>30_UX여정/90_여정_종합.md</code> 판정 2 + 실측)
+- 캔버스 설계와 분기 조건, Act 초안의 JSON 검수(J4·J5)
+- 분류 정의·프롬프트 문서화(W-05)
+- 오답 원인 분석 → 수정 → 재시험 루프(J6)
+- 문서 선정·폴더 구조·쪽수 예산·변환 검수(J3)
+- 파인튜닝 데이터 구성·평가, Arbiter 가시화(J8)
+- 채널별 실제 연동(J7)</p>
+<p><strong>교육 · 온보딩 항목</strong> (반나절, 판정 1~2 마찰에서 뽑음)
+- 캔버스 마찰 5곳: 노드 추가 위치, ELSE 역방향 연결, 모델 선택 이동, 첫 클릭 미포커스, 변수 칩 라벨(<code>30_UX여정/J5_워크플로우_캔버스직접.md</code>)
+- 삭제는 한 개씩·이름 확인, 초대 링크는 한 명씩(<code>30_UX여정/J2_첫_에이전트.md</code> · <code>30_UX여정/J9_팀운영.md</code>)
+- 역할 3계층(팀 관리자·운영관리자·작업자)(<code>30_UX여정/J9_팀운영.md</code>)
+- 출처 칩은 「검색된 후보」이지 사용된 근거가 아니다. 대시보드(테스트 포함)와 플랜 사용량(실사용)은 기준이 다르다. 쪽수는 환급되지 않는다(<code>30_UX여정/J6_시험_디버깅.md</code> · <code>30_UX여정/J8_운영_개선.md</code>)
+- 로그의 추론 과정·라운드·토큰 읽는 법(<code>30_UX여정/J6_시험_디버깅.md</code>)</p>
+<h4>8.3 구축 (연동 · 제품화)</h3>
+<p><strong>연동 패턴</strong>
+- <strong>서버 측 프록시 필수</strong>: 채널 키를 브라우저에 두지 않는다(CORS <code>*</code>). 응답에서 <code>x_sionic</code>·<code>nodeExecutions</code>·노드 <code>note</code> 를 제거한다. 질의 길이 상한과 속도 제한을 건다(20,000자도 받아 2.3만 토큰이 나가고, 속도 제한 헤더가 없다)(<code>40_API/OpenAI호환_검증.md</code> · <code>40_API/호출기록_2026-10-25.md</code>).
+- <strong>OpenAI 호환 어댑터</strong>: <code>default_headers={"storm-api-key": …}</code>, <code>stream</code> 항상 명시, 오류는 STORM 형식 <code>code</code> 로 분기, <code>usage</code> 는 노드 합이라 모델별 단가는 <code>x_sionic</code> 에서 계산한다(<code>40_API/OpenAI호환_검증.md</code>).
+- <strong>오류 매핑표</strong>: 403 은 세 가지 뜻(<code>INVALID_API_KEY</code>·<code>PERMISSION_DENIED</code>·<code>ENTITLEMENT_MISSING</code>)이다. 재시도 가능(5xx · 429)과 불가(4xx · <code>CYBROS_FORBIDDEN</code> 같은 권한 오류)를 나누고 한국어 메시지를 붙인다(<code>40_API/에러코드_재현.md</code>).
+- <strong>SSE</strong>: <code>data.sseEventOperation</code> 으로 분기하고 <code>create-chat-log-finished</code> 를 완료 신호로 쓴다(<code>40_API/엔드포인트_카탈로그.md</code>).
+- <strong>문서 업로드 웹훅</strong>: 5회 재시도(1·2·4·8분)라 수신 측을 멱등으로 만든다. 웹훅은 실측하지 않았다(<code>50_아키텍처_추정.md</code>).
+- <strong>멀티턴</strong>: <code>threadId</code> 를 재사용해도 LLM 노드 <code>num_latest_chats</code> 가 0 이면 앞 대화를 모른다(<code>40_API/OpenAI호환_검증.md</code>).
+- <strong>워크플로우 코드 관리</strong>: API 쪽 JSON(camelCase, 배포 실물)을 정본으로 하고 빌더 JSON(snake_case)과 변환 스크립트를 둔다. 폴더 ID 는 64비트라 문자열로 다룬다(<code>40_API/엔드포인트_카탈로그.md</code> · <code>30_체험/2026-10-25_W04_계약서비교_위험분류_보고서.md</code>).
+- <strong>Teams</strong>: 고객 M365 관리자가 Developer Portal 에서 봇을 등록하고 앱 zip 업로드를 승인해야 하며, 반영까지 약 1시간이다. 정보를 바꾸면 zip 을 다시 만들어 올린다(<code>10_기능/관리자/Teams_채널_연동.md</code>).
+- <strong>운영 자동화 공백</strong>: 공개 API 에는 버킷 생성 · 워크플로우 생성 경로가 있지만 이번에 성공 경로는 확인하지 않았다(공유 자원 보호). 에이전트 · 채널 생성/삭제 경로는 없고, 사용량 조회는 Team API(<code>tak_</code> 키) 전용이다(<code>40_API/엔드포인트_카탈로그.md</code>).</p>
+<p><strong>보안 심사 말거리</strong> (근거: <code>50_아키텍처_추정.md</code> 보안 절, <code>40_API/에러코드_재현.md</code>, <code>30_체험/2026-10-25_W09_가드레일_입출력_후처리.md</code>)
+- 제3자 텔레메트리(Clarity·GA4·Sentry Replay)를 온프렘·전용 판에서 끌 수 있는가, 질의 본문은 마스킹되는가
+- 데이터 거주지(<code>region:"global"</code>), 모델 허용 목록, BYOK
+- 임시파일 삭제 실패와 내부 경로 노출, 로그의 PII 원문 보존 기간
+- Arbiter 로 나가는 데이터
+- 배포 승인·권한 분리, API 키 만료·범위
+- SSO(로그인 화면에 SSO 버튼 없음)
+- 인증(ISO 27001·CSAP·GS)은 공개 자료로 확인되지 않음(<code>00_원천/외부자료.md</code>)</p>
+<p><strong>우리 표준 자산으로 만들 것</strong> (추정 · 제안)
+- 경량 지식 Q&amp;A 템플릿(검색 + LLM, 근거 없는 규정 · 수치 언급 금지 프롬프트, 분류 실패 분기)
+- 상담 분류·슬롯 필링·계약 비교 JSON 템플릿(Act 대신 재사용)(<code>30_체험/2026-10-25_W05_상담분류_분기별응답.md</code> · <code>30_체험/2026-10-25_W07_청약슬롯필링_멀티턴.md</code>)
+- PII 정규식 세트(증권번호 오탐 방지 경계 포함)(<code>30_체험/2026-10-25_W09_가드레일_입출력_후처리.md</code>)
+- <code>nodeExecutions</code> 기반 회귀 시험 하네스(<code>40_API/OpenAI호환_검증.md</code>)</p>
+<hr>
+<h3>9. 미확인 사항 → 사이오닉에 물을 질문</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>질문</th>
+<th>왜 필요한가 · 근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>파트너 유형별(채널·ISV·co-sell) 조건, Tier 1/2 구분, 마진·할인율, 인증 교육 요건, 파트너 포털 주소</td>
+<td>공개 페이지는 「별도 협의」뿐(<code>00_원천/외부자료.md</code> · <code>60_가격과_경쟁.md</code>)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>온프렘 배포 단위·서비스 목록·GPU 요구(Parse VLM·임베딩·리랭커·LLM), 업데이트 방식, 텔레메트리(Clarity·GA4·Sentry) 끄기</td>
+<td>「컨테이너 원클릭」은 회사 주장(<code>50_아키텍처_추정.md</code> §9 1·2·5)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>자체 sLLM·국내 LLM(Ko-LLM·Xionic) 제공 여부와 플랜</td>
+<td>트라이얼 70종 목록에 없음(<code>10_기능/공통/_모델목록_2026-10-25.md</code>)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>관리자 모델 허용 목록(중국계 모델 차단), BYOK, 데이터 거주지(<code>region:"global"</code> 의 뜻, 국내 리전 고정)</td>
+<td><code>50_아키텍처_추정.md</code> §9 7·8</td>
+</tr>
+<tr>
+<td>5</td>
+<td>배포 승인 워크플로우·역할 분리 계획, 롤백이 리비전을 되돌리는지 새로 만드는지</td>
+<td>승인 단계 없음(<code>30_UX여정/J7_배포_연동.md</code> · <code>50_아키텍처_추정.md</code>)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>대화 로그·첨부·Parse 데이터 보존 기간과 삭제 보장, 임시파일 삭제 403 결함 수정 일정(트레이스 <code>fb92c2fbd9bcbaba71b984a7b1e12033</code>)</td>
+<td><code>40_API/에러코드_재현.md</code> · <code>00_원천/외부자료.md</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>SLA(99.9% 「회사 주장」)의 범위, 공급사 장애 때 Act·LLM 노드 대체 경로, 속도 제한 정책</td>
+<td>10-25 제공처 500 으로 Act 4연속 실패(<code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code> · <code>40_API/호출기록_2026-10-25.md</code>)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Team API <code>tak_</code> 키 발급 조건, 사용량·청구 API 접근</td>
+<td>12개 경로 401(<code>40_API/엔드포인트_카탈로그.md</code>)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>STORM Parse 크레딧 단가, 플랫폼 내장 <code>storm_parse</code> 와 같은 엔진인지, HWP·스캔 성능 자료</td>
+<td><code>50_아키텍처_추정.md</code> §9 11</td>
+</tr>
+<tr>
+<td>10</td>
+<td>다크 모드·모바일·화이트라벨(로고·색·도메인) 로드맵</td>
+<td><code>20_디자인/디자인시스템.md</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>피드백 거버넌스(검토·승인 후 반영 옵션, 사유 분류), 보완답변의 배포 포함 범위</td>
+<td><code>30_UX여정/J8_운영_개선.md</code> · <code>10_기능/빌더_지식/피드백.md</code></td>
+</tr>
+<tr>
+<td>12</td>
+<td>Arbiter(지식 개선 제안)의 기능·노출 조건·입력 데이터</td>
+<td>폴링만 관찰(<code>30_UX여정/J8_운영_개선.md</code>)</td>
+</tr>
+<tr>
+<td>13</td>
+<td>카카오톡·Teams 실제 지원 범위와 설정 절차, LINE·슬랙·채널톡 일정</td>
+<td>문서 ↔ 화면 불일치(<code>30_UX여정/J7_배포_연동.md</code>)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>토큰 초과 「실비」 단가, Starter 초과 과금 여부(화면 ↔ 문서 다름), by-file·파인튜닝의 플랜 제한</td>
+<td><code>60_가격과_경쟁.md</code></td>
+</tr>
+<tr>
+<td>15</td>
+<td>API 업로드 문서가 RAG 에서 <code>accessDenied</code> 로 나오는 원인(채널 폴더 권한인지 반영 지연인지)</td>
+<td><code>40_API/엔드포인트_카탈로그.md</code> §6</td>
+</tr>
+<tr>
+<td>16</td>
+<td>SSO(SAML/OIDC), 콘솔 JWT 발급자</td>
+<td><code>50_아키텍처_추정.md</code> §9 6</td>
+</tr>
+<tr>
+<td>17</td>
+<td>ISO 27001·CSAP·GS 인증, 조달 등록</td>
+<td><code>00_원천/외부자료.md</code></td>
+</tr>
+<tr>
+<td>18</td>
+<td>조용한 실패 개선 계획: 노드 경고를 실행 실패로 올리는 옵션, API status 분기, 에러 분기 노드</td>
+<td><code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code></td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h3>10. 후속 연구</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>우선</th>
+<th>주제</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1</td>
+<td>어려운 공개 문서</td>
+<td>약관 원본 PDF·HWP·스캔·병합 셀 표로 BENCH 재시험. 깨끗한 문서 12/12 를 일반화할 수 있는지 판정(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code>)</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>Parse Playground 벤치마크</td>
+<td>같은 문서를 STORM Parse 와 우리 추출 파이프라인으로 돌려 표·병합 셀·HWP 결과를 대조</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>튜닝 후 토큰 재측정</td>
+<td>top_k 10·확장 축소·경량 구성에서 같은 질문 세트로 정답률 × 토큰. 6절 표 갱신</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>W-08</td>
+<td>xlsx 에이전틱 RAG(SQL 검색) — 건너뛴 케이스(<code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>)</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>웹훅</td>
+<td>by-file 웹훅 수신·재시도·멱등 실측</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>에이전틱 RAG 스트림 이벤트</td>
+<td>SSE 에서 라운드 이벤트 순서 관측(AP-21 미관측)</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>멀티턴 기억</td>
+<td>변수 지속 대 히스토리 재추출 분리, OpenAI 호환 멀티턴(A-22j)(<code>30_체험/2026-10-25_W07_청약슬롯필링_멀티턴.md</code>)</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>부하·지연</td>
+<td>동시 요청·429·5xx·지연 분포(이번엔 1회 측정만)(<code>40_API/엔드포인트_카탈로그.md</code>)</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>온프렘 문서</td>
+<td>설치·운영 문서 입수와 구성 검토</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>두 번째 배포·롤백, 카카오·Teams 실연동, 파인튜닝 1회, Act 재시험(제공처 정상일 때 성공률)</td>
+<td><code>30_UX여정/J7_배포_연동.md</code> · <code>30_UX여정/J8_운영_개선.md</code></td>
+</tr>
+<tr>
+<td>P2</td>
+<td>경쟁사 실사용 비교</td>
+<td>Allganize·Copilot Studio 의 같은 질문 세트 결과(<code>60_가격과_경쟁.md</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h3>11. 연구 범위 · 방법 · 한계</h2>
+<p><strong>범위와 방법</strong>
+- 1단계는 공개 문서 미러(platform 131·parse 8·영문 87)와 외부 자료, 2단계는 콘솔·빌더 정찰, 3단계는 API 27개 실호출, 4단계는 템플릿 10종 회전·BENCH 12문항·복합 워크플로우 W-01~07·W-09·UX 여정 J1~J9(캡처 155장)다(<code>README.md</code> · <code>30_UX여정/90_여정_종합.md</code> · <code>55_품질평가/템플릿_종합_2026-10-25.md</code>).
+- 모든 워크플로우는 캔버스 캡처 + JSON 으로 남겼다(<code>30_체험/워크플로우_JSON/</code>)(<code>README.md</code>).</p>
+<p><strong>한계</strong>
+- <strong>Trial 제약</strong>: 에이전트 3(우리 몫 2), 문서 150쪽 누적, 토큰 10만. 쪽수를 아끼느라 W-08·W-05 24건 전수·W-09 청크 인젝션·HWP 시험을 건너뛰었다(<code>35_시험설계/00_시험전략.md</code> · <code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>).
+- <strong>합성 자료 편향</strong>: 짧고 깨끗한 합성 문서(6쪽 안팎)라 정답률이 높게 나오는 쪽으로 기운다. 일부 정답지(계약 High 정의)도 점검이 필요하다(<code>55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md</code> · <code>30_체험/2026-10-25_W04_계약서비교_위험분류_보고서.md</code>).
+- <strong>Act 장애일</strong>: 10-25 에 <code>gpt-6-luna</code> 제공처 500 이 반복됐다. 복합 워크플로우 Act 완전 성공 2/7 시도는 그날 상태를 반영하므로 평상시 성공률은 따로 재야 한다(<code>55_품질평가/복합워크플로우_종합_2026-10-25.md</code>).
+- 대부분 빌더 테스트 패널(Dev)에서 시험했다. 외부 채널(카카오·Teams)과 롤백은 하지 않았고, 생성 문서는 내려받지 않았다(<code>55_품질평가/템플릿_종합_2026-10-25.md</code> · <code>30_UX여정/J7_배포_연동.md</code>).
+- 관찰자 1명, 한국어 계정 기준이라 UX 판정은 비개발자 고객 현장 시험으로 확인해야 한다(<code>30_UX여정/90_여정_종합.md</code>).
+- 아키텍처는 바깥에서 본 추정이다(<code>50_아키텍처_추정.md</code>).</p>
+<p><strong>서브에이전트 규칙 이탈</strong> (투명성 기록)
+1. 토큰 초과: API 시험에서 지침 상한 2만을 넘어 월 누적 36,693 토큰을 썼다. 20,000자 대형 질의 1회(약 2.3만 토큰) 때문이다(<code>README.md</code> · <code>40_API/호출기록_2026-10-25.md</code>).
+2. 승인 없는 docx 다운로드 1건: 시험 지침은 「파일 다운로드 없음」이었다. 근거: <a href="ops.html#d4f64e122">95_연구운영기록</a> #2.
+3. <code>rm</code> 1건: 이 폴더의 「rm 금지」 규칙을 어겼다. 대상은 임시 사본이었다(근거: <a href="ops.html#d4f64e122">95_연구운영기록</a> #3).
+4. BENCH 에이전트 모델을 실수로 바꿨다가 되돌렸다. 되돌린 뒤 빈 <code>tools</code> 필드가 하나 남았다(근거: <a href="ops.html#d4f64e122">95_연구운영기록</a> #4). 변경은 12문항 채점(00:57~01:00, claude-sonnet-4-6) 이후 디자인 캡처 단계에서 일어났으므로 채점 결과에는 영향이 없다. 복원 뒤 JSON 을 원본과 직접 대조했다.</p>
+<hr>
+<h3>12. 커버리지 현황</h2>
+<p><code>01_커버리지대장.md</code> 「현황 요약」 블록 기준(2차 동기화 — W 시험 · UX 여정 · 디자인 반영, 관장 재집계로 일치 확인).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>상태</th>
+<th style="text-align: right;">1차 동기화</th>
+<th style="text-align: right;">2차 동기화</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>실사용</td>
+<td style="text-align: right;">81</td>
+<td style="text-align: right;">111</td>
+</tr>
+<tr>
+<td>화면 관찰</td>
+<td style="text-align: right;">71</td>
+<td style="text-align: right;">85</td>
+</tr>
+<tr>
+<td>불가(사유)</td>
+<td style="text-align: right;">49</td>
+<td style="text-align: right;">49</td>
+</tr>
+<tr>
+<td>문서만</td>
+<td style="text-align: right;">217</td>
+<td style="text-align: right;">198</td>
+</tr>
+<tr>
+<td>합계</td>
+<td style="text-align: right;">418</td>
+<td style="text-align: right;">443 (문서 기반 387 + 화면 행 56)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>불가 사유: 플랜(팀 지식 · Professional 전용) 8, Team API(<code>tak_</code> 키 없음) 12 + 관련 스키마 16, API 성공 경로 미호출 8 + 스키마 5.</li>
+<li>「문서만」에 남은 것(= 연구 공백): 노드 오류 코드 149(재현 시도 실패 7건은 비고에 기록, 142건은 정상 사용 중 드러나지 않는 내부 오류라 별도 오류 유발 시험 필요) · 에러그룹 11 · Parse 영역 24(API · 오류 코드 · 스키마 — 별도 계정 · 크레딧) · 가이드 5 · 관리자 4(롤백 · 배포 범위 · 민감정보 옵션) · 지식 2 · 기타 3.</li>
+<li>콘솔 · 템플릿 · 공통 · API · Team API 영역은 「문서만」 0.</li>
+</ul>
+<hr>
+<h3>13. 후속 실험 결과 (2026-10-25 ~ 10-27)</h2>
+<p>근거: <code>55_품질평가/hard/튜닝_비교.md</code> · <code>55_품질평가/hard/파싱비교_결과.md</code> · <code>55_품질평가/hard/변환_평가.md</code> · <code>55_품질평가/hard/Act_재시험.md</code> · <code>30_체험/2026-10-25_W08_xlsx에이전틱RAG_해설_문서.md</code> · <code>30_체험/2026-10-25_배포_롤백.md</code> · <code>40_API/에이전틱RAG_스트림_2026-10-27.md</code></p>
+<ul>
+<li><strong>튜닝(43문항 · 문서 11건 26쪽, 빌더 로그 기준)</strong>: 템플릿 기본(top_k 30) 40/43 · 11.8k 토큰 · 7.7초 → top_k 10 41/43 · 2.8k → 경량(V3: top_k 10 · vision off · 인용 엄격 · 이모지 금지) 40/43 · 2.7k · 5.4초 · 인용 38/43 → 에이전틱 RAG 40/43(+부분 1) · 28.2k(최대 83.7k) · 15.3초. <strong>비용 지렛대는 top_k</strong>(확장 크기는 효과 거의 없음). 경량 구성은 틀린 숫자 대신 거절한다. 6절의 「경량 7.1k(추정)」는 <strong>실측 2.7~2.8k</strong> 로 대체한다(한 질문 1회 측정 · 과금과 1:1 미검증).</li>
+<li><strong>에이전틱 RAG 실과금(API)</strong>: 단일 문서 짧은 질문 1회 26.7k · 41.7k 토큰(같은 질문, 라운드 수가 1 ↔ 2 로 흔들림). 내부 모델은 <code>deepseek-v4.1-flash-ultrafast</code>(노드 모델 드롭다운에 없는 모델 — 고객 모델 정책 확인 필요). OpenAI 호환 스트림은 진행 이벤트 없이 30초 무응답 뒤 한꺼번에 내려온다. <code>x_sionic.contexts[].download_urls</code> 에 원본 파일 프리사인 URL(120초)이 실린다.</li>
+<li><strong>파싱 비교(정답 셀 116개)</strong>: 우리 최선 추출 96.6% · STORM 엄격 86.2%(값만 96.6%). 격차는 한글 글리프가 그려지지 않는 PDF(S10) 한 건에서 나온다 — STORM 은 머리글을 「3년/5년」으로 그럴듯하게 지어냈고 「안전」 라벨이 붙었다. 그 외 DOCX · XLSX · HWPX · 구형 HWP · 스캔은 STORM 이 같거나 낫다(구형 HWP 표 10/10 vs 6/10). 숫자 오류 0, 드문 원문 변형(단어 탈락 · 치환 · 문장 삽입) 4건. Type 3 글꼴 PDF 는 오류 문구 없이 학습 실패 → 재렌더로 해결.</li>
+<li><strong>STORM Act 재시험</strong>: 제공처 500 은 재현되지 않음(10-25 실패는 일시 장애로 판단). W-03 은 1분 51초에 반영됐으나 결과 표가 빈 채 「완료」, W-05 는 서버 검증 2회 실패로 반영 안 됨.</li>
+<li><strong>W-08</strong>: 수치 전부 정답, 28.4k 토큰 · 41.9초. 병렬 API 500 시 사용자에겐 일반 오류 한 줄, 다른 갈래는 취소되지 않음.</li>
+<li><strong>배포 · 롤백</strong>: 「해당 버전으로 라이브 배포」(롤백)는 새 행을 만들되 에이전트 버전 번호를 소비하지 않고, Dev 초안 · 체크포인트는 그대로.</li>
+<li><strong>토큰 한도 동작</strong>: 호출 시작 시점에만 검사한다 — 잔량 6.3만에서 시작한 에이전틱 호출이 끝까지 처리돼 105,146/100,000 으로 초과. 이후 API 는 즉시 403 <code>TRIAL_PLAN_TOKEN_LIMIT_EXCEEDED</code>(0.12초). 빌더 테스트가 한도 뒤에도 되는지는 확인하지 않고 중단(사용자 지시).</li>
+<li><strong>시사점 추가</strong>: ① PoC 표준 구성 = V3(질문 40개 × 변형 3개 비교 절차, 약 20분) ② 문서 사전 점검 = <code>pdffonts</code> 로 CJK 글꼴 임베딩 · Type 3 확인 후 재렌더, HWPX 가 있으면 HWPX 우선 ③ 에이전틱 RAG 는 다문서 비교 · 보고서에만, 진행 표시는 <code>/answer/stream</code> 의 eventType 만 중계 ④ 사용량 한도는 사후 초과가 가능하므로 고객 측 예산 경보를 따로 둔다.</li>
+</ul></div></section></div><div id="zoom"><img alt=""></div><script>
+(function(){
+var tabs=[].slice.call(document.querySelectorAll('.tabs button')),panels=[].slice.call(document.querySelectorAll('.panel'));
+function show(id){tabs.forEach(function(b){b.setAttribute('aria-selected',b.dataset.t===id?'true':'false')});panels.forEach(function(p){p.hidden=p.id!=='tab-'+id})}
+function route(first){var h=decodeURIComponent(location.hash.slice(1));var el=h&&document.getElementById(h);
+ if(el){var p=el.closest('.panel');if(p)show(p.id.slice(4));if(el.classList.contains('panel')){window.scrollTo(0,0)}else{el.scrollIntoView()}}
+ else if(first&&panels.length){show(panels[0].id.slice(4));window.scrollTo(0,0)}}
+tabs.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.t);try{history.replaceState(null,'','#tab-'+b.dataset.t)}catch(e){}window.scrollTo(0,0)})});
+window.addEventListener('hashchange',function(){route(false)});route(true);
+var z=document.getElementById('zoom');
+document.addEventListener('click',function(e){var t=e.target;if(t.tagName==='IMG'&&t.closest('.doc')){z.firstChild.src=t.src;z.classList.add('on')}else if(z.classList.contains('on')){z.classList.remove('on')}});
+})();
+</script>
+</main>
+</body>
+</html>

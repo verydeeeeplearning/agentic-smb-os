@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_agent_editor_form" model="ir.ui.view">
+        <field name="name">smb.agent.editor.form</field><field name="model">smb.agent.editor</field>
+        <field name="arch" type="xml"><form string="Agent 정의 편집">
+            <div class="alert alert-info" role="status">단계 목록과 JSON은 같은 정의를 저장합니다. 현재는 순차 흐름과 등록 도구를 지원합니다. 저장 후 컴파일·실제 모델 시험을 통과해야 합성 실행용 자산을 게시할 수 있습니다.</div>
+            <group><field name="definition_id" invisible="1"/><field name="expected_revision" invisible="1"/><field name="last_edit_mode" invisible="1"/>
+                <field name="store_id" options="{'no_create': True}" readonly="definition_id"/><field name="name" readonly="definition_id"/><field name="edit_mode"/>
+                <field name="index_ids" widget="many2many_tags" domain="[('store_id','=',store_id)]" options="{'no_create': True}" invisible="edit_mode != 'list'" required="edit_mode == 'list'"/></group>
+            <field name="node_ids" invisible="edit_mode != 'list'" nolabel="1"><list editable="bottom">
+                <field name="sequence" widget="handle"/><field name="node_key"/><field name="kind"/>
+                <field name="tool_key" invisible="kind not in ('read','action')"/><field name="query" invisible="kind != 'knowledge'"/>
+                <field name="top_k" invisible="kind != 'knowledge'"/><field name="instruction" invisible="kind != 'agent'"/>
+            </list></field>
+            <field name="definition_json" invisible="edit_mode != 'json'" nolabel="1"/>
+            <footer><button name="action_save" type="object" string="정의 저장" class="btn-primary"/><button string="닫기" special="cancel"/></footer></form></field>
+    </record>
+    <record id="smb_agent_editor_action" model="ir.actions.act_window">
+        <field name="name">새 Agent 정의</field><field name="res_model">smb.agent.editor</field><field name="view_mode">form</field><field name="target">new</field>
+    </record>
+    <record id="smb_agent_definition_list" model="ir.ui.view">
+        <field name="name">smb.agent.definition.list</field><field name="model">smb.agent.definition</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/><field name="revision"/><field name="latest_compilation_id"/><field name="published_version_id"/></list></field>
+    </record>
+    <record id="smb_agent_definition_form" model="ir.ui.view">
+        <field name="name">smb.agent.definition.form</field><field name="model">smb.agent.definition</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_edit" type="object" string="정의 편집·JSON 내보내기" groups="agentic_smb.group_smb_manager"/>
+            <button name="action_compile" type="object" string="검증·컴파일" class="btn-primary" groups="agentic_smb.group_smb_manager"/>
+            </header><sheet><group><field name="name"/><field name="store_id"/><field name="revision"/><field name="current_revision_id"/><field name="latest_compilation_id"/><field name="published_version_id"/></group>
+            <field name="revision_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="revision"/><field name="definition_hash"/><field name="definition" string="단일 제작 정의"/></list></field>
+            </sheet></form></field>
+    </record>
+    <record id="smb_agent_definition_action" model="ir.actions.act_window">
+        <field name="name">Agent 정의</field><field name="res_model">smb.agent.definition</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="smb_agent_compilation_form" model="ir.ui.view">
+        <field name="name">smb.agent.compilation.form</field><field name="model">smb.agent.compilation</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_evaluate" type="object" string="후보 시험 Goal 만들기" class="btn-primary" invisible="not valid" groups="agentic_smb.group_smb_manager"/>
+            <button name="action_publish" type="object" string="검증한 합성 자산 게시" invisible="not valid" groups="agentic_smb.group_smb_manager"/>
+            </header><sheet><div class="alert alert-info" role="status">컴파일은 정적 검사입니다. 게시에는 같은 정의·자료·모델 설정의 실제 모델 시험과 수신 trace·저장 결과 대조가 필요합니다. 시험 worker는 별도로 시작합니다.</div>
+            <group><field name="valid"/><field name="revision_id"/><field name="compiler_version"/><field name="compiled_at"/><field name="artifact_hash"/><field name="knowledge_snapshot_id"/></group>
+            <field name="errors" invisible="valid"/><field name="manifest"/>
+            <field name="version_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="name"/><field name="publication_kind" string="자산 단계"/><field name="evaluation_run_id" string="실제 시험 근거"/></list></field>
+            </sheet></form></field>
+    </record>
+    <record id="smb_published_agent_version_form" model="ir.ui.view">
+        <field name="name">smb.agent.version.compiled.form</field><field name="model">smb.agent.version</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_new_goal" type="object" string="10,000원 합성 시험 Goal" class="btn-primary" invisible="not compilation_id" groups="agentic_smb.group_smb_manager"/>
+            </header><sheet><group><field name="name"/><field name="publication_kind" string="자산 단계"/><field name="artifact_hash"/>
+                <field name="compilation_id" string="컴파일 근거"/><field name="evaluation_run_id" string="실제 모델 시험"/><field name="execution_mode"/></group>
+            <field name="definition" string="불변 게시 정의"/></sheet></form></field>
+    </record>
+    <menuitem id="smb_agent_builder_menu" name="Agent 제작" parent="agentic_smb_menu_root" sequence="130"/>
+    <menuitem id="smb_agent_definitions_menu" name="Agent 정의" parent="smb_agent_builder_menu" action="smb_agent_definition_action" sequence="10"/>
+    <menuitem id="smb_agent_definition_new_menu" name="새 Agent 정의" parent="smb_agent_builder_menu" action="smb_agent_editor_action" sequence="20" groups="agentic_smb.group_smb_manager"/>
+</odoo>

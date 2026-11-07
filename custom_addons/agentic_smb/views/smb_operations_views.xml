@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_operations_intake_form" model="ir.ui.view">
+        <field name="name">smb.operations.intake.form</field><field name="model">smb.operations.intake</field>
+        <field name="arch" type="xml"><form string="공개 규격 연결 등록">
+            <div class="alert alert-info" role="status">공개된 공급자 규격으로 가상 매장을 검증합니다. 실제 매장 연결과 운영 경보 인수를 완료한 상태는 아닙니다. 경보는 이 앱의 담당자 수신함에서 확인합니다.</div>
+            <group><field name="store_id"/><field name="name"/><field name="merchant_ref"/><field name="mode"/><field name="request_key" invisible="1"/></group>
+            <footer><button name="action_register" type="object" string="가상 매장 연결 등록" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
+        </form></field>
+    </record>
+    <record id="smb_provider_connection_list" model="ir.ui.view">
+        <field name="name">smb.provider.connection.list</field><field name="model">smb.provider.connection</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/><field name="mode"/><field name="status"/><field name="last_success_at"/><field name="owner_id"/></list></field>
+    </record>
+    <record id="smb_provider_connection_form" model="ir.ui.view">
+        <field name="name">smb.provider.connection.form</field><field name="model">smb.provider.connection</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header><button name="action_check" type="object" string="현재 자료 지연 확인" groups="agentic_smb.group_smb_manager"/><field name="status" widget="statusbar"/></header><sheet>
+            <div class="alert alert-info" role="status">공개 규격 가상 매장의 읽기 전용 자료입니다. 승인 상태 금액과 취소 상태 금액을 각각 표시하며, 실제 현금 정산·이익·새 결제나 환불을 뜻하지 않습니다. 자료를 다시 조회해도 금전 효과를 만들지 않습니다.</div>
+            <group><group><field name="name"/><field name="store_id"/><field name="mode"/><field name="provider"/><field name="merchant_ref"/><field name="credential_ref"/></group>
+                <group><field name="owner_id"/><field name="last_success_at"/><field name="cursor_at"/><field name="stale_after_seconds"/><field name="latest_sync_id"/><field name="public_id" string="연결 참조"/></group></group>
+            <notebook><page string="수집 구간"><field name="sync_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="status"/><field name="window_from"/><field name="window_to"/><field name="completed_at"/><field name="observations_count"/></list></field></page>
+                <page string="담당자 경보 수신함"><field name="incident_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="kind"/><field name="status"/><field name="owner_id"/><field name="delivered_at"/><field name="acknowledged_at"/><field name="resolved_at"/></list></field></page>
+                <page string="읽기 전용 Agent 보고"><field name="run_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="execution_kind"/><field name="status"/><field name="sync_id"/><field name="started_at"/><field name="finished_at"/></list></field></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="smb_provider_sync_form" model="ir.ui.view">
+        <field name="name">smb.provider.sync.form</field><field name="model">smb.provider.sync</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group><field name="connection_id"/><field name="status"/><field name="window_from"/><field name="window_to"/><field name="completed_at"/><field name="public_id" string="수집 구간 참조"/><field name="observations_count"/></group>
+            <group string="현재 상태별 조회 금액"><field name="aggregate"/></group><notebook><page string="수집 범위·마지막 빈 페이지"><field name="page_receipts"/><field name="problem_codes"/></page><page string="고정한 읽기 전용 상태"><field name="payments"/><field name="envelope_hash"/></page></notebook></sheet></form></field>
+    </record>
+    <record id="smb_operations_incident_list" model="ir.ui.view">
+        <field name="name">smb.operations.incident.list</field><field name="model">smb.operations.incident</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="connection_id"/><field name="kind"/><field name="status"/><field name="owner_id"/><field name="delivered_at"/><field name="acknowledged_at"/><field name="resolved_at"/></list></field>
+    </record>
+    <record id="smb_operations_incident_form" model="ir.ui.view">
+        <field name="name">smb.operations.incident.form</field><field name="model">smb.operations.incident</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header><button name="action_acknowledge" type="object" string="담당자 수신 확인" invisible="acknowledged_at"/><field name="status" widget="statusbar"/></header><sheet>
+            <div class="alert alert-info" role="status">이 앱 수신함에 도착한 경보입니다. 수신 담당자가 확인한 시각과 실제 자료 복구 시각을 따로 보존합니다. 외부 문자·이메일 전달이나 상시 운영 감시를 뜻하지 않습니다.</div>
+            <group><field name="connection_id"/><field name="kind"/><field name="detail"/><field name="owner_id"/><field name="opened_at"/><field name="delivered_at"/><field name="acknowledged_at"/><field name="acknowledged_by_id"/><field name="resolved_at"/><field name="recovery_sync_id"/><field name="public_id" string="경보 참조"/></group>
+        </sheet></form></field>
+    </record>
+    <record id="smb_operations_run_form" model="ir.ui.view">
+        <field name="name">smb.operations.run.form</field><field name="model">smb.operations.run</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><div class="alert alert-info" role="status">고정한 가상 매장 자료를 조회하는 Agent 보고입니다. 실제 모델 사용 여부와 수신한 trace를 저장하며 금전 효과를 실행하지 않습니다.</div>
+            <group><field name="connection_id"/><field name="sync_id"/><field name="execution_kind"/><field name="status"/><field name="started_at"/><field name="finished_at"/><field name="public_id" string="실행 참조"/><field name="thread_ref"/></group>
+            <group string="확인 결과"><field name="result"/></group><field name="call_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="status"/><field name="input_tokens"/><field name="output_tokens"/><field name="actual_micro_usd"/><field name="overrun"/></list></field>
+            <notebook><page string="모델·코드 버전"><field name="profile"/><field name="sdk_versions"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="smb_operations_intake_action" model="ir.actions.act_window"><field name="name">공개 규격 연결 등록</field><field name="res_model">smb.operations.intake</field><field name="view_mode">form</field><field name="target">new</field></record>
+    <record id="smb_provider_connection_action" model="ir.actions.act_window"><field name="name">공급자 자료·복구</field><field name="res_model">smb.provider.connection</field><field name="view_mode">list,form</field></record>
+    <record id="smb_operations_incident_action" model="ir.actions.act_window"><field name="name">담당자 경보 수신함</field><field name="res_model">smb.operations.incident</field><field name="view_mode">list,form</field></record>
+    <menuitem id="smb_operations_menu" name="공급자 자료·복구" parent="agentic_smb_menu_root" sequence="80" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="smb_operations_intake_menu" name="공개 규격 연결 등록" parent="smb_operations_menu" action="smb_operations_intake_action" sequence="10"/>
+    <menuitem id="smb_provider_connection_menu" name="자료·복구 상태" parent="smb_operations_menu" action="smb_provider_connection_action" sequence="20"/>
+    <menuitem id="smb_operations_incident_menu" name="담당자 경보 수신함" parent="smb_operations_menu" action="smb_operations_incident_action" sequence="30"/>
+</odoo>

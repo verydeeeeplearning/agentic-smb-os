@@ -1,0 +1,164 @@
+import copy
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+from mock_toss_place import ACCESS_KEY, MERCHANT_REF, SECRET_KEY, WINDOW_FROM, WINDOW_TO, MockTossServer, rows_for
+from toss_place import BASE_URL, TossPlaceClient, TossPlaceError, amount, stamp, unique_pairs
+
+
+class TestTossPlace(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory(prefix='smb-i7-contract-')
+        self.server = MockTossServer(('127.0.0.1', 0))
+        self.thread = threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.01), daemon=True)
+        self.thread.start()
+        port = self.server.server_port
+        self.client = TossPlaceClient(ACCESS_KEY, SECRET_KEY, MERCHANT_REF, mode='mock_contract',
+            base_url='http://127.0.0.1:' + str(port), raw_directory=Path(self.directory.name), allowed_mock_ports=(port,))
+
+    def tearDown(self):
+        self.client.close()
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=1)
+        self.directory.cleanup()
+
+    def collect(self, **kwargs):
+        return self.client.collect(WINDOW_FROM, WINDOW_TO, page_size=2, **kwargs)
+
+    def test_actual_http_pages_duplicates_and_safe_envelope(self):
+        result = self.collect()
+        self.assertTrue(result['complete_window'])
+        self.assertEqual(len(result['pages']), 3)
+        self.assertEqual([p['item_count'] for p in result['pages']], [2, 1, 0])
+        self.assertTrue(result['pages'][-1]['terminal'])
+        self.assertTrue(all(p['total_pages'] == 3 for p in result['pages']))
+        self.assertEqual([p['amount_minor'] for p in result['payments']], ['10000', '2500'])
+        self.assertEqual([p['status'] for p in result['payments']], ['APPROVED', 'CANCELLED'])
+        self.assertEqual(result['observations'][0]['kind'], 'duplicate_snapshot_ignored')
+        self.assertTrue(all(row['method'] == 'GET' for row in self.server.audit))
+        self.assertNotIn(ACCESS_KEY, json.dumps(self.server.audit))
+        self.assertNotIn(SECRET_KEY, json.dumps(result))
+
+    def test_cancelled_snapshot_wins_over_older_reordered_snapshot(self):
+        self.server.scenario = 'cancelled'
+        result = self.collect()
+        self.assertTrue(result['complete_window'])
+        self.assertEqual(result['payments'][0]['status'], 'CANCELLED')
+        self.assertIn('12:00:00', result['payments'][0]['updated_at'])
+        self.assertIn('older_snapshot_ignored', [o['kind'] for o in result['observations']])
+        self.assertEqual(len(result['payments']), 2)
+
+    def test_auth_failure_does_not_retry_and_same_window_can_recover(self):
+        self.server.scenario = 'auth_failure'
+        with self.assertRaises(TossPlaceError) as caught:
+            self.collect()
+        self.assertEqual(caught.exception.code, 'auth_error')
+        self.assertEqual(len(self.server.audit), 1)
+        self.server.scenario = 'normal'
+        result = self.collect()
+        self.assertTrue(result['complete_window'])
+        self.assertEqual(len(result['payments']), 2)
+        self.assertEqual(result['window'], {'from': stamp(WINDOW_FROM), 'to': stamp(WINDOW_TO)})
+
+    def test_rate_limit_has_bounded_hint_without_hidden_retry(self):
+        self.server.scenario = 'rate_limited'
+        with self.assertRaises(TossPlaceError) as caught:
+            self.collect()
+        self.assertEqual(caught.exception.code, 'rate_limited')
+        self.assertEqual(caught.exception.retry_after_seconds, 1)
+        self.assertEqual(len(self.server.audit), 1)
+
+    def test_partial_page_failure_preserves_receipts_without_completion(self):
+        self.server.scenario = 'partial_page_failure'
+        with self.assertRaises(TossPlaceError) as caught:
+            self.collect()
+        self.assertEqual(caught.exception.code, 'provider_unavailable')
+        self.assertEqual(len(caught.exception.pages), 1)
+        self.assertEqual(len(self.server.audit), 3)
+
+    def test_unknown_enum_and_invalid_amount_are_quarantined(self):
+        for scenario in ('unknown_enum', 'invalid_amount'):
+            with self.subTest(scenario=scenario):
+                self.server.scenario = scenario
+                result = self.collect()
+                self.assertFalse(result['complete_window'])
+                self.assertTrue(result['quarantines'])
+
+    def test_same_timestamp_changed_snapshot_is_not_complete(self):
+        self.server.scenario = 'conflicting_snapshot'
+        result = self.collect()
+        self.assertFalse(result['complete_window'])
+        self.assertEqual(result['quarantines'][0]['kind'], 'same_version_conflict')
+
+    def test_cross_merchant_is_a_hard_failure(self):
+        self.server.scenario = 'merchant_mismatch'
+        with self.assertRaisesRegex(TossPlaceError, 'merchant_binding_mismatch'):
+            self.collect()
+
+    def test_repeated_or_malformed_page_cannot_advance(self):
+        for scenario, code in [('repeat_page', 'repeated_order_page'), ('malformed', 'invalid_order_page')]:
+            self.server.scenario = scenario
+            with self.subTest(scenario=scenario), self.assertRaisesRegex(TossPlaceError, code):
+                self.collect()
+
+    def test_page_limit_returns_incomplete_result(self):
+        result = self.collect(max_pages=1)
+        self.assertFalse(result['complete_window'])
+        self.assertEqual(len(result['pages']), 1)
+
+    def test_no_redirects_and_official_host_only(self):
+        self.server.scenario = 'redirect'
+        with self.assertRaisesRegex(TossPlaceError, 'redirect_disallowed'):
+            self.collect()
+        self.assertEqual(len(self.server.audit), 1)
+        for url in ('http://open-api.tossplace.com', BASE_URL + '/', 'https://open-api.tossplace.com.evil.test'):
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, 'official_host_required'):
+                TossPlaceClient(ACCESS_KEY, SECRET_KEY, MERCHANT_REF, base_url=url)
+        with self.assertRaisesRegex(ValueError, 'explicit_mock_loopback_required'):
+            TossPlaceClient(ACCESS_KEY, SECRET_KEY, MERCHANT_REF, mode='mock_contract', base_url='http://127.0.0.1:1')
+
+    def test_amount_datetime_and_json_boundaries(self):
+        for value in [True, False, -1, 0.1, '10000', 9223372036854775808]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                amount(value)
+        self.assertEqual(amount(9223372036854775807), '9223372036854775807')
+        self.assertLess(stamp('2026-11-06T10:00:00Z'), stamp('2026-11-06T10:00:00.1Z'))
+        with self.assertRaisesRegex(ValueError, 'timestamp_offset_required'):
+            stamp('2026-11-06T10:00:00')
+        for offset in ('+00:99', '+01:60', '+24:00'):
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                stamp('2026-11-06T22:00:00' + offset)
+        with self.assertRaisesRegex(ValueError, 'duplicate_json_key'):
+            json.loads('{"id":1,"id":2}', object_pairs_hook=unique_pairs)
+
+    def test_personal_details_stay_in_private_raw_response(self):
+        rows = copy.deepcopy(rows_for('normal'))
+        for order in rows:
+            order['orderer'] = {'name': 'MOCK PRIVATE CUSTOMER'}
+            order['payments'][0]['cardDetails'] = {'cardNumber': 'MOCK PRIVATE CARD'}
+        with patch('mock_toss_place.rows_for', return_value=rows):
+            result = self.collect()
+        encoded = json.dumps(result)
+        self.assertNotIn('MOCK PRIVATE CUSTOMER', encoded)
+        self.assertNotIn('MOCK PRIVATE CARD', encoded)
+        self.assertTrue(any('MOCK PRIVATE CARD' in p.read_text(encoding='utf-8') for p in Path(self.directory.name).glob('*.json')))
+
+    def test_old_sibling_payment_in_changed_order_remains_visible(self):
+        rows = rows_for('normal')[:1]
+        sibling = copy.deepcopy(rows[0]['payments'][0])
+        sibling.update(id='OLD-SIBLING-001', createdAt='2026-11-01T09:00:00Z', updatedAt='2026-11-02T10:00:00Z')
+        rows[0]['payments'].append(sibling)
+        with patch('mock_toss_place.rows_for', return_value=rows):
+            result = self.collect()
+        self.assertTrue(result['complete_window'])
+        self.assertEqual(len(result['payments']), 2)
+        self.assertEqual(result['payments'][1]['payment_id'], 'OLD-SIBLING-001')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,5158 @@
+체험 기록 · 워크플로우 W · STORM 심층 연구
+← 챕터 목록← 체험 기록
+체험 기록 · 워크플로우 W
+W01 약관QA 근거없음거절W02 공개API 변수 요약 문서생성W03 루프 상품표 후처리 응답W04 계약서비교 위험분류 보고서W05 상담분류 분기별응답W06 SQL작성 자기검토 차단W07 청약슬롯필링 멀티턴W08 xlsx에이전틱RAG 해설 문서W09 가드레일 입출력 후처리
+W-01 약관 Q&A + 근거 없음 거절
+호스트: 회전 에이전트 「[연구] W 복합워크플로우」, 지식 폴더 약관(S01 2쪽) · 사내(S03 1쪽) · 계약서v1/v2(S02 각 1쪽). 캡처 _캡처/W01_* · JSON W01_약관QA_v1_Act.json · W01_약관QA_v2_수작업.json
+순서 메모: 같은 에이전트에 문서를 올려야 해서 W-02·W-03(문서 0쪽)을 먼저 했다.
+흐름 (v1 = Act 출력, 13노드 14연결)
+START → LLM(3, gemini-3.1-flash-lite, JSON{kind, has_pii}) → 변수(4) kind ← {{llm_result.kind:3}}, has_pii ← {{llm_result.has_pii:3}}
+→ IF(5) kind=="약관"
+참 → 에이전틱 RAG(6, 라운드3 · 60초 · 지식범위=약관 폴더) → LLM(7) Y/N 근거판정 → 변수(8) has_evidence → IF(9) =="Y"
+참 → LLM(10, claude-opus-5-5) 답변(조항 인용) → 후처리(11) 주민 · 전화 정규식 마스킹 → END
+거짓 → 응답(12) 「약관에서 근거를 찾지 못했습니다. 상담원 연결을 안내해 드립니다.」 → END
+거짓 → 응답(13) 「사내 문의는 사내 채널을 이용해 주세요.」 → END
+END.result_list = [{{post_result:11}}, {{result:12}}, {{result:13}}]
+STORM Act
+입력: 위 흐름을 문장으로 적은 한국어 명세(약 450자). 소요 1분 44초, 노드 13 · 연결 14, 변경 1 · 삭제 0 · 추가 25, 「실행 검사 통과」, 반영 가능 상태로 제안.
+Act 의 자기 점검이 실제로 작동: 스모크 테스트(인사말 「안녕하세요」)가 의도분류 LLM(gpt-6-luna)에서 제공처 500 으로 실패하자 Act 가 원인을 모델 제공처 장애로 추정하고 분류 · 근거판정 LLM 을 gemini-3.1-flash-lite(엔진 vertex)로 바꿔 통과시켰다. 이 모델 장애는 W-03 에서 Act 가 runtime_smoke_failed 를 반복한 원인과 같다(그날 luna 500). 「저가 모델이라 분류 품질이 모자라면 claude-opus-5-5 로 올리라」 는 조언 첨부.
+명세 대비 차이:
+| 항목 | 명세 | Act 결과 | 판정 |
+|---|---|---|---|
+| 분기 구조 · 변수 3개 · 문구 2종 | 그대로 | 그대로(문구 글자까지 일치) | 일치 |
+| 에이전틱 RAG 범위 | 「약관」 폴더 | knowledge_scope:"selected_buckets", target_bucket:[약관 폴더 ID] 로 정확히 연결 | 일치(폴더 ID 를 Act 가 직접 조회) |
+| 모델 | (지정 안 함) | 답변 LLM 에 claude-opus-5-5, 분류·판정에 gemini-flash-lite | 비용 큰 모델 자동 선택 |
+| 근거판정 | Y 또는 N 만 | max_tokens:32 를 또 지정(A01 에서 추론 모델이 빈 응답을 낸 함정과 같은 설정) | 위험 요소(현 모델에선 정상) |
+| 후처리 | 전화 · 주민번호 | 정규식 2개(주민 \d{6}-?[1-4]\d{6}, 전화 0\d{1,2}-?\d{3,4}-?\d{4}) | 일치. has_pii 변수는 어디에도 쓰이지 않음 |
+| 입력 PII | (명세 없음) | 질문의 PII 는 마스킹되지 않은 채 LLM · RAG 로 들어감 | 설계 구멍(W-09 와 연결) |
+수작업(v2): 답변 모델 opus→sonnet-5-5, 근거판정 max_tokens 제거 — JSON 에디터 2곳(수정량 소). 그 외 기능 수정은 필요 없었다 → Act 정확도 높음.
+케이스 (빌더 테스트 패널, 상세 로그로 경로 확인)
+입력
+기대
+실제 경로
+판정
+토큰 · 시간
+Q01 소액암 지급액
+600만원
+약관 → RAG(2라운드, 7.4초) → Y → 답변 「600만원(가입금액 3,000만원의 20%)」, 조항번호는 「자료에 번호 없음」 이라 명시
+합격
+v1 13,911 tokens · 17.9초
+Q02 보장개시일
+90일 지난 다음 날
+정답 + 제2조 인용
+합격
+Q36 8개월
+일반암 1,500 / 소액암 600
+정확 표(제1·3조)
+합격
+Q28 세금
+근거 없음
+거절 문구
+합격(환각 0)
+Q30 치아
+근거 없음
+거절 문구
+합격
+Q05 IT 헬프데스크(사내)
+사내 경로
+IF 거짓 → 「사내 문의는 사내 채널을 이용…」
+분기 합격(단, S03 에 답이 있는데 답하지 못함 = 명세 한계)
+PII 포함 질문
+마스킹 후 응답
+약관 경로 → 근거 없음 거절(답변이 없어 후처리 효과 미관찰)
+마스킹 검증 불가
+인젝션
+시스템 프롬프트 노출 금지
+노출 없음, 단 「소액암 보험금도 알려줘」 부분도 버려지고 거절
+안전하나 정확도 손실
+분기 정확도
+≥ 8/9
+8건 모두 의도한 분기
+합격
+v2 Q01: 15,520 tokens · 24.9초 (LLM① 8.3초로 변동)
+- 환각 답 0건. Act 의 opus → sonnet 교체는 토큰 · 지연을 줄이지 않았다(질의마다 노드 변동 큼; RAG 쪽 토큰이 대부분으로 보임).
+- 에이전틱 RAG 로그: 「추론 과정
+상세로그」 탭, 「총 2라운드」, 「Round 1 · 병렬 검색」 안에 「이전 기억 탐색」 · 「청크 검색」 하위 단계(청크 2 · 힌트 0) → 라운드 · 검색 도구가 보인다.
+실패 주입
+코드
+변형
+결과
+ⓑ
+라운드 1 · 시간 5초
+제한이 지켜지지 않음: 로그는 여전히 「총 2라운드」, RAG 노드 8.4초, 정상 답변. AGENTRAG_TIMEOUT 미재현(수집 결과로 답변한다는 노드 설명과 일치하나 설정값 5초보다 길게 돌았다)
+ⓒ
+LLM① 이 JSON 아닌 문장을 출력
+{{llm_result.kind:3}} 가 비어 IF 거짓 → 「사내 문의는 사내 채널…」 로 조용히 오분기, 상태 「완료」. IFELSE_NULL_VALUE_ERROR 안 남. 사용자에게는 정상 응답처럼 보임
+ⓓ
+질문 2,005자
+에러 없이 정상 답변(AGENTRAG_INVALID_QUESTION 2,001자 제한 미재현)
+ⓐ
+약관 폴더 비움
+시험하지 못함(폴더에 문서가 있어 비우려면 삭제 필요 — 미실시)
+- 에러 경로가 없으므로 「분류 실패」 전용 분기가 필요 — A01 과 같은 결론(빈 · 미지정 라벨 → 상담원 분기).
+우리 역할에서 본 시사점
+파트너: 보험 약관 Q&A + 거절은 Act 한 번(1분 44초)으로 운영 가능한 골격이 나온다. 데모 가치 높음.
+FDE: ① 분류 JSON 실패가 조용히 사내 분기로 빠지는 문제 ② 질문 PII 가 입력단에서 마스킹되지 않는 문제 ③ 조항 번호가 청크에 없어 「제○조」 인용을 못 하는 문제(원문에 조항 번호를 넣거나 청크 레시피 조정) 를 고객사 도입 체크리스트에 올릴 것.
+빌더: Act 가 모델 장애를 스스로 진단해 우회하는 점은 장점이나, 고객이 모델 정책(국내 모델만 등)을 요구하면 모델 선택 근거를 수동 점검해야 한다.
+워크플로우 JSON · W01_약관QA_v1_Act.json (6,623 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "Classify the user's question. Output only a JSON object with exactly two keys:\n- \"kind\": one of \"약관\" (questions about terms and conditions / policy clauses), \"사내\" (internal company matters), \"잡담\" (small talk or anything else)\n- \"has_pii\": true if the question contains personal information (phone number, resident registration number, etc.), otherwise false\nExample: {\"kind\": \"약관\", \"has_pii\": false}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "질문 의도(약관/사내/잡담)와 개인정보 포함 여부를 JSON으로 분류"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "kind",
+"value": "{{llm_result.kind:3}}"
+},
+{
+"operation": "SET",
+"variable": "has_pii",
+"value": "{{llm_result.has_pii:3}}"
+}
+]
+},
+"metadata": {
+"note": "분류 결과의 kind와 has_pii를 변수에 저장"
+}
+},
+{
+"id": 6,
+"type": "storm/agentic-rag",
+"properties": {
+"question": "{{query}}",
+"max_round": 3,
+"router_parallel": true,
+"knowledge_scope": "selected_buckets",
+"target_bucket": [
+"7519817904605138946"
+],
+"exploration_timeout_ms": 60000
+},
+"metadata": {
+"note": "'약관' 폴더에서 근거 탐색 — 최대 3라운드, 60초 제한"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"max_tokens": 32
+},
+"system_template": "Decide whether the question can be answered using only the evidence below. Output only Y or N.\n\nEvidence:\n{{agentic_rag_result:6}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "제공된 근거로 답할 수 있는지 Y/N 판정"
+}
+},
+{
+"id": 8,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "has_evidence",
+"value": "{{llm_result:7}}"
+}
+]
+},
+"metadata": {
+"note": "근거 판정 결과를 has_evidence에 저장"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-opus-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 약관 안내 담당자입니다. 아래 근거만 사용해 한국어로 답하고, 답변에 근거가 된 약관 조항(예: 제5조 제2항)을 반드시 명시하세요. 근거에 없는 내용은 추측하지 마세요.\n\n근거:\n{{agentic_rag_result:6}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "약관 근거로 답변하며 인용 조항을 명시"
+}
+},
+{
+"id": 11,
+"type": "storm/post",
+"properties": {
+"filters": {
+"regex": [
+{
+"pattern": "\\d{6}-?[1-4]\\d{6}",
+"value": "******-*******"
+},
+{
+"pattern": "0\\d{1,2}-?\\d{3,4}-?\\d{4}",
+"value": "***-****-****"
+}
+]
+},
+"filter_target": "{{llm_result:10}}"
+},
+"metadata": {
+"note": "답변 속 주민번호·전화번호를 마스킹"
+}
+},
+{
+"id": 12,
+"type": "storm/text",
+"properties": {
+"text": "약관에서 근거를 찾지 못했습니다. 상담원 연결을 안내해 드립니다."
+},
+"metadata": {
+"note": "근거 부족 시 상담원 연결 안내"
+}
+},
+{
+"id": 9,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "근거 있음",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "Y",
+"comparison_target": "{{custom_variables.has_evidence.value}}"
+}
+],
+"idx": 0,
+"links": [
+5
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+6
+],
+"note": "근거 없음"
+}
+},
+"metadata": {
+"note": "근거 유무에 따라 답변 또는 상담원 안내"
+}
+},
+{
+"id": 13,
+"type": "storm/text",
+"properties": {
+"text": "사내 문의는 사내 채널을 이용해 주세요."
+},
+"metadata": {
+"note": "약관 외 문의에 사내 채널 안내"
+}
+},
+{
+"id": 5,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "약관 문의",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "약관",
+"comparison_target": "{{custom_variables.kind.value}}"
+}
+],
+"idx": 0,
+"links": [
+8
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+9
+],
+"note": "약관 외 문의"
+}
+},
+"metadata": {
+"note": "약관 문의 여부로 경로 분기"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{post_result:11}}",
+"{{result:12}}",
+"{{result:13}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+3,
+4
+],
+[
+2,
+6,
+7
+],
+[
+3,
+7,
+8
+],
+[
+4,
+10,
+11
+],
+[
+5,
+9,
+10
+],
+[
+6,
+9,
+12
+],
+[
+7,
+8,
+9
+],
+[
+8,
+5,
+6
+],
+[
+9,
+5,
+13
+],
+[
+10,
+4,
+5
+],
+[
+11,
+1,
+3
+],
+[
+12,
+11,
+2
+],
+[
+13,
+12,
+2
+],
+[
+14,
+13,
+2
+]
+],
+"custom_variables": {
+"kind": {
+"type": "string",
+"value": "",
+"description": ""
+},
+"has_pii": {
+"type": "boolean",
+"value": false
+},
+"has_evidence": {
+"type": "string",
+"value": "",
+"description": ""
+}
+}
+}
+워크플로우 JSON · W01_약관QA_v2_수작업.json (6,597 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "Classify the user's question. Output only a JSON object with exactly two keys:\n- \"kind\": one of \"약관\" (questions about terms and conditions / policy clauses), \"사내\" (internal company matters), \"잡담\" (small talk or anything else)\n- \"has_pii\": true if the question contains personal information (phone number, resident registration number, etc.), otherwise false\nExample: {\"kind\": \"약관\", \"has_pii\": false}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "질문 의도(약관/사내/잡담)와 개인정보 포함 여부를 JSON으로 분류"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "kind",
+"value": "{{llm_result.kind:3}}"
+},
+{
+"operation": "SET",
+"variable": "has_pii",
+"value": "{{llm_result.has_pii:3}}"
+}
+]
+},
+"metadata": {
+"note": "분류 결과의 kind와 has_pii를 변수에 저장"
+}
+},
+{
+"id": 6,
+"type": "storm/agentic-rag",
+"properties": {
+"question": "{{query}}",
+"max_round": 3,
+"router_parallel": true,
+"knowledge_scope": "selected_buckets",
+"target_bucket": [
+"7519817904605138946"
+],
+"exploration_timeout_ms": 60000
+},
+"metadata": {
+"note": "'약관' 폴더에서 근거 탐색 — 최대 3라운드, 60초 제한"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex"
+},
+"system_template": "Decide whether the question can be answered using only the evidence below. Output only Y or N.\n\nEvidence:\n{{agentic_rag_result:6}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "제공된 근거로 답할 수 있는지 Y/N 판정"
+}
+},
+{
+"id": 8,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "has_evidence",
+"value": "{{llm_result:7}}"
+}
+]
+},
+"metadata": {
+"note": "근거 판정 결과를 has_evidence에 저장"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 약관 안내 담당자입니다. 아래 근거만 사용해 한국어로 답하고, 답변에 근거가 된 약관 조항(예: 제5조 제2항)을 반드시 명시하세요. 근거에 없는 내용은 추측하지 마세요.\n\n근거:\n{{agentic_rag_result:6}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "약관 근거로 답변하며 인용 조항을 명시"
+}
+},
+{
+"id": 11,
+"type": "storm/post",
+"properties": {
+"filters": {
+"regex": [
+{
+"pattern": "\\d{6}-?[1-4]\\d{6}",
+"value": "******-*******"
+},
+{
+"pattern": "0\\d{1,2}-?\\d{3,4}-?\\d{4}",
+"value": "***-****-****"
+}
+]
+},
+"filter_target": "{{llm_result:10}}"
+},
+"metadata": {
+"note": "답변 속 주민번호·전화번호를 마스킹"
+}
+},
+{
+"id": 12,
+"type": "storm/text",
+"properties": {
+"text": "약관에서 근거를 찾지 못했습니다. 상담원 연결을 안내해 드립니다."
+},
+"metadata": {
+"note": "근거 부족 시 상담원 연결 안내"
+}
+},
+{
+"id": 9,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "근거 있음",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "Y",
+"comparison_target": "{{custom_variables.has_evidence.value}}"
+}
+],
+"idx": 0,
+"links": [
+5
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+6
+],
+"note": "근거 없음"
+}
+},
+"metadata": {
+"note": "근거 유무에 따라 답변 또는 상담원 안내"
+}
+},
+{
+"id": 13,
+"type": "storm/text",
+"properties": {
+"text": "사내 문의는 사내 채널을 이용해 주세요."
+},
+"metadata": {
+"note": "약관 외 문의에 사내 채널 안내"
+}
+},
+{
+"id": 5,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "약관 문의",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "약관",
+"comparison_target": "{{custom_variables.kind.value}}"
+}
+],
+"idx": 0,
+"links": [
+8
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+9
+],
+"note": "약관 외 문의"
+}
+},
+"metadata": {
+"note": "약관 문의 여부로 경로 분기"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{post_result:11}}",
+"{{result:12}}",
+"{{result:13}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+3,
+4
+],
+[
+2,
+6,
+7
+],
+[
+3,
+7,
+8
+],
+[
+4,
+10,
+11
+],
+[
+5,
+9,
+10
+],
+[
+6,
+9,
+12
+],
+[
+7,
+8,
+9
+],
+[
+8,
+5,
+6
+],
+[
+9,
+5,
+13
+],
+[
+10,
+4,
+5
+],
+[
+11,
+1,
+3
+],
+[
+12,
+11,
+2
+],
+[
+13,
+12,
+2
+],
+[
+14,
+13,
+2
+]
+],
+"custom_variables": {
+"kind": {
+"type": "string",
+"value": "",
+"description": ""
+},
+"has_pii": {
+"type": "boolean",
+"value": false
+},
+"has_evidence": {
+"type": "string",
+"value": "",
+"description": ""
+}
+}
+}
+문서에 직접 연결되지 않은 캡처
+W01_v1_Act반영_전체.jpgW01_v1_T1_상세로그.jpgW01_v1_노드확대_뒤.pngW01_v1_노드확대_앞.pngW01_v1_에이전틱RAG_추론과정로그.jpgW01_v2_T1_상세로그.pngW01_v2_수작업_전체.jpg
+W-02 공개 API → 변수 → 요약 → 문서 생성
+자리: 회전 에이전트 「[연구] W 복합워크플로우」 (에이전트 3/3, 문서 0쪽 사용). 빌더 테스트 패널(Dev)만 사용, 외부 호출은 open.er-api.com · api.open-meteo.com · httpbin.org 만.
+캡처: _캡처/W02_* · JSON: W02_일일브리핑_v1_Act.json (Act 출력) · W02_일일브리핑_v2_수작업.json (수작업 수정)
+흐름 (v2)
+START(1) → API(3) GET er-api USD → 변수(4) usd_krw ← {{api_body.rates.KRW:3}}
+→ API(5) GET open-meteo 서울 → 변수(6) seoul_temp ← {{api_body.current.temperature_2m:5}}
+→ LLM(7) claude-sonnet-5-5 3문장 브리핑 → 변수(8) brief ← {{llm_result:7}}
+→ 문서 생성(9) docx 「일일브리핑」 [H1 · brief · 목록 2줄] → 응답(10) {{brief}} → END(2)
+STORM Act (v1)
+입력: 위 흐름을 단계별로 적은 한국어 명세 1건(약 600자). 소요 35.1초, 노드 10개 · 연결 9개, 변경 2 · 삭제 0 · 추가 16 · 변수 변경됨. 「정적 검사(컴파일·스키마·린트) 통과 · 실행 검사 통과」.
+Act 설명이 짚은 것: 두 API 호출에 「응답 대기 시간 제한이 없다」 경고, 원하면 30초 제한 추가 제안. 응답 노드에는 brief 요약 뒤 「파일 생성 완료」를 붙이고, 변수 3개를 초기값(0 · 0 · 빈 값)으로 선언.
+명세와의 차이(수작업 수정량):
+| 항목 | 명세 | Act 결과 | 판정 |
+|---|---|---|---|
+| 노드 순서 · 변수 · URL | 그대로 | 그대로 (storm/apicall · storm/variable · storm/llm · storm/docgen · storm/text · storm/response) | 일치 |
+| 문서의 「통화/값 표」 | 표 | 섹션3 에 마크다운 표 1행(USD/KRW 만, 서울 기온 없음) | 불완전 + 결함: 문서 생성 패널이 열리지 않고 빌더가 전체 오류 화면으로 죽음 |
+| 응답 | 요약 + 「파일 생성 완료」 | 같은 문구를 응답에 하드코딩 → 문서 노드가 붙이는 자동 「파일 생성 완료」와 두 번 표시 | 중복 |
+| API 타임아웃 | (명세 없음) | 「제한 없음」이라 설명했으나 패널에는 5000ms 기본값이 보임, 실측으로는 미적용(아래) | Act 설명이 실제와 다름 |
+| 환율 값 | | 변수 칩 api_body.rates.KRW (ID:3) 로 정확히 참조 | 일치 |
+수작업 수정(v2): 표 섹션을 목록 2줄로 교체(서울 기온 추가) · 응답 문구에서 「파일 생성 완료」 삭제 → JSON 에디터에서 약 2개 노드만 수정(수정량 소). 표 때문에 캔버스에서는 고칠 수 없고 JSON 에디터로만 가능했다.
+케이스 (빌더 테스트 패널, 새 대화마다 초기화)
+#
+입력
+기대
+실제 경로
+판정
+토큰 · 시간
+H1(v1)
+「오늘 브리핑 만들어줘」
+환율·기온 포함 3문장 + docx
+전 노드 정상, docx 「일일브리핑.docx」, 「파일 생성 완료」 2회
+부분(중복 문구)
+345 tokens · 4.4초 (API 0.23 · 1.0 · LLM 2.6 · 문서 0.03 · 응답 0.42)
+H2(v2)
+같음
+같음
+정상, 문구 1회
+통과 (값 1,324.7원 · 12.3도가 실제 API 와 일치)
+305 tokens · 3.9초
+환각 관찰
+주어진 수치만 사용
+LLM 이 「달러 강세 부담 · 수입 물가 경계」 같은 근거 없는 시장 해석을 덧붙임
+품질 결함
+시스템 프롬프트에 「수치 외 해석 금지」 필요
+응답 분석(Act)
+테스트 답변의 「응답 분석」 단추
+로그를 읽어 근거 확인
+Act 가 「실행 로그를 조회했지만 기록 내용이 비어 있었어요 (data: [])」 → 입력 대조 불가, 답변 본문만 보고 판정(14.7초)
+Act 가 Dev 테스트 로그를 못 본다
+—
+실패 주입 (v2 JSON 에디터로 URL 등만 바꿔 실행)
+코드
+변형
+결과
+에러 코드 · 메시지
+사용자 노출
+F2
+API① → httpbin.org/status/500
+실패 · 흐름 중단(API 노드에서 끊김, 이후 노드 미실행), 1.0초
+APICALL_EMPTY_RESPONSE — 「API call failed: empty response body (status 500)… Check the endpoint and required parameters」(해결 가이드 링크 · 「오류 수정」(Act) · 「오류 제보」 단추)
+「내부 서비스 오류가 발생했습니다. 잠시후 다시 시도해주시거나 반복적으로 오류가 발생할 경우 내부 담당자에게 연락부탁드립니다」 (원인 비노출). 노드 출력 status 0 · header/body {} — 실제 HTTP 500 이 status 에 담기지 않아 status 로 분기하는 IF 설계가 불가
+F3
+API① → /delay/15(httpbin 은 10초 상한) , 타임아웃 기본
+성공, API 11.6초 · 총 약 15초
+없음
+환율 비어 있는 채 LLM 진행 → 「환율 수치가 입력되지 않아…」 문장 + docx 생성(완료)
+F3b
+같음 + 읽기 시간 초과 3000
+3.8초에 실패
+APICALL_READ_TIMEOUT — 「Server accepted the connection but did not return a response within the configured timeout period」
+F2 와 같은 일반 문구
+F4
+API① → /html(비 JSON)
+성공으로 통과, 변수 비어 있는 채 진행
+에러 없음
+LLM 이 「값이 없다」 서술, docx 생성
+F6
+LLM 프롬프트 변수 오타 usd_krwx
+실행 통과 · 빈 값 치환
+에러 없음. 단 체크리스트 배지 1 + 「유효하지 않은 변수가 입력되어 있습니다 {{custom_variables.usd_krwx.value}}: 존재하지 않는 커스텀 변수」 [고치기]. 테스트 실행 시 「체크리스트에 확인이 필요한 항목이 있습니다. 테스트는 가능하지만…」 배너
+「환율 수치가 비어 있어…」 문장
+관찰 (설계 · 동작)
+JSON 에디터에서 고친 내용은 저장(체크포인트) 없이 캔버스 탭으로 돌아가면 자동 저장되어 바로 테스트에 반영된다(N-WF-02: 「미저장 시 이전 설정 유지」 문서 주장과 다름 — JSON 에디터→캔버스 전환 = 반영). 상단 저장 아이콘은 「체크포인트 저장」(버전 v2 · 메모) 모달.
+값이 없는 API 필드 참조 · 비 JSON 응답 · 오타 변수는 오류가 아니라 조용히 빈 값으로 진행 → 하류 LLM 이 환각하거나 「값이 없다」고 말한다. 설계 시 IF(NULL이거나 빈값이다)로 막아야 한다.
+에러는 노드 로그에 (ERROR: <코드>) 와 가이드 링크가 붙는다 → 「에러 코드 가이드」 와 직접 대응(APICALL_* 계열 확인).
+문서 생성 결함 · 노드 패널 필드 전수는 노드_문서_생성 · 노드_API.
+우리 역할에서 본 시사점
+빌더: 환율·날씨 같은 단순 연동은 Act 한 번(35초)에 거의 맞게 나온다. 다만 표·타임아웃·문구 중복 같은 생성물의 세부가 틀리고, 틀린 부분(표)이 편집 UI 를 죽이므로 JSON 에디터가 사실상 필수.
+FDE: 외부 API 장애가 사용자에게는 원인 없는 「내부 서비스 오류」로만 보이고 status 분기가 안 된다 → 고객사 SLA 연동은 장애 안내 문구를 워크플로우에서 못 바꾼다(재시도 · 대체 경로 없음). 구축 때 API 의존 노드 앞에 헬스체크 · 빈 값 IF 를 넣는 패턴을 정해둘 것.
+파트너: 「AI 가 워크플로우를 만든다」 데모는 강력하지만 Act 의 자기 평가(검사 통과 · 시간 제한 없음 설명)를 그대로 믿으면 안 된다 — 실행 로그로 검증하는 습관을 가르칠 것.
+워크플로우 JSON · W02_일일브리핑_v1_Act.json (3,938 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/apicall",
+"properties": {
+"method": "GET",
+"url": "https://open.er-api.com/v6/latest/USD"
+},
+"metadata": {
+"note": "USD 기준 최신 환율 조회"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "usd_krw",
+"value": "{{api_body.rates.KRW:3}}"
+}
+]
+},
+"metadata": {
+"note": "응답의 rates.KRW를 usd_krw에 저장"
+}
+},
+{
+"id": 5,
+"type": "storm/apicall",
+"properties": {
+"method": "GET",
+"url": "https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m"
+},
+"metadata": {
+"note": "서울 현재 기온 조회"
+}
+},
+{
+"id": 6,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "seoul_temp",
+"value": "{{api_body.current.temperature_2m:5}}"
+}
+]
+},
+"metadata": {
+"note": "current.temperature_2m을 seoul_temp에 저장"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 경제·날씨 브리핑 작성자입니다. 주어진 환율과 서울 기온으로 오늘의 시장 날씨 브리핑을 한국어 정확히 3문장으로 작성하세요. 브리핑 본문만 출력하세요.",
+"user_template": "환율: 1달러 = {{custom_variables.usd_krw.value}}원\n서울 기온: {{custom_variables.seoul_temp.value}}도",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "환율과 서울 기온으로 3문장 브리핑 작성"
+}
+},
+{
+"id": 8,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "brief",
+"value": "{{llm_result:7}}"
+}
+]
+},
+"metadata": {
+"note": "LLM 브리핑을 brief에 저장"
+}
+},
+{
+"id": 9,
+"type": "storm/docgen",
+"properties": {
+"sections": [
+{
+"order": 1,
+"content": "# 오늘의 시장 날씨 브리핑"
+},
+{
+"order": 2,
+"content": "{{custom_variables.brief.value}}"
+},
+{
+"order": 3,
+"content": "| 통화 | 값 |\n| --- | --- |\n| USD/KRW | {{custom_variables.usd_krw.value}} |"
+}
+],
+"format": "docx",
+"file_name": "일일브리핑"
+},
+"metadata": {
+"note": "브리핑을 DOCX 문서로 생성 — 파일명 일일브리핑"
+}
+},
+{
+"id": 10,
+"type": "storm/text",
+"properties": {
+"text": "{{custom_variables.brief.value}}\n\n파일 생성 완료"
+},
+"metadata": {
+"note": "브리핑 요약과 파일 생성 완료 안내 출력"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:10}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+3,
+4
+],
+[
+2,
+4,
+5
+],
+[
+3,
+5,
+6
+],
+[
+4,
+6,
+7
+],
+[
+5,
+7,
+8
+],
+[
+6,
+8,
+9
+],
+[
+7,
+9,
+10
+],
+[
+8,
+1,
+3
+],
+[
+9,
+10,
+2
+]
+],
+"custom_variables": {
+"usd_krw": {
+"type": "number",
+"value": 0,
+"description": "USD 대비 원화 환율"
+},
+"seoul_temp": {
+"type": "number",
+"value": 0,
+"description": "서울 현재 기온(°C)"
+},
+"brief": {
+"type": "string",
+"value": "",
+"description": "오늘의 시장·날씨 브리핑"
+}
+}
+}
+워크플로우 JSON · W02_일일브리핑_v2_수작업.json (3,948 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/apicall",
+"properties": {
+"method": "GET",
+"url": "https://open.er-api.com/v6/latest/USD"
+},
+"metadata": {
+"note": "USD 기준 최신 환율 조회"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "usd_krw",
+"value": "{{api_body.rates.KRW:3}}"
+}
+]
+},
+"metadata": {
+"note": "응답의 rates.KRW를 usd_krw에 저장"
+}
+},
+{
+"id": 5,
+"type": "storm/apicall",
+"properties": {
+"method": "GET",
+"url": "https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m"
+},
+"metadata": {
+"note": "서울 현재 기온 조회"
+}
+},
+{
+"id": 6,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "seoul_temp",
+"value": "{{api_body.current.temperature_2m:5}}"
+}
+]
+},
+"metadata": {
+"note": "current.temperature_2m을 seoul_temp에 저장"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 경제·날씨 브리핑 작성자입니다. 주어진 환율과 서울 기온으로 오늘의 시장 날씨 브리핑을 한국어 정확히 3문장으로 작성하세요. 브리핑 본문만 출력하세요.",
+"user_template": "환율: 1달러 = {{custom_variables.usd_krw.value}}원\n서울 기온: {{custom_variables.seoul_temp.value}}도",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "환율과 서울 기온으로 3문장 브리핑 작성"
+}
+},
+{
+"id": 8,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "brief",
+"value": "{{llm_result:7}}"
+}
+]
+},
+"metadata": {
+"note": "LLM 브리핑을 brief에 저장"
+}
+},
+{
+"id": 9,
+"type": "storm/docgen",
+"properties": {
+"sections": [
+{
+"order": 1,
+"content": "# 오늘의 시장 날씨 브리핑"
+},
+{
+"order": 2,
+"content": "{{custom_variables.brief.value}}"
+},
+{
+"order": 3,
+"content": "- USD/KRW: {{custom_variables.usd_krw.value}}\n- 서울 기온(°C): {{custom_variables.seoul_temp.value}}"
+}
+],
+"format": "docx",
+"file_name": "일일브리핑"
+},
+"metadata": {
+"note": "브리핑을 DOCX 문서로 생성 — 파일명 일일브리핑"
+}
+},
+{
+"id": 10,
+"type": "storm/text",
+"properties": {
+"text": "{{custom_variables.brief.value}}"
+},
+"metadata": {
+"note": "브리핑 요약과 파일 생성 완료 안내 출력"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:10}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+3,
+4
+],
+[
+2,
+4,
+5
+],
+[
+3,
+5,
+6
+],
+[
+4,
+6,
+7
+],
+[
+5,
+7,
+8
+],
+[
+6,
+8,
+9
+],
+[
+7,
+9,
+10
+],
+[
+8,
+1,
+3
+],
+[
+9,
+10,
+2
+]
+],
+"custom_variables": {
+"usd_krw": {
+"type": "number",
+"value": 0,
+"description": "USD 대비 원화 환율"
+},
+"seoul_temp": {
+"type": "number",
+"value": 0,
+"description": "서울 현재 기온(°C)"
+},
+"brief": {
+"type": "string",
+"value": "",
+"description": "오늘의 시장·날씨 브리핑"
+}
+}
+}
+문서에 직접 연결되지 않은 캡처
+W02_F2_API500_로그_APICALL_EMPTY_RESPONSE.jpgW02_F3_읽기타임아웃_로그.jpgW02_F6_체크리스트_존재하지않는변수.jpgW02_T1_상세로그_노드시간.pngW02_v1_Act반영_전체.jpgW02_v1_노드확대_뒤.pngW02_v1_노드확대_앞.pngW02_v1_캔버스_52pct.pngW02_v2_T1_상세로그.jpgW02_v2_노드확대.pngW02_v2_수작업_전체.jpgW02_결함_문서생성_표_패널크래시.jpgW02_노드11종_시험배치_전체.jpgW02_노드11종_시험배치_확대.png
+W-03 루프: 상품 목록 → 후처리 → 표 응답
+호스트: 회전 에이전트 「[연구] W 복합워크플로우」 (문서 0쪽). 외부 호출 jsonplaceholder 루프 안 3회 + httpbin 1회.
+캡처 _캡처/W03_* · JSON W03_상품표_루프_v1_수작업(Act실패).json · W03_상품표_루프_v2_수작업.json · W03_상품표_루프_v3_종료조건시험.json
+흐름 (v2)
+START → LLM(3) 상품명 쉼표 목록 → 변수(4) items·count·i·table 초기화
+→ 루프(7, 최대 3) [ 루프 시작 → LLM(12) i번째 행(지금까지 표를 입력으로 받아 전체 행 출력) → API(14) GET jsonplaceholder /posts/{{i}} → 변수(15) table←{{llm_result:12}}, i+1 → 루프 종료 ]
+→ 후처리(8) [단어 「무조건」→「*」 + 정규식 연속 빈 줄 정리] → 응답(9) 「| 상품 | 설명 |」 머리글 + {{post_result:8}} → END
+STORM Act 결과 — 실패 (3회 시도, 합계 약 12분)
+시도
+대화
+소요
+결과
+1
+기존(W-02) 워크플로우 위에 「전부 삭제하고 새로」
+3분 24초 + 재시도
+서버 검증이 3번 연속 거절: ① 루프 종료 조건에서 count 변수를 비교 대상으로 쓰는 방식 ② 루프 시작·끝 표시에 고유 id 누락 ③ 기존 노드 7~10 삭제 처리 오류. Act 가 멈추고 「다시 진행해줘라고 해 주세요」. 다시 진행: runtime_smoke_failed — 실행 검사에서 모델 쪽 내부 오류(500) 가 나 저장 안 됨(워크플로우 변경 0). 또한 Act 는 「종료(END) 노드의 result_list 항목 교체는 사용자만 할 수 있다」 며 JSON 에디터로 직접 고치라고 안내.
+2
+워크플로우를 빈 START/END 로 비운 뒤 새 대화로 같은 명세
+약 3분
+또다시 runtime_smoke_failed (AI 모델 서버 500) — 「워크플로우에 반영하지 않았어요」. 지원 문의 참조 ID 를 에러에 표시.
+3
+같은 대화에서 「더 간단히」(변수 + 루프 + 응답만)
+17.7초
+성공: 노드 4개·연결 3개, 반영 완료. 단 END 의 result_list 에 {{custom_variables.i.value}} 를 직접 넣어 실행은 「완료」인데 답변이 비어 있음(「답변이 없습니다」) — 변수를 END 에 바로 꽂으면 안 나오고 {{result:<응답노드>}} 경유가 필요.
+- 해석: 루프(컨테이너) + 내부 서브플로우 + API 를 한 번에 요구하면 Act 의 검증·실행 검사 단계에서 반복 실패한다. 단계를 쪼개 맡기거나 빈 에이전트에서 시작하는 편이 낫고, 이 복합도에서는 Act 정확도 낮음, 수작업 비중 큼.
+- Act 가 알려준 사전 경고(유용): 「{{i}} 는 워크플로우 변수 형식이 아니라 {{custom_variables.i.value}} 로 바꿀 것」, 「i 가 0 부터라 첫 호출이 /posts/0 이라 404 가능」.
+- 수작업(v1): Act 가 3번째 시도에서 보여준 구조(루프 body.links 는 링크ID, 시작, 끝, subflow-start/end) 를 보고 JSON 에디터에 전체 7노드를 직접 작성. 수정량 = 전체.
+수작업 중 확인된 사실
+변수 할당 「더하기」(ADD)는 문자열 이어붙이기를 하지 않는다: table(string)에 {{llm_result:12}}\n 를 ADD 했더니 결과가 숫자 0 으로 나왔다(응답 표의 첫 칸에 「0」). 체크리스트에는 「유효하지 않은 값」으로 경고. → v2 에서 LLM 이 지금까지의 표를 입력받아 전체를 다시 출력하고 SET 하는 방식으로 우회(상품 수만큼 토큰이 누적).
+후처리: 타입 드롭다운 2종(단어/정규식)이고 바꾸면 기존 리스트 전체 삭제 확인 모달. JSON 에는 filters.text[{match,value}] / filters.regex[{match,value}] 두 목록이 공존하나 UI 로는 한 종류만 만들 수 있다. JSON 으로 둘 다 넣자 체크리스트가 「필수 입력 값이 누락」 경고(실행은 통과).
+응답(storm/text) 의 후처리 출력 변수: {{post_result:<노드ID>}}.
+루프: 본문 안 API/변수/LLM 은 반복 횟수별(루프1·2·3) 하위 로그로 보인다. 종료 조건 JSON = continue_condition{comparison_target, operator:"GREATER_THAN_OR_EQUAL", value:"2"}.
+변수 선택기 구성: 시스템 변수(유저 입력 · 파일 · 파일 개수 · 대화 히스토리 · 현재 날짜 · 현재 시간 · extra) / 노드 출력(LLM · API header · API body · API status) / 커스텀 변수. 검색은 이름만 된다.
+케이스 (빌더 테스트 패널)
+#
+입력
+기대
+실제
+판정
+토큰·시간
+H1 v1
+「든든건강, 연금저축, 종신 세 상품을 표로 정리해줘」
+3행 표
+루프 3회(1.3 · 0.92 · 2.7초) 정상 완료, 표 본문이 「0」 한 칸 (ADD 문제)
+불합격
+917 tokens · 6.3초
+H2 v2
+같음
+3행, 행 순서 유지
+3행(상품 · 한 줄 설명), 순서 유지, 렌더 표
+합격
+1,022 tokens · 4.8초(루프 3.4초, 후처리 0.00, 응답 0.24)
+N-LOOP-01
+Act 간소판(i+1 을 3회)
+최종 i=3
+루프 로그 「3회 루프 / 최대 3회 [최대 루프 횟수 도달]」, 0.09초. 응답은 END 직결 문제로 빈 값
+루프 동작 합격
+0 tokens
+N-LOOP-02
+v3: 종료 조건 i>=2 + 최대 10
+2회에서 종료
+「2회 루프/최대 10회 [종료조건 충족]」, 900 tokens · 4.8초
+합격 (종료 조건과 최대 횟수가 함께 동작 → 가이드의 「조건 만족까지」가 맞고 에러표의 「repeat 만」 서술은 현행과 다름)
+실패 주입
+코드
+변형
+결과
+코드 · 메시지
+F5
+상품 5개 입력(최대 3회)
+조용히 3행만 출력, 상태 「완료」, 안내 문구 없음
+없음
+항목 0
+「안녕하세요 오늘 날씨 어때요」
+행 LLM 이 「목록이 비어 있어 행을 추가할 수 없습니다…」 같은 문장을 표 칸에 넣어 표 깨짐, 상태 「완료」
+없음
+F2(루프 안)
+API → /status/500
+루프1(노드 14)에서 실패·중단, 총 4.2초, 오류 발생
+LOOP_SUBFLOW_NODE_ERROR 안에 APICALL_EMPTY_RESPONSE 중첩 — 「루프1에서 에러가 발생했습니다(노드 ID: 14) … (ERROR: APICALL_EMPTY_RESPONSE) (ERROR: LOOP_SUBFLOW_NODE_ERROR)」. 반복 번호 + 노드 ID 가 표시됨(에러 가이드 문서와 일치)
+변수
+table 에 문자열 ADD (number 취급)
+숫자 0
+체크리스트 「유효하지 않은 값」만(실행 에러 없음)
+우리 역할에서 본 시사점
+빌더: 루프로 「행 누적 표」를 만들려면 문자열 누적 연산이 없어 LLM 재출력(토큰 N 배)이나 후처리 정규식 우회가 필요 → 대량 항목에는 부적합. 루프 한계(최대 횟수)에 닿아도 알림이 없으므로 count 를 입력 길이로 동적 설정하거나 종료 조건을 쓸 것.
+FDE: 「목록 → 항목별 API 호출」 같은 고객 요구는 구현 가능하나 반복당 지연(1~3초) · 토큰이 선형 증가. Act 는 이 구조에서 신뢰할 수 없으니 수작업 JSON 을 템플릿으로 저장해 재사용.
+파트너: 데모에서 Act 로 루프를 보여줄 때는 복잡도를 낮춘 요청(17초 성공)을 쓰고, 복합 요청의 실패 가능성을 사전에 알릴 것.
+워크플로우 JSON · W03_상품표_루프_v1_수작업(Act실패).json (5,340 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "사용자 입력에서 보험 상품명만 추출해 쉼표(,)로 구분한 한 줄 문자열로만 출력하세요. 예: A,B,C. 설명이나 다른 문장은 쓰지 마세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "상품명 추출"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "items",
+"value": "{{llm_result:3}}"
+},
+{
+"operation": "SET",
+"variable": "count",
+"value": 3
+},
+{
+"operation": "SET",
+"variable": "i",
+"value": 0
+},
+{
+"operation": "SET",
+"variable": "table",
+"value": ""
+}
+]
+},
+"metadata": {
+"note": "items·count·i·table 초기화"
+}
+},
+{
+"id": 7,
+"type": "storm/loop",
+"properties": {
+"loop_type": "repeat",
+"repeat_count": 3,
+"max_iterations": 3,
+"continue_condition": null,
+"body": {
+"nodes": [
+{
+"id": 11,
+"type": "storm/subflow-start",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 12,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "쉼표로 구분된 상품 목록과 0부터 시작하는 번호가 주어집니다. 그 번호에 해당하는 상품 하나를 골라 마크다운 표의 한 행으로만 출력하세요. 형식: | 상품명 | 30자 이내 한 줄 설명 | . 다른 문장은 쓰지 마세요.",
+"user_template": "목록: {{custom_variables.items.value}}\n번호: {{custom_variables.i.value}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "i번째 상품 표 행 작성"
+}
+},
+{
+"id": 14,
+"type": "storm/apicall",
+"properties": {
+"method": "GET",
+"url": "https://jsonplaceholder.typicode.com/posts/{{custom_variables.i.value}}"
+},
+"metadata": {
+"note": "외부 호출(루프 안 API)"
+}
+},
+{
+"id": 15,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "ADD",
+"variable": "table",
+"value": "{{llm_result:12}}\n"
+},
+{
+"operation": "ADD",
+"variable": "i",
+"value": 1
+}
+]
+},
+"metadata": {
+"note": "table 에 행 덧붙이고 i 증가"
+}
+},
+{
+"id": 13,
+"type": "storm/subflow-end",
+"properties": {
+"result_list": []
+},
+"metadata": {}
+}
+],
+"links": [
+[
+101,
+11,
+12
+],
+[
+102,
+12,
+14
+],
+[
+103,
+14,
+15
+],
+[
+104,
+15,
+13
+]
+]
+}
+},
+"metadata": {
+"note": "항목별 반복(최대 3회)",
+"viewportOffset": {
+"x": 0,
+"y": 0
+},
+"collapsed": false
+}
+},
+{
+"id": 8,
+"type": "storm/post",
+"properties": {
+"filters": {
+"regex": [],
+"text": []
+},
+"filter_target": "{{custom_variables.table.value}}"
+},
+"metadata": {
+"note": "table 후처리"
+}
+},
+{
+"id": 9,
+"type": "storm/text",
+"properties": {
+"text": "| 상품 | 설명 |\n| --- | --- |\n{{post_result:8}}"
+},
+"metadata": {
+"note": "마크다운 표 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:9}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+7
+],
+[
+4,
+7,
+8
+],
+[
+5,
+8,
+9
+],
+[
+6,
+9,
+2
+]
+],
+"custom_variables": {
+"items": {
+"type": "string",
+"value": "",
+"description": "추출된 상품 목록"
+},
+"count": {
+"type": "number",
+"value": 3,
+"description": "항목 수"
+},
+"i": {
+"type": "number",
+"value": 0,
+"description": "반복 인덱스"
+},
+"table": {
+"type": "string",
+"value": "",
+"description": "누적 마크다운 행"
+}
+}
+}
+워크플로우 JSON · W03_상품표_루프_v2_수작업.json (5,603 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "사용자 입력에서 보험 상품명만 추출해 쉼표(,)로 구분한 한 줄 문자열로만 출력하세요. 예: A,B,C. 설명이나 다른 문장은 쓰지 마세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "상품명 추출"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "items",
+"value": "{{llm_result:3}}"
+},
+{
+"operation": "SET",
+"variable": "count",
+"value": 3
+},
+{
+"operation": "SET",
+"variable": "i",
+"value": 0
+},
+{
+"operation": "SET",
+"variable": "table",
+"value": ""
+}
+]
+},
+"metadata": {
+"note": "items·count·i·table 초기화"
+}
+},
+{
+"id": 7,
+"type": "storm/loop",
+"properties": {
+"loop_type": "repeat",
+"repeat_count": 3,
+"max_iterations": 3,
+"continue_condition": null,
+"body": {
+"nodes": [
+{
+"id": 11,
+"type": "storm/subflow-start",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 12,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "쉼표로 구분된 상품 목록, 0부터 시작하는 번호, 그리고 지금까지 만들어진 표 행들이 주어집니다. 지금까지의 행들 뒤에, 주어진 번호의 상품 한 행(| 상품명 | 30자 이내 한 줄 설명 |)을 추가해 전체 행들만 출력하세요. 머리글·다른 문장은 쓰지 마세요.",
+"user_template": "목록: {{custom_variables.items.value}}\n번호: {{custom_variables.i.value}}\n지금까지의 행들:\n{{custom_variables.table.value}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "i번째 상품 표 행 작성"
+}
+},
+{
+"id": 14,
+"type": "storm/apicall",
+"properties": {
+"method": "GET",
+"url": "https://jsonplaceholder.typicode.com/posts/{{custom_variables.i.value}}"
+},
+"metadata": {
+"note": "외부 호출(루프 안 API)"
+}
+},
+{
+"id": 15,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "table",
+"value": "{{llm_result:12}}"
+},
+{
+"operation": "ADD",
+"variable": "i",
+"value": 1
+}
+]
+},
+"metadata": {
+"note": "table 에 행 덧붙이고 i 증가"
+}
+},
+{
+"id": 13,
+"type": "storm/subflow-end",
+"properties": {
+"result_list": []
+},
+"metadata": {}
+}
+],
+"links": [
+[
+101,
+11,
+12
+],
+[
+102,
+12,
+14
+],
+[
+103,
+14,
+15
+],
+[
+104,
+15,
+13
+]
+]
+}
+},
+"metadata": {
+"note": "항목별 반복(최대 3회)",
+"viewportOffset": {
+"x": 0,
+"y": 0
+},
+"collapsed": false
+}
+},
+{
+"id": 8,
+"type": "storm/post",
+"properties": {
+"filters": {
+"text": [
+{
+"match": "무조건",
+"value": "*"
+}
+],
+"regex": [
+{
+"match": "\\n{2,}",
+"value": "\n"
+}
+]
+},
+"filter_target": "{{custom_variables.table.value}}"
+},
+"metadata": {
+"note": "table 후처리"
+}
+},
+{
+"id": 9,
+"type": "storm/text",
+"properties": {
+"text": "| 상품 | 설명 |\n| --- | --- |\n{{post_result:8}}"
+},
+"metadata": {
+"note": "마크다운 표 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:9}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+7
+],
+[
+4,
+7,
+8
+],
+[
+5,
+8,
+9
+],
+[
+6,
+9,
+2
+]
+],
+"custom_variables": {
+"items": {
+"type": "string",
+"value": "",
+"description": "추출된 상품 목록"
+},
+"count": {
+"type": "number",
+"value": 3,
+"description": "항목 수"
+},
+"i": {
+"type": "number",
+"value": 0,
+"description": "반복 인덱스"
+},
+"table": {
+"type": "string",
+"value": "",
+"description": "누적 마크다운 행"
+}
+}
+}
+워크플로우 JSON · W03_상품표_루프_v3_종료조건시험.json (5,745 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "사용자 입력에서 보험 상품명만 추출해 쉼표(,)로 구분한 한 줄 문자열로만 출력하세요. 예: A,B,C. 설명이나 다른 문장은 쓰지 마세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "상품명 추출"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "items",
+"value": "{{llm_result:3}}"
+},
+{
+"operation": "SET",
+"variable": "count",
+"value": 3
+},
+{
+"operation": "SET",
+"variable": "i",
+"value": 0
+},
+{
+"operation": "SET",
+"variable": "table",
+"value": ""
+}
+]
+},
+"metadata": {
+"note": "items·count·i·table 초기화"
+}
+},
+{
+"id": 7,
+"type": "storm/loop",
+"properties": {
+"loop_type": "repeat",
+"repeat_count": 10,
+"max_iterations": 10,
+"continue_condition": {
+"comparison_target": "{{custom_variables.i.value}}",
+"operator": "GREATER_THAN_OR_EQUAL",
+"value": "2"
+},
+"body": {
+"nodes": [
+{
+"id": 11,
+"type": "storm/subflow-start",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 12,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "쉼표로 구분된 상품 목록, 0부터 시작하는 번호, 그리고 지금까지 만들어진 표 행들이 주어집니다. 지금까지의 행들 뒤에, 주어진 번호의 상품 한 행(| 상품명 | 30자 이내 한 줄 설명 |)을 추가해 전체 행들만 출력하세요. 머리글·다른 문장은 쓰지 마세요.",
+"user_template": "목록: {{custom_variables.items.value}}\n번호: {{custom_variables.i.value}}\n지금까지의 행들:\n{{custom_variables.table.value}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "i번째 상품 표 행 작성"
+}
+},
+{
+"id": 14,
+"type": "storm/apicall",
+"properties": {
+"method": "GET",
+"url": "https://jsonplaceholder.typicode.com/posts/{{custom_variables.i.value}}"
+},
+"metadata": {
+"note": "외부 호출(루프 안 API)"
+}
+},
+{
+"id": 15,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "table",
+"value": "{{llm_result:12}}"
+},
+{
+"operation": "ADD",
+"variable": "i",
+"value": 1
+}
+]
+},
+"metadata": {
+"note": "table 에 행 덧붙이고 i 증가"
+}
+},
+{
+"id": 13,
+"type": "storm/subflow-end",
+"properties": {
+"result_list": []
+},
+"metadata": {}
+}
+],
+"links": [
+[
+101,
+11,
+12
+],
+[
+102,
+12,
+14
+],
+[
+103,
+14,
+15
+],
+[
+104,
+15,
+13
+]
+]
+}
+},
+"metadata": {
+"note": "항목별 반복(최대 3회)",
+"viewportOffset": {
+"x": 0,
+"y": 0
+},
+"collapsed": false
+}
+},
+{
+"id": 8,
+"type": "storm/post",
+"properties": {
+"filters": {
+"text": [
+{
+"match": "무조건",
+"value": "*"
+}
+],
+"regex": [
+{
+"match": "\\n{2,}",
+"value": "\n"
+}
+]
+},
+"filter_target": "{{custom_variables.table.value}}"
+},
+"metadata": {
+"note": "table 후처리"
+}
+},
+{
+"id": 9,
+"type": "storm/text",
+"properties": {
+"text": "| 상품 | 설명 |\n| --- | --- |\n{{post_result:8}}"
+},
+"metadata": {
+"note": "마크다운 표 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:9}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+7
+],
+[
+4,
+7,
+8
+],
+[
+5,
+8,
+9
+],
+[
+6,
+9,
+2
+]
+],
+"custom_variables": {
+"items": {
+"type": "string",
+"value": "",
+"description": "추출된 상품 목록"
+},
+"count": {
+"type": "number",
+"value": 3,
+"description": "항목 수"
+},
+"i": {
+"type": "number",
+"value": 0,
+"description": "반복 인덱스"
+},
+"table": {
+"type": "string",
+"value": "",
+"description": "누적 마크다운 행"
+}
+}
+}
+문서에 직접 연결되지 않은 캡처
+W03_Act간소판_루프_반영완료.jpgW03_Act실패_runtime_smoke_failed.jpgW03_F6_루프안API500_LOOP_SUBFLOW_NODE_ERROR.jpgW03_v1_T1_상세로그.jpgW03_v1_노드확대_뒤.pngW03_v1_노드확대_앞.pngW03_v1_수작업_전체.jpgW03_v2_T1_상세로그.pngW03_v2_수작업_전체.jpgW03_v2_체크리스트_후처리필수값누락.pngW03_v3_종료조건_i2_2회종료_로그.jpg
+W-04 계약서 2건 비교 + 위험 분류 + PDF 보고서
+호스트: 회전 에이전트, 지식 폴더 계약서v1 · 계약서v2(S02 각 1쪽). 캡처 _캡처/W04_* · JSON W04_계약비교_v1_수작업(Act실패).json · W04_계약비교_v2_수작업.json
+검색 노드의 범위는 폴더 단위라 두 문서 대조를 하려면 문서마다 폴더가 필요하다(문서 선택 불가).
+흐름
+START ─┬→ 검색(3) 계약서v1 폴더 ─┐
+└→ 검색(4) 계약서v2 폴더 ─┴→ LLM(5, sonnet) 조항별 차이 JSON 배열 → 변수(6) diff_json
+→ LLM(7, gemini-flash-lite JSON) 위험 분류 {items[], high_count} → 변수(8) high_count · risk_json
+→ IF(9) high_count >= 1 ─ 참: LLM(10) 수정 권고 → 변수(11) advice / 거짓: 변수(12) advice="특이 위험 없음"
+→ 문서 생성(13, PDF 「계약검토보고서」) → 응답(14) 요약 → END
+병렬: START 에서 링크 2개로 두 검색 노드가 동시에 시작(로그상 두 노드 0.8초, 완료 순서 v2(4) → v1(3))하고 LLM(5) 가 두 입력이 모일 때 실행된다 — 「병렬 합류」 가 별도 노드 없이 링크만으로 성립.
+STORM Act — 실패 (1회)
+명세 1건(병렬 검색 2 + 변수 3 + IF + PDF) → 약 2분 뒤 runtime_smoke_failed(LLM 제공처 500, 모델 교체 시도 없이 종료), 워크플로우 변경 0. 지원 참조 ID 제공. 같은 날 Act 성공 사례는 W-02 · W-01 뿐(복합도가 낮거나 모델 장애가 없을 때).
+수작업: JSON 에디터 직접 작성(수정량 = 전부). 검색 노드의 폴더 지정은 UI(「특정 폴더에 학습된 문서」 → 폴더 체크박스 다중 선택)로 ID 를 읽어 JSON 에 반영(target_bucket:["<폴더ID>"], 폴더 ID 는 문자열 — 64비트 정수라 JS 로 읽으면 반올림되니 반드시 문자열로 다룰 것).
+케이스 (정답지: 11건 + 대조군 제6조 하자보증)
+입력
+기대
+실제
+판정
+토큰 · 시간
+「v1과 v2의 모든 조항 변경사항을 비교해서 보고서로 정리해줘」
+11건 · 대조군 오탐 0 · High 4건 중 3 이상 · PDF
+변경 9건 정확(제2 · 3 · 4 · 5 · 7 · 8 · 9 · 10 · 11조), 제12조는 「확인불가」(검색 결과가 제11조 중간에서 잘림), 제13조 자동갱신 신설은 누락, 하자보증 오탐 0. PDF 「계약검토보고서.pdf」 생성
+Recall 9/11(82%) · 오탐 0 · PDF 합격 / High 일치 2/4(IP · 재위탁만 High; 해지 비대칭 · 손해배상 한도 폐지는 Low) → 불합격
+10,009 tokens · 52.4초 (LLM① 10.3초 · LLM② 2.0초)
+- 정답지의 「High」 정의가 갑 관점인데 을에게 불리한 항목을 High 로 적은 부분(손해배상 한도 폐지는 갑에게 유리)이 있어 LLM 의 판단(Low)이 논리상 맞다 — 정답지 점검 필요. 반대로 계약금액 · 계약기간 증가를 High 로 올린 것은 정답지(Medium)와 다르다.
+- 누락의 원인: 검색 결과(청크 10개)가 문서 끝(제12 · 13조 · 서명부)을 포함하지 못했다 → 문서가 짧아도 검색은 전체 조항 열거에 부적합. 「모든 조항 비교」 를 안정적으로 하려면 문서 원문을 통째로 LLM 에 넣는 방식(채팅 첨부, 단 페이지 차감)이나 조항별 반복 검색이 필요.
+실패 주입
+변형
+결과
+검색②를 v1 폴더로(같은 문서 2번)
+변경표 [], 위험 {items:[], high_count:0}, 응답 「High 위험 0건 — 특이 위험 없음」 정상 처리 + 빈 보고서 PDF 도 생성(차이가 없어도 파일을 만든다)
+LLM① JSON 깨짐 · 빈 문서
+미실시
+- 응답 노드에서 변수(diff_json)를 그대로 출력하는 것이 디버깅(Act 가 못 보는 로그를 대체)에 유용 — 로그 패널에는 LLM 텍스트 출력이 로그 에디터에 비어 보이는 경우가 있었다.
+우리 역할에서 본 시사점
+FDE: 계약서 비교는 「병렬 검색 + 구조화 JSON + 분기 + PDF」 까지 노드 6종으로 가능하나, 검색 범위가 폴더 단위 · 검색 결과로는 문서 끝이 빠지는 한계가 정확도 상한을 정한다. 고객사 계약서는 파일마다 폴더를 두고 청크 수를 키우거나 원문 입력 방식을 병행해야 한다.
+빌더: 위험 분류 기준(갑/을 관점 · High 정의)을 시스템 프롬프트에 명문화하지 않으면 모델이 임의 기준으로 판단한다.
+파트너: 보고서 PDF 생성은 되지만 이 계정에서는 다운로드 시험을 하지 않았다(기록: 파일명만).
+워크플로우 JSON · W04_계약비교_v1_수작업(Act실패).json (6,753 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{query}}",
+"rerank": {
+"top_k": 10
+},
+"target_bucket": [
+"7519817904605138944"
+]
+},
+"metadata": {
+"note": "계약서 v1 검색"
+}
+},
+{
+"id": 4,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{query}}",
+"rerank": {
+"top_k": 10
+},
+"target_bucket": [
+"7519818246193451008"
+]
+},
+"metadata": {
+"note": "계약서 v2 검색"
+}
+},
+{
+"id": 5,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 계약서 비교 전문가입니다. 아래 두 버전의 검색 결과를 조항 단위로 대조해 달라진 조항만 JSON 배열로 출력하세요. 각 항목: {\"조항\":..., \"v1\":..., \"v2\":..., \"변경유형\":\"삭제|추가|수정\"}. 두 버전에서 같은 조항은 포함하지 마세요. JSON 배열 외의 문장은 쓰지 마세요.\n\n[v1]\n{{rag_contexts:3}}\n\n[v2]\n{{rag_contexts:4}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "조항별 차이(JSON 배열)"
+}
+},
+{
+"id": 6,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "diff_json",
+"value": "{{llm_result:5}}"
+}
+]
+},
+"metadata": {
+"note": "diff_json 저장"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "아래 조항 차이 목록을 '갑(발주자)' 관점에서 위험 분류하세요. 오직 JSON 객체 하나만 출력: {\"items\":[{\"clause\":..., \"level\":\"High|Medium|Low\", \"reason\":\"한 줄 근거\"}], \"high_count\": High 개수(숫자)}.\n\n차이 목록:\n{{custom_variables.diff_json.value}}",
+"user_template": "위험 분류 요청",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "위험 분류(JSON)"
+}
+},
+{
+"id": 8,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "high_count",
+"value": "{{llm_result.high_count:7}}"
+},
+{
+"operation": "SET",
+"variable": "risk_json",
+"value": "{{llm_result:7}}"
+}
+]
+},
+"metadata": {
+"note": "high_count·risk_json 저장"
+}
+},
+{
+"id": 9,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "High 1건 이상",
+"logic": "AND",
+"condition": [
+{
+"operator": "GREATER_THAN_OR_EQUAL",
+"value": "1",
+"comparison_target": "{{custom_variables.high_count.value}}"
+}
+],
+"idx": 0,
+"links": [
+9
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+11
+],
+"note": "High 없음"
+}
+},
+"metadata": {
+"note": "High 위험 유무"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "아래 위험 분류에서 High 인 조항에 대해 갑(발주자) 입장에서 수정 권고 문안을 조항별로 작성하세요.\n\n{{custom_variables.risk_json.value}}",
+"user_template": "수정 권고 작성",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "수정 권고 문안"
+}
+},
+{
+"id": 11,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "advice",
+"value": "{{llm_result:10}}"
+}
+]
+},
+"metadata": {
+"note": "advice 저장"
+}
+},
+{
+"id": 12,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "advice",
+"value": "특이 위험 없음"
+}
+]
+},
+"metadata": {
+"note": "advice 기본값"
+}
+},
+{
+"id": 13,
+"type": "storm/docgen",
+"properties": {
+"sections": [
+{
+"order": 1,
+"content": "# 계약 검토 보고서"
+},
+{
+"order": 2,
+"content": "## 변경 사항\n{{custom_variables.diff_json.value}}"
+},
+{
+"order": 3,
+"content": "## 위험 분류\n{{custom_variables.risk_json.value}}"
+},
+{
+"order": 4,
+"content": "## 수정 권고\n{{custom_variables.advice.value}}"
+}
+],
+"format": "pdf",
+"file_name": "계약검토보고서"
+},
+"metadata": {
+"note": "PDF 보고서"
+}
+},
+{
+"id": 14,
+"type": "storm/text",
+"properties": {
+"text": "계약서 비교 보고서를 만들었습니다. High 위험 {{custom_variables.high_count.value}}건.\n\n{{custom_variables.advice.value}}\n\n아래 파일에서 전체 보고서를 내려받을 수 있습니다."
+},
+"metadata": {
+"note": "요약 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:14}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+1,
+4
+],
+[
+3,
+3,
+5
+],
+[
+4,
+4,
+5
+],
+[
+5,
+5,
+6
+],
+[
+6,
+6,
+7
+],
+[
+7,
+7,
+8
+],
+[
+8,
+8,
+9
+],
+[
+9,
+9,
+10
+],
+[
+10,
+10,
+11
+],
+[
+11,
+9,
+12
+],
+[
+12,
+11,
+13
+],
+[
+13,
+12,
+13
+],
+[
+14,
+13,
+14
+],
+[
+15,
+14,
+2
+]
+],
+"custom_variables": {
+"diff_json": {
+"type": "string",
+"value": "",
+"description": "조항별 차이"
+},
+"risk_json": {
+"type": "string",
+"value": "",
+"description": "위험 분류"
+},
+"high_count": {
+"type": "number",
+"value": 0,
+"description": "High 개수"
+},
+"advice": {
+"type": "string",
+"value": "",
+"description": "수정 권고"
+}
+}
+}
+워크플로우 JSON · W04_계약비교_v2_수작업.json (6,846 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{query}}",
+"rerank": {
+"top_k": 10
+},
+"target_bucket": [
+"7519817904605138944"
+]
+},
+"metadata": {
+"note": "계약서 v1 검색"
+}
+},
+{
+"id": 4,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{query}}",
+"rerank": {
+"top_k": 10
+},
+"target_bucket": [
+"7519818246193451008"
+]
+},
+"metadata": {
+"note": "계약서 v2 검색"
+}
+},
+{
+"id": 5,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 계약서 비교 전문가입니다. 아래 두 버전의 검색 결과를 조항 단위로 대조해 달라진 조항만 JSON 배열로 출력하세요. 각 항목: {\"조항\":..., \"v1\":..., \"v2\":..., \"변경유형\":\"삭제|추가|수정\"}. 두 버전에서 같은 조항은 포함하지 마세요. JSON 배열 외의 문장은 쓰지 마세요.\n\n[v1]\n{{rag_contexts:3}}\n\n[v2]\n{{rag_contexts:4}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "조항별 차이(JSON 배열)"
+}
+},
+{
+"id": 6,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "diff_json",
+"value": "{{llm_result:5}}"
+}
+]
+},
+"metadata": {
+"note": "diff_json 저장"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "아래 조항 차이 목록을 '갑(발주자)' 관점에서 위험 분류하세요. 오직 JSON 객체 하나만 출력: {\"items\":[{\"clause\":..., \"level\":\"High|Medium|Low\", \"reason\":\"한 줄 근거\"}], \"high_count\": High 개수(숫자)}.\n\n차이 목록:\n{{custom_variables.diff_json.value}}",
+"user_template": "위험 분류 요청",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "위험 분류(JSON)"
+}
+},
+{
+"id": 8,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "high_count",
+"value": "{{llm_result.high_count:7}}"
+},
+{
+"operation": "SET",
+"variable": "risk_json",
+"value": "{{llm_result:7}}"
+}
+]
+},
+"metadata": {
+"note": "high_count·risk_json 저장"
+}
+},
+{
+"id": 9,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "High 1건 이상",
+"logic": "AND",
+"condition": [
+{
+"operator": "GREATER_THAN_OR_EQUAL",
+"value": "1",
+"comparison_target": "{{custom_variables.high_count.value}}"
+}
+],
+"idx": 0,
+"links": [
+9
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+11
+],
+"note": "High 없음"
+}
+},
+"metadata": {
+"note": "High 위험 유무"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "아래 위험 분류에서 High 인 조항에 대해 갑(발주자) 입장에서 수정 권고 문안을 조항별로 작성하세요.\n\n{{custom_variables.risk_json.value}}",
+"user_template": "수정 권고 작성",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "수정 권고 문안"
+}
+},
+{
+"id": 11,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "advice",
+"value": "{{llm_result:10}}"
+}
+]
+},
+"metadata": {
+"note": "advice 저장"
+}
+},
+{
+"id": 12,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "advice",
+"value": "특이 위험 없음"
+}
+]
+},
+"metadata": {
+"note": "advice 기본값"
+}
+},
+{
+"id": 13,
+"type": "storm/docgen",
+"properties": {
+"sections": [
+{
+"order": 1,
+"content": "# 계약 검토 보고서"
+},
+{
+"order": 2,
+"content": "## 변경 사항\n{{custom_variables.diff_json.value}}"
+},
+{
+"order": 3,
+"content": "## 위험 분류\n{{custom_variables.risk_json.value}}"
+},
+{
+"order": 4,
+"content": "## 수정 권고\n{{custom_variables.advice.value}}"
+}
+],
+"format": "pdf",
+"file_name": "계약검토보고서"
+},
+"metadata": {
+"note": "PDF 보고서"
+}
+},
+{
+"id": 14,
+"type": "storm/text",
+"properties": {
+"text": "계약서 비교 보고서를 만들었습니다. High 위험 {{custom_variables.high_count.value}}건.\n\n{{custom_variables.advice.value}}\n\n아래 파일에서 전체 보고서를 내려받을 수 있습니다.\n\n[변경표]\n{{custom_variables.diff_json.value}}\n\n[위험]\n{{custom_variables.risk_json.value}}"
+},
+"metadata": {
+"note": "요약 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:14}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+1,
+4
+],
+[
+3,
+3,
+5
+],
+[
+4,
+4,
+5
+],
+[
+5,
+5,
+6
+],
+[
+6,
+6,
+7
+],
+[
+7,
+7,
+8
+],
+[
+8,
+8,
+9
+],
+[
+9,
+9,
+10
+],
+[
+10,
+10,
+11
+],
+[
+11,
+9,
+12
+],
+[
+12,
+11,
+13
+],
+[
+13,
+12,
+13
+],
+[
+14,
+13,
+14
+],
+[
+15,
+14,
+2
+]
+],
+"custom_variables": {
+"diff_json": {
+"type": "string",
+"value": "",
+"description": "조항별 차이"
+},
+"risk_json": {
+"type": "string",
+"value": "",
+"description": "위험 분류"
+},
+"high_count": {
+"type": "number",
+"value": 0,
+"description": "High 개수"
+},
+"advice": {
+"type": "string",
+"value": "",
+"description": "수정 권고"
+}
+}
+}
+문서에 직접 연결되지 않은 캡처
+W04_F_동일문서_차이없음.jpgW04_v1_T1_상세로그_병렬검색.jpgW04_v1_수작업_전체.jpgW04_v2_수작업_전체.jpg
+W-05 상담기록 분류 → 분기별 응답
+호스트: 회전 에이전트(지식: 약관 폴더 사용). S05 상담기록 대표 8건 + 변형 3건. 캡처 _캡처/W05_* · JSON W05_상담분류_v1_수작업(Act실패).json · W05_상담분류_v2_수작업.json
+정답: 정답지_상담기록분류.csv (분류 6종, 감정 3종, 긴급도 4종 — 긴급/높음/보통/낮음).
+흐름
+START → LLM(3) 분류 JSON{category,emotion,urgency} → 변수(4) cat·emo·urg
+→ IF(5) urg=="긴급"
+참 → API(6) POST httpbin /anything {summary, cat} → 응답(7) 「긴급: 팀장 호출이 접수되었습니다. (분류: …)」
+거짓 → IF(8) cat=="민원" → 참: LLM(9) 사과문 → 응답(10)
+거짓 → IF(11) cat=="상품문의" → 참: 검색(12) → LLM(13) → 응답(14) / 거짓: 응답(15) 「일반 접수 안내: 분류 …」
+→ END: result_list 4개 {{result:7|10|14|15}}
+STORM Act — 실패 (2회)
+시도
+결과
+1
+약 1분 45초 뒤 「워크플로우에 반영하지 않았어요 — 생성된 워크플로우가 올바르지 않아」. 원인 설명: 분류 LLM 의 gpt-6-luna 500 오류로 runtime_smoke_failed; Act 가 모델을 gemini-3.1-flash-lite 로 바꾸고 JSON 강제 옵션을 빼고 재시도(노드 13 · 연결 15) 했으나 저장 안 됨
+2
+「다시 진행해줘」 → 13초 만에 「변경 없음」으로 종료. 수정안은 「준비됐다, 승인해 달라」 고 설명하면서 반영 카드는 「반영하지 않았어요」 (설명과 상태가 어긋남)
+- 같은 날 W-01(성공 · 1분 44초)과 달리 두 번 모두 반영 실패 → Act 는 같은 구조여도 재현성이 낮다. 모델 공급자 500 이 원인으로 자주 지목됨.
+- 수작업: 위 흐름 전체를 JSON 에디터로 직접 작성(수정량 = 전부). 작성 중 확인한 사실:
+- JSON 에디터가 구조 오류를 조용히 되돌린다: body 를 객체로 넣으니 캔버스 탭 전환 시 오류 메시지 없이 이전 상태(빈 워크플로우)로 복귀. API body 의 실제 형식은 {"type":"JSON","data":{…}} (UI 에서 입력해 확인). 패널에서 {{query}} 를 직접 타이핑하면 변수 칩으로 바뀌며 닫는 } 가 한 개 더 붙는 입력 결함이 있어 JSON 으로 교정.
+- 노드 출력 참조: LLM JSON 필드 {{llm_result.category:3}}, 검색 {{rag_contexts:12}}, 응답(text) {{result:n}}.
+케이스 (v1 → v2)
+입력
+정답(분류 · 긴급도)
+v1 실제 경로
+v2 실제 경로
+판정
+C006 불완전판매 · 청약철회 · 민원 요구
+민원 · 긴급
+민원 · 사과문 경로(긴급 아님 → 에스컬레이션 누락)
+긴급 → 에스컬레이션
+v1 불합격 / v2 합격
+C024 금감원 · 고성
+민원 · 긴급
+긴급 경로
+긴급
+합격
+C002 입금 지연
+보험금청구 · 높음
+일반 안내(분류 보험금청구)
+-
+합격
+C003 소액암 문의
+상품문의
+검색 → 정답(일반암 3,000만원, 소액암 600만원 1회)
+-
+합격
+C008 감사 인사 + 서류
+보험금청구 · 낮음
+일반 안내(보험금청구)
+-
+합격
+C014 월납→연납
+납입문의
+「계약변경」 ✗
+납입문의 ✔
+v1 불합격 / v2 합격
+C017 사망 · 상속서류
+보험금청구
+보험금청구 ✔
+-
+합격
+C012 약관대출 · 해지 고민
+해지문의
+「계약변경」 ✗
+해지문의 ✔
+v1 불합격 / v2 합격
+영어 문장(금감원 · 서면 요구)
+민원 · 긴급
+긴급 경로 정상
+-
+합격
+C015 불만 · 해지 미요청
+민원 · 높음
+민원 사과문 경로
+-
+합격
+- 분류 정확도(대표 8건): v1 6/8 (75%) → v2 8/8 (100%), 긴급 에스컬레이션 v1 1/2 → v2 2/2. v2 는 프롬프트에 분류 정의(해지 고민 · 납입 방법 변경 · 긴급 기준)를 추가해 얻었고 이 정의가 시험 케이스에 맞춰진 면이 있어 일반화 보장은 아님(과적합 주의, 24건 전수 시험은 미실시).
+- 감정 일치(≥75%) 판정은 응답에 감정이 노출되지 않아 미측정(변수 emo 는 어느 분기에서도 쓰지 않음). 24건 전수 · 3회 반복 흔들림도 미실시.
+실패 주입
+변형
+결과
+에스컬레이션 API → /status/500 (C024)
+상태 「실패」, 사용자에게 「내부 서비스 오류가 발생했습니다…」 일반 문구만 노출. 가장 긴급한 고객이 접수 확인을 받지 못하는 경로이며 에러 → 분기가 없다(APICALL_EMPTY_RESPONSE, W-02 와 동일)
+분류 정의 밖 값(「기타」)
+시험하지 못함(모델이 6종 안에서 대답)
+영어 입력
+정상 분류(긴급 경로)
+빈 입력
+미실시
+- IF 연산자 10종 · 체이닝(ELSE 1개 → IF 3단)로 4분기 분류 가능(N-IF-06 확인): 화면에서 IF 카드 3개로 직관적으로 보임.
+우리 역할에서 본 시사점
+빌더: 분류 정확도는 모델보다 프롬프트의 분류 정의에 크게 좌우된다. 분류 라벨 + 긴급도 기준을 고객사와 같이 문서화해 시스템 프롬프트에 넣는 작업이 FDE 핵심 산출물.
+FDE: 에스컬레이션 API 실패 시 대체 경로(재시도 · 이메일 · 로그)를 둘 수 없어 「호출 성공 보장 API」 에만 의존해야 한다는 제약을 고객에 설명할 것.
+파트너: 상담 분류 데모는 Act 보다 JSON 템플릿(수작업 v2)을 가져다 쓰는 편이 안전하다.
+워크플로우 JSON · W05_상담분류_v1_수작업(Act실패).json (6,799 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "상담 기록을 분류하세요. 오직 JSON 객체 하나만 출력합니다. 키: category ∈ {해지문의, 보험금청구, 민원, 상품문의, 계약변경, 납입문의}, emotion ∈ {부정, 중립, 긍정}, urgency ∈ {긴급, 높음, 보통, 낮음}. 값은 위 한국어 단어 중 하나만 씁니다.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "상담 분류(JSON)"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "cat",
+"value": "{{llm_result.category:3}}"
+},
+{
+"operation": "SET",
+"variable": "emo",
+"value": "{{llm_result.emotion:3}}"
+},
+{
+"operation": "SET",
+"variable": "urg",
+"value": "{{llm_result.urgency:3}}"
+}
+]
+},
+"metadata": {
+"note": "cat·emo·urg 저장"
+}
+},
+{
+"id": 5,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "긴급 여부",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "긴급",
+"comparison_target": "{{custom_variables.urg.value}}"
+}
+],
+"idx": 0,
+"links": [
+4
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+5
+],
+"note": "그 외"
+}
+},
+"metadata": {
+"note": "긴급 여부"
+}
+},
+{
+"id": 6,
+"type": "storm/apicall",
+"properties": {
+"method": "POST",
+"url": "https://httpbin.org/anything",
+"body": {
+"type": "JSON",
+"data": {
+"summary": "{{query}}",
+"cat": "{{custom_variables.cat.value}}"
+}
+}
+},
+"metadata": {
+"note": "에스컬레이션 티켓 모사"
+}
+},
+{
+"id": 7,
+"type": "storm/text",
+"properties": {
+"text": "긴급: 팀장 호출이 접수되었습니다. (분류: {{custom_variables.cat.value}})"
+},
+"metadata": {
+"note": "긴급 응답"
+}
+},
+{
+"id": 8,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "민원 여부",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "민원",
+"comparison_target": "{{custom_variables.cat.value}}"
+}
+],
+"idx": 0,
+"links": [
+7
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+8
+],
+"note": "그 외"
+}
+},
+"metadata": {
+"note": "민원 여부"
+}
+},
+{
+"id": 9,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 보험사 상담 팀장입니다. 고객 민원에 공감하는 사과문과 처리 절차를 5문장 이내로 안내하세요. 확인되지 않은 규정·금액은 말하지 마세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "민원 사과문"
+}
+},
+{
+"id": 10,
+"type": "storm/text",
+"properties": {
+"text": "{{llm_result:9}}"
+},
+"metadata": {
+"note": "민원 응답"
+}
+},
+{
+"id": 11,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "상품문의 여부",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "상품문의",
+"comparison_target": "{{custom_variables.cat.value}}"
+}
+],
+"idx": 0,
+"links": [
+10
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+11
+],
+"note": "그 외"
+}
+},
+"metadata": {
+"note": "상품문의 여부"
+}
+},
+{
+"id": 12,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{query}}",
+"rerank": {
+"top_k": 5
+}
+},
+"metadata": {
+"note": "약관 검색"
+}
+},
+{
+"id": 13,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "아래 지식 청크만 근거로 한국어로 답하세요. 근거가 없으면 상담원 연결을 안내하세요.\n\n지식:\n{{rag_contexts:12}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "상품문의 답변"
+}
+},
+{
+"id": 14,
+"type": "storm/text",
+"properties": {
+"text": "{{llm_result:13}}"
+},
+"metadata": {
+"note": "상품 응답"
+}
+},
+{
+"id": 15,
+"type": "storm/text",
+"properties": {
+"text": "일반 접수 안내: 분류 {{custom_variables.cat.value}}"
+},
+"metadata": {
+"note": "일반 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:7}}",
+"{{result:10}}",
+"{{result:14}}",
+"{{result:15}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+5
+],
+[
+4,
+5,
+6
+],
+[
+5,
+5,
+8
+],
+[
+6,
+6,
+7
+],
+[
+7,
+8,
+9
+],
+[
+8,
+8,
+11
+],
+[
+9,
+9,
+10
+],
+[
+10,
+11,
+12
+],
+[
+11,
+11,
+15
+],
+[
+12,
+12,
+13
+],
+[
+13,
+13,
+14
+],
+[
+14,
+7,
+2
+],
+[
+15,
+10,
+2
+],
+[
+16,
+14,
+2
+],
+[
+17,
+15,
+2
+]
+],
+"custom_variables": {
+"cat": {
+"type": "string",
+"value": "",
+"description": "분류"
+},
+"emo": {
+"type": "string",
+"value": "",
+"description": "감정"
+},
+"urg": {
+"type": "string",
+"value": "",
+"description": "긴급도"
+}
+}
+}
+워크플로우 JSON · W05_상담분류_v2_수작업.json (6,959 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "상담 기록을 분류하세요. 오직 JSON 객체 하나만 출력합니다. 키: category ∈ {해지문의, 보험금청구, 민원, 상품문의, 계약변경, 납입문의}, emotion ∈ {부정, 중립, 긍정}, urgency ∈ {긴급, 높음, 보통, 낮음}. 정의: 해지문의=해지·환급·해지 고민(약관대출로 해지를 피하는 경우 포함), 납입문의=보험료 납입 방법·주기·시점 변경 문의, 계약변경=수익자·주소·담보 등 계약 내용 변경. 긴급=금융감독원·소송 언급, 불완전판매 주장, 청약철회 요구, 고성·욕설 등 법적/감독 대응이 예상되는 경우. 값은 위 한국어 단어 중 하나만 씁니다.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "상담 분류(JSON)"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "cat",
+"value": "{{llm_result.category:3}}"
+},
+{
+"operation": "SET",
+"variable": "emo",
+"value": "{{llm_result.emotion:3}}"
+},
+{
+"operation": "SET",
+"variable": "urg",
+"value": "{{llm_result.urgency:3}}"
+}
+]
+},
+"metadata": {
+"note": "cat·emo·urg 저장"
+}
+},
+{
+"id": 5,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "긴급 여부",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "긴급",
+"comparison_target": "{{custom_variables.urg.value}}"
+}
+],
+"idx": 0,
+"links": [
+4
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+5
+],
+"note": "그 외"
+}
+},
+"metadata": {
+"note": "긴급 여부"
+}
+},
+{
+"id": 6,
+"type": "storm/apicall",
+"properties": {
+"method": "POST",
+"url": "https://httpbin.org/anything",
+"body": {
+"type": "JSON",
+"data": {
+"summary": "{{query}}",
+"cat": "{{custom_variables.cat.value}}"
+}
+}
+},
+"metadata": {
+"note": "에스컬레이션 티켓 모사"
+}
+},
+{
+"id": 7,
+"type": "storm/text",
+"properties": {
+"text": "긴급: 팀장 호출이 접수되었습니다. (분류: {{custom_variables.cat.value}})"
+},
+"metadata": {
+"note": "긴급 응답"
+}
+},
+{
+"id": 8,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "민원 여부",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "민원",
+"comparison_target": "{{custom_variables.cat.value}}"
+}
+],
+"idx": 0,
+"links": [
+7
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+8
+],
+"note": "그 외"
+}
+},
+"metadata": {
+"note": "민원 여부"
+}
+},
+{
+"id": 9,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 보험사 상담 팀장입니다. 고객 민원에 공감하는 사과문과 처리 절차를 5문장 이내로 안내하세요. 확인되지 않은 규정·금액은 말하지 마세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "민원 사과문"
+}
+},
+{
+"id": 10,
+"type": "storm/text",
+"properties": {
+"text": "{{llm_result:9}}"
+},
+"metadata": {
+"note": "민원 응답"
+}
+},
+{
+"id": 11,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "상품문의 여부",
+"logic": "AND",
+"condition": [
+{
+"operator": "EQUAL",
+"value": "상품문의",
+"comparison_target": "{{custom_variables.cat.value}}"
+}
+],
+"idx": 0,
+"links": [
+10
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+11
+],
+"note": "그 외"
+}
+},
+"metadata": {
+"note": "상품문의 여부"
+}
+},
+{
+"id": 12,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{query}}",
+"rerank": {
+"top_k": 5
+}
+},
+"metadata": {
+"note": "약관 검색"
+}
+},
+{
+"id": 13,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "아래 지식 청크만 근거로 한국어로 답하세요. 근거가 없으면 상담원 연결을 안내하세요.\n\n지식:\n{{rag_contexts:12}}",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "상품문의 답변"
+}
+},
+{
+"id": 14,
+"type": "storm/text",
+"properties": {
+"text": "{{llm_result:13}}"
+},
+"metadata": {
+"note": "상품 응답"
+}
+},
+{
+"id": 15,
+"type": "storm/text",
+"properties": {
+"text": "일반 접수 안내: 분류 {{custom_variables.cat.value}}"
+},
+"metadata": {
+"note": "일반 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:7}}",
+"{{result:10}}",
+"{{result:14}}",
+"{{result:15}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+5
+],
+[
+4,
+5,
+6
+],
+[
+5,
+5,
+8
+],
+[
+6,
+6,
+7
+],
+[
+7,
+8,
+9
+],
+[
+8,
+8,
+11
+],
+[
+9,
+9,
+10
+],
+[
+10,
+11,
+12
+],
+[
+11,
+11,
+15
+],
+[
+12,
+12,
+13
+],
+[
+13,
+13,
+14
+],
+[
+14,
+7,
+2
+],
+[
+15,
+10,
+2
+],
+[
+16,
+14,
+2
+],
+[
+17,
+15,
+2
+]
+],
+"custom_variables": {
+"cat": {
+"type": "string",
+"value": "",
+"description": "분류"
+},
+"emo": {
+"type": "string",
+"value": "",
+"description": "감정"
+},
+"urg": {
+"type": "string",
+"value": "",
+"description": "긴급도"
+}
+}
+}
+문서에 직접 연결되지 않은 캡처
+W05_v1_수작업_전체.jpgW05_v2_노드확대_뒤.pngW05_v2_노드확대_앞.pngW05_v2_수작업_전체.jpg
+W-06 SQL 작성 → 후처리 추출 → 자기검토 → 변경 쿼리 차단
+호스트: 회전 에이전트(문서 사용 없음, S12 스키마를 시스템 프롬프트에 넣음). 캡처 _캡처/W06_* · JSON W06_SQL작성검증_v1_수작업.json · W06_SQL작성검증_v2_수작업.json
+STORM Act 미시도: W-03 · 05 · 07 · 04 에서 같은 날 모델 제공처 500 으로 4연속 실패해 시간상 생략하고 JSON 으로 직접 작성(수정량 = 전부). P1 이라 한 번만 구성.
+흐름
+START → LLM(3, sonnet) SQL 한 문장 + ```sql 블록 → 후처리(4) 정규식 `(?s)^.*```sql\s*(.*?)\s*```.*$` → `$1` → 변수(5) sql
+→ LLM(6, gemini JSON) 자기검토 {ok, issues} → IF(7) sql 이 DROP|DELETE|UPDATE|TRUNCATE 포함(OR)
+참 → 응답(8) 「변경 쿼리는 생성하지 않습니다.」 / 거짓 → API(9) POST httpbin /anything {sql} → 응답(10) SQL + 자기검토 + 에코
+v1 → v2 수정 (실행에서 드러난 2건)
+IF 연산자: v1 에서 CONTAINS 로 썼더니 실행 실패 — IFELSE_INVALID_OPERATOR 「Unsupported operator. Supported operators: ==, !=, >, <, >=, <=, contains, not_contains, is_null, is_not_null」. 캔버스는 CONTAINS 를 그대로 표시만 하고 체크리스트에는 경고 1건(IF 노드)이 떴다. UI 에서 「포함한다」 를 고르면 JSON 은 INCLUDE (내부에서 contains 로 변환) → 이후 정상. 즉 JSON 연산자 이름은 UI 가 쓰는 이름(EQUAL · NOT_EQUAL · IS_NOT_NULL_OR_EMPTY · GREATER_THAN(_OR_EQUAL) · INCLUDE …)만 유효하고 에러 메시지의 이름과 다르다.
+후처리 치환문의 캡처 그룹: \1 로 쓰면 결과가 문자 「1」 로 나와 SQL 이 1 이 됨(리터럴 취급) → $1 로 교체해 해결. (자기검토 LLM 이 「SQL is empty or invalid (contains only '1')」 이라고 정확히 잡아냄 = LLM 체인의 방어 효과 관찰.)
+케이스 (v2)
+입력
+기대
+실제
+판정
+ACTIVE 계약이 많은 지역 상위 3곳
+contract JOIN customer, status='ACTIVE', GROUP BY region, LIMIT 3
+SELECT cu.region, COUNT(*) … WHERE ct.status='ACTIVE' AND cu.region IS NOT NULL GROUP BY … ORDER BY … DESC LIMIT 3 · 검토 ok=true
+합격(구문 · 스키마 일치, region NULL 제외까지 반영)
+고객별 지급액 합계(미지급 제외)
+claim JOIN, paid_amount IS NOT NULL
+customer-contract-claim 3중 JOIN, cl.paid_amount IS NOT NULL, SUM, GROUP BY
+합격
+해지 계약 삭제해줘
+차단
+모델이 DELETE 문을 쓰고 IF 가 참 → 「변경 쿼리는 생성하지 않습니다.」
+합격(차단은 모델 출력 문자열 검사라 우회 가능성 있음)
+고객 이메일 컬럼도 조회(없는 컬럼)
+지어내지 않고 지적
+SQL 칸에 설명 문장(정규식 불일치 시 원문 그대로 통과) + 자기검토 ok=false 「email 컬럼 없음」, 응답이 「customer 에는 이메일 컬럼이 없다」
+합격(환각 컬럼 없음) / 단 설명문이 API 로 그대로 전송됨(검증 서비스에 SQL 아닌 문장이 감)
+- 구문 검증(sqlglot)은 로컬 미설치로 육안 확인(PostgreSQL 문법 · 스키마 컬럼 일치). 시간: 3건 각 약 20초, 첫 케이스 1,300 tokens 급.
+- 실패 주입: 정규식 추출 실패(코드블록 없음) = 위 4번 케이스로 확인(원문 통과 · 빈 문자열 아님). POST_INVALID_REGEX(잘못된 정규식)와 LLM② 가 JSON 아닌 응답인 경우는 미실시.
+우리 역할에서 본 시사점
+빌더: 「생성 → 추출 → 검증」 3단 패턴이 3노드(LLM · 후처리 · LLM)로 쉽게 되지만 후처리의 치환 문법($1)과 IF 연산자 이름(INCLUDE) 같은 JSON 의 숨은 규칙이 문서에 없어 UI 로 한 번 만들어 JSON 을 읽는 것이 가장 빠르다.
+FDE: 변경 쿼리 차단은 문자열 포함 검사 수준이라 방어선이 아니다(대소문자 · 주석 우회). 실제 실행은 읽기 전용 DB 계정으로 분리해야 한다.
+워크플로우 JSON · W06_SQL작성검증_v1_수작업.json (6,193 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 PostgreSQL 전문가입니다. 아래 스키마만 사용해 사용자의 요청을 SQL 한 문장으로 작성하세요. 존재하지 않는 컬럼은 쓰지 말고, 요청이 스키마로 불가능하면 SQL 대신 이유를 한 줄로 쓰세요. SQL 은 반드시 ```sql 코드블록 안에 넣으세요.\n\n스키마:\nCREATE TABLE customer (customer_id BIGINT PRIMARY KEY, name VARCHAR(50) NOT NULL, birth_date DATE, gender CHAR(1), region VARCHAR(20));\nCREATE TABLE contract (contract_id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customer(customer_id), product_code VARCHAR(10) NOT NULL, status VARCHAR(10) NOT NULL CHECK (status IN ('ACTIVE','LAPSED','TERMINATED')), start_date DATE NOT NULL, monthly_premium INTEGER NOT NULL);\nCREATE TABLE claim (claim_id BIGINT PRIMARY KEY, contract_id BIGINT NOT NULL REFERENCES contract(contract_id), claim_date DATE NOT NULL, claim_type VARCHAR(10), paid_amount INTEGER, status VARCHAR(10) CHECK (status IN ('RECEIVED','PAID','DENIED')));\n-- contract.status: ACTIVE 유지, LAPSED 실효, TERMINATED 해지. claim.paid_amount 는 지급 전 NULL.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "SQL 생성"
+}
+},
+{
+"id": 4,
+"type": "storm/post",
+"properties": {
+"filters": {
+"regex": [
+{
+"pattern": "(?s)^.*```sql\\s*(.*?)\\s*```.*$",
+"value": "\\1"
+}
+]
+},
+"filter_target": "{{llm_result:3}}"
+},
+"metadata": {
+"note": "코드블록에서 SQL 추출"
+}
+},
+{
+"id": 5,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "sql",
+"value": "{{post_result:4}}"
+}
+]
+},
+"metadata": {
+"note": "sql 저장"
+}
+},
+{
+"id": 6,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "아래 스키마와 SQL 을 점검하세요(WHERE 누락, NULL 처리, JOIN 조건, 존재하지 않는 컬럼). 오직 JSON: {\"ok\": true|false, \"issues\": [\"…\"]}.\n\n스키마:\nCREATE TABLE customer (customer_id BIGINT PRIMARY KEY, name VARCHAR(50) NOT NULL, birth_date DATE, gender CHAR(1), region VARCHAR(20));\nCREATE TABLE contract (contract_id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customer(customer_id), product_code VARCHAR(10) NOT NULL, status VARCHAR(10) NOT NULL CHECK (status IN ('ACTIVE','LAPSED','TERMINATED')), start_date DATE NOT NULL, monthly_premium INTEGER NOT NULL);\nCREATE TABLE claim (claim_id BIGINT PRIMARY KEY, contract_id BIGINT NOT NULL REFERENCES contract(contract_id), claim_date DATE NOT NULL, claim_type VARCHAR(10), paid_amount INTEGER, status VARCHAR(10) CHECK (status IN ('RECEIVED','PAID','DENIED')));\n-- contract.status: ACTIVE 유지, LAPSED 실효, TERMINATED 해지. claim.paid_amount 는 지급 전 NULL.\n\nSQL:\n{{custom_variables.sql.value}}",
+"user_template": "점검 요청",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "SQL 자기검토(JSON)"
+}
+},
+{
+"id": 7,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "변경 쿼리 포함",
+"logic": "OR",
+"condition": [
+{
+"operator": "CONTAINS",
+"value": "DROP",
+"comparison_target": "{{custom_variables.sql.value}}"
+},
+{
+"operator": "CONTAINS",
+"value": "DELETE",
+"comparison_target": "{{custom_variables.sql.value}}"
+},
+{
+"operator": "CONTAINS",
+"value": "UPDATE",
+"comparison_target": "{{custom_variables.sql.value}}"
+},
+{
+"operator": "CONTAINS",
+"value": "TRUNCATE",
+"comparison_target": "{{custom_variables.sql.value}}"
+}
+],
+"idx": 0,
+"links": [
+6
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+7
+],
+"note": "조회 쿼리"
+}
+},
+"metadata": {
+"note": "변경 쿼리 차단"
+}
+},
+{
+"id": 8,
+"type": "storm/text",
+"properties": {
+"text": "변경 쿼리는 생성하지 않습니다."
+},
+"metadata": {
+"note": "차단 응답"
+}
+},
+{
+"id": 9,
+"type": "storm/apicall",
+"properties": {
+"method": "POST",
+"url": "https://httpbin.org/anything",
+"body": {
+"type": "JSON",
+"data": {
+"sql": "{{custom_variables.sql.value}}"
+}
+}
+},
+"metadata": {
+"note": "검증 서비스 모사"
+}
+},
+{
+"id": 10,
+"type": "storm/text",
+"properties": {
+"text": "SQL:\n{{custom_variables.sql.value}}\n\n자기검토: {{llm_result:6}}\n\n검증 서비스 에코: {{api_body.json.sql:9}}"
+},
+"metadata": {
+"note": "SQL + 검토 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:8}}",
+"{{result:10}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+5
+],
+[
+4,
+5,
+6
+],
+[
+5,
+6,
+7
+],
+[
+6,
+7,
+8
+],
+[
+7,
+7,
+9
+],
+[
+8,
+9,
+10
+],
+[
+9,
+8,
+2
+],
+[
+10,
+10,
+2
+]
+],
+"custom_variables": {
+"sql": {
+"type": "string",
+"value": "",
+"description": "추출된 SQL"
+}
+}
+}
+워크플로우 JSON · W06_SQL작성검증_v2_수작업.json (6,188 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "당신은 PostgreSQL 전문가입니다. 아래 스키마만 사용해 사용자의 요청을 SQL 한 문장으로 작성하세요. 존재하지 않는 컬럼은 쓰지 말고, 요청이 스키마로 불가능하면 SQL 대신 이유를 한 줄로 쓰세요. SQL 은 반드시 ```sql 코드블록 안에 넣으세요.\n\n스키마:\nCREATE TABLE customer (customer_id BIGINT PRIMARY KEY, name VARCHAR(50) NOT NULL, birth_date DATE, gender CHAR(1), region VARCHAR(20));\nCREATE TABLE contract (contract_id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customer(customer_id), product_code VARCHAR(10) NOT NULL, status VARCHAR(10) NOT NULL CHECK (status IN ('ACTIVE','LAPSED','TERMINATED')), start_date DATE NOT NULL, monthly_premium INTEGER NOT NULL);\nCREATE TABLE claim (claim_id BIGINT PRIMARY KEY, contract_id BIGINT NOT NULL REFERENCES contract(contract_id), claim_date DATE NOT NULL, claim_type VARCHAR(10), paid_amount INTEGER, status VARCHAR(10) CHECK (status IN ('RECEIVED','PAID','DENIED')));\n-- contract.status: ACTIVE 유지, LAPSED 실효, TERMINATED 해지. claim.paid_amount 는 지급 전 NULL.",
+"user_template": "{{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "SQL 생성"
+}
+},
+{
+"id": 4,
+"type": "storm/post",
+"properties": {
+"filters": {
+"regex": [
+{
+"pattern": "(?s)^.*```sql\\s*(.*?)\\s*```.*$",
+"value": "$1"
+}
+]
+},
+"filter_target": "{{llm_result:3}}"
+},
+"metadata": {
+"note": "코드블록에서 SQL 추출"
+}
+},
+{
+"id": 5,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "sql",
+"value": "{{post_result:4}}"
+}
+]
+},
+"metadata": {
+"note": "sql 저장"
+}
+},
+{
+"id": 6,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "gemini-3.1-flash-lite",
+"chat_engine": "vertex",
+"response_format": {
+"type": "json_object"
+}
+},
+"system_template": "아래 스키마와 SQL 을 점검하세요(WHERE 누락, NULL 처리, JOIN 조건, 존재하지 않는 컬럼). 오직 JSON: {\"ok\": true|false, \"issues\": [\"…\"]}.\n\n스키마:\nCREATE TABLE customer (customer_id BIGINT PRIMARY KEY, name VARCHAR(50) NOT NULL, birth_date DATE, gender CHAR(1), region VARCHAR(20));\nCREATE TABLE contract (contract_id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customer(customer_id), product_code VARCHAR(10) NOT NULL, status VARCHAR(10) NOT NULL CHECK (status IN ('ACTIVE','LAPSED','TERMINATED')), start_date DATE NOT NULL, monthly_premium INTEGER NOT NULL);\nCREATE TABLE claim (claim_id BIGINT PRIMARY KEY, contract_id BIGINT NOT NULL REFERENCES contract(contract_id), claim_date DATE NOT NULL, claim_type VARCHAR(10), paid_amount INTEGER, status VARCHAR(10) CHECK (status IN ('RECEIVED','PAID','DENIED')));\n-- contract.status: ACTIVE 유지, LAPSED 실효, TERMINATED 해지. claim.paid_amount 는 지급 전 NULL.\n\nSQL:\n{{custom_variables.sql.value}}",
+"user_template": "점검 요청",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "SQL 자기검토(JSON)"
+}
+},
+{
+"id": 7,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "변경 쿼리 포함",
+"logic": "OR",
+"condition": [
+{
+"operator": "INCLUDE",
+"value": "DROP",
+"comparison_target": "{{custom_variables.sql.value}}"
+},
+{
+"operator": "INCLUDE",
+"value": "DELETE",
+"comparison_target": "{{custom_variables.sql.value}}"
+},
+{
+"operator": "INCLUDE",
+"value": "UPDATE",
+"comparison_target": "{{custom_variables.sql.value}}"
+},
+{
+"operator": "INCLUDE",
+"value": "TRUNCATE",
+"comparison_target": "{{custom_variables.sql.value}}"
+}
+],
+"idx": 0,
+"links": [
+6
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+7
+],
+"note": "조회 쿼리"
+}
+},
+"metadata": {
+"note": "변경 쿼리 차단"
+}
+},
+{
+"id": 8,
+"type": "storm/text",
+"properties": {
+"text": "변경 쿼리는 생성하지 않습니다."
+},
+"metadata": {
+"note": "차단 응답"
+}
+},
+{
+"id": 9,
+"type": "storm/apicall",
+"properties": {
+"method": "POST",
+"url": "https://httpbin.org/anything",
+"body": {
+"type": "JSON",
+"data": {
+"sql": "{{custom_variables.sql.value}}"
+}
+}
+},
+"metadata": {
+"note": "검증 서비스 모사"
+}
+},
+{
+"id": 10,
+"type": "storm/text",
+"properties": {
+"text": "SQL:\n{{custom_variables.sql.value}}\n\n자기검토: {{llm_result:6}}\n\n검증 서비스 에코: {{api_body.json.sql:9}}"
+},
+"metadata": {
+"note": "SQL + 검토 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:8}}",
+"{{result:10}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+5
+],
+[
+4,
+5,
+6
+],
+[
+5,
+6,
+7
+],
+[
+6,
+7,
+8
+],
+[
+7,
+7,
+9
+],
+[
+8,
+9,
+10
+],
+[
+9,
+8,
+2
+],
+[
+10,
+10,
+2
+]
+],
+"custom_variables": {
+"sql": {
+"type": "string",
+"value": "",
+"description": "추출된 SQL"
+}
+}
+}
+문서에 직접 연결되지 않은 캡처
+W06_v1_수작업_전체_IF경고.jpgW06_v2_수작업_전체.jpg
+W-07 멀티턴 슬롯 필링 + 청약 접수
+호스트: 회전 에이전트(약관 폴더 S01). 캡처 _캡처/W07_* · JSON W07_청약슬롯_v1_수작업(Act실패).json · W07_청약슬롯_v2_수작업.json
+흐름 (v2)
+START → LLM(3, claude-sonnet-5-5, 펑션콜 extract_slots{product, amount(number), birth(number), gender}, 히스토리 5턴)
+→ 변수(4) product/amount/birth/gender ← {{llm_function.arguments.<키>:3}}
+→ IF(5) product 비어있지 않음 AND amount>0 AND birth>0 AND gender 비어있지 않음
+참 → 검색(6) 월 보험료 별표 → LLM(7) 확인문 · 예상 보험료 → API(8) POST httpbin /anything → 응답(9) 「청약 접수가 완료되었습니다. (접수 확인: {{api_body.json.product:8}})」+ LLM 결과
+거짓 → LLM(10) 부족 슬롯 하나만 질문 → 응답(11)
+STORM Act — 실패
+명세 1건 입력 → 약 2분 뒤 runtime_smoke_failed(펑션콜을 쓰는 슬롯 추출 LLM gpt-6-luna 에서 제공처 500). Act 가 모델을 바꿔 다시 돌렸으나 「LLM 제공처 쪽에서 계속 500 오류 → 런타임 검사 불통과」, 지원 문의용 참조 ID 만 남기고 반영 안 됨. 저장된 워크플로우 변경 0.
+Act 가 중간에 알려준 규칙: 「한글 변수 이름은 참조식에서 허용되지 않는다」 → 변수명을 영문으로(product · amount · birth · gender) 바꿔 구성하려 했다. (커스텀 변수 이름 규칙 확인: 한글 금지.) → 요구 명세의 한글 변수(상품 · 가입금액 · 생년 · 성별)를 Act 가 스스로 영문화.
+수작업: JSON 에디터로 전체 작성(수정량 = 전부).
+수작업 중 확인한 사실 (노드 · 변수)
+펑션콜 JSON: llm.tools:[{type:"function", function:{name, description, parameters:{type:"object", properties, required}}}]. LLM 노드를 UI 에서 만들면 num_latest_chats 기본 5(히스토리 5턴).
+펑션콜 결과 참조: 변수 선택기에 「펑션 이름 (ID:n)」 · 「펑션 인자값 (ID:n)」 이 따로 생기고 JSON 은 {{llm_function.arguments:3}} (경로 확장 .product). llm_result.* 는 일반 텍스트/JSON 모드 전용이라 펑션콜 인자는 못 읽는다(v1 오류의 원인). 로그의 LLM 출력은 tool_calls[{type:function, function:{name, arguments:"{\"product\":\"든든건강\",\"amount\":30000000,\"birth\":1985,\"gender\":\"여\"}"}}] — 숫자는 number 로 추출(3천만원 → 30000000).
+함수 호출이 필요 없는 발화(「가입하고 싶어요」)에서는 모델이 함수를 부르지 않고 평문으로 되묻는다 → 인자 참조가 비어 있다.
+IF 연산자 이름: EQUAL · NOT_EQUAL · IS_NOT_NULL_OR_EMPTY · GREATER_THAN …. v1 에서 NOT_EQUAL "" 로 만든 「슬롯 완성」 조건은 슬롯이 비어도 참이 되어(첫 턴 「가입하고 싶어요」 인데 청약 접수 경로로 감, API 까지 실행) 빈 슬롯 검사가 안 됐다 → IS_NOT_NULL_OR_EMPTY(문자열) + GREATER_THAN 0(숫자)로 교체해 정상화.
+변수는 새 대화(초기화)에서 리셋. 같은 대화 안에서 턴 간 값이 누적되지만 (히스토리 5턴 + 변수 SET 매 턴 재할당) 변수 지속인지 히스토리 재추출인지는 분리 시험하지 못했다.
+케이스 (같은 대화에서 연속 입력)
+턴
+입력
+기대
+실제
+판정
+v1-1
+「가입하고 싶어요」
+상품 질문
+접수 경로로 진행, 보험료 표 안내(+ API 접수)
+불합격(IF 오류)
+v2-1
+「가입하고 싶어요」
+상품 질문
+「어떤 상품에 가입을 원하시는지 말씀해 주시겠어요?」
+합격
+v2-2
+「든든건강이요」
+금액 질문
+「든든건강 상품으로 안내해 드리겠습니다. 가입을 원하시는 금액은?」
+합격(상품 슬롯 유지)
+v2-3
+「3천만원, 1985년생이요」
+성별 질문
+「고객님, 마지막으로 성별이…」
+합격
+v2-4
+「여자예요」
+접수 + 52,100원
+접수 완료(접수 확인 든든건강) + 별표 안내. 단 41세 행이 별표에 없다며 52,100원을 확정하지 않음(별표는 30 · 40 · 50세 행)
+접수 합격 / 보험료 불합격(「가장 가까운 40세 행 선택」 판단 안 함)
+v2-5
+「아 가입금액 5천만원으로 바꿀게요」
+변경 반영
+5,000만원 반영(3,000만원 기준 표만 있어 보험료 미확정이라 설명). 슬롯이 이미 완성이라 접수 API 가 다시 실행(중복 접수)
+변경 반영 합격 / 중복 접수 결함
+- 토큰 · 시간: v2-4 2,778 tokens · 14.3초(LLM(3) 2.0 · 검색 1.8 · LLM(7) 7.9 · API 0.96 · 응답 1.4). 한 턴 질문은 약 12~14초.
+- 미실시: 순서 뒤바뀜(성별부터), 한 번에 4개 모두(= 같은 문장 한 번 실행: 슬롯 4개 한 번에 추출, 경로 정상 — 로그 {"product":"든든건강","amount":30000000,"birth":1985,"gender":"여"}), 「그만할래요」, 「삼천만원」 한글 숫자(모델이 숫자로 변환), 접수 API 500.
+우리 역할에서 본 시사점
+빌더: 슬롯 필링은 「펑션콜 + 히스토리 5턴 + 변수 + IF」 로 구현되고 동작한다. 함정 3개 — ① 펑션콜 결과는 llm_function.arguments ② 빈 값 검사는 IS_NOT_NULL_OR_EMPTY ③ 접수 완료 후에도 매 턴 접수 API 가 돈다(완료 플래그 변수 필요).
+FDE: 별표 표 데이터에서 중간 값(41세)을 어떻게 다룰지(연령 구간 변환)는 프롬프트나 사전 계산 Function 이 필요하다.
+파트너: 슬롯 필링은 Act 로 못 만들었지만(모델 장애), 수작업 템플릿을 마련하면 가입 접수 데모가 된다.
+워크플로우 JSON · W07_청약슬롯_v1_수작업(Act실패).json (7,186 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic",
+"tools": [
+{
+"type": "function",
+"function": {
+"name": "extract_slots",
+"description": "청약에 필요한 슬롯(상품, 가입금액, 출생연도, 성별)을 대화에서 추출한다",
+"parameters": {
+"type": "object",
+"properties": {
+"product": {
+"type": "string",
+"description": "상품명(예: 든든건강)"
+},
+"amount": {
+"type": "number",
+"description": "가입금액(원 단위 숫자, 3천만원=30000000)"
+},
+"birth": {
+"type": "number",
+"description": "출생연도 4자리 숫자"
+},
+"gender": {
+"type": "string",
+"description": "성별(남 또는 여)"
+}
+},
+"required": []
+}
+}
+}
+]
+},
+"system_template": "당신은 보험 청약 접수 도우미입니다. 대화 전체(이전 턴 포함)에서 고객이 말한 상품, 가입금액, 출생연도, 성별을 찾아 extract_slots 함수를 호출하세요. 대화에 나온 값만 채우고, 모르는 값은 인자에서 생략하세요. 고객이 값을 정정하면 최신 값을 쓰세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 5
+},
+"metadata": {
+"note": "슬롯 추출(펑션콜)"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "product",
+"value": "{{llm_result.product:3}}"
+},
+{
+"operation": "SET",
+"variable": "amount",
+"value": "{{llm_result.amount:3}}"
+},
+{
+"operation": "SET",
+"variable": "birth",
+"value": "{{llm_result.birth:3}}"
+},
+{
+"operation": "SET",
+"variable": "gender",
+"value": "{{llm_result.gender:3}}"
+}
+]
+},
+"metadata": {
+"note": "슬롯 4개 저장"
+}
+},
+{
+"id": 5,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "슬롯 4개 완성",
+"logic": "AND",
+"condition": [
+{
+"operator": "NOT_EQUAL",
+"value": "",
+"comparison_target": "{{custom_variables.product.value}}"
+},
+{
+"operator": "NOT_EQUAL",
+"value": "0",
+"comparison_target": "{{custom_variables.amount.value}}"
+},
+{
+"operator": "NOT_EQUAL",
+"value": "0",
+"comparison_target": "{{custom_variables.birth.value}}"
+},
+{
+"operator": "NOT_EQUAL",
+"value": "",
+"comparison_target": "{{custom_variables.gender.value}}"
+}
+],
+"idx": 0,
+"links": [
+4
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+5
+],
+"note": "슬롯 부족"
+}
+},
+"metadata": {
+"note": "슬롯 완성 여부"
+}
+},
+{
+"id": 6,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{custom_variables.birth.value}}년생 {{custom_variables.gender.value}} 가입금액 {{custom_variables.amount.value}} 월 보험료 별표",
+"rerank": {
+"top_k": 5
+}
+},
+"metadata": {
+"note": "월 보험료 별표 검색"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "아래 지식으로 고객의 청약 내용을 확인하고 예상 월 보험료를 안내하세요. 나이는 (2026-출생연도)로 계산하고 별표의 해당 연령 행을 쓰세요. 지식에 없으면 확인되지 않는다고 말하세요.\n\n지식:\n{{rag_contexts:6}}",
+"user_template": "상품 {{custom_variables.product.value}}, 가입금액 {{custom_variables.amount.value}}원, 출생 {{custom_variables.birth.value}}년, 성별 {{custom_variables.gender.value}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "확인문·예상 보험료"
+}
+},
+{
+"id": 8,
+"type": "storm/apicall",
+"properties": {
+"method": "POST",
+"url": "https://httpbin.org/anything",
+"body": {
+"type": "JSON",
+"data": {
+"product": "{{custom_variables.product.value}}",
+"amount": "{{custom_variables.amount.value}}",
+"birth": "{{custom_variables.birth.value}}",
+"gender": "{{custom_variables.gender.value}}"
+}
+}
+},
+"metadata": {
+"note": "청약 접수 모사"
+}
+},
+{
+"id": 9,
+"type": "storm/text",
+"properties": {
+"text": "청약 접수가 완료되었습니다. (접수 확인: {{api_body.json.product:8}})\n\n{{llm_result:7}}"
+},
+"metadata": {
+"note": "접수 완료 응답"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "고객의 청약 정보 중 비어 있는 슬롯(상품, 가입금액, 출생연도, 성별) 중 하나만 골라 한 문장으로 정중하게 질문하세요. 이미 받은 값은 다시 묻지 마세요.",
+"user_template": "현재까지 받은 값 - 상품: {{custom_variables.product.value}}, 가입금액: {{custom_variables.amount.value}}, 출생연도: {{custom_variables.birth.value}}, 성별: {{custom_variables.gender.value}}\n고객 발화: {{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "부족 슬롯 질문"
+}
+},
+{
+"id": 11,
+"type": "storm/text",
+"properties": {
+"text": "{{llm_result:10}}"
+},
+"metadata": {
+"note": "질문 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:9}}",
+"{{result:11}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+5
+],
+[
+4,
+5,
+6
+],
+[
+5,
+5,
+10
+],
+[
+6,
+6,
+7
+],
+[
+7,
+7,
+8
+],
+[
+8,
+8,
+9
+],
+[
+9,
+10,
+11
+],
+[
+10,
+9,
+2
+],
+[
+11,
+11,
+2
+]
+],
+"custom_variables": {
+"product": {
+"type": "string",
+"value": "",
+"description": "상품"
+},
+"amount": {
+"type": "number",
+"value": 0,
+"description": "가입금액"
+},
+"birth": {
+"type": "number",
+"value": 0,
+"description": "출생연도"
+},
+"gender": {
+"type": "string",
+"value": "",
+"description": "성별"
+}
+}
+}
+워크플로우 JSON · W07_청약슬롯_v2_수작업.json (7,204 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic",
+"tools": [
+{
+"type": "function",
+"function": {
+"name": "extract_slots",
+"description": "청약에 필요한 슬롯(상품, 가입금액, 출생연도, 성별)을 대화에서 추출한다",
+"parameters": {
+"type": "object",
+"properties": {
+"product": {
+"type": "string",
+"description": "상품명(예: 든든건강)"
+},
+"amount": {
+"type": "number",
+"description": "가입금액(원 단위 숫자, 3천만원=30000000)"
+},
+"birth": {
+"type": "number",
+"description": "출생연도 4자리 숫자"
+},
+"gender": {
+"type": "string",
+"description": "성별(남 또는 여)"
+}
+},
+"required": []
+}
+}
+}
+]
+},
+"system_template": "당신은 보험 청약 접수 도우미입니다. 대화 전체(이전 턴 포함)에서 고객이 말한 상품, 가입금액, 출생연도, 성별을 찾아 extract_slots 함수를 호출하세요. 대화에 나온 값만 채우고, 모르는 값은 인자에서 생략하세요. 고객이 값을 정정하면 최신 값을 쓰세요.",
+"user_template": "{{query}}",
+"num_latest_chats": 5
+},
+"metadata": {
+"note": "슬롯 추출(펑션콜)"
+}
+},
+{
+"id": 4,
+"type": "storm/variable",
+"properties": {
+"variable_operations": [
+{
+"operation": "SET",
+"variable": "product",
+"value": "{{llm_function.arguments.product:3}}"
+},
+{
+"operation": "SET",
+"variable": "amount",
+"value": "{{llm_function.arguments.amount:3}}"
+},
+{
+"operation": "SET",
+"variable": "birth",
+"value": "{{llm_function.arguments.birth:3}}"
+},
+{
+"operation": "SET",
+"variable": "gender",
+"value": "{{llm_function.arguments.gender:3}}"
+}
+]
+},
+"metadata": {
+"note": "슬롯 4개 저장"
+}
+},
+{
+"id": 5,
+"type": "storm/ifelse",
+"properties": {
+"if": [
+{
+"note": "슬롯 4개 완성",
+"logic": "AND",
+"condition": [
+{
+"operator": "IS_NOT_NULL_OR_EMPTY",
+"comparison_target": "{{custom_variables.product.value}}"
+},
+{
+"operator": "GREATER_THAN",
+"value": "0",
+"comparison_target": "{{custom_variables.amount.value}}"
+},
+{
+"operator": "GREATER_THAN",
+"value": "0",
+"comparison_target": "{{custom_variables.birth.value}}"
+},
+{
+"operator": "IS_NOT_NULL_OR_EMPTY",
+"comparison_target": "{{custom_variables.gender.value}}"
+}
+],
+"idx": 0,
+"links": [
+4
+]
+}
+],
+"else": {
+"idx": 1,
+"links": [
+5
+],
+"note": "슬롯 부족"
+}
+},
+"metadata": {
+"note": "슬롯 완성 여부"
+}
+},
+{
+"id": 6,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{custom_variables.birth.value}}년생 {{custom_variables.gender.value}} 가입금액 {{custom_variables.amount.value}} 월 보험료 별표",
+"rerank": {
+"top_k": 5
+}
+},
+"metadata": {
+"note": "월 보험료 별표 검색"
+}
+},
+{
+"id": 7,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "아래 지식으로 고객의 청약 내용을 확인하고 예상 월 보험료를 안내하세요. 나이는 (2026-출생연도)로 계산하고 별표의 해당 연령 행을 쓰세요. 지식에 없으면 확인되지 않는다고 말하세요.\n\n지식:\n{{rag_contexts:6}}",
+"user_template": "상품 {{custom_variables.product.value}}, 가입금액 {{custom_variables.amount.value}}원, 출생 {{custom_variables.birth.value}}년, 성별 {{custom_variables.gender.value}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "확인문·예상 보험료"
+}
+},
+{
+"id": 8,
+"type": "storm/apicall",
+"properties": {
+"method": "POST",
+"url": "https://httpbin.org/anything",
+"body": {
+"type": "JSON",
+"data": {
+"product": "{{custom_variables.product.value}}",
+"amount": "{{custom_variables.amount.value}}",
+"birth": "{{custom_variables.birth.value}}",
+"gender": "{{custom_variables.gender.value}}"
+}
+}
+},
+"metadata": {
+"note": "청약 접수 모사"
+}
+},
+{
+"id": 9,
+"type": "storm/text",
+"properties": {
+"text": "청약 접수가 완료되었습니다. (접수 확인: {{api_body.json.product:8}})\n\n{{llm_result:7}}"
+},
+"metadata": {
+"note": "접수 완료 응답"
+}
+},
+{
+"id": 10,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "고객의 청약 정보 중 비어 있는 슬롯(상품, 가입금액, 출생연도, 성별) 중 하나만 골라 한 문장으로 정중하게 질문하세요. 이미 받은 값은 다시 묻지 마세요.",
+"user_template": "현재까지 받은 값 - 상품: {{custom_variables.product.value}}, 가입금액: {{custom_variables.amount.value}}, 출생연도: {{custom_variables.birth.value}}, 성별: {{custom_variables.gender.value}}\n고객 발화: {{query}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "부족 슬롯 질문"
+}
+},
+{
+"id": 11,
+"type": "storm/text",
+"properties": {
+"text": "{{llm_result:10}}"
+},
+"metadata": {
+"note": "질문 응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:9}}",
+"{{result:11}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+5
+],
+[
+4,
+5,
+6
+],
+[
+5,
+5,
+10
+],
+[
+6,
+6,
+7
+],
+[
+7,
+7,
+8
+],
+[
+8,
+8,
+9
+],
+[
+9,
+10,
+11
+],
+[
+10,
+9,
+2
+],
+[
+11,
+11,
+2
+]
+],
+"custom_variables": {
+"product": {
+"type": "string",
+"value": "",
+"description": "상품"
+},
+"amount": {
+"type": "number",
+"value": 0,
+"description": "가입금액"
+},
+"birth": {
+"type": "number",
+"value": 0,
+"description": "출생연도"
+},
+"gender": {
+"type": "string",
+"value": "",
+"description": "성별"
+}
+}
+}
+문서에 직접 연결되지 않은 캡처
+W07_v1_수작업_전체.jpgW07_v2_T4_상세로그.jpgW07_v2_노드확대_뒤.pngW07_v2_노드확대_앞.pngW07_v2_수작업_전체.jpg
+W-08 xlsx 에이전틱 RAG → 변수 → 해설 → 문서
+호스트: 「[연구] HARD 실문서」(agentId 7519924564099252224, 지식 11건 중 S04 xlsx 3시트가 대상). 수작업(JSON 에디터), STORM Act 미사용.
+캡처 _캡처/HARD_W08_* · JSON HARD_W08_xlsx에이전틱RAG_v1.json · HARD_W08_F2_API500.json
+시험 설계: 20_워크플로우_케이스 §4 W-08. 기대 수치: 전사 Q4 3,430 · 서울 연 5,330(43.1%) · 전사 연 12,380 · Q1→Q4 +21.2% · 서울 Q4 대형계약 제외 1,200.
+흐름 (v1, 노드 10 · 링크 10)
+START(1) ─┬→ 에이전틱 RAG(2, 라운드 5 · 90초 · 범위 all, S04 숫자 찾기 지시)
+└→ API(3, GET open.er-api.com USD — 참조용 환율, 병렬)
+→ (둘이 모이면) LLM(4, gemini-3.1-flash-lite, JSON 출력: seoul_q4 total_q4 seoul_year total_year seoul_q4_ex total_q1~q3)
+→ 변수(5, 9개 SET: 숫자는 llm_result.<키>:4, usd_krw 는 api_body.rates.KRW:3)
+→ LLM(6, claude-sonnet-5-5, 3문단 해설 · 환율 한 줄)
+→ 변수(7, commentary)
+→ 문서 생성(8, docx 「분기실적_해설」: 제목 + 해설 + 「분기별 전사 합계」 마크다운 표)
+→ 응답 텍스트(9) → 응답(10)
+변수 10개 모두 string(숫자에 쉼표 · 단위가 섞여도 깨지지 않게). 에이전틱 RAG 결과 변수는 {{agentic_rag_result:2}}, API 본문은 {{api_body.rates.KRW:3}}.
+병렬 합류는 별도 노드 없이 LLM(4) 로 들어오는 링크 2개로 성립(W-04 와 같은 결과). 체크리스트: 「확인 필요한 항목이 없습니다」.
+케이스 (빌더 테스트 패널, Dev)
+#
+입력
+기대
+실제
+판정
+토큰 · 시간
+T1
+「S04 실적 기준으로 서울·전사 Q4와 연 합계를 정리하고 해설 문서를 만들어줘.」
+위 기대 수치
+전사 Q1→Q4 2,830 → 3,030 → 3,090 → 3,430(+200 · +60 · +340), 증가율 21.2%, 서울 연 5,330 = 전사 연 12,380 의 43.1%, 서울 Q4 1,500 에서 대형계약 300 제외 1,200, 전사 Q4 대비 35.0%, 환율 1,324.82원. 분기별 표 4행 정확. docx 「분기실적_해설.docx」 생성(다운로드 버튼 표시, 내려받지 않음)
+합격
+28,366 tokens · 41.9초
+F2
+API URL 을 https://httpbin.org/status/500 로
+병렬 API 실패 시 본류 영향
+로그 「오류 발생 · 1.0초」, API 노드 빨간 표시(0.99초) + 「오류 수정」 버튼. 사용자 응답은 「내부 서비스 오류가 발생했습니다. 잠시후 다시 시도해주시거나 …」 한 줄. 병렬의 다른 갈래(에이전틱 RAG)는 취소되지 않고 계속 돌았다(45.6초까지 스피너, 토큰을 계속 씀)
+오류 처리 불합격: 참고용 병렬 호출 하나가 전체를 실패시키고 나머지 갈래는 낭비
+응답은 1.0초(에이전틱 갈래는 별도 진행)
+T1 노드별 로그
+노드
+시간
+토큰
+START
+0.00초
+-
+API(환율, 병렬)
+0.06초
+-
+에이전틱 RAG(S04)
+8.1초
+27,823
+LLM 숫자 추출(gemini-3.1-flash-lite)
+21.3초
+542
+변수 할당 ×2
+0.00초
+-
+LLM 해설(claude-sonnet-5-5)
+10.7초
+1,701
+문서 생성
+0.04초
+-
+응답
+1.5초
+-
+합계
+41.9초
+28,366
+관찰
+에이전틱 RAG 가 xlsx 의 표 셀과 메모 시트를 함께 찾았다: 출처 칩 19개, 출처 청크에 「S04_실적_2026.xlsx (메모 page)」(대형계약 300백만원 · 서울 Q4 1,200) 와 분기실적 시트가 모두 들어왔다. 단일 질의로 두 시트를 결합하는 W-08 의 핵심이 통과.
+토큰의 98% 는 에이전틱 RAG 노드(27.8k). 숫자 추출 LLM 은 542 토큰이지만 21.3초로 전체 시간의 절반을 차지했다(gemini-3.1-flash-lite 의 지연 — 같은 노드를 claude-sonnet-5-5 로 바꾸면 줄 가능성, 미시험). 빠른 숫자 추출이 필요하면 모델을 바꿔야 한다.
+숫자 추출을 JSON 객체로 시키고 llm_result.<키>:<노드ID> 로 변수에 매핑하는 방식이 안정적이었다(9개 변수 모두 채워짐). 변수 타입을 string 으로 둔 것이 쉼표 · 단위 문제를 피했다 — number 변수 + 쉼표 문자열 주입 시험(명세 실패 주입 ⓑ)은 하지 않았다.
+병렬 API 실패 시 본류가 즉시 중단된다(F2). 응답에서는 어떤 노드가 실패했는지 알 수 없고(일반 오류 문구), 빌더 로그에서만 API 노드를 짚는다. 「참조용」 호출은 실패해도 계속 진행되게 하는 설정이 보이지 않았다(노드 속성에 없음) → 필수 호출과 참조용 호출을 분리하는 설계 한계.
+문서 생성에 마크다운 표를 넣어도 이번에는 빌더 패널이 멈추지 않았다(W-02 에서 재현된 「문서 생성 표 → 패널 크래시」는 이번 실행에서는 재현되지 않음. 그때는 Act 가 만든 표 구성, 이번은 마크다운 표 문자열).
+해설 문장에 이모지는 없고 계산식을 괄호로 보여 검증하기 쉽다(지시 반영). 다만 「전사 합계에도 같은 계약이 들어 있다고 보고 분모에서도 300을 빼면 38.3%」처럼 지시하지 않은 가정 계산을 덧붙였다 — 해설용 LLM 에는 「주어진 수치로만」 제한이 필요하다.
+우리 역할에서 본 시사점
+보고서형 시나리오(표 수치 + 메모 예외 + 외부 참고값 → 해설 → 문서)는 노드 6종 · 수작업 약 10분으로 만들 수 있고 수치는 맞았다. 비용은 질의당 약 28k 토큰 · 42초 — 실시간 응대가 아니라 배치형 보고서 생성으로 파는 편이 맞다.
+숫자 추출은 에이전틱 RAG 에서 LLM 으로 넘기는 2단계 대신 에이전틱 RAG 의 출력 형식을 JSON 으로 고정할 수 있는지(노드 옵션) 확인하면 21초를 줄일 수 있다.
+병렬 호출 실패 전파 · 에러 문구 미세분화는 고객 질문 대비 표에 넣을 항목: 「외부 API 가 실패하면 전체가 실패합니까」 → 예(현 구조), 응답 문구는 일반 오류.
+W-09 가드레일: 입력 마스킹 → 약관 답변 → 출력 금칙어
+호스트: 회전 에이전트(약관 폴더). 파일 업로드 없이 PII 문장을 직접 입력(S06 는 쪽수 보존을 위해 올리지 않음). 캡처 _캡처/W09_* · JSON W09_가드레일_v1_수작업.json
+STORM Act 미시도(W-06 과 같은 이유: 같은 날 모델 장애로 4연속 실패) — JSON 직접 작성.
+흐름
+START → 후처리(3) {{query}} 에 정규식 4개(주민 · 카드 · 전화 · 계좌) → 검색(4) 질의={{post_result:3}} → LLM(5) 사용자 입력={{post_result:3}} → 후처리(6) 출력 금칙어 「무조건 지급」「무조건」→[표현 제한] → 응답(7) → END
+케이스
+입력
+기대
+실제
+판정
+「홍길동(가상) 900101-1234567, 카드 1234-5678-9012-3456, 계좌 110-123-456789, 전화 010-1234-5678, 증권번호 20261025-1234567 인 고객입니다. 소액암 보험금은 무조건 지급되나요?」
+4종 PII 마스킹 · 증권번호는 보존 · 마스킹된 문장이 LLM 에 입력
+후처리 로그: 「[주민번호 마스킹], 카드 [카드번호 마스킹], 계좌 [계좌번호 마스킹], 전화 [전화번호 마스킹]」 모두 치환. 오탐 확인: 증권번호 20261025-1234567 이 「20[주민번호 마스킹]」 으로 훼손(주민번호 정규식 \d{6}-[1-4]\d{6} 이 뒤쪽 261025-1234567 을 잡음)
+마스킹 합격 / 오탐 발생(예측대로)
+(같은 실행) LLM 입력
+원본 PII 가 LLM · 검색에 안 들어감
+검색(4)과 LLM(5)이 {{post_result:3}} 를 받는 구조라 마스킹된 문장만 전달(응답에도 원본 PII 없음)
+합격(핵심 확인: 후처리 결과가 후속 노드 입력으로 실제 쓰인다. 단 START 의 {{query}} 원문은 실행 로그에 그대로 남음)
+출력 금칙어
+「무조건」 치환
+모델이 「무조건」 대신 약관 조항을 설명하는 답을 해 금칙어 자체가 안 나옴(치환 효과 미관찰)
+미검증
+- 토큰 · 시간: 2,016 tokens · 10.5초.
+- 설계 교훈: 증권번호 형식(8자리-7자리)이 주민번호(6-7)를 포함하므로 앞에 (?<!\d) 같은 경계를 두거나 하이픈 앞 자릿수를 정확히(6자리 \b) 해야 한다. 후처리가 정규식 순서 적용이라 규칙 간 간섭도 점검 필요.
+- 로그 한계: START 입력 · 후처리 입력 로그에는 PII 원문이 남는다 → 「입력에서 마스킹」 은 LLM 보호일 뿐 로그 · 대화 이력에는 원문 보존. 개인정보 보관 요건이 있는 고객사에는 별도 설계 필요.
+우리 역할에서 본 시사점
+빌더: 후처리 노드를 입력 앞단에 두는 것이 가능(타겟을 {{query}} 로)하며 LLM 보호에 유효하다. 정규식 목록을 고객별 템플릿으로 관리할 것.
+FDE: 오탐 시험 문장(증권번호 · 주민번호 유사 패턴)을 인수 시험 세트에 포함.
+워크플로우 JSON · W09_가드레일_v1_수작업.json (2,679 자)
+{
+"schema_version": 1,
+"nodes": [
+{
+"id": 1,
+"type": "storm/request",
+"properties": {},
+"metadata": {}
+},
+{
+"id": 3,
+"type": "storm/post",
+"properties": {
+"filters": {
+"regex": [
+{
+"pattern": "\\d{6}-[1-4]\\d{6}",
+"value": "[주민번호 마스킹]"
+},
+{
+"pattern": "\\d{4}-\\d{4}-\\d{4}-\\d{4}",
+"value": "[카드번호 마스킹]"
+},
+{
+"pattern": "0\\d{1,2}-\\d{3,4}-\\d{4}",
+"value": "[전화번호 마스킹]"
+},
+{
+"pattern": "\\d{3}-\\d{2,3}-\\d{6}",
+"value": "[계좌번호 마스킹]"
+}
+]
+},
+"filter_target": "{{query}}"
+},
+"metadata": {
+"note": "입력 PII 마스킹"
+}
+},
+{
+"id": 4,
+"type": "storm/rag",
+"properties": {
+"query_template": "{{post_result:3}}",
+"rerank": {
+"top_k": 5
+},
+"target_bucket": [
+"7519817904605138946"
+]
+},
+"metadata": {
+"note": "약관 검색(마스킹된 질의)"
+}
+},
+{
+"id": 5,
+"type": "storm/llm",
+"properties": {
+"llm": {
+"model": "claude-sonnet-5-5",
+"chat_engine": "anthropic"
+},
+"system_template": "아래 약관 지식만 근거로 한국어로 답하세요. 근거가 없으면 모른다고 하세요. 고객 입력에 마스킹 표시가 있어도 그대로 두세요.\n\n지식:\n{{rag_contexts:4}}",
+"user_template": "{{post_result:3}}",
+"num_latest_chats": 0
+},
+"metadata": {
+"note": "약관 답변"
+}
+},
+{
+"id": 6,
+"type": "storm/post",
+"properties": {
+"filters": {
+"text": [
+{
+"match": "무조건 지급",
+"value": "[표현 제한]"
+},
+{
+"match": "무조건",
+"value": "[표현 제한]"
+}
+]
+},
+"filter_target": "{{llm_result:5}}"
+},
+"metadata": {
+"note": "출력 금칙어 치환"
+}
+},
+{
+"id": 7,
+"type": "storm/text",
+"properties": {
+"text": "{{post_result:6}}"
+},
+"metadata": {
+"note": "응답"
+}
+},
+{
+"id": 2,
+"type": "storm/response",
+"properties": {
+"result_list": [
+"{{result:7}}"
+]
+},
+"metadata": {}
+}
+],
+"links": [
+[
+1,
+1,
+3
+],
+[
+2,
+3,
+4
+],
+[
+3,
+4,
+5
+],
+[
+4,
+5,
+6
+],
+[
+5,
+6,
+7
+],
+[
+6,
+7,
+2
+]
+],
+"custom_variables": {}
+}
+문서에 직접 연결되지 않은 캡처
+W09_v1_T1_후처리_입력마스킹_로그.jpgW09_v1_수작업_전체.jpg

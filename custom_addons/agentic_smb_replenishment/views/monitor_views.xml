@@ -1,0 +1,231 @@
+<odoo>
+    <record id="monitor_intake_form" model="ir.ui.view">
+        <field name="name">smb.replenishment.monitor.intake.form</field>
+        <field name="model">smb.replenishment.monitor.intake</field>
+        <field name="arch" type="xml">
+            <form string="여러 상품 재고 감시 맡기기">
+                <div class="alert alert-info" role="status">
+                    상품별로 보충을 시작할 재고와 목표 재고를 정합니다. 감시를 켜면 연결된 실행 서비스가 현재 재고와 예정 입고를 주기적으로 확인하고, 부족한 상품의 업무를 시작합니다. 실제 공급자에게 발주를 보내거나 결제하지 않습니다.
+                </div>
+                <group>
+                    <group>
+                        <field name="name" string="감시 이름"/>
+                        <field name="worker_id" string="연결된 실행 계정" options="{'no_create': True}"/>
+                    </group>
+                    <group>
+                        <field name="interval_seconds" string="확인 간격(초)"/>
+                        <field name="max_tasks" string="자동 업무 생성 상한"/>
+                        <field name="shared_budget_minor" string="공동 발주 예산(KRW, 0이면 상품별 한도만 사용)"/>
+                        <field name="portfolio_cost_limit_micro" string="포트폴리오 모델 비용 상한(micro USD, 0이면 사용 안 함)"/>
+                    </group>
+                </group>
+                <field name="line_ids" nolabel="1">
+                    <list editable="bottom" string="상품별 재고 기준">
+                        <field name="environment_id" string="상품 환경" options="{'no_create': True}"/>
+                        <field name="reorder_point" string="보충 시작 기준"/>
+                        <field name="target_qty" string="목표 재고"/>
+                        <field name="budget_minor" string="업무별 발주 허용액(KRW)"/>
+                    </list>
+                </field>
+                <field name="request_key" invisible="1"/>
+                <footer>
+                    <button name="action_register" type="object" string="이 기준으로 감시 등록" class="btn-primary"/>
+                    <button string="닫기" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="monitor_list" model="ir.ui.view">
+        <field name="name">smb.replenishment.monitor.list</field>
+        <field name="model">smb.replenishment.monitor</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name" string="감시 이름"/>
+                <field name="store_id" string="매장"/>
+                <field name="enabled" string="감시 켜짐"/>
+                <field name="created_tasks" string="생성한 업무 수"/>
+                <field name="max_tasks" string="자동 업무 상한"/>
+                <field name="shared_budget_minor" string="공동 발주 예산(KRW)"/>
+                <field name="budget_remaining_minor" string="남은 공동 예산(KRW)"/>
+                <field name="last_scan_at" string="최근 확인 시각"/>
+                <field name="next_scan_at" string="다음 확인 시각"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="monitor_form" model="ir.ui.view">
+        <field name="name">smb.replenishment.monitor.form</field>
+        <field name="model">smb.replenishment.monitor</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_enable" type="object" string="감시 켜기" class="btn-primary"
+                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="enabled"/>
+                    <button name="action_disable" type="object" string="새 실행 중지"
+                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="not enabled"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="status">
+                        가상 매장의 여러 상품을 감시합니다. 예정 입고는 실제 재고와 구분하며, 이미 진행 중인 업무는 같은 기록으로 이어갑니다. 감시를 꺼도 완료된 발주와 입고 기록은 유지합니다.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="name" string="감시 이름"/>
+                            <field name="store_id" string="매장"/>
+                            <field name="owner_id" string="위임자"/>
+                            <field name="worker_id" string="연결된 실행 계정"/>
+                            <field name="enabled" string="감시 켜짐"/>
+                        </group>
+                        <group>
+                            <field name="interval_seconds" string="확인 간격(초)"/>
+                            <field name="created_tasks" string="생성한 업무 수"/>
+                            <field name="max_tasks" string="자동 업무 생성 상한"/>
+                            <field name="last_scan_at" string="최근 확인 시각"/>
+                            <field name="next_scan_at" string="다음 확인 시각"/>
+                        </group>
+                    </group>
+                    <group string="공동 발주 예산" invisible="shared_budget_minor == '0'">
+                        <group>
+                            <field name="shared_budget_minor" string="전체 한도(KRW)"/>
+                            <field name="budget_remaining_minor" string="남은 예산(KRW)"/>
+                        </group>
+                        <group>
+                            <field name="budget_reserved_minor" string="예약 중(KRW)"/>
+                            <field name="budget_committed_minor" string="발주 확정(KRW)"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" nolabel="1">
+                        <list create="0" edit="0" delete="0" string="상품별 감시 결과"
+                              decoration-danger="state in ('failed', 'cancelled')"
+                              decoration-warning="state in ('external_task', 'external_incoming', 'limit_reached', 'shared_budget_blocked', 'awaiting_replan')">
+                            <field name="environment_id" string="상품 환경"/>
+                            <field name="onhand_qty" string="현재 재고"/>
+                            <field name="free_qty" string="사용 가능"/>
+                            <field name="incoming_qty" string="예정 입고"/>
+                            <field name="reorder_point" string="보충 시작 기준"/>
+                            <field name="target_qty" string="목표 재고"/>
+                            <field name="budget_minor" string="발주 허용액(KRW)" optional="hide"/>
+                            <field name="state" string="현재 상태" widget="badge"/>
+                            <field name="held_reason" string="보류 사유" optional="show"/>
+                            <field name="current_task_id" string="현재 업무"/>
+                            <field name="current_priority" string="우선순위" optional="show"/>
+                            <field name="current_supplier_id" string="고른 공급자" optional="show"/>
+                            <field name="current_replan_attempt" string="재계획 횟수" optional="show"/>
+                            <field name="generation" string="업무 차수" optional="hide"/>
+                        </list>
+                    </field>
+                    <notebook>
+                        <page string="공동 예산 보유 내역" invisible="shared_budget_minor == '0'">
+                            <field name="hold_ids" nolabel="1">
+                                <list create="0" edit="0" delete="0" decoration-muted="state == 'released'">
+                                    <field name="task_id" string="재고 업무"/>
+                                    <field name="state" string="예산 상태" widget="badge"/>
+                                    <field name="amount_minor" string="보유 금액(KRW)"/>
+                                    <field name="reserved_minor" string="최초 예약(KRW)"/>
+                                    <field name="released_reason_label" string="해제 사유"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="포트폴리오 판단" invisible="portfolio_cost_limit_micro == 0">
+                            <group>
+                                <field name="portfolio_cost_limit_micro" string="모델 비용 상한(micro USD)"/>
+                            </group>
+                            <field name="portfolio_run_ids" nolabel="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="status" string="실행 상태" widget="badge"/>
+                                    <field name="execution_kind" string="실행 종류"/>
+                                    <field name="started_at" string="시작 시각"/>
+                                    <field name="finished_at" string="종료 시각"/>
+                                    <field name="order_count" string="새 발주 업무"/>
+                                    <field name="replan_count" string="대안 교체"/>
+                                    <field name="hold_count" string="보류"/>
+                                    <field name="decision_summary" string="모델 설명"/>
+                                    <field name="public_id" string="판단 참조"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="자동 업무 이력">
+                            <field name="task_ids" nolabel="1">
+                                <list create="0" edit="0" delete="0" decoration-muted="status in ('cancelled', 'failed')">
+                                    <field name="environment_id" string="상품 환경"/>
+                                    <field name="monitor_generation" string="업무 차수"/>
+                                    <field name="status" string="상태" widget="badge"/>
+                                    <field name="reason" string="사유"/>
+                                    <field name="selected_supplier_id" string="고른 공급자"/>
+                                    <field name="selected_unit_price_minor" string="단가(KRW)"/>
+                                    <field name="portfolio_priority" string="우선순위"/>
+                                    <field name="replan_of_id" string="교체한 이전 업무"/>
+                                    <field name="replan_attempt" string="재계획 횟수"/>
+                                    <field name="purchase_id" string="발주 문서"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="최근 확인 근거">
+                            <field name="last_snapshot" nolabel="1"/>
+                        </page>
+                        <page string="실행 연결 정보">
+                            <group>
+                                <field name="public_id" string="감시 참조"/>
+                                <field name="monitor_thread_ref" string="업무 연결 참조"/>
+                                <field name="epoch" string="검사 차수"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="task_list_portfolio" model="ir.ui.view">
+        <field name="name">smb.replenishment.task.list.portfolio</field>
+        <field name="model">smb.replenishment.task</field>
+        <field name="inherit_id" ref="replenishment_task_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='reason']" position="after">
+                <field name="monitor_generation" string="업무 차수" optional="hide"/>
+                <field name="replan_of_id" string="교체한 이전 업무" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="task_form_portfolio" model="ir.ui.view">
+        <field name="name">smb.replenishment.task.form.portfolio</field>
+        <field name="model">smb.replenishment.task</field>
+        <field name="inherit_id" ref="replenishment_task_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="before">
+                <field name="monitor_line_id" invisible="1"/>
+                <group string="포트폴리오 판단과 재계획" invisible="not monitor_line_id">
+                    <group>
+                        <field name="monitor_generation" string="업무 차수"/>
+                        <field name="selected_supplier_id" string="고른 공급자"/>
+                        <field name="selected_unit_price_minor" string="고른 공급자의 단가(KRW)"/>
+                        <field name="portfolio_priority" string="우선순위"/>
+                    </group>
+                    <group>
+                        <field name="portfolio_run_id" string="판단 기록"/>
+                        <field name="replan_of_id" string="교체한 이전 업무"/>
+                        <field name="replan_attempt" string="재계획 횟수"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="monitor_intake_action" model="ir.actions.act_window">
+        <field name="name">여러 상품 감시 맡기기</field>
+        <field name="res_model">smb.replenishment.monitor.intake</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="monitor_action" model="ir.actions.act_window">
+        <field name="name">상시 재고 감시</field>
+        <field name="res_model">smb.replenishment.monitor</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="monitor_intake_menu" name="여러 상품 감시 맡기기" parent="replenishment_menu"
+              action="monitor_intake_action" sequence="5" groups="agentic_smb_replenishment.group_replenishment_manager"/>
+    <menuitem id="monitor_menu" name="상시 재고 감시" parent="replenishment_menu"
+              action="monitor_action" sequence="6" groups="agentic_smb_replenishment.group_replenishment_manager"/>
+</odoo>

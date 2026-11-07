@@ -1,0 +1,1118 @@
+{
+  "generated_at": "2026-11-07T14:27:31.638477+00:00",
+  "phase": "portfolio-autonomy-6",
+  "boundary": {
+    "mode": "virtual_erp",
+    "real_supplier": false,
+    "real_payment": false,
+    "real_store": false,
+    "physical_receipt_verified": false,
+    "database": "smb_os_dev (isolated local cluster)"
+  },
+  "model": {
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "none",
+    "profile": "portfolio-luna-2",
+    "cost_basis": "profile unit prices; not an invoice"
+  },
+  "regression": {
+    "windows_odoo": {
+      "passed": true,
+      "tests": 502,
+      "failed": 0,
+      "errors": 0,
+      "module_test_counts": {
+        "agentic_smb": 243,
+        "agentic_smb_replenishment": 369
+      },
+      "log_sha256": "eb6cc7ffcf61379139de4d0c41edd6a54d258bcbd1be5aff7ca8d3f4eea6483f"
+    },
+    "linux_docker_odoo": {
+      "passed": true,
+      "process_exit_code": 0,
+      "tests": 502,
+      "module_tests": 243,
+      "failed": 0,
+      "errors": 0,
+      "gate": "exit=0; framework and agentic_smb tests>0; failed=0; errors=0",
+      "selected_modules": [
+        "agentic_smb",
+        "agentic_smb_replenishment"
+      ],
+      "module_test_counts": {
+        "agentic_smb": 243,
+        "agentic_smb_replenishment": 369
+      },
+      "platform": "Linux Docker",
+      "source_fingerprint": "c9a5bdb1ff1c2aa427ed5a869ce5669e6c5f6573058293183e0341e6c556e0ea",
+      "log": "20261107T133255Z-d411f90b.log",
+      "source_fingerprint_after": "c9a5bdb1ff1c2aa427ed5a869ce5669e6c5f6573058293183e0341e6c556e0ea",
+      "source_unchanged": true,
+      "source_suffixes": [
+        ".py",
+        ".xml",
+        ".csv",
+        ".js",
+        ".scss"
+      ],
+      "log_sha256": "365e2cebde40bd413c498da2000b6ad53e76533c9d266298956f42d52ef00c79",
+      "python": "3.12.16 (main, Nov  5 2026, 07:58:44) [GCC 12.2.0]",
+      "executed_at": "2026-11-07T13:41:52.744989+00:00"
+    },
+    "independent_python": {
+      "tests": 194,
+      "failed": 0
+    }
+  },
+  "first_attempt_before_fixes": {
+    "scenario": "a",
+    "decision_runs": 11,
+    "all_failed_with": "model_input_limit",
+    "model_calls": 33,
+    "cause": "the correction round after a rejected budget overrun exceeded a fixed 8000 byte request cap; the unchanged facts were re-decided every 5 seconds"
+  },
+  "defects_found_by_real_model": [
+    {
+      "id": "correction_blocked_by_input_cap",
+      "fix": "request byte cap derived from the profile input limit (16000 minus 2000); real-size correction round test"
+    },
+    {
+      "id": "model_misadds_budget_total",
+      "fix": "server states cost_minor per candidate; running total procedure in the instruction and the correction; correction names the actual sum and limit"
+    },
+    {
+      "id": "failed_decision_repeated_every_scan",
+      "fix": "a failed decision on unchanged facts waits 300 seconds (server rule)"
+    }
+  ],
+  "scenarios": {
+    "a": {
+      "monitor_ref": "db5fb707-e83c-4a0c-866b-681254064ccf",
+      "reconciliation": {
+        "passed": 17,
+        "failed": 0,
+        "checks": [
+          {
+            "check": "every verified decision came from the real model",
+            "passed": true,
+            "detail": {
+              "verified_runs": 1
+            }
+          },
+          {
+            "check": "decision 18: every locally received trace event was acknowledged by Odoo",
+            "passed": true,
+            "detail": {
+              "events": 26
+            }
+          },
+          {
+            "check": "decision 18: Odoo holds the same number of agent events as the received trace",
+            "passed": true,
+            "detail": {
+              "odoo": 26,
+              "received_trace": 26
+            }
+          },
+          {
+            "check": "decision 18: both read tools were used",
+            "passed": true,
+            "detail": [
+              "read_portfolio_shortages",
+              "read_portfolio_suppliers"
+            ]
+          },
+          {
+            "check": "decision 18: the stored result equals the last decision the model returned",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 18: every call settled without overrun",
+            "passed": true,
+            "detail": {
+              "calls": 4
+            }
+          },
+          {
+            "check": "decision 18: server usage equals the usage reported in the received trace",
+            "passed": true,
+            "detail": {
+              "server": [
+                6863,
+                738
+              ],
+              "trace": [
+                6863,
+                738
+              ]
+            }
+          },
+          {
+            "check": "decision 18: the model named in the trace is the profile model",
+            "passed": true,
+            "detail": "gpt-6-luna"
+          },
+          {
+            "check": "decision 18: the official checkpoint holds the same decision",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "committed plus reserved money never exceeds the shared budget",
+            "passed": true,
+            "detail": {
+              "total": 12000,
+              "committed": 10700,
+              "reserved": 0
+            }
+          },
+          {
+            "check": "the committed ledger equals the live purchase documents (quantity times price)",
+            "passed": true,
+            "detail": {
+              "ledger": 10700,
+              "purchases": 10700
+            }
+          },
+          {
+            "check": "every task step ran with the real model and was verified",
+            "passed": true,
+            "detail": {
+              "task_runs": 2
+            }
+          },
+          {
+            "check": "the shortages together cost more than the budget, so a hold was unavoidable",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "the ordered total fits the shared budget",
+            "passed": true,
+            "detail": {
+              "orders": 10700,
+              "budget": 12000
+            }
+          },
+          {
+            "check": "at least one product was held, with a stated reason",
+            "passed": true,
+            "detail": [
+              {
+                "line_ref": "c7a54d18-576e-43be-9b78-c2d5b6351143",
+                "hold_reason": "budget_limited"
+              }
+            ]
+          },
+          {
+            "check": "every held product really did not fit in the money left after the orders",
+            "passed": true,
+            "detail": {
+              "left": 1300,
+              "held": [
+                2500
+              ]
+            }
+          },
+          {
+            "check": "orders and purchase documents agree",
+            "passed": true,
+            "detail": null
+          }
+        ]
+      },
+      "screen_data": {
+        "method": "web client JSON-RPC (get_views, web_read); no pixels rendered",
+        "passed": 11,
+        "failed": 0,
+        "checks": [
+          {
+            "check": "the form definition lists every new column",
+            "passed": true,
+            "detail": []
+          },
+          {
+            "check": "screen budget total equals the stored total",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen committed money equals the ledger",
+            "passed": true,
+            "detail": [
+              "10700",
+              10700
+            ]
+          },
+          {
+            "check": "screen reserved money equals the ledger",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen remaining money is total minus committed and reserved",
+            "passed": true,
+            "detail": "1300"
+          },
+          {
+            "check": "screen hold rows equal the stored holds",
+            "passed": true,
+            "detail": [
+              2,
+              2
+            ]
+          },
+          {
+            "check": "screen decision rows equal the verified decisions",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen order, replan and hold counts equal the stored receipts",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen task history equals every stored task",
+            "passed": true,
+            "detail": [
+              2,
+              2
+            ]
+          },
+          {
+            "check": "screen line states and hold reasons equal the stored lines",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "every released hold shows a Korean reason label, never the raw code",
+            "passed": true,
+            "detail": null
+          }
+        ],
+        "screen": {
+          "lines": [
+            {
+              "product": "가상 원두 자동 보충",
+              "state": "waiting",
+              "held_reason": false,
+              "priority": 1,
+              "supplier": "가상 주 공급자",
+              "replans": 0
+            },
+            {
+              "product": "가상 우유 자동 보충",
+              "state": "portfolio_held",
+              "held_reason": "budget_limited",
+              "priority": 0,
+              "supplier": null,
+              "replans": 0
+            },
+            {
+              "product": "가상 컵 자동 보충",
+              "state": "waiting",
+              "held_reason": false,
+              "priority": 2,
+              "supplier": "가상 주 공급자",
+              "replans": 0
+            }
+          ],
+          "budget": {
+            "shared_budget_minor": "12000",
+            "budget_remaining_minor": "1300",
+            "budget_reserved_minor": "0",
+            "budget_committed_minor": "10700"
+          },
+          "released_reasons": []
+        }
+      },
+      "failed_attempts_before_success": [
+        {
+          "run": 1,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 2,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 3,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 4,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 5,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 6,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 7,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 8,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 9,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 10,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 11,
+          "code": "model_input_limit",
+          "profile": "portfolio-luna-1"
+        },
+        {
+          "run": 12,
+          "code": "allocation_budget_exceeded",
+          "profile": "portfolio-luna-2"
+        }
+      ]
+    },
+    "b": {
+      "monitor_ref": "da13a8b1-1c73-40f7-a14e-97635d8937d3",
+      "reconciliation": {
+        "passed": 29,
+        "failed": 0,
+        "checks": [
+          {
+            "check": "every verified decision came from the real model",
+            "passed": true,
+            "detail": {
+              "verified_runs": 2
+            }
+          },
+          {
+            "check": "decision 13: every locally received trace event was acknowledged by Odoo",
+            "passed": true,
+            "detail": {
+              "events": 19
+            }
+          },
+          {
+            "check": "decision 13: Odoo holds the same number of agent events as the received trace",
+            "passed": true,
+            "detail": {
+              "odoo": 19,
+              "received_trace": 19
+            }
+          },
+          {
+            "check": "decision 13: both read tools were used",
+            "passed": true,
+            "detail": [
+              "read_portfolio_shortages",
+              "read_portfolio_suppliers"
+            ]
+          },
+          {
+            "check": "decision 13: the stored result equals the last decision the model returned",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 13: every call settled without overrun",
+            "passed": true,
+            "detail": {
+              "calls": 3
+            }
+          },
+          {
+            "check": "decision 13: server usage equals the usage reported in the received trace",
+            "passed": true,
+            "detail": {
+              "server": [
+                4117,
+                346
+              ],
+              "trace": [
+                4117,
+                346
+              ]
+            }
+          },
+          {
+            "check": "decision 13: the model named in the trace is the profile model",
+            "passed": true,
+            "detail": "gpt-6-luna"
+          },
+          {
+            "check": "decision 13: the official checkpoint holds the same decision",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 14: every locally received trace event was acknowledged by Odoo",
+            "passed": true,
+            "detail": {
+              "events": 19
+            }
+          },
+          {
+            "check": "decision 14: Odoo holds the same number of agent events as the received trace",
+            "passed": true,
+            "detail": {
+              "odoo": 19,
+              "received_trace": 19
+            }
+          },
+          {
+            "check": "decision 14: both read tools were used",
+            "passed": true,
+            "detail": [
+              "read_portfolio_shortages",
+              "read_portfolio_suppliers"
+            ]
+          },
+          {
+            "check": "decision 14: the stored result equals the last decision the model returned",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 14: every call settled without overrun",
+            "passed": true,
+            "detail": {
+              "calls": 3
+            }
+          },
+          {
+            "check": "decision 14: server usage equals the usage reported in the received trace",
+            "passed": true,
+            "detail": {
+              "server": [
+                3930,
+                298
+              ],
+              "trace": [
+                3930,
+                298
+              ]
+            }
+          },
+          {
+            "check": "decision 14: the model named in the trace is the profile model",
+            "passed": true,
+            "detail": "gpt-6-luna"
+          },
+          {
+            "check": "decision 14: the official checkpoint holds the same decision",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "committed plus reserved money never exceeds the shared budget",
+            "passed": true,
+            "detail": {
+              "total": 20000,
+              "committed": 11500,
+              "reserved": 0
+            }
+          },
+          {
+            "check": "the committed ledger equals the live purchase documents (quantity times price)",
+            "passed": true,
+            "detail": {
+              "ledger": 11500,
+              "purchases": 11500
+            }
+          },
+          {
+            "check": "every task step ran with the real model and was verified",
+            "passed": true,
+            "detail": {
+              "task_runs": 5
+            }
+          },
+          {
+            "check": "each replaced task is cancelled as superseded and its purchase is cancelled with nothing received",
+            "passed": true,
+            "detail": {
+              "replans": 1
+            }
+          },
+          {
+            "check": "each replacement buys from another supplier than the one it replaced",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "the replacement buys the whole need as a new purchase document",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "every replaced purchase gave its money back to the shared budget",
+            "passed": true,
+            "detail": {
+              "released_holds": 1,
+              "replans": 1
+            }
+          },
+          {
+            "check": "exactly one stock-out was replanned once",
+            "passed": true,
+            "detail": {
+              "replans": 1,
+              "notices": 1
+            }
+          },
+          {
+            "check": "the alternative purchase was received and stock was verified at the goal",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "native stock of beans equals its goal after receipt",
+            "passed": true,
+            "detail": {
+              "onhand": 12.0
+            }
+          },
+          {
+            "check": "native stock of milk equals its goal after receipt",
+            "passed": true,
+            "detail": {
+              "onhand": 6.0
+            }
+          },
+          {
+            "check": "cups stayed untouched",
+            "passed": true,
+            "detail": {
+              "onhand": 8.0
+            }
+          }
+        ]
+      },
+      "screen_data": {
+        "method": "web client JSON-RPC (get_views, web_read); no pixels rendered",
+        "passed": 11,
+        "failed": 0,
+        "checks": [
+          {
+            "check": "the form definition lists every new column",
+            "passed": true,
+            "detail": []
+          },
+          {
+            "check": "screen budget total equals the stored total",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen committed money equals the ledger",
+            "passed": true,
+            "detail": [
+              "11500",
+              11500
+            ]
+          },
+          {
+            "check": "screen reserved money equals the ledger",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen remaining money is total minus committed and reserved",
+            "passed": true,
+            "detail": "8500"
+          },
+          {
+            "check": "screen hold rows equal the stored holds",
+            "passed": true,
+            "detail": [
+              3,
+              3
+            ]
+          },
+          {
+            "check": "screen decision rows equal the verified decisions",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen order, replan and hold counts equal the stored receipts",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen task history equals every stored task",
+            "passed": true,
+            "detail": [
+              3,
+              3
+            ]
+          },
+          {
+            "check": "screen line states and hold reasons equal the stored lines",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "every released hold shows a Korean reason label, never the raw code",
+            "passed": true,
+            "detail": null
+          }
+        ],
+        "screen": {
+          "lines": [
+            {
+              "product": "가상 원두 자동 보충",
+              "state": "healthy",
+              "held_reason": false,
+              "priority": 1,
+              "supplier": "가상 대체 공급자 1",
+              "replans": 1
+            },
+            {
+              "product": "가상 우유 자동 보충",
+              "state": "healthy",
+              "held_reason": false,
+              "priority": 2,
+              "supplier": "가상 주 공급자",
+              "replans": 0
+            },
+            {
+              "product": "가상 컵 자동 보충",
+              "state": "healthy",
+              "held_reason": false,
+              "priority": 0,
+              "supplier": null,
+              "replans": 0
+            }
+          ],
+          "budget": {
+            "shared_budget_minor": "20000",
+            "budget_remaining_minor": "8500",
+            "budget_reserved_minor": "0",
+            "budget_committed_minor": "11500"
+          },
+          "released_reasons": [
+            "대안 계획으로 교체"
+          ]
+        }
+      }
+    },
+    "c": {
+      "monitor_ref": "de10ec46-6eb7-4164-bfdb-021010f371fa",
+      "reconciliation": {
+        "passed": 38,
+        "failed": 0,
+        "checks": [
+          {
+            "check": "every verified decision came from the real model",
+            "passed": true,
+            "detail": {
+              "verified_runs": 3
+            }
+          },
+          {
+            "check": "decision 15: every locally received trace event was acknowledged by Odoo",
+            "passed": true,
+            "detail": {
+              "events": 19
+            }
+          },
+          {
+            "check": "decision 15: Odoo holds the same number of agent events as the received trace",
+            "passed": true,
+            "detail": {
+              "odoo": 19,
+              "received_trace": 19
+            }
+          },
+          {
+            "check": "decision 15: both read tools were used",
+            "passed": true,
+            "detail": [
+              "read_portfolio_shortages",
+              "read_portfolio_suppliers"
+            ]
+          },
+          {
+            "check": "decision 15: the stored result equals the last decision the model returned",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 15: every call settled without overrun",
+            "passed": true,
+            "detail": {
+              "calls": 3
+            }
+          },
+          {
+            "check": "decision 15: server usage equals the usage reported in the received trace",
+            "passed": true,
+            "detail": {
+              "server": [
+                4137,
+                356
+              ],
+              "trace": [
+                4137,
+                356
+              ]
+            }
+          },
+          {
+            "check": "decision 15: the model named in the trace is the profile model",
+            "passed": true,
+            "detail": "gpt-6-luna"
+          },
+          {
+            "check": "decision 15: the official checkpoint holds the same decision",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 16: every locally received trace event was acknowledged by Odoo",
+            "passed": true,
+            "detail": {
+              "events": 19
+            }
+          },
+          {
+            "check": "decision 16: Odoo holds the same number of agent events as the received trace",
+            "passed": true,
+            "detail": {
+              "odoo": 19,
+              "received_trace": 19
+            }
+          },
+          {
+            "check": "decision 16: both read tools were used",
+            "passed": true,
+            "detail": [
+              "read_portfolio_shortages",
+              "read_portfolio_suppliers"
+            ]
+          },
+          {
+            "check": "decision 16: the stored result equals the last decision the model returned",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 16: every call settled without overrun",
+            "passed": true,
+            "detail": {
+              "calls": 3
+            }
+          },
+          {
+            "check": "decision 16: server usage equals the usage reported in the received trace",
+            "passed": true,
+            "detail": {
+              "server": [
+                3959,
+                271
+              ],
+              "trace": [
+                3959,
+                271
+              ]
+            }
+          },
+          {
+            "check": "decision 16: the model named in the trace is the profile model",
+            "passed": true,
+            "detail": "gpt-6-luna"
+          },
+          {
+            "check": "decision 16: the official checkpoint holds the same decision",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 17: every locally received trace event was acknowledged by Odoo",
+            "passed": true,
+            "detail": {
+              "events": 19
+            }
+          },
+          {
+            "check": "decision 17: Odoo holds the same number of agent events as the received trace",
+            "passed": true,
+            "detail": {
+              "odoo": 19,
+              "received_trace": 19
+            }
+          },
+          {
+            "check": "decision 17: both read tools were used",
+            "passed": true,
+            "detail": [
+              "read_portfolio_shortages",
+              "read_portfolio_suppliers"
+            ]
+          },
+          {
+            "check": "decision 17: the stored result equals the last decision the model returned",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "decision 17: every call settled without overrun",
+            "passed": true,
+            "detail": {
+              "calls": 3
+            }
+          },
+          {
+            "check": "decision 17: server usage equals the usage reported in the received trace",
+            "passed": true,
+            "detail": {
+              "server": [
+                3940,
+                254
+              ],
+              "trace": [
+                3940,
+                254
+              ]
+            }
+          },
+          {
+            "check": "decision 17: the model named in the trace is the profile model",
+            "passed": true,
+            "detail": "gpt-6-luna"
+          },
+          {
+            "check": "decision 17: the official checkpoint holds the same decision",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "committed plus reserved money never exceeds the shared budget",
+            "passed": true,
+            "detail": {
+              "total": 20000,
+              "committed": 12500,
+              "reserved": 0
+            }
+          },
+          {
+            "check": "the committed ledger equals the live purchase documents (quantity times price)",
+            "passed": true,
+            "detail": {
+              "ledger": 12500,
+              "purchases": 12500
+            }
+          },
+          {
+            "check": "every task step ran with the real model and was verified",
+            "passed": true,
+            "detail": {
+              "task_runs": 4
+            }
+          },
+          {
+            "check": "each replaced task is cancelled as superseded and its purchase is cancelled with nothing received",
+            "passed": true,
+            "detail": {
+              "replans": 2
+            }
+          },
+          {
+            "check": "each replacement buys from another supplier than the one it replaced",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "the replacement buys the whole need as a new purchase document",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "every replaced purchase gave its money back to the shared budget",
+            "passed": true,
+            "detail": {
+              "released_holds": 2,
+              "replans": 2
+            }
+          },
+          {
+            "check": "two replans happened and no third one",
+            "passed": true,
+            "detail": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "check": "three out-of-stock notices were recorded",
+            "passed": true,
+            "detail": {
+              "notices": 3
+            }
+          },
+          {
+            "check": "the third stock-out is held for the owner with reason replan_limit",
+            "passed": true,
+            "detail": {
+              "held_reason": "replan_limit",
+              "state": "portfolio_held"
+            }
+          },
+          {
+            "check": "the third stock-out never reached the model: exactly two replanning decisions exist",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "the last purchase was left as it was and is not shown as a success",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "nothing was received and stock did not reach the goal",
+            "passed": true,
+            "detail": null
+          }
+        ]
+      },
+      "screen_data": {
+        "method": "web client JSON-RPC (get_views, web_read); no pixels rendered",
+        "passed": 11,
+        "failed": 0,
+        "checks": [
+          {
+            "check": "the form definition lists every new column",
+            "passed": true,
+            "detail": []
+          },
+          {
+            "check": "screen budget total equals the stored total",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen committed money equals the ledger",
+            "passed": true,
+            "detail": [
+              "12500",
+              12500
+            ]
+          },
+          {
+            "check": "screen reserved money equals the ledger",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen remaining money is total minus committed and reserved",
+            "passed": true,
+            "detail": "7500"
+          },
+          {
+            "check": "screen hold rows equal the stored holds",
+            "passed": true,
+            "detail": [
+              4,
+              4
+            ]
+          },
+          {
+            "check": "screen decision rows equal the verified decisions",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen order, replan and hold counts equal the stored receipts",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "screen task history equals every stored task",
+            "passed": true,
+            "detail": [
+              4,
+              4
+            ]
+          },
+          {
+            "check": "screen line states and hold reasons equal the stored lines",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "check": "every released hold shows a Korean reason label, never the raw code",
+            "passed": true,
+            "detail": null
+          }
+        ],
+        "screen": {
+          "lines": [
+            {
+              "product": "가상 원두 자동 보충",
+              "state": "portfolio_held",
+              "held_reason": "replan_limit",
+              "priority": 1,
+              "supplier": "가상 주 공급자",
+              "replans": 2
+            },
+            {
+              "product": "가상 우유 자동 보충",
+              "state": "waiting",
+              "held_reason": false,
+              "priority": 2,
+              "supplier": "가상 주 공급자",
+              "replans": 0
+            },
+            {
+              "product": "가상 컵 자동 보충",
+              "state": "healthy",
+              "held_reason": false,
+              "priority": 0,
+              "supplier": null,
+              "replans": 0
+            }
+          ],
+          "budget": {
+            "shared_budget_minor": "20000",
+            "budget_remaining_minor": "7500",
+            "budget_reserved_minor": "0",
+            "budget_committed_minor": "12500"
+          },
+          "released_reasons": [
+            "대안 계획으로 교체",
+            "대안 계획으로 교체"
+          ]
+        }
+      }
+    }
+  },
+  "unverified": [
+    "repeat success rate of the real model for the same input (each scenario has one successful run after the fixes)",
+    "more than three shortage products with the real model (server limit is six; six-line request size is checked with doubles only)",
+    "rendered layout, column widths and colors of the monitor screen (no browser window could be shown; screen data was read through the web client JSON-RPC)",
+    "owner_review path with a partly received purchase and delay notices with the real model",
+    "real supplier orders, physical receipts, payment, a real store, demand forecasting, operations takeover"
+  ]
+}

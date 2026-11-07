@@ -1,0 +1,43 @@
+id,name,model_id,group_id/id,operation,domain
+replenishment_environment_read,Virtual environment read,smb.replenishment.environment,agentic_smb.group_smb_user,r,
+replenishment_environment_company,Virtual environment company,smb.replenishment.environment,,crud,"[('company_id','in',company_ids)]"
+replenishment_environment_store,Virtual environment store,smb.replenishment.environment,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_task_read,Replenishment task read,smb.replenishment.task,agentic_smb.group_smb_user,r,
+replenishment_task_company,Replenishment task company,smb.replenishment.task,,crud,"[('company_id','in',company_ids)]"
+replenishment_task_store,Replenishment task store,smb.replenishment.task,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_arrival_read,Virtual arrival read,smb.replenishment.arrival,agentic_smb.group_smb_user,r,
+replenishment_arrival_company,Virtual arrival company,smb.replenishment.arrival,,crud,"[('company_id','in',company_ids)]"
+replenishment_arrival_store,Virtual arrival store,smb.replenishment.arrival,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_run_read,Replenishment run read,smb.replenishment.run,agentic_smb.group_smb_user,r,
+replenishment_run_company,Replenishment run company,smb.replenishment.run,,crud,"[('company_id','in',company_ids)]"
+replenishment_run_store,Replenishment run store,smb.replenishment.run,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_call_read,Replenishment call read,smb.replenishment.call,agentic_smb.group_smb_user,r,
+replenishment_call_company,Replenishment call company,smb.replenishment.call,,crud,"[('company_id','in',company_ids)]"
+replenishment_call_store,Replenishment call store,smb.replenishment.call,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_intake_manager,Replenishment intake,smb.replenishment.intake,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_arrival_intake_manager,Virtual arrival intake,smb.replenishment.arrival.intake,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_monitor_read,Inventory monitor read,smb.replenishment.monitor,agentic_smb.group_smb_user,r,
+replenishment_monitor_company,Inventory monitor company,smb.replenishment.monitor,,crud,"[('company_id','in',company_ids)]"
+replenishment_monitor_store,Inventory monitor store,smb.replenishment.monitor,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_monitor_line_read,Inventory monitor line read,smb.replenishment.monitor.line,agentic_smb.group_smb_user,r,
+replenishment_monitor_line_company,Inventory monitor line company,smb.replenishment.monitor.line,,crud,"[('company_id','in',company_ids)]"
+replenishment_monitor_line_store,Inventory monitor line store,smb.replenishment.monitor.line,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_monitor_intake_manager,Inventory monitor intake,smb.replenishment.monitor.intake,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_monitor_intake_line_manager,Inventory monitor intake line,smb.replenishment.monitor.intake.line,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_budget_hold_read,Shared budget hold read,smb.replenishment.budget.hold,agentic_smb.group_smb_user,r,
+replenishment_budget_hold_company,Shared budget hold company,smb.replenishment.budget.hold,,crud,"[('company_id','in',company_ids)]"
+replenishment_budget_hold_store,Shared budget hold store,smb.replenishment.budget.hold,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_supplier_option_read,Supplier option read,smb.replenishment.supplier.option,agentic_smb.group_smb_user,r,
+replenishment_supplier_option_company,Supplier option company,smb.replenishment.supplier.option,,crud,"[('company_id','in',company_ids)]"
+replenishment_supplier_option_store,Supplier option store,smb.replenishment.supplier.option,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_supply_notice_read,Virtual supply notice read,smb.replenishment.supply.notice,agentic_smb.group_smb_user,r,
+replenishment_supply_notice_company,Virtual supply notice company,smb.replenishment.supply.notice,,crud,"[('company_id','in',company_ids)]"
+replenishment_supply_notice_store,Virtual supply notice store,smb.replenishment.supply.notice,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_supplier_option_intake_manager,Supplier option intake,smb.replenishment.supplier.option.intake,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_supply_notice_intake_manager,Virtual supply notice intake,smb.replenishment.supply.notice.intake,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_portfolio_run_read,Portfolio run read,smb.replenishment.portfolio.run,agentic_smb.group_smb_user,r,
+replenishment_portfolio_run_company,Portfolio run company,smb.replenishment.portfolio.run,,crud,"[('company_id','in',company_ids)]"
+replenishment_portfolio_run_store,Portfolio run store,smb.replenishment.portfolio.run,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_portfolio_call_read,Portfolio call read,smb.replenishment.portfolio.call,agentic_smb.group_smb_user,r,
+replenishment_portfolio_call_company,Portfolio call company,smb.replenishment.portfolio.call,,crud,"[('company_id','in',company_ids)]"
+replenishment_portfolio_call_store,Portfolio call store,smb.replenishment.portfolio.call,,crud,"[('store_id.member_ids','in',[user.id])]"

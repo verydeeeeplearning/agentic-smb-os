@@ -1,0 +1,173 @@
+"""Controlled local HTTP contract server. It is never a real merchant or provider."""
+
+import argparse
+import copy
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import threading
+from urllib.parse import parse_qs, urlsplit
+
+from toss_place import DIRECTORY, ORDER_STATES
+
+MERCHANT_REF = '420000000001'
+ACCESS_KEY = 'MOCK-ACCESS-I7'
+SECRET_KEY = 'MOCK-SECRET-I7'
+WINDOW_FROM = '2026-11-06T00:00:00Z'
+WINDOW_TO = '2026-11-07T00:00:00Z'
+SCENARIOS = ('normal', 'cancelled', 'auth_failure', 'rate_limited', 'unavailable', 'partial_page_failure',
+             'conflicting_snapshot', 'unknown_enum', 'invalid_amount', 'merchant_mismatch', 'repeat_page', 'malformed', 'redirect')
+
+
+def payment(index, amount, state='APPROVED', updated='2026-11-06T10:00:00Z'):
+    return {'id': 'MOCK-PAYMENT-' + index, 'merchantId': int(MERCHANT_REF), 'orderId': 'MOCK-ORDER-' + index,
+            'state': state, 'sourceType': 'CARD', 'paymentMethod': 'CARD_NFC', 'amount': amount,
+            'taxAmount': 0, 'supplyAmount': amount, 'taxExemptAmount': 0, 'tipAmount': 0,
+            'approvedNo': 'MOCK-APPROVAL', 'approvedAt': '2026-11-06T09:00:00Z',
+            'cancelledAt': updated if state == 'CANCELLED' else None,
+            'createdAt': '2026-11-06T09:00:00Z', 'updatedAt': updated}
+
+
+def order(row):
+    return {'id': row['orderId'], 'merchantId': int(MERCHANT_REF), 'source': 'POS',
+            'orderState': 'CANCELLED' if row['state'] == 'CANCELLED' else 'COMPLETED',
+            'orderKey': row['orderId'], 'createdAt': row['createdAt'], 'updatedAt': row['updatedAt'],
+            'lineItems': [], 'payments': [row], 'discounts': [], 'accruals': [], 'redemptions': [],
+            'chargePrice': {'listPrice': row['amount'], 'discountAmount': 0, 'tipAmount': 0,
+                'serviceChargeAmount': 0, 'taxAmount': 0, 'supplyAmount': row['amount'],
+                'taxExemptAmount': 0, 'totalAmount': row['amount']}}
+
+
+def rows_for(scenario):
+    first = payment('001', 10000)
+    second = payment('002', 2500, 'CANCELLED', '2026-11-06T11:00:00Z')
+    if scenario == 'cancelled':
+        newer = payment('001', 10000, 'CANCELLED', '2026-11-06T12:00:00Z')
+        return [order(newer), order(first), order(second), order(copy.deepcopy(newer))]
+    if scenario == 'conflicting_snapshot':
+        changed = dict(first, amount=11000)
+        return [order(first), order(changed)]
+    if scenario == 'unknown_enum':
+        first['state'] = 'UNDEFINED'
+    elif scenario == 'invalid_amount':
+        first['amount'] = True
+    elif scenario == 'merchant_mismatch':
+        first['merchantId'] += 1
+    return [order(first), order(second), order(copy.deepcopy(first))]
+
+
+class MockTossServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, *, state_path=None, log_path=None, scenario='normal'):
+        if address[0] != '127.0.0.1' or scenario not in SCENARIOS:
+            raise ValueError('controlled_loopback_only')
+        self.state_path = Path(state_path) if state_path else None
+        self.log_path = Path(log_path) if log_path else None
+        self.scenario = scenario
+        self.audit = []
+        self.audit_lock = threading.Lock()
+        super().__init__(address, MockHandler)
+
+    def current_scenario(self):
+        if self.state_path:
+            value = json.loads(self.state_path.read_text(encoding='utf-8'))['scenario']
+        else:
+            value = self.scenario
+        if value not in SCENARIOS:
+            raise ValueError('unknown_mock_scenario')
+        return value
+
+    def record(self, method, path, status, scenario):
+        record = {'method': method, 'path': path, 'status': status, 'scenario': scenario,
+                  'at': datetime.now(timezone.utc).isoformat()}
+        with self.audit_lock:
+            self.audit.append(record)
+            if self.log_path:
+                self.log_path.parent.mkdir(parents=True, exist_ok=True)
+                with self.log_path.open('a', encoding='utf-8') as stream:
+                    stream.write(json.dumps(record) + '\n')
+
+
+class MockHandler(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def respond(self, status, payload, scenario, headers=None):
+        body = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+        self.server.record(self.command, self.path, status, scenario)
+
+    def do_GET(self):
+        try:
+            scenario = self.server.current_scenario()
+        except (ValueError, KeyError, OSError):
+            return self.respond(503, {'resultType': 'FAIL'}, 'invalid_local_control')
+        if (scenario == 'auth_failure' or self.headers.get('x-access-key') != ACCESS_KEY
+                or self.headers.get('x-secret-key') != SECRET_KEY):
+            return self.respond(401, {'resultType': 'FAIL', 'error': {'errorCode': '4010'}}, scenario)
+        if scenario == 'rate_limited':
+            return self.respond(429, {'resultType': 'FAIL'}, scenario, {'Retry-After': '1'})
+        if scenario == 'unavailable':
+            return self.respond(503, {'resultType': 'FAIL'}, scenario)
+        if scenario == 'redirect':
+            return self.respond(302, {'resultType': 'FAIL'}, scenario, {'Location': 'http://127.0.0.1:1/do-not-follow'})
+        parsed = urlsplit(self.path)
+        prefix = '/api-public/openapi/v1/merchants/' + MERCHANT_REF
+        if parsed.path == prefix:
+            return self.respond(200, {'resultType': 'SUCCESS', 'success': {'id': int(MERCHANT_REF),
+                'name': 'MOCK CONTRACT STORE', 'displayName': 'MOCK CONTRACT STORE', 'businessNumber': '0000000000'}}, scenario)
+        if parsed.path != prefix + '/order/orders':
+            return self.respond(404, {'resultType': 'FAIL'}, scenario)
+        try:
+            query = parse_qs(parsed.query)
+            page, size = int(query['page'][0]), int(query['size'][0])
+            if (not 1 <= page <= 100 or not 1 <= size <= 500 or query.get('sortOrder') != ['ASC']
+                    or set(query.get('orderStates', [])) != set(ORDER_STATES)
+                    or not query.get('from') or not query.get('to')):
+                raise ValueError('invalid_query')
+        except (ValueError, KeyError):
+            return self.respond(400, {'resultType': 'FAIL'}, scenario)
+        if scenario == 'partial_page_failure' and page == 2:
+            return self.respond(503, {'resultType': 'FAIL'}, scenario)
+        if scenario == 'malformed':
+            result = {'not': 'an order list'}
+        else:
+            data = rows_for(scenario)
+            offset = 0 if scenario == 'repeat_page' else (page - 1) * size
+            result = data[offset:offset + size]
+        return self.respond(200, {'resultType': 'SUCCESS', 'success': result}, scenario)
+
+    def do_POST(self):
+        self.respond(405, {'resultType': 'FAIL'}, 'write_forbidden')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--state', type=Path, required=True)
+    parser.add_argument('--log', type=Path, required=True)
+    parser.add_argument('--port', type=int, default=8877)
+    args = parser.parse_args()
+    for path in (args.state, args.log):
+        if not path.resolve().is_relative_to(DIRECTORY.resolve()):
+            raise SystemExit('Mock control and audit must stay under the ignored I7 directory')
+    server = MockTossServer(('127.0.0.1', args.port), state_path=args.state, log_path=args.log)
+    print(json.dumps({'mode': 'mock_contract', 'url': 'http://127.0.0.1:' + str(server.server_port),
+                      'merchant_ref': MERCHANT_REF}), flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == '__main__':
+    main()

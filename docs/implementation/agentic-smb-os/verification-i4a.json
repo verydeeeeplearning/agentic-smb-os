@@ -1,0 +1,1171 @@
+{
+  "scope": "I4a selected-node natural-language change proposals, static validation, suggest/auto draft application, immutable revision reversion, cancellation and reconnect; actual model traces reconciled with storage and UI",
+  "recorded_at_utc": "2026-11-06T16:32:45.383291+00:00",
+  "user_timezone": "Asia/Seoul",
+  "module_version": "20.0.6.0.0",
+  "source_base": "f6229ff5157fc3d417d3b326e1abe0dea1bf93a1",
+  "branch": "codex/smb-os-foundation-20261106",
+  "execution_code_sha256": "678933ecfcb8ae2303b42d59e4b6a35d24b85b3c4526d3d492a16620abb812e8",
+  "environment": {
+    "odoo": "Community source 20.0",
+    "python": "3.12.10",
+    "postgresql": "18.4",
+    "platform": "Windows",
+    "database_port": 54329,
+    "http_port": 8069,
+    "odoo_databases": [
+      "smb_os_dev",
+      "smb_os_test"
+    ],
+    "checkpoint_database": "smb_os_runtime_dev",
+    "sdk_environment": ".venv-smb-agent",
+    "sdk_packages": 49,
+    "odoo_environment": ".venv-smb",
+    "odoo_packages": 64,
+    "packages_compatible": true,
+    "addon_locked_dependencies": {
+      "jsonpatch": "1.44",
+      "jsonpointer": "3.10"
+    },
+    "external_auto_tracing": false
+  },
+  "test_result": {
+    "passed": true,
+    "process_exit_code": 0,
+    "tests": 148,
+    "module_tests": 176,
+    "failed": 0,
+    "errors": 0,
+    "gate": "exit=0; framework and agentic_smb tests>0; failed=0; errors=0",
+    "log": "C:\\Users\\aquap\\Desktop\\odoo\\.local\\smb-os\\test-20261106T162251883Z-45092-e1aa3586.log",
+    "log_sha256": "9cbaa7350188299e81a7733f6e65e06d99da603910f18f15a91495666817fdec"
+  },
+  "test_methods_by_file": {
+    "test_agent_models.py": 12,
+    "test_authoring.py": 15,
+    "test_authoring_http.py": 4,
+    "test_control_concurrency.py": 1,
+    "test_control_http.py": 11,
+    "test_control_models.py": 21,
+    "test_foundation_http.py": 8,
+    "test_foundation_models.py": 22,
+    "test_knowledge_builder.py": 21,
+    "test_pos_concurrency.py": 1,
+    "test_pos_http.py": 9,
+    "test_pos_models.py": 23
+  },
+  "milestones": {
+    "previous_I0_to_I4": 129,
+    "I4a_new_db_methods": 15,
+    "I4a_new_http_methods": 4,
+    "total_odoo_methods": 148
+  },
+  "standalone_tests": {
+    "passed": true,
+    "total": 10,
+    "new_authoring_sdk_boundaries": 3,
+    "previous_sdk_boundaries": 5,
+    "synthetic_provider": 1,
+    "log_gate": 1,
+    "command": "python -m unittest discover -s dev/smb_os -p test_*.py"
+  },
+  "cases": [
+    {
+      "case": "real_apply_reconnect_revert",
+      "request_ref": "0b26c259-8e58-4326-a31e-8a4ccbe64579",
+      "status": "succeeded",
+      "mode": "apply_within_scope",
+      "execution_kind": "real",
+      "request_text": "manual 단계의 검색 결과 수를 1에서 2로 늘려 주세요. decision 단계의 기존 지시는 모두 유지하고 마지막에 “검증 결과와 인용을 한국어로 간단히 설명합니다.”라는 문장을 추가해 주세요. 다른 설정·연결·자료·도구는 유지해 주세요.",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "jsonpatch": "1.44",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "678933ecfcb8ae2303b42d59e4b6a35d24b85b3c4526d3d492a16620abb812e8",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i4a-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-authoring-patch-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1500,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-authoring-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "base_ref": "3557fbb9-724f-404b-8513-71af474b9abd",
+      "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+      "thread_ref": "4a74643d-9e26-4565-b871-25e7e0c0b4ac",
+      "checkpoint_id": "1f1d9fcb-2e6c-653f-8003-1ecf683d9278",
+      "patches": [
+        {
+          "public_id": "fea30b14-67af-43c8-b43d-48094fce804a",
+          "status": "reverted",
+          "operations": [
+            {
+              "op": "test",
+              "path": "/nodes/1/id",
+              "value": "manual"
+            },
+            {
+              "op": "replace",
+              "path": "/nodes/1/config/top_k",
+              "value": 2
+            },
+            {
+              "op": "test",
+              "path": "/nodes/2/id",
+              "value": "decision"
+            },
+            {
+              "op": "replace",
+              "path": "/nodes/2/config/instruction",
+              "value": "승인된 교정본을 인용하고 현재 목표·위임·예산을 확인해 합성 요청을 한 번 실행한 뒤 결과를 대조합니다. 검증 결과와 인용을 한국어로 간단히 설명합니다."
+            }
+          ],
+          "explanation": "manual 단계의 검색 결과 수를 2로 바꾸고, decision 단계의 기존 지시를 유지한 채 요청하신 문장을 끝에 추가합니다.",
+          "candidate_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+          "diff_text": "manual / top_k\n변경 전: 1\n변경 후: 2\n\ndecision / instruction\n변경 전: \"승인된 교정본을 인용하고 현재 목표·위임·예산을 확인해 합성 요청을 한 번 실행한 뒤 결과를 대조합니다.\"\n변경 후: \"승인된 교정본을 인용하고 현재 목표·위임·예산을 확인해 합성 요청을 한 번 실행한 뒤 결과를 대조합니다. 검증 결과와 인용을 한국어로 간단히 설명합니다.\"",
+          "validation": {
+            "scope": [
+              "decision",
+              "manual"
+            ],
+            "passed": true,
+            "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+            "candidate_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+            "operations_hash": "41f110c7a9f636f6fb01db122856fc6ba6c015fc44cda274d9ab3411fd570bc5",
+            "compiler_version": "smb-linear-1",
+            "knowledge_indices": [
+              [
+                "86509d61-5c05-4d99-b303-d0d919af454c",
+                "3fd106f6a356e6612774949e92612957654fda802902772a748dfb316670a955"
+              ]
+            ],
+            "runtime_evaluation": "not_run",
+            "semantic_evaluation": "requires_case_review"
+          },
+          "notice": "기존 이력을 유지하고 이전 정의를 새 초안으로 복원했습니다."
+        }
+      ],
+      "revisions": [
+        {
+          "public_id": "3557fbb9-724f-404b-8513-71af474b9abd",
+          "revision": 1,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "manual"
+        },
+        {
+          "public_id": "384c8653-e14c-44b1-9bbf-6d0c40992a29",
+          "revision": 2,
+          "definition_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+          "origin": "authoring"
+        },
+        {
+          "public_id": "95701c4f-252f-431d-9717-2c71929a0c68",
+          "revision": 3,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "authoring_revert"
+        }
+      ],
+      "current_head_ref": "95701c4f-252f-431d-9717-2c71929a0c68",
+      "current_head_revision": 3,
+      "current_head_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+      "result": {
+        "patch_ref": "fea30b14-67af-43c8-b43d-48094fce804a",
+        "request_ref": "0b26c259-8e58-4326-a31e-8a4ccbe64579",
+        "patch_status": "applied",
+        "draft_changed": true,
+        "candidate_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+        "validation_passed": true,
+        "applied_revision_ref": "384c8653-e14c-44b1-9bbf-6d0c40992a29"
+      },
+      "calls": [
+        {
+          "public_id": "c05f00d0-3916-444f-acda-6cffa25523e0",
+          "status": "settled",
+          "input_tokens": 539,
+          "output_tokens": 15,
+          "actual_micro_usd": 62,
+          "provider_response_id": "resp_0c2578c5498f912f016aedfbf2fa9887d29fef9c1a2be82787"
+        },
+        {
+          "public_id": "27d484c0-3fac-49f6-a09c-8cc5a6106796",
+          "status": "settled",
+          "input_tokens": 976,
+          "output_tokens": 16,
+          "actual_micro_usd": 106,
+          "provider_response_id": "resp_0c2578c5498f912f016aedfbf77a4087d294aaea910ea01cbe"
+        },
+        {
+          "public_id": "f6cd8a73-5877-456f-88d9-e9d8d519a1bb",
+          "status": "settled",
+          "input_tokens": 1147,
+          "output_tokens": 177,
+          "actual_micro_usd": 204,
+          "provider_response_id": "resp_0c2578c5498f912f016aedfbf9af7c87d29cfebd7675473e87"
+        }
+      ],
+      "calculated_micro_usd": 372,
+      "trace_events_received_and_compared": 34,
+      "trace_path": ".local/smb-os/i4a/traces/0b26c259-8e58-4326-a31e-8a4ccbe64579.jsonl",
+      "trace_sha256": "a3a9c2a3ecf75272cdeee4a4d411a3fdf8f46544496e98bc4f83469c5c536e50",
+      "evidence": ".local/smb-os/i4a/verified-final-reverted-0b26c259-8e58-4326-a31e-8a4ccbe64579.json",
+      "evidence_sha256": "b2d8ea8cc10a322900c195cd8b1e7a04cf9cc4c3baddef85041a06ff30eee545"
+    },
+    {
+      "case": "real_inflight_cancel",
+      "request_ref": "ea4d7140-1ae9-4bb1-9aaf-6d01e2ea2979",
+      "status": "cancelled",
+      "mode": "apply_within_scope",
+      "execution_kind": "real",
+      "request_text": "manual 단계의 검색 결과 수를 1로 바꿔 주세요. 다른 설정은 그대로 유지해 주세요.",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "jsonpatch": "1.44",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "678933ecfcb8ae2303b42d59e4b6a35d24b85b3c4526d3d492a16620abb812e8",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i4a-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-authoring-patch-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1500,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-authoring-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "base_ref": "384c8653-e14c-44b1-9bbf-6d0c40992a29",
+      "base_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+      "thread_ref": "e8428ad8-7eb2-40c7-b71b-ea20209445dc",
+      "checkpoint_id": "1f1d9fd6-4c52-6961-8003-d54a6b327425",
+      "patches": [],
+      "revisions": [
+        {
+          "public_id": "3557fbb9-724f-404b-8513-71af474b9abd",
+          "revision": 1,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "manual"
+        },
+        {
+          "public_id": "384c8653-e14c-44b1-9bbf-6d0c40992a29",
+          "revision": 2,
+          "definition_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+          "origin": "authoring"
+        },
+        {
+          "public_id": "95701c4f-252f-431d-9717-2c71929a0c68",
+          "revision": 3,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "authoring_revert"
+        }
+      ],
+      "current_head_ref": "95701c4f-252f-431d-9717-2c71929a0c68",
+      "current_head_revision": 3,
+      "current_head_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+      "result": {
+        "cancelled": true,
+        "patch_ref": null,
+        "request_ref": "ea4d7140-1ae9-4bb1-9aaf-6d01e2ea2979",
+        "draft_changed": false
+      },
+      "calls": [
+        {
+          "public_id": "704c4d26-5c8f-443c-aeb5-b44b025ed458",
+          "status": "settled",
+          "input_tokens": 496,
+          "output_tokens": 15,
+          "actual_micro_usd": 58,
+          "provider_response_id": "resp_0f9fe2c80aff168b016aedfd49c7b087d2bff9e11ff91906c0"
+        },
+        {
+          "public_id": "ebee3a4e-bf1a-4b7f-b749-a6e79d0fa6ec",
+          "status": "settled",
+          "input_tokens": 955,
+          "output_tokens": 16,
+          "actual_micro_usd": 104,
+          "provider_response_id": "resp_0f9fe2c80aff168b016aedfd4cb2f487d2b979510dcd6a5f9b"
+        },
+        {
+          "public_id": "076bf1fb-e823-4147-9598-1bf754b570c3",
+          "status": "settled",
+          "input_tokens": 1123,
+          "output_tokens": 78,
+          "actual_micro_usd": 152,
+          "provider_response_id": "resp_0f9fe2c80aff168b016aedfd4eb9f487d2841ff9fb01a04c69"
+        }
+      ],
+      "calculated_micro_usd": 314,
+      "trace_events_received_and_compared": 32,
+      "trace_path": ".local/smb-os/i4a/traces/ea4d7140-1ae9-4bb1-9aaf-6d01e2ea2979.jsonl",
+      "trace_sha256": "b2b7a684d32ad91b36ba980560e0e8459ccf8d5c3b9b5c1e8e34cc98cf797896",
+      "evidence": ".local/smb-os/i4a/verified-cancelled-final-ea4d7140-1ae9-4bb1-9aaf-6d01e2ea2979.json",
+      "evidence_sha256": "2af3d6276f4e5942d3d5f11a557a7f8a9c1f7284e036fec620651506dbcbf1e4"
+    },
+    {
+      "case": "stub_stale_proposal",
+      "request_ref": "43fd0182-f215-46de-99e4-dc06e0310519",
+      "status": "succeeded",
+      "mode": "suggest_only",
+      "execution_kind": "stub",
+      "request_text": "지식 검색 단계의 결과 수를 2로 바꿔 주세요. 다른 설정은 유지해 주세요.",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "jsonpatch": "1.44",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "678933ecfcb8ae2303b42d59e4b6a35d24b85b3c4526d3d492a16620abb812e8",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i4a-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-authoring-patch-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1500,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-authoring-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "base_ref": "3557fbb9-724f-404b-8513-71af474b9abd",
+      "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+      "thread_ref": "ea4c71be-d11f-46cb-b409-c8fb7874c23d",
+      "checkpoint_id": "1f1d9fc4-00f4-6611-8003-2a635e17618a",
+      "patches": [
+        {
+          "public_id": "724eab28-6679-42b7-8945-c232b226136b",
+          "status": "conflict",
+          "operations": [
+            {
+              "op": "test",
+              "path": "/nodes/1/id",
+              "value": "manual"
+            },
+            {
+              "op": "replace",
+              "path": "/nodes/1/config/top_k",
+              "value": 2
+            }
+          ],
+          "explanation": "선택한 단계의 설정만 변경하는 대역 제안입니다.",
+          "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+          "diff_text": "manual / top_k\n변경 전: 1\n변경 후: 2",
+          "validation": {
+            "scope": [
+              "manual"
+            ],
+            "passed": true,
+            "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+            "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+            "operations_hash": "8a0f3feee006382f3c415d671c566163731acb7238c54ce43159db3669df80b8",
+            "compiler_version": "smb-linear-1",
+            "knowledge_indices": [
+              [
+                "86509d61-5c05-4d99-b303-d0d919af454c",
+                "3fd106f6a356e6612774949e92612957654fda802902772a748dfb316670a955"
+              ]
+            ],
+            "runtime_evaluation": "not_run",
+            "semantic_evaluation": "requires_case_review"
+          },
+          "notice": "draft_revision_conflict"
+        }
+      ],
+      "revisions": [
+        {
+          "public_id": "3557fbb9-724f-404b-8513-71af474b9abd",
+          "revision": 1,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "manual"
+        },
+        {
+          "public_id": "384c8653-e14c-44b1-9bbf-6d0c40992a29",
+          "revision": 2,
+          "definition_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+          "origin": "authoring"
+        },
+        {
+          "public_id": "95701c4f-252f-431d-9717-2c71929a0c68",
+          "revision": 3,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "authoring_revert"
+        }
+      ],
+      "current_head_ref": "95701c4f-252f-431d-9717-2c71929a0c68",
+      "current_head_revision": 3,
+      "current_head_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+      "result": {
+        "patch_ref": "724eab28-6679-42b7-8945-c232b226136b",
+        "request_ref": "43fd0182-f215-46de-99e4-dc06e0310519",
+        "patch_status": "validated",
+        "draft_changed": false,
+        "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+        "validation_passed": true,
+        "applied_revision_ref": null
+      },
+      "calls": [
+        {
+          "public_id": "5dfd259e-c5b2-4c3d-83a1-5f50b57e342f",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-3f121e3cdce04887b24a0107524b671e"
+        },
+        {
+          "public_id": "68518f8b-bd07-4e5c-b792-ef8d8e63baa3",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-76fd3115dc3e4268ac6181a9fecb9a8c"
+        }
+      ],
+      "calculated_micro_usd": 120,
+      "trace_events_received_and_compared": 26,
+      "trace_path": ".local/smb-os/i4a/traces/43fd0182-f215-46de-99e4-dc06e0310519.jsonl",
+      "trace_sha256": "9cb23241269978e90617940f8253332375fb2d8ca2b4c5bc4a48c94bb73a2af5",
+      "evidence": ".local/smb-os/i4a/verified-stale-conflict-43fd0182-f215-46de-99e4-dc06e0310519.json",
+      "evidence_sha256": "d46cbca55fbd395f839a3ddc9b1cf5079907851edc604c70aa195e89e9973352"
+    },
+    {
+      "case": "stub_overlapping_winner",
+      "request_ref": "fba476a7-0bf7-4a16-8cd5-1dc47f2aa128",
+      "status": "succeeded",
+      "mode": "suggest_only",
+      "execution_kind": "stub",
+      "request_text": "지식 검색 단계의 결과 수를 2로 바꿔 주세요. 다른 설정은 유지해 주세요.",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "jsonpatch": "1.44",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "678933ecfcb8ae2303b42d59e4b6a35d24b85b3c4526d3d492a16620abb812e8",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i4a-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-authoring-patch-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1500,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-authoring-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "base_ref": "9220ecb7-d0af-4d2f-9e9e-475e884ba046",
+      "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+      "thread_ref": "0ea4bc0a-2968-44f3-ab3e-ad9d15e24768",
+      "checkpoint_id": "1f1d9fde-7895-6443-8003-ba925e126f81",
+      "patches": [
+        {
+          "public_id": "56c1c95f-f73b-4c36-979f-1669066924ff",
+          "status": "applied",
+          "operations": [
+            {
+              "op": "test",
+              "path": "/nodes/1/id",
+              "value": "manual"
+            },
+            {
+              "op": "replace",
+              "path": "/nodes/1/config/top_k",
+              "value": 2
+            }
+          ],
+          "explanation": "선택한 단계의 설정만 변경하는 대역 제안입니다.",
+          "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+          "diff_text": "manual / top_k\n변경 전: 1\n변경 후: 2",
+          "validation": {
+            "scope": [
+              "manual"
+            ],
+            "passed": true,
+            "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+            "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+            "operations_hash": "8a0f3feee006382f3c415d671c566163731acb7238c54ce43159db3669df80b8",
+            "compiler_version": "smb-linear-1",
+            "knowledge_indices": [
+              [
+                "86509d61-5c05-4d99-b303-d0d919af454c",
+                "3fd106f6a356e6612774949e92612957654fda802902772a748dfb316670a955"
+              ]
+            ],
+            "runtime_evaluation": "not_run",
+            "semantic_evaluation": "requires_case_review"
+          },
+          "notice": "검증한 변경을 새 초안으로 저장했습니다."
+        }
+      ],
+      "revisions": [
+        {
+          "public_id": "9220ecb7-d0af-4d2f-9e9e-475e884ba046",
+          "revision": 1,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "manual"
+        },
+        {
+          "public_id": "70f28515-4e0a-440b-92f4-e028c42f38e3",
+          "revision": 2,
+          "definition_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+          "origin": "authoring"
+        }
+      ],
+      "current_head_ref": "70f28515-4e0a-440b-92f4-e028c42f38e3",
+      "current_head_revision": 2,
+      "current_head_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+      "result": {
+        "patch_ref": "56c1c95f-f73b-4c36-979f-1669066924ff",
+        "request_ref": "fba476a7-0bf7-4a16-8cd5-1dc47f2aa128",
+        "patch_status": "validated",
+        "draft_changed": false,
+        "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+        "validation_passed": true,
+        "applied_revision_ref": null
+      },
+      "calls": [
+        {
+          "public_id": "4f0f34fa-e607-4cbf-b86a-a3f450f2d73e",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-54f53457a40845c9b33fbb07decb94cd"
+        },
+        {
+          "public_id": "7bd115e3-9f5a-47ca-a08c-fa0a51a0c5fd",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-99f0e3df05054c77851ec2238c36ae96"
+        }
+      ],
+      "calculated_micro_usd": 120,
+      "trace_events_received_and_compared": 26,
+      "trace_path": ".local/smb-os/i4a/traces/fba476a7-0bf7-4a16-8cd5-1dc47f2aa128.jsonl",
+      "trace_sha256": "6c9b783fcf333031c45c18c72bf25a90a04811d41feee414df2fa5197e993eb9",
+      "evidence": ".local/smb-os/i4a/verified-race-winner-fba476a7-0bf7-4a16-8cd5-1dc47f2aa128.json",
+      "evidence_sha256": "1afa411d1946629ebd9c54d85bba9f977d8eb4e95b19c8160d56e200789b37ec"
+    },
+    {
+      "case": "stub_overlapping_conflict",
+      "request_ref": "5f354545-f02d-40c7-9394-d024e5deed27",
+      "status": "succeeded",
+      "mode": "suggest_only",
+      "execution_kind": "stub",
+      "request_text": "지식 검색 단계의 결과 수를 2로 바꿔 주세요. 다른 설정은 유지해 주세요.",
+      "sdk_versions": {
+        "openai": "3.46.0",
+        "jsonpatch": "1.44",
+        "langchain": "1.4.9",
+        "langgraph": "1.2.20",
+        "code_sha256": "678933ecfcb8ae2303b42d59e4b6a35d24b85b3c4526d3d492a16620abb812e8",
+        "langchain-core": "1.7.6",
+        "langchain-openai": "1.7.4",
+        "langgraph-checkpoint-postgres": "3.2.0"
+      },
+      "profile": {
+        "api": "responses",
+        "model": "gpt-6-luna",
+        "store": false,
+        "version": "i4a-luna-1",
+        "provider": "openai",
+        "max_calls": 4,
+        "pricing_date": "2026-11-06",
+        "max_tool_calls": 4,
+        "prompt_version": "smb-authoring-patch-1",
+        "max_input_tokens": 10000,
+        "reasoning_effort": "none",
+        "max_output_tokens": 1500,
+        "trace_destination": "local_and_odoo",
+        "tool_registry_version": "smb-authoring-1",
+        "input_micro_usd_per_10_tokens": 1,
+        "output_micro_usd_per_10_tokens": 5
+      },
+      "base_ref": "9220ecb7-d0af-4d2f-9e9e-475e884ba046",
+      "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+      "thread_ref": "0847fedb-70d4-4e45-ac14-bc641eba8c81",
+      "checkpoint_id": "1f1d9fde-775c-6c25-8003-e82e9e1c6ec5",
+      "patches": [
+        {
+          "public_id": "78a8c74a-b30e-4298-8aab-bfdf6ae2a88c",
+          "status": "conflict",
+          "operations": [
+            {
+              "op": "test",
+              "path": "/nodes/1/id",
+              "value": "manual"
+            },
+            {
+              "op": "replace",
+              "path": "/nodes/1/config/top_k",
+              "value": 2
+            }
+          ],
+          "explanation": "선택한 단계의 설정만 변경하는 대역 제안입니다.",
+          "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+          "diff_text": "manual / top_k\n변경 전: 1\n변경 후: 2",
+          "validation": {
+            "scope": [
+              "manual"
+            ],
+            "passed": true,
+            "base_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+            "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+            "operations_hash": "8a0f3feee006382f3c415d671c566163731acb7238c54ce43159db3669df80b8",
+            "compiler_version": "smb-linear-1",
+            "knowledge_indices": [
+              [
+                "86509d61-5c05-4d99-b303-d0d919af454c",
+                "3fd106f6a356e6612774949e92612957654fda802902772a748dfb316670a955"
+              ]
+            ],
+            "runtime_evaluation": "not_run",
+            "semantic_evaluation": "requires_case_review"
+          },
+          "notice": "draft_revision_conflict"
+        }
+      ],
+      "revisions": [
+        {
+          "public_id": "9220ecb7-d0af-4d2f-9e9e-475e884ba046",
+          "revision": 1,
+          "definition_hash": "83514ceb236298d8e64d5140321ed35da37679e4b1c8f29165c03503196cc16a",
+          "origin": "manual"
+        },
+        {
+          "public_id": "70f28515-4e0a-440b-92f4-e028c42f38e3",
+          "revision": 2,
+          "definition_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+          "origin": "authoring"
+        }
+      ],
+      "current_head_ref": "70f28515-4e0a-440b-92f4-e028c42f38e3",
+      "current_head_revision": 2,
+      "current_head_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+      "result": {
+        "patch_ref": "78a8c74a-b30e-4298-8aab-bfdf6ae2a88c",
+        "request_ref": "5f354545-f02d-40c7-9394-d024e5deed27",
+        "patch_status": "validated",
+        "draft_changed": false,
+        "candidate_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+        "validation_passed": true,
+        "applied_revision_ref": null
+      },
+      "calls": [
+        {
+          "public_id": "640ae732-be9a-41ae-9f13-d4a8186073d6",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-ea97186863be4530875be2592e2ed5c1"
+        },
+        {
+          "public_id": "1bdf46ef-f3f7-4c9f-a46a-acbc6aab5ff5",
+          "status": "settled",
+          "input_tokens": 200,
+          "output_tokens": 80,
+          "actual_micro_usd": 60,
+          "provider_response_id": "fixture-23dd2871a94f4bcb8de16d60b50fb60c"
+        }
+      ],
+      "calculated_micro_usd": 120,
+      "trace_events_received_and_compared": 26,
+      "trace_path": ".local/smb-os/i4a/traces/5f354545-f02d-40c7-9394-d024e5deed27.jsonl",
+      "trace_sha256": "81f7723b26f752ce4b147c79c153ab93f0c42f3b7ec8ff3c778fcceae5ef5f56",
+      "evidence": ".local/smb-os/i4a/verified-race-conflict-5f354545-f02d-40c7-9394-d024e5deed27.json",
+      "evidence_sha256": "0e52add366c329ee345fa2307b418361294b86161efbec7152b5eec956dd09e7"
+    }
+  ],
+  "real_authoring_totals": {
+    "requests": 2,
+    "model_calls": 6,
+    "input_tokens": 5236,
+    "output_tokens": 317,
+    "calculated_micro_usd": 686,
+    "received_sdk_events": 66,
+    "provider_invoice_checked": false
+  },
+  "changed_agent_product_execution": {
+    "goal_ref": "91627832-53a1-4505-8b27-2ec5ad3b9448",
+    "run_ref": "94d79caf-efc9-46c4-b69a-e679cb0aed2c",
+    "thread_ref": "b1a12bb5-6e07-434a-be06-83301f7f708e",
+    "checkpoint_id": "1f1d9fd5-5e7d-6b62-8006-a8194109858b",
+    "sdk_versions": {
+      "openai": "3.46.0",
+      "langchain": "1.4.9",
+      "langgraph": "1.2.20",
+      "code_sha256": "987f913c788785e8ddcd0c8c33ff23004a68e1aa7a596098828dde4eb8ccf84d",
+      "langchain-core": "1.7.6",
+      "langchain-openai": "1.7.4",
+      "langgraph-checkpoint-postgres": "3.2.0"
+    },
+    "trace_path": ".local/smb-os/i3/traces/94d79caf-efc9-46c4-b69a-e679cb0aed2c.jsonl",
+    "trace_sha256": "17dd2bfc51bbd1d0041695258b2ef01444767bcd2b78a5cc488993b630f6cf21",
+    "received_events": 37,
+    "total_micro_usd": 477,
+    "asset": {
+      "version_ref": "e08deb89-cab6-4036-8eac-b6ae7c45d4e5",
+      "publication_kind": "evaluation_candidate",
+      "artifact_hash": "2d1152d48ad7ecf0ef5bf10eeac73b14d01957967a4ed46a8b2535d8851b1100",
+      "compilation_ref": "25c603a6-6bfb-4f94-bfb5-70253762611d",
+      "knowledge_snapshot_ref": "6a8b221a-b80c-4fe3-9717-ae42d4769aff",
+      "manifest": {
+        "definition": {
+          "edges": [
+            {
+              "to": "manual",
+              "from": "start",
+              "port": "next"
+            },
+            {
+              "to": "decision",
+              "from": "manual",
+              "port": "success"
+            },
+            {
+              "to": "apply",
+              "from": "decision",
+              "port": "proposed"
+            },
+            {
+              "to": "check",
+              "from": "apply",
+              "port": "result"
+            },
+            {
+              "to": "end",
+              "from": "check",
+              "port": "checked"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "start",
+              "config": {}
+            },
+            {
+              "id": "manual",
+              "kind": "knowledge",
+              "config": {
+                "slot": "manual",
+                "query": "합성 요청 기준",
+                "top_k": 2
+              }
+            },
+            {
+              "id": "decision",
+              "kind": "agent",
+              "config": {
+                "instruction": "승인된 교정본을 인용하고 현재 목표·위임·예산을 확인해 합성 요청을 한 번 실행한 뒤 결과를 대조합니다. 검증 결과와 인용을 한국어로 간단히 설명합니다."
+              }
+            },
+            {
+              "id": "apply",
+              "kind": "action",
+              "config": {
+                "tool_key": "synthetic.spend"
+              }
+            },
+            {
+              "id": "check",
+              "kind": "verify",
+              "config": {
+                "evaluator": "spend_with_citation@1"
+              }
+            },
+            {
+              "id": "end",
+              "kind": "end",
+              "config": {}
+            }
+          ],
+          "schema_version": 2,
+          "knowledge_slots": [
+            {
+              "name": "manual",
+              "index_refs": [
+                "86509d61-5c05-4d99-b303-d0d919af454c"
+              ],
+              "retrieval_profile": "pg-simple-fts@1"
+            }
+          ]
+        },
+        "artifact_hash": "2d1152d48ad7ecf0ef5bf10eeac73b14d01957967a4ed46a8b2535d8851b1100",
+        "model_profile": {
+          "api": "responses",
+          "model": "gpt-6-luna",
+          "store": false,
+          "version": "i4-luna-1",
+          "provider": "openai",
+          "max_calls": 4,
+          "pricing_date": "2026-11-06",
+          "max_tool_calls": 4,
+          "prompt_version": "smb-knowledge-spend-1",
+          "max_input_tokens": 10000,
+          "reasoning_effort": "none",
+          "max_output_tokens": 1000,
+          "trace_destination": "local_and_odoo",
+          "tool_registry_version": "smb-knowledge-1",
+          "input_micro_usd_per_10_tokens": 1,
+          "output_micro_usd_per_10_tokens": 5
+        },
+        "execution_mode": "synthetic",
+        "definition_hash": "9176be4f7f9373a04614568a29fa9dc3d50bb15976eab3cfcec5d013a19dae9d",
+        "compiler_version": "smb-linear-1",
+        "knowledge_fingerprint": "c176ae2ed0fd63e9059143beabb904ac012e58ff7d74a342e12b3b2e27a6bdaa",
+        "knowledge_snapshot_ref": "6a8b221a-b80c-4fe3-9717-ae42d4769aff"
+      }
+    },
+    "result": {
+      "summary": "합성 요청 10000원 효과와 저장 결과를 확인했습니다.",
+      "decision": {
+        "action": "spend",
+        "summary": "활성 목표 금액 10,000원과 활성 synthetic.spend 위임, synthetic-supplier 대상 허용 및 50,000원 한도 안의 예산을 확인했습니다. 승인 자료의 기준 금액과 일치하므로 합성 지출을 제안합니다. 저장·실행 여부는 서버 검증 전입니다.",
+        "citations": [
+          {
+            "quote": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+            "hit_ref": "2b5f3914-4208-443f-b9a6-6b79a777c235"
+          }
+        ],
+        "amount_minor": "10000",
+        "evidence_refs": [
+          "5cbaf83e-cf7c-4483-84e2-55ba868781df",
+          "c4c90e54-68d2-4f0f-a8d8-1bfe28b886af"
+        ],
+        "observed_goal_revision": 1
+      },
+      "goal_ref": "91627832-53a1-4505-8b27-2ec5ad3b9448",
+      "verified": true,
+      "citations": [
+        {
+          "end": 58,
+          "text": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+          "quote": "합성 요청 기준 금액은 10,000원입니다.\n\n업무 권한과 금액 한도는 Odoo의 현재 위임을 따릅니다.",
+          "score": 0.1,
+          "start": 0,
+          "hit_ref": "2b5f3914-4208-443f-b9a6-6b79a777c235",
+          "chunk_ref": "9a3bf67e-9ed8-45a6-bfae-c70694d74cc7",
+          "index_ref": "86509d61-5c05-4d99-b303-d0d919af454c",
+          "query_ref": "cc90bf59-7ddc-43f4-aa2f-20d55437216a",
+          "text_hash": "1a4401749c9f995b1a21ce8532eefd3e018317029e583eaf45bd3f0b9d739c86",
+          "document_ref": "1d23d2c7-ed7b-4802-9166-4859e7d596c5",
+          "document_name": "I4 화면 검증 매뉴얼",
+          "rendition_ref": "56bfaefc-1b50-4b6e-b31e-368ef6858927",
+          "rendition_revision": 2
+        }
+      ],
+      "goal_status": "succeeded",
+      "model_budget": {
+        "calls": 3,
+        "max_calls": 4,
+        "token_limit": 44000,
+        "unresolved_calls": 0,
+        "used_or_held_tokens": 3700,
+        "cost_limit_micro_usd": 6000,
+        "used_or_held_micro_usd": 477
+      },
+      "snapshot_ref": "5cbaf83e-cf7c-4483-84e2-55ba868781df",
+      "artifact_hash": "2d1152d48ad7ecf0ef5bf10eeac73b14d01957967a4ed46a8b2535d8851b1100",
+      "operation_refs": [
+        "d344a388-8dc4-4ee2-bb6d-424db4f6b147"
+      ],
+      "business_budget": {
+        "boundary": {
+          "model": "not_run",
+          "stock_moved": false,
+          "execution_mode": "synthetic",
+          "accounting_posted": false,
+          "real_provider_called": false
+        },
+        "currency": "KRW",
+        "revision": 3,
+        "budget_ref": "97f7c2a4-4f4a-43bb-99f8-9d4b3b569175",
+        "limit_minor": "50000",
+        "reserved_minor": "0",
+        "committed_minor": "10000",
+        "over_limit_minor": "0"
+      },
+      "runtime_thread_id": "b1a12bb5-6e07-434a-be06-83301f7f708e",
+      "knowledge_snapshot_ref": "6a8b221a-b80c-4fe3-9717-ae42d4769aff"
+    },
+    "evidence": ".local/smb-os/i4/verified-94d79caf-efc9-46c4-b69a-e679cb0aed2c.json",
+    "evidence_sha256": "a39f043aa2935d00dd96d062de9c4268f5d38617373ea68e8fa1e86551553756",
+    "model_calls": 3,
+    "input_tokens": 3435,
+    "output_tokens": 265,
+    "provider_effect": "synthetic SQLite, one confirmed 10000 KRW effect and one attempt"
+  },
+  "actual_model_combined": {
+    "calls": 9,
+    "calculated_micro_usd": 1163,
+    "received_sdk_events": 103
+  },
+  "concurrency": {
+    "passed": true,
+    "first_request_ref": "fba476a7-0bf7-4a16-8cd5-1dc47f2aa128",
+    "second_request_ref": "5f354545-f02d-40c7-9394-d024e5deed27",
+    "first_patch_ref": "56c1c95f-f73b-4c36-979f-1669066924ff",
+    "second_patch_ref": "78a8c74a-b30e-4298-8aab-bfdf6ae2a88c",
+    "first_status": "applied",
+    "second_status": "conflict",
+    "serialization_attempts": 2,
+    "head_ref": "70f28515-4e0a-440b-92f4-e028c42f38e3",
+    "head_revision": 2,
+    "head_hash": "dc3894ffb6acefc854779a80644a290acac7415f8012dbf5db0afa0e8d814f2c",
+    "two_overlapping_repeatable_read_snapshots": true,
+    "lost_update": false,
+    "second_proposal_preserved": true
+  },
+  "reconnect_and_replay": {
+    "official_checkpoint_paused_before_submit": true,
+    "pause_checkpoint_id": "1f1d9fc9-99f3-6c52-8001-186bb337bf7f",
+    "same_thread_resumed_new_worker_epoch": true,
+    "calls_before_and_after_resume": [
+      3,
+      3
+    ],
+    "browser_reloads_do_not_invoke_model": true,
+    "completed_and_cancelled_process_replays_no_model": true,
+    "trace_hashes_and_usage_unchanged_on_replay": true
+  },
+  "semantic_review": {
+    "scope": "Fixed synthetic top_k 1-to-2 and append-exact-Korean-sentence request",
+    "only_two_requested_config_fields_changed": true,
+    "original_instruction_preserved": true,
+    "changed_definition_used_by_actual_product_agent": true,
+    "generic_semantic_evaluator_or_general_quality_measurement": false
+  },
+  "observability": {
+    "destination": "Local synchronous JSONL plus Odoo acknowledgement",
+    "payloads_received_and_compared": true,
+    "model_inputs_outputs_tool_selection_usage_and_delays_read": true,
+    "independent_db_progress_observed": true,
+    "inflight_cancel_observed_in_browser_before_late_model_response": true,
+    "checkpoint_revisions_and_ui_compared": true,
+    "production_monitoring_accepted": false
+  },
+  "limitations": [
+    "Existing instruction/query/top_k edits only; no new graph/node/edge generation or arbitrary code",
+    "Static compiler checks and fixed-case semantic review; no general semantic or automated improvement quality evaluator",
+    "Separate CLI trial worker; no continuous service or interactive multi-turn authoring session",
+    "Cancellation blocks new work/application; already authorized provider calls can finish and be charged",
+    "Store-scoped read ACL reused; dedicated production worker roles/hosts, ownership transfer and operational monitoring are not accepted",
+    "No automatic publication/production Release or real POS/payment/purchasing/accounting/stock changes",
+    "Desktop browser 1440x900 only; no broad responsive or human usability acceptance",
+    "Provider model alias weights and final invoice not verified",
+    "No core changes, commit, push, deployment or external send"
+  ],
+  "source_sha256": {
+    "custom_addons/agentic_smb/__init__.py": "8d0f9f96d22cd68857b7bb9d0e4909c3387b7246ae416dab6e6bf55ad8374a34",
+    "custom_addons/agentic_smb/__manifest__.py": "55547101217523ad8245602a43124669bf1aee0d0995f1c4d93c08b7ebb7239f",
+    "custom_addons/agentic_smb/controllers/__init__.py": "3d43503a2830ad3ac9279c98e5c87f9568b8689f5d2732cefe69122239a7fb21",
+    "custom_addons/agentic_smb/controllers/agent_runtime.py": "ad502692064e0009a68a2e945520e4d657444edbcea78ace9be1e950d2f6746d",
+    "custom_addons/agentic_smb/controllers/authoring.py": "588c31b6b720b0024ba973f6c8f7463c91db890b59273bb4df2a5de25ed9edbe",
+    "custom_addons/agentic_smb/controllers/control.py": "bd3cb4b7c6cbfa7fc5af889a46bf58e5fd6ba303f61ffddb72b801591d936aef",
+    "custom_addons/agentic_smb/controllers/foundation.py": "a7e0472fb52ae6c7fc5d8acbb5d5796fdee68bccdbf5f33ce5a3d78274b6f10f",
+    "custom_addons/agentic_smb/controllers/knowledge.py": "71e41443fe27b34c6bc1707685212a654021e95647019df8a65ebedb8ca96854",
+    "custom_addons/agentic_smb/controllers/pos.py": "48062951bdfed7a8d01c3f85c1dbc8e6f5d7822537d41dc4e046fed77c2ede43",
+    "custom_addons/agentic_smb/models/__init__.py": "075b623796784de96cd088a5be49fe4a3ca001bdbc489d9b963e9d26159a3352",
+    "custom_addons/agentic_smb/models/agent_builder.py": "a7e98492ad24abd9d5703cd087eb6132bcd2db7aee59bc5b934e3a3a09aedbb6",
+    "custom_addons/agentic_smb/models/agent_compiler.py": "af77919f93a9ddde121520e1ba69af8c79ea964e952d7bb76940fd2d10c05f89",
+    "custom_addons/agentic_smb/models/agent_profile.py": "4472fb3f7d518b5d550cd8d257293eea22f70290637558a2a4bc58cfaab89fef",
+    "custom_addons/agentic_smb/models/agent_runtime.py": "2dc566097edab365a05446f88b1206641c254497488fb733cd7a15f6a4b3d85b",
+    "custom_addons/agentic_smb/models/authoring.py": "2f6a55ed7ae29c0c158efe50e0f386a73846c4a13f4630930656522fa12193e1",
+    "custom_addons/agentic_smb/models/control_budget.py": "6a5576a03a91c99d3c31aa46eaa7128661d49d80514062a7a98a388fe56397aa",
+    "custom_addons/agentic_smb/models/control_delegation.py": "3551a87f795f5cc7ac436ba21427a3e61e8077845c4b3eb3b4fed6414c591304",
+    "custom_addons/agentic_smb/models/control_deployment.py": "a5565b4c31f21c50d02bfab4818fd0bf1bd51414c75a2d5c8bf743d33d213021",
+    "custom_addons/agentic_smb/models/control_event.py": "809cb7d91bc1bc7362ea92291f8dbb1e20e19c85c77e26f61ca197c79453e2a7",
+    "custom_addons/agentic_smb/models/control_evidence.py": "74752916fd6a721268bed2cfcb71c2ebc42efaf4c4dc8f106d1b5abb2fc2977e",
+    "custom_addons/agentic_smb/models/control_goal.py": "210936d262071b7ef8f0079585abbc5a222754999b7186f395e97c2a59c2d95b",
+    "custom_addons/agentic_smb/models/control_goal_revision.py": "b6b9c720dc3626ac6cfebc0d7bc02b084aa9db1334972b952af236ea3292faee",
+    "custom_addons/agentic_smb/models/control_operation.py": "c7c7b97298b51d8627db2fcc58437b89a194a4c281646f38a77c960755c3f0f4",
+    "custom_addons/agentic_smb/models/control_record.py": "44a8d9c00f643ad5ef2eab817a9e3bf26c328fe3be768afc149bb08714286ccb",
+    "custom_addons/agentic_smb/models/control_request.py": "48a2b654e2159a707074cd98f43ab15c127708a331a46f4d268a1d78563bf890",
+    "custom_addons/agentic_smb/models/control_reservation.py": "3a0f3e1a570234c3dda73a7ee1249badf341d7bc7d3e6947058c0cc368e8abb3",
+    "custom_addons/agentic_smb/models/control_scenario.py": "3200c6b002c96f2c2c297b093d405ad0961105428cca0c4950398d0d5757332e",
+    "custom_addons/agentic_smb/models/control_snapshot.py": "4ce989052fd9b98ba0eef3b78d5eae386642d64149017fce2decb3477ff51bd2",
+    "custom_addons/agentic_smb/models/control_version.py": "f662543288f9d289739fa4b26a755fa4138dad7221f219e59426b6494595a008",
+    "custom_addons/agentic_smb/models/knowledge.py": "eb2aefb5628f40efd5bea4ea3d2318061756feefc262bfe0c5c671e9a6e86f86",
+    "custom_addons/agentic_smb/models/knowledge_authoring.py": "461ea9e874f1f5e071ac9c4375a9514da4281bb887516e113c1a8c2cf91c77be",
+    "custom_addons/agentic_smb/models/pos_connector_connection.py": "79681c6dbb647b462a4bf7f30b4c1ea1b03a5c1f608635045e8d9bd4679d98b9",
+    "custom_addons/agentic_smb/models/pos_consumer_inbox.py": "eb9bb6e9d421a5e3803d70d67258ad272546ed2586963b23ed4aa6f91f12a38c",
+    "custom_addons/agentic_smb/models/pos_external_order.py": "bfb07e5789f8c15e629e76109019be04ca4053bf95a80067648976963c2e5c8f",
+    "custom_addons/agentic_smb/models/pos_external_payment.py": "6c2605c015eb53055c01cba42b70f9205f264da737f410cd271157b9b01bbcdc",
+    "custom_addons/agentic_smb/models/pos_external_refund.py": "a8fae1c31843445bf82d34ed970138fc74ef91ce4004ff06d95626631f231b6b",
+    "custom_addons/agentic_smb/models/pos_idempotency_record.py": "b69513bbbfe006631222e08c033928bdc8e0fa3e6bfdfa7442ce8c7ae69c54d5",
+    "custom_addons/agentic_smb/models/pos_outbox_event.py": "74fc577a1826dde91ae3167e24ca1e0ade355f3437c7909d41cba59d42a1be08",
+    "custom_addons/agentic_smb/models/pos_projection.py": "eee985039b2c7b770e5cc7f2068ba41ac37a337794c7ec12f39a5eff0595870f",
+    "custom_addons/agentic_smb/models/pos_projection_receipt.py": "5fe924062f11d63c295a8b7d492cb4d47edaa16f84c550cff76da872eba4977e",
+    "custom_addons/agentic_smb/models/pos_reconcile_job.py": "b46ee54866a4c6fcedac1834a18d736018c2b45231a4a9ce13d1945dfda8cf81",
+    "custom_addons/agentic_smb/models/pos_record.py": "cb8615e84b4919e2fa270530fdb602d44c403ad88013924260f40fe765c0a3b4",
+    "custom_addons/agentic_smb/models/pos_source_delivery.py": "639793bfac265dc53a6c35458593f1b0c97d72d389bef33e74696c44d91e1cc6",
+    "custom_addons/agentic_smb/models/pos_source_event.py": "3c7a196e89d940390e08c5bd2cd69692f9cb4a652cc9722d625fbdf437ed4a22",
+    "custom_addons/agentic_smb/models/smb_foundation_check.py": "5b1daac918743587bc33d8b53836225c4a029d40fd567b5fcfe0bddad9d4bf0b",
+    "custom_addons/agentic_smb/models/smb_store.py": "7119cdb40f972a179274a602c9bc0f8e2cf145b3055f8fec2f5cc0a63ef9c0a6",
+    "custom_addons/agentic_smb/models/smb_synthetic_pos_scenario.py": "897625d567c0bf19ba5cd11aeaca014c207c33ee8e9e8d9163c468e4ebb8e365",
+    "custom_addons/agentic_smb/security/agentic_smb_security.xml": "e63ed1ff830f565ca14bb62a7b24e0e88fcd5f81262179142b24e7884d4ae37c",
+    "custom_addons/agentic_smb/security/ir.access.csv": "9646d8c5fc078428d13efe0ea3d98f6fb0f5edace2d96b6792dab9ef28833b0c",
+    "custom_addons/agentic_smb/tests/__init__.py": "1f940eb64b5ff982b60a77da85d59774e0e544dd27392a0520a41332a33f6df5",
+    "custom_addons/agentic_smb/tests/test_agent_models.py": "5c752a6bac957c1586ec6265f9ecdf408381daf1e01bbe21417fc1b694e0bc09",
+    "custom_addons/agentic_smb/tests/test_authoring.py": "02b823c72f25f06e62d9e096a22791b416b37253252441b43b9f956a8e13b53e",
+    "custom_addons/agentic_smb/tests/test_authoring_http.py": "986e0eb48fd630b864a3f6d148950aaf69aaf257139044e30e2a6ac7fa78a4ac",
+    "custom_addons/agentic_smb/tests/test_control_concurrency.py": "61d5ac52b4289645887f18bb815c2a51835b85f10d12dc66aa3055603d97570e",
+    "custom_addons/agentic_smb/tests/test_control_http.py": "4cfd5e09b6e732b53bb568efe9de7c4fe6d5e833b8499c37c3eb4839e52241bf",
+    "custom_addons/agentic_smb/tests/test_control_models.py": "78e231b8e770652582251cb8f55a9fe3a9996d7288b70f1fad3f687b74c3a3a6",
+    "custom_addons/agentic_smb/tests/test_foundation_http.py": "2ed5c9ef540d2b1b92e51936963e901ed31045c9b42e37924bff9d4036267a01",
+    "custom_addons/agentic_smb/tests/test_foundation_models.py": "6958e1384cf05d4b4f932962c99139abee651b0d490247dc64f5202188fdcd0a",
+    "custom_addons/agentic_smb/tests/test_knowledge_builder.py": "cc53a51667c80f5234605e648a4311a0e921d015fd1111bd14663d95bc38a62d",
+    "custom_addons/agentic_smb/tests/test_pos_concurrency.py": "1121659761d351dc8f99c7051710161ec8ed82a9e32e780d00945532d0a07de6",
+    "custom_addons/agentic_smb/tests/test_pos_http.py": "2ecb453cfd69134c03665d1f023a59bb845a961596517775c7b42e4e418ea6a2",
+    "custom_addons/agentic_smb/tests/test_pos_models.py": "490d855f1615a836ee3fd11fae0cf1cee3819a964e8214c4e39c07cace614f0c",
+    "custom_addons/agentic_smb/views/agentic_smb_menus.xml": "82d82fefde0e8ae105137f2ee214484f591e181db7b1ab63cf2e00c123db4823",
+    "custom_addons/agentic_smb/views/smb_agent_builder_views.xml": "a65e68c798dc21dfce4f319948046cf7ec260874ca17ce847bd2a617bd334287",
+    "custom_addons/agentic_smb/views/smb_agent_runtime_views.xml": "580d437a7d0cdea5590eb64e6591d8dc8a33e2977ba6081512e47dc6c1d4bedb",
+    "custom_addons/agentic_smb/views/smb_authoring_views.xml": "57c75d8a65d0f873003fe3832b6679636eac8ba20a024d8ead5ff0821d53a2e1",
+    "custom_addons/agentic_smb/views/smb_control_views.xml": "592b17817698b6d30d7a6cf0e282ea7d68719deecd8bb1df62fa00b328c2ce5e",
+    "custom_addons/agentic_smb/views/smb_foundation_check_views.xml": "8da1e745c1ca5022e394f5be511258b9df68a3f0324e00583cc76dcc1019ca49",
+    "custom_addons/agentic_smb/views/smb_knowledge_views.xml": "429cfb7e415e68a7744d4d9d1062ebf1ac4ba62c4f6ca4df86fac718c01c1596",
+    "custom_addons/agentic_smb/views/smb_pos_views.xml": "7a257b47cd1a3ed3cd481db48b57a9efc86477cc5a7f748298b1331e25ec64be",
+    "custom_addons/agentic_smb/views/smb_store_views.xml": "4729faaa60e2fa188bb53ed641febf5498158659873c964e507ac15869fb3cac",
+    "custom_addons/agentic_smb/views/smb_synthetic_pos_scenario_views.xml": "ec25ed2a2f9631ff31a1f7ebe8c8b70d79f7b0a109b93853825f499a7460a191",
+    "dev/smb_os/agent_trace.py": "270bce5721ccff4e5e25f157038a777ffdd54d85cc134b8c2d0e5f3e89f639aa",
+    "dev/smb_os/i2_worker.py": "c4e464c6f07f73644c3f427ac5aa80c6bb1ad23422dbeecd586d75f370d24203",
+    "dev/smb_os/i3_worker.py": "e14b82c8f61d7b5d1a8d03d2a0612aa739de95ced6d4897e1904904402b995af",
+    "dev/smb_os/i4a_worker.py": "507397451f808e592fe60568c48ddf943e4dfdc608ab183be52b24b98332ad96",
+    "dev/smb_os/prepare_databases.py": "59c380dc3fa65d607684d235c71e898c1366f487a90752c0ae97660142a63baa",
+    "dev/smb_os/prepare_i2.py": "c4f2ce2680a340aaea1963fe7067d432750f152dac1c7be81120379bc20880ff",
+    "dev/smb_os/prepare_i3_runtime.py": "3272691d661df56325a034cb985075f48391a4762928780ff636e51f3a394293",
+    "dev/smb_os/prepare_i4.py": "e403a846d4ada14cb9ba00a82329bc42a7e90cda848a4e3d74ea1f4d6e5c2179",
+    "dev/smb_os/prepare_i4a.py": "5106d6f4f145600c035c802c05337fcaf8523142532b7d74bf994854b4677dbe",
+    "dev/smb_os/requirements-addon.in": "b3c64d6c22ce702f38325aa87e5ab813d46e3768ff9eb0a95e226061dd90d04f",
+    "dev/smb_os/requirements-addon.lock": "f7ff7775531b5ca40fc3ae6d6751be912b58f2e189d32c8b1a90264e07815ae9",
+    "dev/smb_os/requirements-agent.in": "1ac49d69bf22f10280301ae56a49d49f2e8c0fae11c1c294451583d64bce16e2",
+    "dev/smb_os/requirements-agent.lock": "6a910c9655881e2cd0297615388281eb5f5201b1381b478c1c006345cab36a9b",
+    "dev/smb_os/run_i4_case.py": "cf92ef9a50ee37d4f8519390aef8ce0c32deda417b9325ec3a1f4f3b098697a8",
+    "dev/smb_os/Start-Local.ps1": "d0394dff2379c3b673d5e7567526af91b67506a348d604c25f4822a7b22e2e0c",
+    "dev/smb_os/synthetic_provider.py": "70ae5e854ee3d848cf38240acdc9829db297e5b63d0a946290f6005f1c76afee",
+    "dev/smb_os/test_agent_worker.py": "602aaa908868bd1561fd7dbfcc7d14f6b35ea7ea26f4b46391d1e20e6a0a7f6d",
+    "dev/smb_os/test_authoring_worker.py": "33e920ebede0a242b19f94e75a1f2735d62fefbc4d61127626c1f8ff92832e42",
+    "dev/smb_os/test_i2_provider.py": "a72ddff6b25d037dd1f0bda7d0d9b908c3cce3d73587fe182a0d457fd67c9ff1",
+    "dev/smb_os/test_verify_test_log.py": "f06764e48830a107f8bf24d383212d38b7a1c3ba6c8dd1d5ee3f8dd5026ab14b",
+    "dev/smb_os/verify_i2.py": "56f4728d5cf124ce17d1abb3634d8b0c07929760fa54298ce5ea74b8d2d4ea45",
+    "dev/smb_os/verify_i3.py": "eb3c03aafb2fbdef8c27e9146d0ef24ae006b4d59bcf3098eee69a1a6986565f",
+    "dev/smb_os/verify_i4.py": "03394bf916c4de348f6eaf6b19bf84364db947d2841b90c576f995d15d00f0e8",
+    "dev/smb_os/verify_i4a.py": "740159e8563ef9a1fc2ebaa0dddfd99ea1129b74d0596021ccdc3c9a07e853c1",
+    "dev/smb_os/verify_i4a_concurrency.py": "212cca3f7e6dbe1e8283838724447fa84db430be015740b16c85689037f7bb5c",
+    "dev/smb_os/verify_test_log.py": "89eaf7e5c96f91ff5fc45eb6e14588436f916d3ecd4df8e7909f60c854f10852"
+  },
+  "local_evidence_sha256": {
+    ".local/smb-os/i4a/browser-applied.json": "8c612705a600029e8d287068b4f394d5de7eaf2eecbc7a59fe4e50367bdad231",
+    ".local/smb-os/i4a/browser-cancel-final.json": "e2718fb1b2c5f362101eb06a57b8798caaeb55f54c163a927b10446c9d5feb4b",
+    ".local/smb-os/i4a/browser-cancel-observed.json": "0636e13e5d713deb1167cbf131857590d27d47819807c3335e19edafb279515e",
+    ".local/smb-os/i4a/browser-conflict.json": "65699ab771ff98a3678fbe2f1fb83b647f4c90a5de89f71e8a4c8b237d49c8de",
+    ".local/smb-os/i4a/browser-console.txt": "8244bba88be0b62a7e4395f5ad8839ee394e16c040dcd709e31a5bdd12a704a7",
+    ".local/smb-os/i4a/browser-final.json": "09d34a7357b269686c0bb66412498ea353ddbe968ed856d8a02fc8ada74548ad",
+    ".local/smb-os/i4a/browser-product.json": "11fa9ea50b6a2ddae1a23783914e92362fefee259c9fec376d04f2a520365d13",
+    ".local/smb-os/i4a/browser-reconnect-paused.json": "a43e541855e2964e6d89a8978d07486574c171695da11437d07dd2f350239e4e",
+    ".local/smb-os/i4a/browser-reverted.json": "3ecd095dc7b11e3ce4c1d45e003d1f9a8a33fde9fd0658f89df447d6f4177100",
+    ".local/smb-os/i4a/cancel-worker.log": "6acc52258cbba9b15d63345258884203f255101e2b867d5ec4c2202a4fb85976",
+    ".local/smb-os/i4a/cancel-worker.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/cancelled-request.png": "824520ebc34a7656619249a37dd4c41f874143a79b9668fb00dbb3cf6e047ec8",
+    ".local/smb-os/i4a/concurrency.json": "dd4b812d7ddb53d22f8feddaaae31f7685d1e2aa125c9335aa0d9afafb515977",
+    ".local/smb-os/i4a/final-reverted-ui.png": "066e78eec1b87e95a1d7f7b35e8f13a9a6fa8a4ab2fdb582160b0c9373812d40",
+    ".local/smb-os/i4a/fixture-1fb4b22606634b68a70b050255b3a897.json": "535fb39c65f0e60cb043c337525ae8ec1bff5c890940e1b150e1cda211751cbd",
+    ".local/smb-os/i4a/fixture-3e157b9c9b9043b8b5f84d1361e46123.json": "fe20a32ec2704649923b24f8a92e3ec658857e9e141c5b895040edf158c4c9ff",
+    ".local/smb-os/i4a/fixture-4832fc0b600447119b133cb4096c99dc.json": "7af88958a56e7e803f5be9c1d86f7972952d4cf4fe4f1ea2e5d5ebf65b2457ef",
+    ".local/smb-os/i4a/fixture-68997c963cf047c08fbacb6671d31c4e.json": "dbbdf901394c3dc49018e91fcfebf4521099d61378c157ec1502dcacf3dc4589",
+    ".local/smb-os/i4a/fixture-d626871aa55946039af296c3b48b54cb.json": "800bf1a6425716c894b3b93c7f9d8219a26fccfe90bc500f1f5d2ae8db7057c9",
+    ".local/smb-os/i4a/primary-applied.png": "6d4baca4c71458c26e96a8f66b7496538ad6258437b583bf9f5d00ed00c38ed2",
+    ".local/smb-os/i4a/primary-observations.json": "2fa11209fc8969c551af5240e67f43ea016386e7654fdaf81b78df08ee9a6f4c",
+    ".local/smb-os/i4a/primary-plan.log": "38d2b1510c9ca80b516ce5deaafd20b2aa6ef189532c042d7cbd094c3b1b94a0",
+    ".local/smb-os/i4a/primary-plan.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/primary-resume.log": "c6cd5ff083e60cb3f86a803d79ded422c5731a05fc0306cff4681a502434f510",
+    ".local/smb-os/i4a/primary-resume.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/primary-reverted.png": "4c73962c9e9fcf1bb83ec6b9dc1a7fc093755bc22f8df2fc271a88b9111d8bb8",
+    ".local/smb-os/i4a/product-result-ui.png": "4e46321ce308598a94607494c47e5ac29abab0196a1055d2123d7d4a77278683",
+    ".local/smb-os/i4a/race-1.log": "99f065251843db39bb6ac92219eec0c9ff23bbfd1ef4028b6b4fda8ba5fcf58c",
+    ".local/smb-os/i4a/race-1.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/race-2.log": "feb028578dfe3934941b6ec02e464dbb6110f6b27cadff76c2bada2a0d605a32",
+    ".local/smb-os/i4a/race-2.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/replay-cancelled.log": "cd15c7d42457d2b5ac74f7aa5aa49db6aec39cb75db5ba4809398d26e01e184a",
+    ".local/smb-os/i4a/replay-cancelled.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/replay-completed.log": "d5401438190b02491cab28692afd64cf9b61fb31ef18e45f4779f55b0c281ca1",
+    ".local/smb-os/i4a/replay-completed.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/stale-proposal-conflict.png": "7d60fe7e9e1b44d21276bb6e5b70d77b45dcd1aa5b118a5149a6b6d58241feb2",
+    ".local/smb-os/i4a/stub-worker.log": "bb006f0eafadf9384955e155fcc02dc99e214695eb817cb724c1a25b01e75b8b",
+    ".local/smb-os/i4a/stub-worker.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    ".local/smb-os/i4a/verified-applied-0b26c259-8e58-4326-a31e-8a4ccbe64579.json": "da8fad672d8266ce06112dc550ae902b2dc442f544e2fd96fa6459c8a99771a1",
+    ".local/smb-os/i4a/verified-cancelled-ea4d7140-1ae9-4bb1-9aaf-6d01e2ea2979.json": "1f9c6fabb12a13c798fbc5b91daafb26443775c0f5f8097d8f8ffd81df0ec0c1",
+    ".local/smb-os/i4a/verified-cancelled-final-ea4d7140-1ae9-4bb1-9aaf-6d01e2ea2979.json": "2af3d6276f4e5942d3d5f11a557a7f8a9c1f7284e036fec620651506dbcbf1e4",
+    ".local/smb-os/i4a/verified-final-reverted-0b26c259-8e58-4326-a31e-8a4ccbe64579.json": "b2d8ea8cc10a322900c195cd8b1e7a04cf9cc4c3baddef85041a06ff30eee545",
+    ".local/smb-os/i4a/verified-race-conflict-5f354545-f02d-40c7-9394-d024e5deed27.json": "0e52add366c329ee345fa2307b418361294b86161efbec7152b5eec956dd09e7",
+    ".local/smb-os/i4a/verified-race-winner-fba476a7-0bf7-4a16-8cd5-1dc47f2aa128.json": "1afa411d1946629ebd9c54d85bba9f977d8eb4e95b19c8160d56e200789b37ec",
+    ".local/smb-os/i4a/verified-reverted-0b26c259-8e58-4326-a31e-8a4ccbe64579.json": "067bc83a812d1be0a5e55f9668900cb8847b88887b8279483cb29c4c17dbe609",
+    ".local/smb-os/i4a/verified-stale-conflict-43fd0182-f215-46de-99e4-dc06e0310519.json": "d46cbca55fbd395f839a3ddc9b1cf5079907851edc604c70aa195e89e9973352"
+  },
+  "documentation_sha256": {
+    "PRODUCT.md": "1a402fecb4ad6b667eb61266e3a087c9da89f711dcbfdf41919198db7ab457f9",
+    "custom_addons/agentic_smb/README.md": "19a2dd4d553a63f9c64c9572aad3696ebd32c8cd9c16403c6e7aaca29649a8a2",
+    "docs/implementation/agentic-smb-os/README.md": "84347611784f8012bf935b825df7aa9960795f5bfb303ed2abbdd2f761471521",
+    "docs/implementation/agentic-smb-os/06-natural-authoring.md": "c691f9f7314f60cf3ebd3b0518f2d0237e9cda06c3cac42d1d6769e8618ab4a3",
+    "docs/design/agentic-smb-os/README.md": "8e0285329df6c325eb5af0554ff3bee10e713802ad0ec11a40c83dc139b6673c",
+    "docs/design/agentic-smb-os/09-authoring-assistant.md": "a470396ffa34e120161386ef67d454cd6e1a629ffd4fe4ed4710f3644de6adc5"
+  },
+  "final_validation": {
+    "python_and_xml_parse": true,
+    "recorded_source_and_evidence_hashes_current": true,
+    "markdown_files": 6,
+    "broken_links": [],
+    "repository_files_checked_for_secret_values": 112,
+    "browser_console_errors": 0
+  }
+}

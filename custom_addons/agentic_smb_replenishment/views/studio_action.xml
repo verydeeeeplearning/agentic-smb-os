@@ -1,0 +1,21 @@
+<odoo>
+    <record id="studio_action" model="ir.actions.client">
+        <field name="name">Workflow Studio</field>
+        <field name="tag">agentic_smb_replenishment.studio</field>
+    </record>
+    <menuitem id="studio_menu" name="Workflow Studio" parent="agentic_smb.smb_agent_builder_menu"
+              action="studio_action" sequence="5" groups="agentic_smb_replenishment.group_replenishment_manager"/>
+    <record id="native_version_form" model="ir.ui.view">
+        <field name="name">smb.agent.version.native.inventory</field>
+        <field name="model">smb.agent.version</field>
+        <field name="inherit_id" ref="agentic_smb.smb_published_agent_version_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_new_goal']" position="attributes">
+                <attribute name="invisible">not compilation_id or execution_mode != 'synthetic'</attribute>
+            </xpath>
+            <xpath expr="//field[@name='evaluation_run_id']" position="after">
+                <field name="native_evaluation_task_id" string="재고 실제 시험 근거" invisible="execution_mode != 'virtual_erp'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,102 @@
+{
+  "database": "odoo_rea",
+  "pos_uuid": "988db993-66f7-441d-a5b0-9a7ba4f05397",
+  "product_id": 184,
+  "location_id": 7,
+  "orderpoint_id": 7,
+  "steps": [
+    {
+      "stage": "starting_stock",
+      "on_hand": 5.0,
+      "min_qty": 4.0,
+      "max_qty": 12.0
+    },
+    {
+      "stage": "sale",
+      "on_hand": 2.0,
+      "order_id": 9,
+      "payment_ids": [
+        11
+      ],
+      "order_line_ids": [
+        17
+      ],
+      "stock_transfer_ids": [
+        71
+      ]
+    },
+    {
+      "stage": "repeat_sale",
+      "on_hand": 2.0,
+      "order_id": 9,
+      "payment_ids": [
+        11
+      ],
+      "order_line_ids": [
+        17
+      ],
+      "stock_transfer_ids": [
+        71
+      ]
+    },
+    {
+      "stage": "before_replenishment_check",
+      "on_hand": 2.0,
+      "existing_rfq_line_ids": [],
+      "qty_to_order": 10.0
+    },
+    {
+      "stage": "replenishment_check",
+      "on_hand": 2.0,
+      "purchase_id": 17,
+      "purchase_line_id": 32,
+      "state": "draft",
+      "ordered_qty": 10.0,
+      "qty_to_order": 0.0
+    },
+    {
+      "stage": "repeat_replenishment_check",
+      "on_hand": 2.0,
+      "purchase_id": 17,
+      "purchase_line_id": 32,
+      "state": "draft",
+      "ordered_qty": 10.0,
+      "qty_to_order": 0.0
+    },
+    {
+      "stage": "confirmed_purchase",
+      "on_hand": 2.0,
+      "purchase_id": 17,
+      "state": "purchase",
+      "receipt_id": 72,
+      "received_qty": 0.0
+    },
+    {
+      "stage": "first_receipt",
+      "on_hand": 8.0,
+      "receipt_id": 72,
+      "state": "done",
+      "received_qty": 6.0,
+      "outstanding_qty": 4.0,
+      "backorder_id": 73
+    },
+    {
+      "stage": "final_receipt",
+      "on_hand": 12.0,
+      "backorder_id": 73,
+      "state": "done",
+      "received_qty": 10.0,
+      "qty_to_order": 0.0
+    }
+  ],
+  "missing_supplier": {
+    "warning_ids_on_two_attempts": [
+      15,
+      15
+    ],
+    "rfq_lines_before_fix": 0,
+    "purchase_id_after_supplier_added": 18,
+    "quantity_after_supplier_added": 3.0,
+    "state_after_supplier_added": "draft"
+  }
+}

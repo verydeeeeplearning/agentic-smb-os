@@ -1,0 +1,350 @@
+아키텍처 추정 · STORM 심층 연구
+← 챕터 목록← 아키텍처
+아키텍처 추정
+STORM 아키텍처 추정 (2026-10-25)
+지금까지 관찰한 단서를 모아 STORM(Sionic AI 에이전트 플랫폼)의 구성 모델을 세웠다. 내부 구현을 본 것이 아니다. 모든 항목에 관찰(화면·응답·로그에서 직접 보임) 또는 추정(이름·문장에서 읽음) 라벨을 달았고, 근거 파일 경로를 적었다. 경로는 모두 이 폴더(01-Projects/sionicstorm) 기준이다.
+근거 약칭: 단서=00_원천/아키텍처_단서.md · 외부=00_원천/외부자료.md · 사이트=00_원천/공개사이트_구조.md · 콘솔=10_기능/콘솔/_정찰원본_2026-10-25.md · 빌더=10_기능/관리자/_빌더메뉴_정찰원본_2026-10-25.md · 문서등록=10_기능/빌더_지식/_문서등록_실측_2026-10-25.md · 로그인=20_디자인/표면별/로그인_관찰원본.md · A01=30_체험/2026-10-25_A01_STORM_Act_보험문의분류.md · 템플릿종합=55_품질평가/템플릿_종합_2026-10-25.md · BENCH=55_품질평가/2026-10-25_BENCH_QA_P0_12문항.md · 카탈로그=40_API/엔드포인트_카탈로그.md · 에러=40_API/에러코드_재현.md · OAI=40_API/OpenAI호환_검증.md · 모델=10_기능/공통/_모델목록_2026-10-25.md · JSON=30_체험/워크플로우_JSON/
+1. 한 장 요약
+사용자 쪽은 Next.js 웹앱(stargate-web) 하나이고, 모든 백엔드 호출은 Stargate(live-stargate.sionic.im)라는 게이트웨이/API 서버로 모인다. 콘솔·빌더·외부 API·Teams 봇이 같은 호스트를 쓴다. (관찰)
+Stargate 뒤에 문서 계층(Cybros), 채팅 실행 계층(Carrier), 워크플로우 실행기(executor), LLM 라우터(OpenGateway), 지식 개선 제안 서비스(Arbiter) 가 있고, 파서(STORM Parse)는 별도 호스트로 분리돼 있다. (이름은 관찰·문장, 역할은 추정)
+ID 체계가 둘이다. 에이전트·팀·워크플로우는 19자리 숫자(스노우플레이크형), 문서·임시파일은 UUID(v7 추정). 두 체계의 경계가 곧 서비스 경계(플랫폼 본체 ↔ Cybros)로 읽힌다.
+경로 체계도 둘이다. 옛 /teams/..., /api/v1|v2/... 와 새 /storm-platform/v1/... 가 공존 → 이행 중인 시스템.
+2. 구성요소와 역할
+구성요소
+역할(추정)
+라벨
+근거
+stargate-web
+Next.js(App Router 추정)+Turbopack 웹앱. 콘솔 /ko/console/<teamId>/… 와 빌더 /ko/answer/<agentId>/… 를 모두 서빙. Sentry release 가 stargate-web@20261024.1
+관찰
+로그인, 콘솔
+Stargate (API 게이트웨이/백엔드)
+https://live-stargate.sionic.im. 콘솔·빌더가 호출하는 BFF 겸 공개 API. JWT 스킴 설명이 「Stargate JWT access token」, 임시파일 ID 를 「Stargate 임시파일 ID」라 부름, Teams 봇 엔드포인트도 여기
+관찰(호스트) / 추정(역할 범위)
+단서, 콘솔, 카탈로그
+옛 경로 /teams/{teamId}/…
+콘솔 초기 API(/teams/{teamId}/usage, /teams/{teamId}/agents?size=1000…, /agents/{id}/channels, /agents/{id}/configs, /agents/{id}/deployments)
+관찰
+콘솔, 빌더
+새 경로 /storm-platform/v1/…
+대시보드 통계(statistics/calls\|tokens), 접근 상태(access-state), 채팅 실행·피드백(chats/{id}/run\|contexts\|web-sources\|cybros-feedbacks), 워크플로우 체크포인트(agents/{id}/order-sheet/checkpoints/…), 신뢰도(agents/{id}/dashboard/reliability)
+관찰
+콘솔, 빌더
+공개 API /api/v2/…, /api/v1/…, /api/openai/v1/…, /team-api/v1/…
+외부 연동용. 같은 Stargate 호스트. OpenAI 호환 층은 마지막 user 메시지만 질의로 쓰고 모델·옵션은 워크플로우가 결정
+관찰
+카탈로그, OAI
+Cybros
+문서 파싱·저장 계층. 「primary Cybros account」, 「Cybros documents 최신 job_id」, CYBROS_FORBIDDEN 오류에 /api/orgs/<orgId>/workspaces/default/files/<fileId> 내부 경로가 노출됨. 콘솔 문서 화면 URL 의 accountId(UUID)와 문서 ID(UUIDv7)가 이 계층의 것으로 읽힘. 챗 피드백 경로명에도 cybros-feedbacks
+관찰(이름·경로) / 추정(역할)
+단서, 에러(#30), 문서등록, 빌더
+Carrier
+채팅 실행 측. 「현재 턴은 Cybros documents 최신 job_id 가 있는 파일만 Carrier chat_files 에 전달」, 「Carrier/Cybros 의 thread temporary 계약 지원 배포 후 활성화」
+추정(문서 문장만)
+단서
+Pylon
+구 문서 처리 계층. 「Pylon 으로 fallback 하지 않는다」, 「미매핑 과거 Pylon 문서는 기존 동작 유지」 → Pylon→Cybros 이행 중
+추정
+단서
+Storm Parse(내부)
+문서 변환기. 문서 레코드의 parserType: "storm_parse", 출처 구분값 DEFAULT/STORM_PARSE, 등록 창 문구 「VisionLLM 을 활용한 STORM Parser」. 2-Pass(레이아웃 분석→VLM 의미 해석), 표를 서술형 문장으로 풀어 청크화
+관찰(필드·문구)
+카탈로그 AP-12, 문서등록, BENCH, 외부
+STORM Parse(공개 API)
+별도 호스트 storm-apis.sionic.im/parse-router, 별도 사이트·로그인·크레딧(플랫폼과 분리), Job 상태 REQUESTED→ACCEPTED→PROCESSED→COMPLETED/ERRORED
+관찰(호스트·문서) / 미호출
+단서, 카탈로그 §4
+Arbiter
+https://arbiter-arbiter.sionic.im/api/refinement/knowledge-proposals?sessionId=… 를 모든 빌더 화면이 세션 단위로 폴링. 「지식 개선 제안」을 내려주는 별도 서비스로 읽힘. 응답 내용·화면 노출은 못 봄
+관찰(호출) / 추정(역할)
+빌더
+OpenGateway
+LLM 통합 라우터. 모델 응답 id 가 og-…, debug.routing[{region:"global", status:"succeeded", target:"openai-global-cred_…", provider:"openai"}], 모델 표기 openai/gpt-6-luna, 경고 코드 OPENLLM_OUTPUT_TRUNCATED. 지역·자격증명 단위 라우팅과 공급사 통일을 맡음
+관찰
+A01(분류 노드 출력 로그), 외부
+워크플로우 실행기(executor)
+노드(storm/llm·rag·ifelse·docgen·variable·text·request·response)를 그래프대로 실행. 에러 접두 EXECUTOR_*·WORKFLOW_*, 응답 x_sionic.node_executions[{node_id,node_type,started_at,ended_at,status,duration_ms,execution_id,metadata.token_usage}]
+관찰(실행 기록) / 추정(별도 서비스 여부)
+OAI, 카탈로그 AP-20, 단서
+OrderSheet
+워크플로우 정의의 내부 이름. /api/v2/order-sheets, revision 증가, value{nodes,links}·schemaVersion·customVariables. 콘솔 쪽 경로는 …/order-sheet/checkpoints/…
+관찰
+카탈로그 AP-04~07, 빌더
+STORM Act
+빌더 오른쪽 패널의 코딩 에이전트형 워크플로우 작성기. 도구 bash·read·edit·edit_scope 를 써서 order-sheet 를 읽고 편집하고, 컴파일·스키마·린트·실행 검사를 거쳐 변경 카드(변경/삭제/추가, 취소·반영·되돌리기)로 제시. 노드 단위 편집 범위(edit_scope)를 잡아 그 안에서만 고침. Act 가 쓰는 모델(claude-sonnet-5-5·claude-opus-5-5·gpt-6-luna)은 노드 드롭다운 70종 목록에 없음 → 별도 모델 카탈로그
+관찰
+A01, 모델
+체크포인트/버전
+에이전트 버전(v1 [Live], 배포 단위)과 워크플로우 버전(체크포인트, v1=빈 초기, v2=배포 시점)이 따로 있음. 수동 저장은 체크포인트를 안 만들고 배포 때 생기는 것으로 보임(확정 아님)
+관찰 / 추정(생성 시점)
+빌더
+Dev / Live
+한 에이전트에 Dev(편집·테스트)와 Live(배포본) 두 환경. 대시보드·테스트 토글·로그 필터가 환경을 구분. 배포는 현재 Dev 를 Live 로 복사, 승인 단계 없음
+관찰
+빌더, A01
+채널 어댑터
+API 연동·카카오톡·Teams 활성, LINE·슬랙·채널톡 disabled. 채널마다 참조 폴더 지정 가능. Teams 는 Bot Framework 형(엔드포인트 = Stargate /bot/msteams/messages, 앱 패키지 zip 자동 생성)
+관찰
+빌더, 단서
+결제/정산
+billing_usages 테이블 직접 집계, ESTIMATED/FINALIZED/CONFIRMED, Asia/Seoul. 대시보드(테스트 포함)와 과금 집계(테스트 제외)가 다른 기준
+관찰(집계 기준 차이) / 추정(테이블)
+단서, 콘솔, 빌더
+배치 스케줄러
+문서 상태를 완료/실패로 갱신하는 기존 batch scheduler, 웹훅 5회 재시도(1·2·4·8분), 부분 실패 시 한 트랜잭션으로 확정
+추정(문서 문장)
+단서
+스토리지
+채팅 첨부는 S3 Presigned PUT 직접 업로드 → /complete 호출 시 파싱 시작. 문서 source 는 120초짜리 프리사인 URL
+관찰
+카탈로그 AP-16~18, AP-12
+에이전틱 RAG 작업기
+agentId, question, callback_url, exploration_timeout_ms 로 job 을 만들어 콜백으로 결과를 돌려줌(AGENTRAG_JOB_ERROR). 라운드별 스킬(이전 기억·청크·파일·SQL 검색) 실행
+추정(에러 문서) / 관찰(추론 로그)
+단서, 30_체험/2026-10-25_TP01_심층_지식_탐색.md
+DocGen 런타임
+문서 생성 노드. Pandoc 변환·PDF 폰트 의존, 큐 대기(DOCGEN_QUEUE_TIMEOUT). docx/pdf 출력 관찰
+관찰(산출물) / 추정(런타임)
+단서, A01, 템플릿종합
+임베딩·검색 모델
+검색 모델(임베딩/리랭커)을 대화 로그로 파인튜닝하는 기능(버튼만 관찰). 공개 모델은 자체 개발(비상업 라이선스)
+관찰(버튼) / 추정(서빙)
+빌더, 외부
+3. ID 체계
+대상
+형태
+라벨
+해석
+근거
+팀·에이전트·워크플로우(order-sheet)·임시파일(문서 상)·채팅
+19자리 숫자 문자열(예 7251516638226239488)
+관찰
+스노우플레이크 계열. 플랫폼 본체 DB 의 키
+콘솔, 단서
+문서(documentId)·임시파일(실제 응답)
+UUID, URL 의 information=<문서 UUID v7> 은 시간순
+관찰
+Cybros 쪽 ID. 문서 API 응답은 UUID 인데 문서 명세는 19자리라고 적은 불일치
+문서등록, 카탈로그 AP-10·16
+Cybros accountId·orgId
+UUID
+관찰
+문서 계층의 계정/조직. 팀과 1:1 매핑(「primary Cybros account」)
+문서등록, 에러(#30)
+모델 호출 응답
+og-…
+관찰
+OpenGateway 요청 ID
+A01
+태스크 추적
+응답 헤더 x-sionic-task-id = 본문 taskId, 본문 traceId
+관찰
+게이트웨이가 요청마다 붙이는 상관 ID. 장애 문의 때 이 두 값을 요구
+에러, 40_API/호출기록_2026-10-25.md
+팀(파트너 API)
+문자열 slug(customer-team-1)
+추정(명세 예시)
+단서
+4. 인증 모델
+면
+방식
+라벨
+근거
+콘솔·빌더
+로그인 후 JWT 로 보임(GA 사용자 속성 idSource=jwt). 페이지 JS 의 fetch(credentials: include) 는 CORS 로 실패 → 헤더 토큰 사용 추정. 토큰은 읽지 않음
+추정
+콘솔
+채널 API 키
+API 채널 「연동하기」로 발급되는 키(마스킹 xx_•••). 헤더 storm-api-key 또는 동의어 x-storm-token 만 통과, Authorization: Bearer·X-Service-Key 는 401. 키가 채널·에이전트를 소유하고, 에이전트가 삭제/만료되면 키도 만료(EXPIRED_API_KEY, 미재현)
+관찰
+카탈로그 §1, 빌더, 에러
+Team API
+Sionic 운영자가 발급하는 tak_ 클라이언트 키. 채널 키로는 어느 헤더든 401 INVALID_TEAM_API_KEY. 파트너 Tier 1/2 구조
+관찰(거부) / 추정(Tier 동작)
+카탈로그 §3, 단서
+서비스 간
+X-Service-Key(문서: STARGATE_SERVICE_KEYS 등록), HMAC(X-Signature+X-Timestamp). 외부 키로는 거부
+추정
+단서, 카탈로그
+Parse
+별도 Bearer API 키(storm-apis 사이트에서 발급), APIKEY_* 오류
+추정(문서)
+단서
+존재 은닉
+형식 오류 ID·타인 리소스를 같은 403 PERMISSION_DENIED 로 응답, 출처 API 는 미소유/미존재 docRef 를 같은 404
+관찰
+에러 #11·#31, 단서
+오류 본문
+형식 3종(A 기본 / B 상세 / C Joi) + 헤더 x-sionic-task-id. 3종이 섞인 것은 서로 다른 백엔드 모듈이 같은 게이트웨이 뒤에 있다는 흔적
+관찰 / 추정(해석)
+에러 §2
+5. 구성 그림 (ASCII)
+브라우저(콘솔/빌더)        외부 클라이언트(API 채널)      Teams / 카카오톡
+stargate-web(Next.js)      storm-api-key / x-storm-token   Bot Framework / 카카오 봇
+|  JWT                     |                            |
++------------+-------------+----------------------------+
+v
++-------------------------------------------+      (제3자 텔레메트리, 브라우저에서 직접)
+| Stargate  live-stargate.sionic.im         |      Clarity / GA4(uid,isAdmin,teamIds,plan)
+|  /teams/...   /api/v1,v2/...              |      Sentry + Replay (release stargate-web@날짜.회차)
+|  /storm-platform/v1/...  /api/openai/v1/  |
+|  /team-api/v1/ (tak_)    /bot/msteams/... |
++--+---------+----------+---------+---------+
+|         |          |         |
+v         v          v         v
++-----------+ +---------+ +---------+ +--------------------+
+| 플랫폼 DB  | | Cybros  | | Carrier | | 워크플로우 실행기   |<-- STORM Act
+| 팀/에이전트| | 문서    | | 채팅    | | (executor)         |    (bash/read/edit/edit_scope
+| order-sheet| | 파싱/   | | 실행    | |  llm rag ifelse    |     로 order-sheet 편집)
+| 버전/배포  | | 저장    | |         | |  docgen variable.. |
+| 과금집계   | | UUIDv7  | |         | +----+------+----+---+
++-----------+ +----+----+ +----+----+      |      |    |
+|           |           |      |    +--> DocGen(Pandoc/PDF)
+v           |           |      +-------> 에이전틱 RAG job(callback)
+STORM Parse      |           v
+(storm_parse /      |      OpenGateway (og-… / routing region·target·provider)
+VLM, 별도 호스트   |           |
+storm-apis…/       |           +--> OpenAI / Anthropic / Google / DeepSeek / GLM / xAI /
+parse-router)      |                Moonshot / MiniMax / Alibaba (모델 70종)
+|           |
+v           v
+S3 (프리사인 PUT)   검색 인덱스(128/256 다중 크기 청크, 임베딩/리랭커)
+옆에서 폴링:  빌더 화면 --> Arbiter (arbiter-arbiter.sionic.im) /api/refinement/knowledge-proposals?sessionId=
+Pylon(구 문서 처리) --> Cybros 로 이행 중 (fallback 없음)
+위 화살표는 호출 방향의 추정이다. 실제로 본 것은 브라우저→Stargate, 브라우저→Arbiter, 응답에 찍힌 OpenGateway/Cybros 흔적, 프리사인 URL 까지다.
+6. 흐름별 시퀀스
+6.1 문서 업로드 → 파싱 → 청크 → 인덱스
+(관찰) 콘솔 「문서 등록」 → 파일/링크 탭, 확장자 19종(MD·JSON 없음). 근거: 문서등록
+(관찰) 파일은 서버 경유 POST /api/v2/documents/by-file(multipart) 또는 채팅 첨부는 POST /api/v2/temp-files → 응답의 uploadUrl 로 S3 에 클라이언트가 직접 PUT(15분 유효) → POST …/complete(204) 로 파싱 시작. 근거: 카탈로그 AP-10·16·17
+(관찰) 2~3초 안에 처리 시작. 목록 상태는 「학습 대기 중」→「학습 완료」, 3파일(6쪽) 약 1분. 상태 갱신은 배치 스케줄러가 문서 상태를 바꾸는 방식으로 읽힘(추정). 웹훅 등록 시 종료 상태에서 5회 재시도(추정, 문서). 근거: 문서등록, 단서
+(관찰) 변환기는 storm_parse(VLM). 결과는 페이지별 카드로 보이며 xlsx 는 표 제목을 열 이름마다 붙인 문맥 보존형 서술(예 「2026년 지점별 분기 매출 (단위: 백만원)_Q1」), 표는 자연어 문장으로 풀림(「이 표는 월 보험료표에 관한 정보를…」). 근거: 문서등록, BENCH
+(관찰) 쪽수 차감: 문서 학습 6쪽(docx 2+1, xlsx 3시트=3). 삭제해도 환급 없음, 채팅 첨부도 차감. 근거: 콘솔(팀 플랜)
+(관찰→추정) 청크: 템플릿 JSON 에 retrieval.candidate_expansion.pre_expansion.enlarge_recipe. 템플릿 기본값은 {"128":192,"256":384}(작게 찾고 크게 읽기), STORM Act 가 만든 워크플로우는 {"128":2,"256":1}(배수 표기로 보임). 128·256 토큰 두 크기의 청크가 함께 인덱스에 있고, 검색된 청크를 이웃 문맥까지 넓혀 LLM 에 넘기는 small-to-big 구조로 읽힌다. 겹치는 청크가 출처에 중복 표시됨([3]·[4] 거의 같은 내용). 근거: A01, 10_기능/템플릿/_템플릿실측_지식탐색_2026-10-25.md, BENCH
+(관찰) 질의 시: query_template 로 검색어 재작성 → rerank.top_k(템플릿 30, Act 10) → 컨텍스트에 현재 시각 자동 주입(빈 검색에서도 컨텍스트가 비지 않음). 근거: A01 T2
+(미확인) 임베딩 모델·벡터 DB 종류·하이브리드(Lexical+Semantic) 구현은 화면에서 보이지 않음. 공개 주장만 있음(외부 「STORM Retrieval」).
+6.2 채팅 실행 → 워크플로우 → 노드 → OpenGateway → SSE
+(관찰) 클라이언트가 POST /api/v2/answer(비스트림) 또는 /api/v2/answer/stream(SSE), /api/openai/v1/chat/completions(OpenAI 호환, stream 기본 켜짐), 빌더 테스트는 GET /storm-platform/v1/chats/{chatId}/run. 근거: 카탈로그, OAI, A01
+(관찰) 게이트웨이가 키로 채널·에이전트를 찾고 최신 배포된 order-sheet 리비전을 읽어 실행(x_sionic.order_sheet_revision). 요청의 model·system·temperature 는 무시됨. 근거: OAI A-22b·d
+(관찰) 실행기가 storm/request(START)에서 시작해 링크 [링크ID,출발,도착] 를 따라 노드를 실행. ifelse 분기 하나가 여러 링크를 가지면 병렬 분기. 노드별 execution_id·시간·토큰이 nodeExecutions 로 응답에 포함. 근거: A01, 카탈로그 AP-20
+(관찰) LLM 노드는 OpenGateway 를 거쳐 공급사로 나간다(응답 og-…, routing.region/target/provider). 추론형 모델에 max_tokens: 32 를 주면 finish_reason:"length"·빈 문자열·경고 OPENLLM_OUTPUT_TRUNCATED 를 돌려주고, 실행 상태는 「완료」 그대로 → IF 조건 불일치로 ELSE 분기로 빠짐(조용한 오분기). 근거: A01
+(관찰) 에이전틱 RAG 는 라운드 단위(이전 기억·청크·파일·SQL 검색 병렬→최종 답변), 부정 질문은 5라운드·8만 토큰까지 확장. 이벤트는 data.sseEventOperation 으로 분기(create-chat-stream, 종료 create-chat-log-finished, 실패 create-chat-failed). 근거: 30_체험/2026-10-25_TP01_심층_지식_탐색.md, 단서(SSE 프로토콜), 카탈로그 AP-21
+(관찰) 응답에 contexts[](출처 청크, isGoldenChunk, accessDenied…)·outputs·nodeExecutions 포함. 웹 검색 출처는 /chats/{id}/web-sources. 문서 생성 노드는 파일 링크를 돌려줌(본문 없이 링크만 오는 템플릿 있음). 근거: 카탈로그 AP-25, 빌더, 템플릿종합
+(관찰) 과금: 호출·토큰 집계는 대시보드가 테스트를 포함, 플랜 토큰은 테스트를 제외(실사용만). 근거: 콘솔, 빌더
+6.3 배포 (에이전트 버전 vs 워크플로우 버전)
+(관찰) Dev 에서 편집·자동 저장. 저장은 체크포인트를 만들지 않음. 근거: 빌더
+(관찰) 「배포」→ 확인창 「현재 Dev 버전의 에이전트를 라이브에 배포할까요?」+ 메모 → 수 초 안에 완료. 결과 행: 에이전트 버전 v1 [Live], 워크플로우 버전 v2, 배포한 작업자, 일시. 승인 단계 없음. 근거: 빌더
+(관찰) 배포 이력 API GET /api/v2/agents/{id}/deployments → orderSheetId·orderSheetRevision·agentVersion{name:"v1"}·status:"deployed"·memo. 즉 배포 레코드는 (에이전트 버전 ↔ order-sheet 리비전) 짝이다. 근거: 카탈로그 AP-03
+(문서) 최대 10개 버전 보관·직전 버전 롤백, 지식·피드백·에러 메시지는 배포에 포함, 채널·권한은 제외. (미확인) 근거: 대장 AD-01a~c
+(추정) 워크플로우 정의는 order-sheet revision 이 쌓이는 불변 레코드이고, 에이전트 버전이 그중 하나를 가리키는 포인터. Live 는 배포된 리비전만 읽는다(OAI 에서 order_sheet_revision 응답 필드).
+7. 프론트엔드·텔레메트리
+항목
+내용
+라벨
+근거
+프레임워크
+Next.js(App Router 추정, vary: rsc) + Turbopack 청크. 마케팅 사이트(sionic.ai)도 같은 계열
+관찰
+로그인, 사이트
+스타일
+콘솔: Tailwind 아님(--tw- 0, 해시 클래스 — vanilla-extract 계열 추정). Radix Colors 팔레트(10계열×24) → 의미 토큰(solid/soft/surface/outline/ghost) → 구조 토큰(spacing · radius · 타이포 · 고정 높이) 3층, 라이트/다크 두 벌. shadcn 토큰은 Sidebar 이식 잔재. 공개 사이트만 Tailwind v3 + shadcn(slate)
+관찰
+20_디자인/디자인시스템.md (정정: 처음엔 로그인 화면 변수만 보고 shadcn+Tailwind 로 오판)
+워크플로우 캔버스
+React Flow(워터마크 노출), 미니맵·체크리스트·커스텀 변수 관리
+관찰
+A01
+코드 편집
+JSON editor 에 Ace 편집기
+관찰
+A01
+수식·글꼴
+KaTeX 글꼴 일체(채팅 수식 렌더 추정), Pretendard
+관찰 / 추정
+로그인
+다국어
+UI 로케일 ko/en/ja/th (og:locale), 마케팅은 i18next 쿠키
+관찰
+로그인, 사이트
+분석
+Microsoft Clarity(세션 녹화), Google Analytics 4 — 사용자 속성에 uid·isAdmin·teamIds·plan·idSource=jwt 전송
+관찰
+콘솔
+오류 추적
+Sentry(sentry-environment=live, release stargate-web@20261024.1) + Replay(sessionStorage sentryReplaySession)
+관찰
+로그인, 콘솔
+클라이언트 저장
+localStorage global-console-store·global-state-store(currentTeam, currentUser, 튜토리얼 진행)
+관찰
+콘솔
+배포 주기
+릴리스 번호가 날짜.회차 → 당일 배포. 사이드바에도 「STORM Platform V 20261024.1」 표기
+관찰
+콘솔
+8. 문서와 실제가 어긋난 곳 (구조 단서)
+임시파일 삭제: 문서는 멱등 204, 실제는 403 CYBROS_FORBIDDEN+내부 경로 노출, 삭제 뒤에도 isParsed:true 유지 → 게이트웨이와 Cybros 의 권한 위임이 어긋난 흔적. 근거: 에러 #30
+문서·버킷 조회의 「필수」 파라미터를 생략해도 200, 계정 전체를 돌려줌(스코프 필터 누락 가능성). 근거: 카탈로그
+400 이 BAD_REQUEST·VALIDATION_FAILED·REQUEST_VALIDATION_FAILED·INVALID_VALUE 로 갈림 → 모듈별 검증 라이브러리가 다름(DTO 검증 vs Joi). 근거: 에러 §2
+apidog 상태가 핵심 v2 API 대부분 developing 인 채 공개. 근거: 단서
+팀 지식 S3: 화면은 「추후 연동 예정」, 문서 일부는 「지원」. 근거: 콘솔
+노드 모델 드롭다운(70종)과 Act 가 쓰는 모델 카탈로그가 다름, 사이오닉 자체 모델·국내 LLM 은 트라이얼 목록에 없음. 근거: 모델
+9. 열린 질문
+Cybros·Carrier·executor·Arbiter·OpenGateway 가 각각 별도 프로세스/배포 단위인가, 하나의 모놀리스 안 모듈 이름인가? (네트워크 호출은 Arbiter 만 별도 호스트로 관찰됨)
+검색 인덱스·임베딩 모델·리랭커는 어디서 서빙되나? 온프렘에서 GPU 가 필요한 부분은 파서(VLM)와 임베딩/리랭커 중 어디까지인가?
+체크포인트는 수동 저장 또는 배포 때만 생기는가? 롤백(직전 버전)은 order-sheet 리비전을 되돌리나 새 리비전을 만드나?
+Arbiter 의 제안은 누구에게 보이나(Act? 지식 화면?) 그리고 어떤 입력(대화 로그? 피드백?)으로 만드나? 데이터가 외부 호스트로 나가는가?
+Clarity·GA4·Sentry Replay 를 온프렘 판에서 끌 수 있는가? 세션 녹화에 질의 내용이 마스킹되는가?
+콘솔 JWT 의 발급자(자체/외부 IdP)와 SSO(SAML/OIDC) 지원 여부. 로그인 화면에 소셜·SSO 버튼 없음.
+OpenGateway 의 자격증명 단위 라우팅(openai-global-cred_…)은 고객별 키(BYOK)를 받나? 고객사 모델 허용 목록(allowlist)이 있나?
+데이터 거주지: region:"global" 은 어디를 뜻하나? 국내 리전 고정이 가능한가?
+19자리 숫자 ID 와 UUIDv7 의 매핑(문서 ID ↔ bucketDocumentId)이 어디에 저장되나? Pylon 문서는 언제 모두 이전되나?
+에이전틱 RAG job 의 callback_url 은 외부에 열린 웹훅인가, 내부 서비스 주소인가?
+Parse 공개 API(별도 호스트)와 플랫폼 내부 storm_parse 는 같은 엔진·같은 큐인가? 크레딧 과금 분리 이유는?
+임시파일 삭제 실패로 첨부 원본이 남는 보존 기간은? (개인정보 첨부 고객에게 영향)
+우리 역할에서 본 시사점
+파트너 / 영업·제안
+구조가 SaaS 단일 게이트웨이 + 내부 서비스 여러 개라서, 「온프렘 가능」 주장은 서비스 목록과 배포 단위를 받아 확인해야 한다. 위 §9 질문 1·2·5·8 을 제안 전 사이오닉 확인 목록 맨 앞에 둔다.
+플랜 토큰이 작다(Starter 250만 ≈ 템플릿 기본값 질의 월 약 147회). OpenGateway 가 모델을 바꿔도 기본값 top_k 30+확장은 질의당 약 17k 토큰이라 견적 때 튜닝 후 수치를 같이 보여야 한다. 근거: BENCH, 60_가격과_경쟁.md
+FDE / 구축
+온프렘 규모 추정(전부 추정): ① 웹앱+Stargate(CPU) ② 플랫폼 DB(관계형) ③ Cybros 문서 저장(오브젝트 스토리지 S3 호환 필요: MinIO 등) ④ Parse 용 VLM(GPU 가능성 큼) ⑤ 임베딩/리랭커(GPU 또는 CPU) ⑥ LLM 은 OpenGateway 가 고객 사내 모델(Xionic·Private sLLM)이나 외부 공급사로 연결. 외부 클라우드 LLM 을 못 쓰는 폐쇄망이면 ④⑤⑥ 이 필수 GPU 구간이다. 근거: 외부(「Private sLLM」「컨테이너 원클릭」은 회사 주장), 단서(DocGen 은 Pandoc·폰트 설치가 관리자 몫)
+조용한 오분기 방어: 분류 노드 출력 빈 값/미지정 라벨을 잡는 분기, 추론형 모델의 max_tokens 여유, 노드 경고(OPENLLM_*)를 운영 알림으로 승격. 근거: A01
+Act 는 초안 도구로 쓰고 항상 시험으로 검증(정적·실행 검사 통과가 정확성을 보증하지 않음). Act 가 고른 모델이 고객 모델 정책과 다를 수 있음. 근거: A01, 모델
+문서 변환은 「변환 결과 확인」 화면으로 원본과 나란히 검수하는 단계를 기본 공정에 넣는다(xlsx 3시트→4페이지 표시 같은 차이 확인). 근거: 문서등록
+Teams 연동은 고객 M365 관리자의 Developer Portal 봇 등록·앱 업로드 승인이 필요하고 반영 지연 약 1시간. 일정에 IT 승인 포함. 근거: 빌더, 단서
+빌더(제품 설계) / 연동
+연동점: ① OpenAI 호환 /api/openai/v1/chat/completions(Bearer 가 아니라 storm-api-key 헤더 재정의 필요, stream 기본 켜짐, system·model 무시) ② /api/v2/answer(/stream) ③ 문서 by-file+webhook(멱등 처리 필요, 5회 재시도) ④ Teams/카카오 채널 ⑤ 출처 /answer/{chatId}/documents/{docRef}. 장애 문의에는 x-sionic-task-id·traceId 를 받는다. 근거: 카탈로그, OAI
+오류 형식이 3종이라 클라이언트는 code 로 분기하고 한국어 메시지 매핑표를 둔다. 근거: 에러
+배포에 승인 단계가 없으므로 고객 운영에는 「배포 승인자」 분리를 별도 절차로 요구한다. 근거: 빌더
+보안 심사 말거리
+제3자 텔레메트리: Clarity 세션 녹화·GA4(uid·teamIds·plan 속성)·Sentry Replay 가 콘솔 사용 행태를 외부로 보낸다 → 온프렘/전용 판에서 비활성화 가능한지, 질의 본문 마스킹 여부. 근거: 콘솔, 로그인
+임시파일 삭제 실패와 내부 경로(/api/orgs/<orgId>/workspaces/default/files/…) 노출: 첨부 개인정보의 삭제 보장 불가, 정보 누출. 재현 트레이스 ID 는 에러 문서에 있음. 근거: 에러 #30
+존재 은닉 응답은 긍정, 반면 오류 메시지에 내부 DTO 클래스명 노출은 부정. 근거: 에러
+모델 공급처: OpenAI·Anthropic·Google 외에 DeepSeek·GLM·Kimi·MiniMax·Qwen 이 같은 드롭다운에 열려 있다 → 금융·공공은 허용 목록과 데이터 거주지(region:"global") 확인. 근거: 모델, A01
+Arbiter 호스트 분리: 세션 ID 가 별도 호스트로 간다. 지식 제안 입력에 사용자 대화가 포함되는지 확인. 근거: 빌더
+API 키: 채널 키가 채널·에이전트를 소유하고 재발급은 화면에서 가능, 만료 정책·권한 범위(읽기/쓰기) 분리 여부 미확인. 근거: 빌더, 카탈로그
+Parse 데이터 보존: 요청 데이터 기본 저장, 삭제 옵션 지정 시 24시간 뒤 삭제(회사 공개 정보). 근거: 외부
+장애 도메인(고객에게 설명용 추정)
+도메인
+영향
+증상·관찰
+Stargate 게이트웨이
+콘솔·API·Teams·카카오 전부
+모든 경로가 한 호스트
+Cybros(문서)
+업로드·파싱·출처 조회·첨부
+CYBROS_* 오류, 502 정규화, 학습 대기 지연
+OpenGateway/공급사
+LLM 노드 전부
+공급사 장애·routing.status·토큰 한도 경고
+워크플로우 실행기
+모든 채팅
+EXECUTOR_*·WORKFLOW_*, 에이전틱 RAG job 타임아웃
+Arbiter
+지식 개선 제안만(채팅은 영향 없을 것으로 추정)
+화면 폴링 실패 시 영향 범위 미확인
+Parse
+신규 문서 학습만
+기존 지식 검색은 계속 가능(추정)
+S3/스토리지
+첨부·원본 다운로드·프리사인 URL
+업로드 실패, 120초 URL 만료

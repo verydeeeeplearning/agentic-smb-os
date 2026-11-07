@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odoo Community 20.0 모듈 지도</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f6;color:#26231d;font:15px/1.6 "Malgun Gothic",system-ui,sans-serif}header,main{max-width:1350px;margin:auto;padding:22px 4vw}header{border-bottom:1px solid #d8d4c8}h1{font-size:clamp(24px,3vw,38px);letter-spacing:-.05em;margin:5px 0}h2{font-size:25px;margin:0}h3{font-size:15px;margin:22px 0 5px}p{margin:6px 0}a{color:#265f4b;text-underline-offset:3px}code,small{font-family:Consolas,monospace;overflow-wrap:anywhere}main{display:grid;grid-template-columns:minmax(245px,31%) minmax(0,1fr);gap:32px}aside{min-width:0}input,select{width:100%;background:white;border:1px solid #aaa799;color:inherit;border-radius:4px;padding:8px 10px;font:inherit}label{display:block;font-size:13px;margin:5px 0 3px}#list{display:grid;max-height:57vh;overflow:auto;border-block:1px solid #d8d4c8}#list a{display:block;padding:6px 9px;text-decoration:none;overflow-wrap:anywhere}#list a[aria-current=true]{background:#e1ece4;font-weight:700}#count{color:#575750;margin:8px 0}article{min-width:0}dl{display:grid;grid-template-columns:minmax(100px,150px) 1fr;gap:4px 12px;margin:8px 0}dt{color:#55554c}dd{margin:0;overflow-wrap:anywhere}ul{padding-left:20px}details{border-top:1px solid #d8d4c8;margin-top:14px;padding:8px 0}summary{cursor:pointer;font-weight:700}.refs a{display:inline-block;margin:2px 8px 2px 0}.source{color:#66655c;font-size:13px}#card:focus{outline:0}@media(max-width:740px){main{grid-template-columns:1fr;gap:18px}#list{max-height:24vh}}
+</style>
+<header><h1>Odoo Community 20.0 모듈 지도</h1><p>모듈을 선택하면 어떤 기능을 더하는지, 어떤 모듈에 의존하는지, 근거 파일은 어디에 있는지 확인할 수 있습니다.</p><a href="Odoo-Full-REA.md">전체 분석 보고서</a></header>
+<main><aside><label for="q">모듈명·설명·모델 검색</label><input id="q" type="search" placeholder="예: sale.order, 회계, l10n_kr"><label for="cat">공식 분류</label><select id="cat"><option value="">전체 분류</option></select><p id="count" aria-live="polite"></p><nav id="list" aria-label="검색 결과"></nav></aside><article tabindex="-1" id="card" aria-label="선택한 모듈"></article></main>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+const modules=JSON.parse(document.getElementById("data").textContent), keys=Object.keys(modules);
+const $=id=>document.getElementById(id), git="https://github.com/odoo/odoo/blob/@@COMMIT@@/", tree="https://github.com/odoo/odoo/tree/@@COMMIT@@/";
+const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n;};
+const anchor=(label,url)=>{const a=el("a",label);a.href=url;return a;};
+const select=$("cat");
+for(const name of [...new Set(Object.values(modules).map(m=>m.category))].sort()){const opt=el("option",name);opt.value=name;select.append(opt);}
+const search=Object.fromEntries(keys.map(k=>{const m=modules[k];return [k,[k,m.title,m.title_ko,m.summary,m.summary_ko,m.description,m.note,m.category,...m.models,...m.extends].filter(Boolean).join(" ").toLowerCase()];}));
+let selected;
+function list(){
+ const words=$("q").value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const found=keys.filter(k=>(!select.value||modules[k].category===select.value)&&words.every(w=>search[k].includes(w)));
+ $("count").textContent=found.length.toLocaleString()+"개 / 전체 "+keys.length+"개"; const nav=$("list");nav.replaceChildren();
+ for(const k of found){const item=anchor(k,"#"+k);item.setAttribute("aria-current",String(k===selected));item.title=modules[k].title_ko||modules[k].title;nav.append(item);}
+ if(!found.length){nav.append(el("p","검색 결과가 없습니다."));}
+}
+function openModule(){
+ const hash=location.hash.slice(1);selected=Object.hasOwn(modules,hash)?hash:"sale"; list();
+ const m=modules[selected], card=$("card");card.replaceChildren();
+ card.append(el("code",selected),el("h2",m.title_ko||m.title));
+ if(m.title_ko){const t=el("p",m.title);t.className="source";card.append(t);}
+ const desc=m.note||m.summary_ko||m.summary||m.description;
+ if(desc){card.append(el("p",desc));}
+ const info=el("p");info.append(anchor("모듈 원문",tree+m.path),document.createTextNode("　"),anchor("설치 선언",git+m.path+"/__manifest__.py"));card.append(info);
+ const dl=el("dl");card.append(dl);const row=(k,v)=>dl.append(el("dt",k),el("dd",v));
+ row("분류",m.category);
+ row("앱 등록",m.application?"예":"아니요");
+ row("설치 조건",!m.installable?"일반 모듈 설치 비활성":m.auto_install===true?"선언한 의존 모듈이 모두 설치되면 자동 설치":Array.isArray(m.auto_install)?(m.auto_install.length?"자동 설치를 시작하는 의존 모듈 · "+m.auto_install.join(", "):"별도 의존 조건 없이 자동 설치"):"명시 설치 또는 다른 모듈의 의존성으로 설치");
+ row("라이선스 선언",m.license||"선언 생략");
+ row("소스 구성","추적 파일 "+m.counts.files+"개 · Python "+(m.counts.python_files||0)+"개 · XML "+(m.counts.xml_files||0)+"개 · JS/MJS "+(m.counts.javascript_files||0)+"개");
+ row("권한·HTTP","ir.access.csv "+(m.security.csv_rows||0)+"행 · route 데코레이터 메서드 "+(m.counts.route_decorated_methods||0)+"개");
+ row("시험 자료","tests 경로의 Python test_ 함수 "+(m.counts.test_methods||0)+"개 · static/tests 파일 "+(m.counts.static_test_files||0)+"개");
+ function refs(title,arr){card.append(el("h3",title+" ("+arr.length+")"));const p=el("div");p.className="refs";for(const k of arr)p.append(anchor(k,"#"+k));if(!arr.length)p.append(el("span","선언 없음"));card.append(p);}
+ refs("직접 의존하는 모듈",m.depends);refs("이 모듈을 직접 사용하는 모듈",m.used_by);
+ function group(title,items,format){const d=el("details");d.append(el("summary",title+" ("+items.length+")"));const ul=el("ul");for(const x of items){const li=el("li");li.append(format(x));ul.append(li);}if(!items.length)d.append(el("p","집계 항목 없음"));else d.append(ul);card.append(d);}
+ group("모델 이름 선언",m.models,x=>el("code",x));group("상속·확장 대상으로 선언한 모델",m.extends,x=>el("code",x));
+ group("설치 시 읽는 데이터 파일",m.data,x=>anchor(x,git+m.path+"/"+x));
+ group("테스트·예제용 설치 데이터",m.demo,x=>anchor(x,git+m.path+"/"+x));
+ group("자산 묶음",m.assets,x=>el("code",x));group("설치·제거 훅",Object.entries(m.hooks),x=>el("code",x.join(" → ")));
+ group("외부 패키지 선언",Object.entries(m.external),x=>el("span",x[0]+" · "+x[1].join(", ")));
+ group("등록 XML 레코드 유형",Object.entries(m.xml_models).sort((a,b)=>b[1]-a[1]),x=>el("code",x[0]+" · "+x[1]));
+ group("시험 함수가 많은 파일 (최대 5개)",m.test_samples,x=>anchor(x[0].split("/").pop()+" · "+x[1],git+x[0]));
+ const p=el("p","이 지도는 고정 커밋의 정적 선언을 보여 줍니다. 필드와 라우트는 설치한 모듈 조합에 따라 달라집니다.");p.className="source";card.append(p);
+}
+$("q").addEventListener("input",list);select.addEventListener("change",list);window.addEventListener("hashchange",openModule);openModule();
+</script></html>

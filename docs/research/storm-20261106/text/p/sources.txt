@@ -1,0 +1,707 @@
+원천 목록 · STORM 심층 연구
+← 챕터 목록← 원천 목록
+원천 목록
+공개 문서 목록외부 자료공개 사이트 구조아키텍처 단서
+공개 문서 미러 원본은 vault 에만 있고 여기에는 싣지 않는다. 각 항목은 공개 문서(Apidog) 주소로 연결.
+parse 8Overview 5
+Auth
+Error code
+Job Status
+Price
+STORM Parse
+STORM PARSE 3
+URL로 문서 파싱 요청
+문서 파싱 결과 조회
+파일 업로드로 문서 파싱 요청
+parse_en 7Overview 4
+Auth
+Error code
+Price
+STORM Parse
+STORM PARSE 3
+Check Parse Status
+Parse File by URL
+Parse File by Upload
+platform 131API Docs 3
+임시파일 삭제
+채팅 질문 전송
+채팅 질문 전송
+API v1 2
+문서 등록
+문서 정보 획득
+Answer 2
+답변 출처 Excel 문서 미리보기 조회
+Documents 1
+답변 출처 문서 상세 조회
+Apis 21문서 4
+문서 삭제
+문서 조회
+문서 학습 요청 by file
+문서 학습 요청 by url
+버킷 2
+버킷 생성
+버킷 조회
+에이전트 7
+신규 워크플로우 생성
+에이전트 배포 이력 조회
+에이전트 배포
+에이전트 조회
+워크플로우 단건 조회
+워크플로우 목록 조회
+최신 워크플로우 조회
+채팅 8
+채팅 중 파일 업로드
+채팅 질문 전송
+채팅 질문 전송
+채팅 질문 전송
+컨텍스트 검색
+채팅 중 파일 업로드 3
+임시 파일 업로드 URL 생성
+임시 파일 업로드 완료
+임시 파일 파싱 상태 조회
+Docs 1
+Learn More
+Feature Guide 41관리자 도구 6
+Teams 채널 연동
+기타 설정
+모델 파인튜닝
+배포 관리
+채널 연동
+학습 데이터 품질 관리
+에이전트 빌더 21
+Knowledge Base 팀지식
+대시보드
+로그
+테스트
+Knowledge Base 팀지식 2
+Amazon S3 연동
+SharePoint 연동
+워크플로우 10노드 설명 10
+API
+IF ELSE
+LLM
+검색(RAG)
+루프
+문서 생성
+변수 선언과 할당
+에이전틱 RAG
+응답
+후처리
+지식 5
+문서
+폴더
+피드백
+문서 2
+에이전트 지식
+팀 지식
+에이전트 템플릿 11
+FAQ 챗봇
+SQL문 작성
+계약서 차이점 비교
+기사 작성
+보고서 작성
+상담기록 분석
+심층 지식 탐색
+이력서 스크리닝
+자유 대화
+지식 탐색
+캐릭터 대화
+콘솔 3
+권한 설정
+대시보드
+에이전트 관리
+Learn More 14
+과금 플랜
+에러 코드 가이드
+자주 묻는 질문
+에러 코드 가이드 11
+AgentRag
+ApiCall
+DocGen
+Function
+IfElse
+Loop
+OpenLLM
+Post
+Rag
+Response
+Variable
+Quickstart 7시작하기 2
+계정 생성
+에이전트 생성
+주요 활용 시나리오 5
+문서 업로드
+배포
+워크플로우 설계
+채널 연동
+테스트
+Schemas 27
+Agent
+AgentListResponse
+AnswerDocumentResponse
+BillingAmount
+BillingOverage
+ErrorResponse
+ExcelSourcePreviewResponse
+ExcelSourcePreviewSheet
+ExcelSourcePreviewTableBlock
+ExcelSourcePreviewTextBlock
+ManagedTeam
+ManagedTeamAgentUsageResponse
+ManagedTeamLimits
+ManagedTeamListResponse
+ManagedTeamUsage
+Money
+PageInfo
+ParentPartnerTeam
+PartnerTeam
+PartnerTeamListResponse
+PublicAnswerAgenticRagTask
+TeamBillingResponse
+TeamBillingSummaryPlatform
+TeamBillingSummaryResponse
+TeamProfileResponse
+UsageBreakdown
+UsageResponse
+Team API 12Agents 2
+Team agent 목록 조회
+관리 Team agent 목록 조회
+Billing 2
+Tier 1 월별 청구 요약 조회
+관리 플랫폼 청구 조회
+Partners 1
+직속 Tier 2 파트너 Team 목록 조회
+Profile 1
+로그인 Team 기본 정보 조회
+Teams 2
+관리 Team 상세 조회
+관리 플랫폼 목록 조회
+Usage 4
+_team-api_v1_agents_{agentId}_usage
+_team-api_v1_teams_{teamId}_agents_{agentId}_usage
+_team-api_v1_teams_{teamId}_usage
+_team-api_v1_usage
+Welcome to STORM 1
+STORM 소개
+platform_en 80Learn More 14
+Error Code Guide
+FAQ
+Pricing
+Error Code Guide 11
+AgentRag
+ApiCall
+DocGen
+Function
+IfElse
+Loop
+OpenLLM
+Post
+Rag
+Response
+Variable
+Apis 22Agent 3
+Deploy Agent
+View Agent Deployment History
+View Agent
+Bucket 2
+Create Bucket
+View Bucket
+Chat 8
+Chat Sending (OpenAI Compatible)
+File upload during chat
+Search Context
+Send Chat (non-stream)
+Send Chat (stream)
+File upload during chat 3
+File creation and presigned URL issuance
+File status lookup
+File upload completion handling
+Document 4
+Delete Document
+Document Training Request by URL
+Document Training Request by file
+View Documents
+Instance Agent 4
+Add Instance Session
+Delete Instance Session
+Request RAG Source For Query
+Upload Instance Document
+STORM Parse 1
+_convert_md
+Docs 1
+Learn More
+Feature Guide 35Agent Template 10
+Analyze chat history
+Character Conversation
+Create reports
+Deep Knowledge Exploration
+Explore knowledge
+FAQ Chatbot
+Free Chat
+Resume Screening
+Write SQL queries
+Write articles
+Admin Tools 6
+Channel Integration
+Deployment Management
+Model Fine-Tuning
+Other Settings
+Teams Channel Integration
+Training Data Quality Management
+Agent Builder 16
+Dashboard
+Log
+Test
+Knowledge 3
+Documents
+Feedback
+Folders
+Workflow 10Node Description 10
+API
+Agentic RAG
+Document Generation
+IF ELSE
+LLM
+Loop
+Postprocessing
+Response
+Search(RAG)
+Variable Declaration and Assignment
+Console 3
+Agent Management
+Dashboard
+Permission Management
+Quickstart 7Core Scenario 5
+Channel Integration
+Deployment
+Document Upload
+Test
+Workflow Design
+Getting Started 2
+Account Creation
+Creating an Agent
+Welcome to STORM 1
+Introduction
+STORM(사이오닉에이아이) 외부 자료
+범위: 공개 웹·뉴스·GitHub·HuggingFace. 가격표와 apidog 문서는 다른 에이전트 담당이라 제외했다. 벤더가 직접 한 말은 「회사 주장」으로 표시한다. 확인 못 한 것은 미확인이다.
+1. 회사
+1.1 기본 사항
+항목
+내용
+출처
+상호
+사이오닉에이아이 주식회사 (Sionic AI), 사업자등록번호 245-86-02885
+https://www.sionic.ai/ko/company
+설립
+2023년 5월 (innoforest는 2023-05-30)
+https://www.sionic.ai/ko/company , https://www.innoforest.co.kr/company/CP00017378/%EC%82%AC%EC%9D%B4%EC%98%A4%EB%8B%89%EC%97%90%EC%9D%B4%EC%95%84%EC%9D%B4
+본사
+서울 강남구 남부순환로359길 29. 도쿄 토라노몬 힐즈 비즈니스타워 15층에도 주소 표기
+https://www.sionic.ai/ko/company
+사업 내용
+「기업형 맞춤형 생성 AI 플랫폼 서비스」(회사 주장)
+같은 곳
+대표 연락
+contact@sionic.ai, 전화 +82-2-557-7500
+company 페이지, AWS Marketplace 리스팅 https://aws.amazon.com/marketplace/pp/prodview-akaegmystvcwi
+1.2 사람 (공개 정보만)
+사이트의 MEMBERS: 고석현 CEO, 박우명 CDO, 한시형 CSO, 김덕현 HOD. 사이트에 CTO 직함은 없다 (https://www.sionic.ai/ko/company).
+고석현은 블로그 저자 표기가 「고고석현 / CEO」이고 B300 클러스터 글을 직접 썼다 (https://www.sionic.ai/blog/dgx-b300-direct).
+창업 인력이 네이버·토스 등에서 AI 연구·개발 경험을 쌓았다는 기사 문장이 있으나, 누구를 가리키는지는 불분명하다 (벤처스퀘어 https://www.venturesquare.net/?p=1016983 검색 요약). 대표 개인 학력·이력은 미확인.
+블로그 저자 중 「유유대곤, AI/ML Researcher」가 comsat-embed 글을 썼다 (https://www.sionic.ai/blog/comsat-embed).
+1.3 투자
+2025-12-01 시리즈A 250억원, 누적 300억원 이상. 리드 에이티넘인베스트먼트·LB인베스트먼트. 전략투자 네이버클라우드·IBK기업은행. 재무투자 IMM, 한국투자파트너스, KT인베스트먼트, 파트너스인베스트먼트, 미래에셋벤처, 플럭스벤처스, BSK, 삼성벤처투자. 기업가치는 비공개. 자금 용처: STORM Platform 고도화, 일본·동남아 진출, 인력 채용. 고석현 대표는 2030년 APAC 엔터프라이즈 AI 시장 리더를 목표로 한다고 밝혔다. 출처: https://www.startupn.kr/news/articleView.html?idxno=55171
+누적 305억원, 투자자로 에이티넘·한국투자파트너스·삼성벤처투자가 거론된다. 출처: https://www.venturesquare.net/?p=1092159
+더브이씨는 총 2건(2024-03, 2025-12), 투자자 13곳으로 표시하고 명단은 유료 잠금이다. 출처: https://thevc.kr/sionicai/fundings (검색 요약만 확인, 직접 열람은 403)
+더벨은 「1년 만에 기업가치 4배」 기사를 냈다 (2025-11-27). 본문은 못 읽었다 (https://www.thebell.co.kr/free/content/ArticleView.asp?key=202511261338071920106076). 기업가치 수치는 미확인.
+정부지원: 중기부 스케일업 팁스 일반형에 선정, 3년간 최대 20억원 R&D. 과제명은 온프레미스 자기진화형 AI 에이전트 플랫폼(이종 데이터 적응 통합·문서 자동생성, 규제산업 실증). 출처: https://www.venturesquare.net/1106342/ (2026-08-14)
+2024-11 디캠프·현대차 공동 디데이에서 우승 (현대차그룹 지분투자 검토 기회 제공). 출처: https://byline.network/2024/11/29-320/
+1.4 수상
+2026-06-17 「2026 혁신창업국가 대한민국 국제포럼」 부총리 겸 과기정통부 장관상. 출처: https://www.venturesquare.net/?p=1092159
+2025-10-30 포브스 「고객신뢰도 1위 프리미엄 브랜드」 (뉴스룸 기재, 본문 미확인). 출처: https://www.sionic.ai/ko/newsroom
+1.5 인력 신호
+공식 사이트 개요: 종업원 50명 (https://www.sionic.ai/ko/company).
+원티드: 51명(고용보험 가입 29명), 평균 연봉 5,932만원, 매출 6,888만(단위 불명). 태그 51~300명. 출처: https://www.wanted.co.kr/company/49624
+innoforest: 2025년 매출이 전년 대비 1727% 성장했다고 FAQ에 표기. 절대 매출액은 없다. 출처: 위 innoforest 링크.
+채용 14건 (2026-10 확인): FDE 상시 인재풀(1–3년), ML Ops·DevOps 커피챗, B2G Sales 5년+, B2G 영업지원 매니저, Account Manager, B2B Sales/Pre-sales 3년+, PM 10년+ 및 3년+, MLOps, DevOps, 전문연구요원 멀티모달 파운데이션 모델 연구원, AI Native Engineer Fellowship(인턴), ML Backend Engineer(Python), 같은 직무 산업기능요원(병역특례). 출처: https://sionicai.career.greetinghr.com/ko/career (careers.sionic.ai 가 308 리디렉트)
+해석: 영업·PM·B2G·FDE가 한꺼번에 열려 있다. 공공·금융 프로젝트 인력 수요가 크다는 신호다(추정).
+1.6 GPU·자체 모델 주장
+「NVIDIA B300 GPU 클러스터를 자체 운영」(기사, 대수 미공개). 출처: https://www.venturesquare.net/?p=1092159
+블로그 「스위치 없이 B300 클러스터 구성하기」 2026-04-12 (본문 미열람, 클라이언트 렌더링). GitHub에 b300-ConnectX-8-netplan(4 stars, 2026-04-25) 저장소가 있다. 출처: https://www.sionic.ai/blog/dgx-b300-direct , https://github.com/sionic-ai/b300-ConnectX-8-netplan
+「업종 특화 sLLM 개발 중」(기사). 출처: venturesquare 위 링크. 자체 sLLM 공개 가중치는 HuggingFace에 없다. 있는 것은 아래의 임베딩·OCR·speculative decoding 드래프트 모델이다.
+1.7 HuggingFace org sionic-ai (API 조회 2026-10-24)
+출처: https://huggingface.co/api/models?author=sionic-ai , https://huggingface.co/sionic-ai
+| 모델 | 요약 | 다운로드 / 좋아요 |
+|---|---|---|
+| comsat-embed-ko-8b-preview | Qwen3-Embedding-8B 기반 한국어 검색용, 4096차원, 8192토큰, cc-by-nc-4.0(비상업) | 144 / 19 |
+| comsat-embed-ja-8b-preview, ja-0.3b-preview | 일본어 검색용. 0.3b는 ruri-v3-310m 기반 | 136, 153 |
+| PepperOCR-VL | Qwen3.5-4B 기반 문서파싱 VLM, AGPL-3.0, 18개 언어 | 216 / 8 |
+| sionic-ai-v2, sionic-ai-v1 | 2024년 임베딩 API 모델 카드. 가중치 없음, api.sionic.ai/v2/embedding 호출형 | 0 / 10, 0 / 1 |
+| bge-reasoner-embed-qwen3-8b-0923-AWQ-4bit | 타사 모델 양자화본 | 21 / 6 |
+| bge-m3-v1-quantized (+ir8) | BGE-M3 ONNX 양자화 | 15, 7 |
+| Solar-Open2-250B-ultrafast-Draft(+LM-head), GLM-5.3-ultrafast-Draft | speculative decoding 드래프트 모델 | 15, 13, 36 |
+| nllb-200-ko-gec 3.3B/600M, ko-gemma-2-9b-it-Q4_0-GGUF, gemma 양자화·mlx 등 | 실험·변환물 | 소수 |
+1.8 「MTEB 1위」 주장 검증
+현행 주장은 comsat-embed 계열이다. 블로그 제목 「한국어·일본어 Retrieval Benchmark 1위 임베딩 모델」 (2026-07-22, https://www.sionic.ai/blog/comsat-embed).
+보도자료: comsat-embed-ko-8b가 Korean MTEB Retrieval v2에서 오픈웨이트 모델 중 1위(평균 NDCG@10 0.7930), comsat-embed-ja-8b가 JMTEB v2에서 0.8133으로 1위. 출처: https://www.singaporetechnologyweek.com/exhibitor-press-releases/sionic-ais-comsat-embed-ranks-1-korean-japanese-retrieval-benchmarks-outperforming-global-commercial-embedding-models
+모델 카드 표(9개 서브셋)에서 0.7930 대 Qwen3-Embedding-8B 0.7825, solar-embedding-1-large 0.7674, KURE-v1 0.7603, BGE-m3 0.7508. 모델 카드 표현은 「비교 모델 중」이다. 출처: https://huggingface.co/sionic-ai/comsat-embed-ko-8b-preview
+검증 결과: (a) 자체 보고이며 MTEB 공식 리더보드에서의 현재 순위는 확인하지 못했다(미확인). (b) 기반 모델 대비 우위가 약 0.01이다. (c) 서브셋별로는 MIRACL·MrTidy·AutoRAG·SQuADKor·PublicHealthQA·LawIRKo에서 다른 모델이 앞선다. (d) 가중치가 비상업 라이선스라 상업 배포에 그대로 쓸 수 없다. 제품 내 임베딩은 STORM 쪽 서빙을 쓰는 구조로 보인다(추정).
+2024년 sionic-ai-v2 카드는 MTEB 56개 태스크 평균 65.23으로 SOTA를 주장했다(bge-large-en-v1.5 64.23, ada-002 60.99 대비). 날짜·라이선스 기재 없음. 출처: https://huggingface.co/sionic-ai/sionic-ai-v2
+사이트 Retrieval 페이지의 성능 비교는 「O사」 모델과 비교한 Recall@K 그래프이며 수치·벤치마크 데이터셋이 본문에 없다 (https://www.sionic.ai/ko/retrieval, 회사 주장).
+2. 제품군
+제품
+공개 페이지가 말하는 것
+출처
+STORM Platform
+「ALL-IN-ONE AI 에이전트 빌더」. 에이전트 생성·문서 학습·LLM 설정·테스트·운영. 드래그앤드롭 워크플로우, 노드별 파라미터, 범용 LLM 및 Private sLLM, 프롬프트 커스터마이징, 민감정보 탐지, 버전 관리·접근 권한, 운영 대시보드. On-premise·Private Cloud·SaaS. 99.9% SLA, 마이크로서비스 모듈화, 컨테이너 패키징 원클릭 설치(회사 주장)
+https://www.sionic.ai/ko/platform
+문서 학습
+PDF·DOCX·PPTX·XLSX·HWP와 JPG·PNG. 「1,000페이지 문서도 1분 내 학습」(회사 주장). 답변 근거 하이라이팅. 사용자 피드백 기반 자체 파인튜닝(회사 주장)
+같은 곳
+STORM Parse
+RAG용 파싱 엔진. 2-Pass(레이아웃 분석 후 VLM 의미 해석), 표 셀 병합·계층, 차트 설명 생성, 다국어. 입력 PDF·DOCX·PPTX·XLSX·HWP·JPG·PNG. 오픈소스 엔진과 비교표는 정성 서술이다(회사 주장)
+https://www.sionic.ai/ko/parse
+STORM Retrieval
+Late/Multi-scale/Contextual chunking, 쿼리 확장(시간 표현 해석 포함), Lexical+Semantic 하이브리드, Multi-Reranking, Chunk Clustering, 피드백 기반 자동 파인튜닝(회사 주장)
+https://www.sionic.ai/ko/retrieval
+STORM Knowledge Base
+사내 데이터를 AI가 쓸 수 있는 형태로 변환. 정형·반정형·비정형·혼합·템플릿을 한 파이프라인에서 처리, Decision Router, 엔티티·관계 추출과 지식그래프·벡터 연결, 온톨로지 정렬, 버전·충돌 탐지·롤백, 문장 단위 근거 연결, DOCX·PPTX·XLSX·HWPX 생성(R&D 과제 기술서이며 구현 여부는 미확인)
+https://www.venturesquare.net/1106342/
+STORM Code
+폐쇄망에서도 쓰는 AI 코딩 에이전트. 세부 미확인
+https://www.venturesquare.net/?p=1092159
+OpenGateway
+다중 LLM 통합 관리. 세부 미확인
+같은 곳
+STORM APIs
+Parse·Retrieval를 API로 제공. 콘솔 https://www.sionicstorm.ai/ko/login , 플레이그라운드 https://www.sionicstorm.ai/ko/storm-apis/playground , 문서 https://sionic-storm-openapi.apidog.io/
+https://www.sionic.ai/ko
+AWS Marketplace STORM Parse
+API 기반 에이전트·도구. 「이용 무료」 단일 무료 차원, 환불정책에는 「유료 API는 크레딧제」라고 적혀 있어 서로 충돌. 호스팅은 AWS가 아님. 일부 미국 주 제외 제한. 리뷰 0건. 요청 데이터는 기본 저장, 호출 시 삭제 지정하면 24시간 뒤 삭제. 「RAG 정답 정확도 30% 이상 개선」(회사 주장)
+https://aws.amazon.com/marketplace/pp/prodview-akaegmystvcwi
+타임라인
+일자
+사건
+출처
+2023-05
+설립
+company 페이지
+2023-08~09
+WebGPU·MLC-LLM 포크 등 초기 온디바이스 실험
+GitHub API
+2024-03
+첫 투자(더브이씨 기록)
+https://thevc.kr/sionicai/fundings
+2024-06~07
+Xionic 한국어 Llama3 70B 공개 (221 stars)
+https://github.com/sionic-ai/xionic-ko-llama-3-70b
+2024-11
+디캠프·현대차 디데이 우승
+byline
+2025-03
+storm MCP 서버(serverless-rag-mcp-server) 공개
+GitHub
+2025-04
+큐팁(콘텐츠), 킥더허들(헬스케어 에이전트) MOU
+뉴스룸
+2025-05
+아이티센엔텍 등 5개사 공공 특화 AI 솔루션 공동 개발 MOU
+https://www.smarttoday.co.kr/ko-kr/articles/81745
+2025-07
+15개 컨소시엄 K-AI 독자 AI 파운데이션 도전 보도(참여 형태 미확인)
+뉴스룸(아시아경제)
+2025-08
+투이컨설팅 컨소시엄 「금융권 첫 추론데이터 구축」 킥오프(머니투데이, 본문 미확인)
+뉴스룸
+2025-12-01
+시리즈A 250억원
+startupn
+2026-04
+B300 클러스터 글
+블로그
+2026-06-17
+과기정통부 장관상
+venturesquare
+2026-07-22
+comsat-embed 공개
+블로그
+2026-08-04
+KCC정보통신 전략적 파트너십
+https://www.mt.co.kr/future/2026/08/04/2026080413463426373
+2026-08-14
+스케일업 팁스 선정
+venturesquare
+2026-10
+agent-env-orchestrator, relay-desktop, swarmtalk 등 신규 저장소
+GitHub API
+3. 고객·레퍼런스
+공개 자료로 확인한 이름은 아래뿐이고 금융 고객사명은 미확인이다.
+| 구분 | 이름 | 내용 | 출처 |
+|---|---|---|---|
+| 언론 | 매일경제 | 기사작성 자동화: 취재 메모와 외부 자료로 초안 생성, 제목·리드·본문 에이전트 분리, 사내 편집 기준 반영(회사 주장) | https://www.sionic.ai/ko/platform |
+| 환경 | 대흥에코 | 폐기물 분류 및 법령 질의응답 | 같은 곳 |
+| 여행 | 몽트레블 | AI 여행 상품 추천 | 같은 곳 |
+| 금융·공기업 | 이름 없음 | 여신 심사 보조, 계약 검토, 상품 기획, 설비 정보 조회, 폐쇄망 구축 | https://www.venturesquare.net/?p=1092159 |
+| 금융 | 이름 없음 | 규제산업 에이전트, 금융에서 먼저 실증 후 법률·공공 순서. 의료·국방·제조는 추후 후보 | https://www.venturesquare.net/1106342/ |
+| 공공 | 아이티센엔텍 컨소시엄(VESSL AI, NHN, 튜닙 등과) | 민원 문서 작성 자동화, 정책 자료 분석, 법령 QA. 사이오닉 역할은 RAG | https://www.smarttoday.co.kr/ko-kr/articles/81745 |
+| SI 파트너 | KCC정보통신 | 공공·금융·기업 AX 공동 발굴·구축·영업·PoC·교육 | mt.co.kr 위 링크 |
+| MOU | 큐팁, 킥더허들 | 생성형 AI 콘텐츠 / 건강 에이전트 | https://www.sionic.ai/ko/newsroom |
+- 홈페이지는 「금융, 언론, 제조, 공공」 산업에서 AI 업무 혁신을 실현했다고 쓰나 제조 고객명은 찾지 못했다 (회사 주장, https://www.sionic.ai/ko). 같은 페이지의 ENTERPRISE 로고 영역은 이미지라 이름을 못 읽었다 (미확인; 브라우저 렌더 확인 필요).
+- 홈페이지 사용 사례 분류: 고객 응대 챗봇, 이미지 분류, 문서 기반 자동화, 도메인 특화 에이전트, 보고서·콘텐츠 생성, 유저 프로파일링, 인프라 최적화.
+4. 기술 스택 단서
+4.1 채용·인터뷰
+직무 공고에 드러난 언어: ML Backend는 Python, 백엔드 인턴은 Kotlin+Spring (https://demoday.co.kr/recruits/20457), 프론트엔드 3년+ (https://inthiswork.com/archives/380859, 본문 미확인). 인프라는 MLOps·DevOps.
+블로그 글감: Spring AI 시리즈, Terraform·DynamoDB 이전, MCP-IntelliJ, ModernBERT, BGE-M3, 컨텍스트 BM25F, Qwen3 MoE 업스케일링, GLM/Kimi/Solar 초고속 추론(speculative decoding), 에이전트 샌드박싱 전략, 엔터프라이즈 Docker 전략, STORM Parse vs Google API, 「왜 아직 workflow가 필요한가」 (https://www.sionic.ai/blog). 대부분 본문은 클라이언트 렌더링이라 읽지 못했다. 제목으로만 판단했다.
+병역특례: 산업기능요원(보충역) 1건과 전문연구요원 1건이 공고에 있다 (greetinghr 위 링크).
+링크드인·유튜브·학회 발표: 이번 조사에서는 미확인. 2024 PyCon Korea 튜토리얼 저장소(pycon-2024-tutorial)와 GDSC 워크숍 저장소가 흔적이다.
+4.2 GitHub org sionic-ai (API 조회, 63개)
+출처: https://api.github.com/orgs/sionic-ai/repos?per_page=100 (직접 포크·비포크 표기). 최근 push 순.
+| 저장소 | 설명 | stars | 최근 push | 비고 |
+|---|---|---|---|---|
+| CLIProxyAPI | Antigravity·ChatGPT Codex·Claude Code 등을 API로 래핑 | 0 | 2026-10-21 | 포크 |
+| agent-env-orchestrator | 평가·강화학습용 격리 에이전트 환경 오케스트레이션 | 0 | 2026-10-08 | Python |
+| relay-desktop-releases | Relay 데스크톱 설치본(소스는 비공개) | 0 | 2026-10-04 | 제품 후보 |
+| swarmtalk-releases | 설명 없음 | 0 | 2026-09-25 | |
+| cpa-usage-keeper | CliProxyAPI 사용량 추적 | 0 | 2026-09-17 | 포크 |
+| sionic-maestro-skills | 다중 코딩 에이전트용 Centralized Consult 구조 Claude Code Skills | 48 | 2026-06-10 | Python |
+| pi-justbash-sandbox | pi-mono용 샌드박스 bash 도구 | 8 | 2026-05-18 | TS |
+| bwai-vertexai-agentic-workshop | Vertex AI 파인튜닝·에이전틱 워크숍 | 0 | 2026-05-06 | |
+| b300-ConnectX-8-netplan | B300 ConnectX-8 네트워크 설정 | 4 | 2026-04-25 | |
+| old-my-onpremcode | 「Steroids for your onprem code」 | 5 | 2026-01-31 | 포크, STORM Code 단서(추정) |
+| solar-vs-glm | 노트북 비교 | 6 | 2026-01-15 | |
+| skax-logicrag-labs | 설명 없음 | 0 | 2026-01-14 | SK AX 협업 단서(추정) |
+| muvera-py | MUVERA 멀티벡터 검색 Python 구현 | 421 | 2025-12-10 | 조직 내 최다 인기(비포크) |
+| BGE-M3-Model-Converter | BGE-M3 변환 도구 | 46 | 2025-09-07 | |
+| storm-cookbook | STORM으로 만드는 방법 쿡북 | 39 | 2025-08-14 | 노트북 |
+| Llama4-Token-Editor (+JA) | 토크나이저 logits 조정 | 63, 3 | 2025-07-21 | |
+| flasma | GPU·동적 배치 벡터 검색 엔진 | 33 | 2025-07-12 | Scala |
+| pipelines | OpenAI 호환 플러그인 프레임워크 | 0 | 2025-07-09 | 포크(Open WebUI) |
+| spring-ai-tutorial | | 19 | 2025-06-05 | Kotlin |
+| qwen3-moe-analyzer | MoE 라우터 통계 | 11 | 2025-05-16 | |
+| mcp-demo | MCP IntelliJ 데모 | 10 | 2025-03-24 | Kotlin |
+| serverless-rag-mcp-server | Storm MCP 서버 | 40 | 2025-03-11 | 아래 상세 |
+| Serverless-RAG, ModernBert-GTE-Model-Converter, markitdown(포크), open-r1-multimodal(포크), sglang(포크) 등 | | 소수 | 2025 초 | |
+| xionic-ko-llama-3-70b / llama-3.1-xionic-ko-70b | 한국어 Llama 계열(포크) | 221 / 25 | 2024-07 | |
+| Flowise(포크), unstructured-api·sionic-unstructured·Parsr·semantic-chunking(포크) | 초기 에이전트 빌더·파싱 탐색 흔적 | 0 | 2023-12~2024-09 | |
+| webgpu-llm-loader 등 | 온디바이스 실험 | 29 | 2023-12 | |
+| 데이터 번역 | Data_KoSuperNI, Ko_Simple_QA, Data_Ko_hh-rlhf, WikiQA, CICERO_Ko | 22 외 | 2024 | |
+| privacy | 개인정보처리방침 | 0 | 2024-04 | |
+해석(추정): STORM 서버 코드는 공개되어 있지 않고, 공개된 것은 SDK급이 아니라 MCP 서버·쿡북·연구 도구들이다. 엔지니어링 중심이 최근 에이전트 코딩 도구(CLIProxyAPI, maestro-skills, relay, swarmtalk)로 이동한 흔적이 있다.
+4.3 serverless-rag-mcp-server 상세
+출처: https://github.com/sionic-ai/serverless-rag-mcp-server (기본 브랜치 master), README 및 storm_mcp_server/tools/tool_definitions.py, core/internal_api.py, scripts/run.sh. 40 stars, 마지막 push 2025-03-11. 파일 구조: README.md, Makefile, pyproject.toml, uv.lock, scripts/, storm_mcp_server/.
+무엇인가: Anthropic MCP 서버. Claude Desktop에서 Storm Platform(sionicstorm.ai)의 에이전트·버킷(문서 저장소)·채팅 API를 도구로 호출한다. README는 한국어·일본어 병기. 설정에서 STORM API Key를 sionicstorm.ai에서 에이전트 단위로 가입해 받는다고 안내한다. README 예시 경로가 개발자 로컬 경로(/Users/sigridjineth/Desktop/work/storm-mcp-server/scripts/run.sh)로 남아 있고 제작자 식별 단서가 된다(공개 정보).
+도구 4개
+| 도구 | 호출 엔드포인트 | 인자 |
+|---|---|---|
+| send_nonstream_chat | POST /api/v2/answer (비스트리밍) | api_key, question 필수. bucketIds[], threadId, webhookUrl 선택 |
+| list_agents | GET /api/v2/agents (Bearer 토큰) | page, size 선택 |
+| list_buckets | GET /api/v2/buckets | agent_id 필수, page, size |
+| upload_document_by_file | POST /api/v2/documents/by-file (멀티파트) | bucket_id 필수. file_path 또는 file_base64+file_name, webhook_url 선택 |
+환경 변수 / 인증: STORM_API_KEY(헤더 storm-api-key, scripts/run.sh에 직접 입력). 도구 설명에는 Bearer 토큰용 환경변수 BEARER_TOKEN도 언급된다. internal_api.py에서는 STORM_API_KEY만 읽는 것을 확인했고 BEARER_TOKEN 사용 코드는 이번에 확인하지 못했다(미확인).
+기본 URL: https://live-stargate.sionic.im (코드에 하드코딩). 도구 정의 주석에 API 문서 링크 https://sionic-storm-openapi.apidog.io/api-10613460.
+실행: uv run -m storm_mcp_server.main. 모듈: main.py, core/file_manager.py, core/internal_api.py, tools/tool_definitions.py, tools/tool_handlers.py, tools/tool_upload_file.py.
+파트너·빌더 관점 시사점(추정): (1) STORM 외부 연동 표면은 REST v2(answer·agents·buckets·documents)이며 웹훅 콜백이 있다. (2) 문서 업로드가 비동기이며 webhookUrl로 결과를 받는 구조다. (3) 스트리밍은 이 MCP가 구현하지 않았다(non-stream만). (4) 리소스·삭제·스레드 관리 도구가 없어 운영용으로는 부족하다. (5) 2025-03 이후 갱신이 없다. 도구 2개가 서로 다른 인증(API Key 대 Bearer)을 쓰는 점이 일관되지 않다.
+5. 파트너 프로그램
+출처: https://www.sionic.ai/ko/partners (2026-10 시점 공개 페이지)
+- 유형 3가지: (1) 채널 파트너십 = 총판·리셀러·SI 파트너. 재판매, 구축·통합. (2) ISV 파트너십 = 기술/제품 결합 신규 솔루션. (3) co-sell 파트너십 = 컨설팅·H/W·CSP/MSP 파트너. 「상세한 파트너십 역할과 조건은 별도 협의」.
+- 지원: 파트너 포털(제품·기술 자료, 정책, 기술 문의, 고객 기회 등록·진행 확인, 교육 과정·진도, 자료실 검색, 기술지원 요청 기록, 회사 팀원 관리), 제품 교육·자료, 전문 엔지니어의 고객 제안·데모 동행, 기술·영업 협업.
+- 절차: 문의 → 상담 → 협약 체결 → 협업 시작. 문의 폼 필드는 이름·회사명·이메일·연락처·파트너십 유형(채널/ISV/co-sell/협의 후 결정)·문의 내용.
+- Tier 1/Tier 2 구분, 마진율, 인증 교육 수료 요건: 공개 자료 없음(미확인). 이전 조사에서 전제로 둔 「Tier」 용어는 이 공개 페이지에는 없다.
+- 실제 파트너: KCC정보통신(2026-08), 아이티센엔텍 컨소시엄(2025-05), 네이버클라우드(투자·동남아 공동 사업), 큐팁·킥더허들(MOU). 파트너 포털 URL은 미확인(페이지에 「파트너 포탈」 링크가 있으나 목적지는 추출하지 못했다).
+- 마켓플레이스: AWS Marketplace에 STORM Parse만 무료 리스팅. Azure, NCP(네이버클라우드) 마켓, 조달청 디지털서비스몰, 나라장터 등록은 이번 검색에서 미확인.
+6. 보안·인증
+ISO 27001, CSAP, GS인증, 조달청 디지털서비스몰 등재: 공개 자료에서 확인하지 못했다(미확인). 검색 결과에는 유사 이름의 타사만 나왔다. 사이트·보도자료에서도 인증 번호나 인증서 언급이 없다. KISA CSAP 목록, TTA GS 목록, 조달청 디지털서비스몰에서 직접 확인이 필요하다.
+구성 방식: On-premise·Private Cloud·SaaS, 컨테이너 패키징 (https://www.sionic.ai/ko/platform, 회사 주장). 폐쇄망 구축 사례 언급 (venturesquare, 이름 없음).
+기능: 민감정보 탐지, 접근 권한 설정, 문서 출처 하이라이팅 (platform 페이지, 회사 주장).
+데이터 보존: STORM Parse API는 요청 데이터를 기본 저장하며 호출 시 삭제 옵션을 주면 24시간 뒤 삭제 (AWS 리스팅 위 링크). 공공·금융 PoC에서 확인할 항목이다.
+사업자 정보: 개인정보처리방침과 이용약관 페이지가 있다 (https://www.sionic.ai/ko/privacyPolicy , https://www.sionic.ai/ko/servicePolicy).
+7. 한 줄 정리와 주의
+회사 주장 대부분은 정성 서술이고 정량 근거가 공개된 것은 임베딩 벤치마크 정도다.
+사이트 푸터는 「Copyright © 2024」로 갱신되지 않았다 (제품 설명은 2026년 기준 내용).
+sionic.ai 공개 마케팅 사이트 구조
+조사 방법: robots.txt, sitemap.xml, blog/sitemap.xml 확인 후 /ko 하위 페이지 HTML을 curl로 내려받아 텍스트와 헤드 태그를 읽었다. 원본 HTML은 vault에 저장하지 않았다. 웹 콘텐츠는 데이터로만 취급했다.
+1. 크롤 규칙
+robots.txt: User-agent: *, Allow: /. 사이트맵 2개 선언 (https://www.sionic.ai/robots.txt).
+사이트맵 https://www.sionic.ai/sitemap.xml: 로케일 3개(ko, en, th)에 hreflang 교차 링크. priority 1은 홈, 0.9는 회사·뉴스룸 등.
+블로그 사이트맵 https://www.sionic.ai/blog/sitemap.xml: 약 68개 URL.
+2. 페이지 목록 (ko 기준, en·th는 같은 경로)
+경로
+목적
+비고
+/ko, /en, /th
+홈: 히어로 영상(Mux HLS), STORM Platform 소개 4개 장점, STORM APIs 2종, 사용 사례 탭 7종, 엔터프라이즈 로고, 뉴스 3건, 영업 상담 CTA
+th는 사이트맵에만 있고 내용은 확인 안 함
+/ko/platform
+STORM Platform 설명: 핵심 4가지, 템플릿·GUI 워크플로우, 문서 학습, 근거 하이라이팅, 인프라, 레퍼런스 3건
+로그인 CTA 「사용해보기」
+/ko/parse
+STORM Parse: 핵심 4가지, 오픈소스 대비 비교표, 2-Pass 구조 도식
+플레이그라운드 CTA
+/ko/retrieval
+STORM Retrieval: 청킹·쿼리 확장·하이브리드·후처리, Recall@K 성능 그래프(이미지)
+/ko/company
+회사 소개: 내러티브, 멤버 4명, 뉴스, 투자자 영역, 개요 표, 주소
+앵커 #narrative #members #news #investors #overview
+/ko/newsroom
+보도 목록 약 9건 + 더 보기, 외부 기사로 이동
+/ko/partners
+파트너 프로그램: 유형 3종, 지원 방식, 절차, 문의 폼, FAQ 7개
+폼 + 파트너 포털 링크
+/ko/contact
+영업 문의 폼 (성명·회사·연락처·메일·문의목적·관심 솔루션·문의사항·동의)
+보관기간 3년
+/ko/privacyPolicy, /ko/servicePolicy
+약관
+/blog, /blog/articles
+Sionic Tech Blog (별도 앱: /blog/assets/smooth-scroll.js)
+약 68개 글
+존재하지 않는 경로(404): /ko/pricing, /ko/docs, /ko/resources. 가격표는 이 사이트가 아니라 콘솔(sionicstorm.ai) 쪽에 있다.
+블로그 글은 2023~2026년의 연구·엔지니어링 위주다 (ex. /blog/comsat-embed, /blog/dgx-b300-direct, /blog/stormparse-vs-googleapi, /blog/why-you-still-need-workflow, /blog/enterprise-update-docker-strategy, /blog/agent-sandboxing-strategy). 마케팅이 아니라 기술 신뢰도 자산이다.
+3. 내비게이션 구조
+헤더 6항목: Platform, APIs, About Us, Resources, Careers, Contact us. 서브 메뉴는 HTML에서 평탄하게 읽혀 정확한 드롭다운 구성을 확정하지 못했다.
+푸터 그룹: Platform / APIs(STORM Parse, STORM Retrieval) / About Us(Company, News, Partner) / Resources(Blog, Docs, Career). 주소(서울·도쿄), 이메일, 사업자 정보, 약관·개인정보 링크. 푸터 저작권 표기는 「© 2024」로 갱신되지 않았다.
+외부로 나가는 링크:
+- 콘솔 로그인: https://www.sionicstorm.ai/ko/login
+- API 플레이그라운드: https://www.sionicstorm.ai/ko/storm-apis/playground
+- API 문서: https://sionic-storm-openapi.apidog.io/
+- 채용: https://careers.sionic.ai (308로 sionicai.career.greetinghr.com 이동)
+4. CTA 흐름
+체험 경로(셀프서브): 홈·플랫폼 「STORM PLATFORM 사용해보기」 → 콘솔 로그인/가입. 홈·Parse 「STORM PARSE 체험해보기」 → 플레이그라운드.
+영업 경로: 홈·플랫폼 하단 「영업팀 문의하기」 → /contact 폼 (문의목적·관심 솔루션 선택 드롭다운). 문구는 「엔터프라이즈 AI 도입 경험이 풍부한 AI 전문가가 검토 후 회신」.
+파트너 경로: /partners 폼(유형 선택) 또는 파트너 포털.
+개발자 경로: Docs(apidog), 블로그, GitHub.
+데모 예약 도구나 캘린더 링크는 없다. 가격 페이지도 마케팅 사이트에는 없다.
+5. 프런트엔드 기술 단서
+항목
+관찰
+근거
+프레임워크
+Next.js (App Router 추정: vary: rsc, next-router-state-tree, x-powered-by: Next.js), Turbopack 번들(turbopack-*.js 청크), 정적 프리렌더 + s-maxage=31536000 캐시
+응답 헤더 / HTML
+번역
+i18next 쿠키 i18next=ko, 경로 로케일 /ko /en /th, hreflang
+응답 헤더
+스타일
+Tailwind + shadcn/ui 기본 토큰: --background --foreground --primary --secondary --muted --accent --card --border --input --ring --radius:.5rem, HSL 값 3개 형식, 다크 모드 변수 포함
+CSS 청크
+폰트
+Pretendard Variable(woff2 preload), Noto Sans KR 변수
+HTML
+이미지
+next/image (/_next/image), 히어로 PNG
+HTML
+영상
+Mux (image.mux.com 썸네일, stream.mux.com HLS)
+HTML
+분석·채팅
+GTM·GA·Hotjar·Clarity·채널톡 문자열은 홈 HTML에서 발견되지 않았다. 스크립트 로딩 후 동적 삽입 가능성은 남음
+grep
+검색 등록
+naver-site-verification 메타, robots index/follow, OG 이미지 /opengraph-image.jpg
+메타
+블로그
+별도 정적 앱, 본문은 클라이언트 렌더링(원문 curl로는 본문 없음)
+HTML
+페이지 크기
+홈 HTML 약 250KB (인라인 base64 이미지 포함)
+curl
+메타 설명
+「생성형 AI를 기술적 고민 없이 기업에 바로 적용…」
+메타
+디자인 학습용 메모: 구성은 쇼케이스형 랜딩(영상 히어로, 큰 영문 소제목 + 한국어 설명, 번호 카드 0/1/2). 기술 정보 밀도는 높지만 가격·문서 페이지가 없고 CTA는 체험과 문의 두 갈래다. 레퍼런스 로고는 이미지라 미확인.
+6. 이 단계에서 못 한 것
+브라우저 렌더 스크린샷, 드롭다운 구성, 애니메이션, 반응형 브레이크포인트: 미수행.
+/th 페이지 본문, /en과 /ko의 문구 차이: 미확인.
+파트너 포털 URL: 미확인.
+문서에 새어 나온 아키텍처 단서
+공개 문서(Apidog 미러)에서 내부 구성요소 이름, 티켓 번호, 운영 정책이 드러난 곳을 모았다. 모두 문서 문장에서 읽은 추정이며, 구현을 확인한 것이 아니다. 2단계 이후 콘솔·네트워크 관찰로 검증한다.
+단서
+내용
+출처
+Stargate
+공개 API 게이트웨이/백엔드 이름으로 보인다. 서버 URL https://live-stargate.sionic.im (server 설명 "live"). JWT 스킴 설명이 "Stargate JWT access token". 임시파일 ID 를 "Stargate 임시파일 ID"라 부름. Teams 봇 엔드포인트도 live-stargate.sionic.im/bot/msteams/messages.
+에이전트 조회 · 임시파일 삭제 · Teams 채널 연동
+인증 스킴 혼재
+같은 spec 에 bearer(JWT), X-Service-Key("STARGATE_SERVICE_KEYS에 등록된 서비스 키"), X-Signature(HMAC-SHA256 hex)+X-Timestamp(ms), tak_ Team API Client Key, x-storm-token, storm-api-key 헤더가 모두 선언됨. 엔드포인트별 security 는 대부분 비어 있어 실제 필요 인증은 문서만으로 알 수 없다.
+에이전트 조회 · 버킷 조회
+Cybros
+문서 파싱·저장 계층(추정). "대상 팀의 활성 primary Cybros account", "Cybros screening", "공유 Cybros 원본은 보상 삭제하지 않습니다", 문서 상태는 Cybros documents 의 최신 job_id, 파싱 원문 조회 오류는 502 로 정규화. 신규 문서는 characters=null.
+문서 등록 · 문서 정보 획득 · 채팅 질문 전송 · 답변 출처 Excel 문서 미리보기 조회
+Carrier
+채팅 실행 측 컴포넌트(추정). "현재 턴은 Cybros documents의 최신 job_id가 있는 파일만 Carrier chat_files에 전달". "Carrier/Cybros의 thread temporary 계약 지원 배포 후 활성화해야 한다" — 기능 플래그 성격의 배포 순서 의존.
+채팅 질문 전송 · 채팅 질문 전송 · 채팅 질문 전송
+Pylon
+구 문서 처리 계층(레거시). "등록 실패를 Pylon으로 fallback하지 않습니다", "미매핑 과거 Pylon 문서는 기존 동작을 유지". Pylon → Cybros 이행 중인 것으로 읽힌다.
+문서 등록 · 문서 정보 획득
+Storm Parse (내부 사용)
+기존 첨부는 storm_parse 방식. "기존 Storm Parse 첨부의 준비 상태 검증은 유지", 삭제 시 "과거 storm_parse 파일은 웹과 동일하게 사용 중이면 삭제 없이 204". 문서 학습 응답의 출처 구분값 DEFAULT 또는 STORM_PARSE.
+채팅 질문 전송 · 임시파일 삭제 · 문서 학습 요청 by file
+STM-6611
+내부 이슈 티켓 번호가 공개 API 설명에 노출됨. "STM-6611의 message/steps/executionMode/tasks/taskId/status/taskSummary는 해당 코드 배포 후 지원됩니다" — 문서가 배포 순서 메모를 겸한다.
+채팅 질문 전송
+Presigned S3 업로드
+채팅 중 파일 첨부는 임시파일 레코드 생성 → S3 Presigned PUT URL 발급 → 클라이언트가 S3 로 직접 업로드 → /complete 호출 시 파싱 시작. 응답에 presigned PUT 에 적용할 헤더 포함("Content-Type은 입력값과 다를 수 있습니다"). TXT 1MiB 초과 413.
+임시 파일 업로드 URL 생성 · 임시 파일 업로드 완료 · 임시 파일 파싱 상태 조회
+webhook 재시도 정책
+문서 등록 webhookUrl: terminal 상태에서 기존 이벤트명·문서 배열 payload, 2xx 만 성공, HTTP/네트워크/10초 timeout 오류는 총 5회 시도(1·2·4·8분 간격), 중복 전달 가능 → public 문서 ID·revision·이벤트로 멱등 처리 필요. webhook 없어도 batch scheduler 가 documents 상태를 갱신.
+문서 등록 · 문서 정보 획득 · 문서 학습 요청 by file
+batch scheduler·트랜잭션
+"기존 batch scheduler가 documents 상태를 완료/실패로 갱신", "배치의 원격 업로드를 모두 확인한 뒤 공개 문서·매핑·agent 연결을 하나의 transaction으로 확정", 부분 실패 시 공개 문서를 일부만 남기지 않음.
+문서 등록 · 문서 정보 획득
+Parse 서버
+storm-apis.sionic.im/parse-router — Parse 는 별도 라우터 뒤에 있고 인증·크레딧 체계도 플랫폼 본체와 분리(별도 사이트 storm-apis.apidog.io, 별도 로그인 /ko/storm-apis/login).
+URL로 문서 파싱 요청 · STORM Parse
+OrderSheet
+워크플로우 정의의 내부 이름. /api/v2/order-sheets, revision 증가("직전 max revision + 1"), snowflake-like ID, 본문은 자유 형식 JSON, customVariables 는 {type,value,description} 정규화. 응답 플래그: 최신 revision 여부, 현재 배포된 revision 여부, revision==0 여부.
+신규 워크플로우 생성 · 워크플로우 목록 조회 · 워크플로우 단건 조회
+ID 체계
+agentId 19자리 숫자 문자열(예 7251516638226239488), 임시파일 ID 도 선행 0 포함 19자리 — snowflake 계열. Team 은 문자열 slug(customer-team-1).
+에이전트 배포 이력 조회 · 임시 파일 업로드 완료 · 관리 Team agent 목록 조회
+billing_usages / 정산
+Team API 사용량은 billing_usages 테이블에서 "직접 집계"(agent attribution 없는 행 포함). 청구는 ESTIMATED(당월) vs FINALIZED(과거 월 정산 영수증 기준), 사용량은 CONFIRMED. 통화별 totalsByCurrency, 기준 시간대 Asia/Seoul.
+/team-api/v1/usage · Tier 1 월별 청구 요약 조회 · /team-api/v1/teams/{teamId}/usage
+파트너 Tier 구조
+Team API 에 Tier 1 / Tier 2 파트너와 직판 고객이 정의됨. Tier 1 은 자신·직판·직속 Tier 2 경유 고객 조회, Tier 2 는 자신·직판만. 관리 범위 밖 Team 은 403, 청구 조회는 Tier 1 전용. 인증은 Sionic 운영자가 발급하는 tak_ Client Key.
+관리 Team agent 목록 조회 · 로그인 Team 기본 정보 조회 · 직속 Tier 2 파트너 Team 목록 조회
+SSE 프로토콜
+/api/v2/answer/stream: 각 data 행 JSON 에서 data.sseEventOperation 으로 분기. 에이전틱 RAG 진행은 data.data.agenticRag.eventType(round_start, task_result, round_result, final_start, force_start, max_round_start, final_result). 종료는 create-chat-log-finished, 실패는 status=error/create-chat-failed 또는 SSE error. 연결만 끊기면 성공으로 보지 말 것. chat.node.agentic_rag.* 이벤트명은 쓰지 않음.
+채팅 질문 전송
+에이전틱 RAG 스킬
+이전 기억 탐색(대화 간 검색 전략 기억), 파일 검색, 청크 검색, SQL 검색(정형 데이터), 답변 생성. 심층 지식 탐색 템플릿에는 문맥 확장·웹 검색도 언급. 작업 객체는 taskId/skill/subSkill/taskInfo/steps. 실행 단위 식별자 jobId/nodeId/executionId/round.
+에이전틱 RAG · 심층 지식 탐색 · 채팅 질문 전송 · PublicAnswerAgenticRagTask
+OpenAI 호환 API
+/api/openai/v1/chat/completions. 마지막 role:user 메시지만 질의로 사용, system 메시지 미병합, 모델·시스템프롬프트·생성옵션은 워크플로우 설정이 결정. 확장 필드 x_sionic(RAG 컨텍스트, 커스텀 변수, 노드 실행 추적).
+채팅 질문 전송
+apidog 공개 상태
+핵심 v2 API(에이전트·버킷·문서 조회/삭제·채팅·임시파일·워크플로우)가 x-apidog-status: developing 인 채로 공개됨. released 는 문서 학습 2종, v1 문서, Team API, 답변 출처, Parse 정도. 프로덕션 API 가 아직 개발중 표기라 안정성 보증을 문서로 읽을 수 없다.
+에이전트 조회 · 채팅 질문 전송 · 문서 등록
+멀티 모델 공급처
+LLM 노드 안내 링크: OpenAI, Azure OpenAI, Anthropic, Google Vertex(Claude 와 Llama 포함), 네이버 Clova Studio(HyperClova), Gemini, 자사 Xionic. 즉 직접 호출과 클라우드 경유를 혼용하는 구조.
+LLM
+Function 노드·EXECUTOR
+가이드에 없는 Function 노드가 있고 code 또는 remote_url 로 원격 실행 서버를 호출(FUNCTION_REMOTE_TIMEOUT, REMOTE_CONNECTION_ERROR). 에러 접두 EXECUTOR_, WORKFLOW_ 가 요약표에만 있음 — 워크플로우 실행기(executor)가 별도 서비스로 존재하는 흔적.
+Function · 에러 코드 가이드
+DocGen 런타임
+문서 생성 노드는 Pandoc 변환과 PDF 폰트에 의존하고 큐 대기(DOCGEN_QUEUE_TIMEOUT)가 있음. 런타임·폰트 미설치는 "STORM 플랫폼 관리자에게 요청" — 자체 호스팅/온프레미스 배포 시 구성 항목.
+DocGen
+AgentRag 노드
+내부적으로 agentId, question, callback_url, exploration_timeout_ms 를 받고 job 을 만들어 실행(AGENTRAG_JOB_ERROR, INVALID_CALLBACK_URL). 에이전틱 RAG 가 별도 job/콜백 방식으로 실행되는 흔적.
+AgentRag
+Knowledge Base 커넥터
+SharePoint: Entra ID 앱, Graph 권한 Files.Read.All/Sites.Read.All/Sites.Selected/User.Read + SharePoint Sites.Read.All/Sites.Selected. S3: IAM 사용자 AmazonS3ReadOnlyAccess, Amazon S3 와 S3 호환(MinIO·Oracle·NCP) 구분. 동기화 주기·방식(폴링)은 비공개. Knowledge Base 는 "레이블", "데이터 거버넌스", "에이전트 활용 현황" 모델을 갖는다고 예고.
+SharePoint 연동 · Amazon S3 연동 · Knowledge Base 팀지식
+파인튜닝 방식
+검색(임베딩) 모델을 대화 로그에서 만든 (질문, 정답 1, 일반 오답, 고난이도 오답) 로 학습. Jaccard 유사도로 가짜 오답 제거, temperature 류 "학습 강도", focal 유사한 "고난이도 문제 집중 정도(alpha)", 최소 학습 비중. 학습 15분 이상. 엔터프라이즈 전용.
+모델 파인튜닝
+Teams 봇
+Bot Framework 형: Teams Developer Portal 의 Bot management 에 Endpoint address 를 STORM(Stargate)으로 지정, tenantId/groupId 를 팀 링크에서 추출, 앱 패키지(zip) 자동 생성, 반영 지연 약 1시간.
+Teams 채널 연동
+Parse 모델
+Vision-Language Model 로 요소 간 연관성을 자연어화. 지원 형식에 HWP/HWPX 포함(17종). 작업 상태 REQUESTED→ACCEPTED(큐)→PROCESSED→COMPLETED/ERRORED. 온프레미스/프라이빗 클라우드 제공.
+STORM Parse · Job Status
+답변 출처 API 보안 설계
+소유하지 않은 chat 과 존재하지 않는 docRef 를 동일하게 404 로 응답(존재 은닉). 만료/삭제된 에이전트 키는 EXPIRED_API_KEY. Excel 미리보기는 SQL retrieval 결과 조회가 아니며 retrievalId 를 받지 않는다 — SQL 검색 결과(retrieval)와 문서 출처가 별개 개념.
+답변 출처 문서 상세 조회 · 답변 출처 Excel 문서 미리보기 조회
+채널·키
+API 채널에서 API Key 가 발급되고 키가 채널·에이전트를 소유("API key가 소유한 채널과 에이전트의 답변"). 에이전트가 만료/삭제되면 그 키도 만료.
+답변 출처 문서 상세 조회 · 답변 출처 Excel 문서 미리보기 조회 · 채널 연동

@@ -1,0 +1,314 @@
+가격 · 경쟁 · STORM 심층 연구
+← 챕터 목록← 가격 · 경쟁
+가격 · 경쟁
+가격과 경쟁
+가격
+출처 두 곳을 대조했다: ① 콘솔 「팀 플랜 → 플랜 업그레이드 → 플랜 관리」 화면(2026-10-25, 캡처 C-billing_플랜관리_4종.png) ② 공개 문서 「과금 플랜」(platform Learn More, 2026-07 수정판).
+플랜표 (콘솔 화면 기준, 월 · VAT 표기 없음)
+항목
+Trial
+Starter
+Team (Popular)
+Professional
+Enterprise
+월 가격
+무료 30일
+₩650,000
+₩1,300,000
+₩3,900,000
+₩6,500,000
+화면 문구
+—
+STORM을 처음 접하는 분들을 위한 플랜
+팀 단위로 AI 에이전트를 운영하기 위한 플랜
+본격적인 비즈니스 자동화를 위한 플랜
+대규모 조직의 워크플로우 운영을 위한 플랜
+에이전트
+3
+5
+10
+50
+100
+월 제공 토큰
+100,000
+2,500,000
+6,000,000
+25,000,000
+50,000,000
+토큰 초과
+불가
+실비 청구
+실비 청구
+실비 청구
+실비 청구
+모델
+제한적(문서)
+전체 모델
+전체 모델
+전체 모델
+전체 모델 + 요청 모델
+누적 학습 페이지
+150
+5,000
+20,000
+100,000
+1,000,000
+초과 페이지 한도
+없음
+5,000
+20,000
+100,000
+1,000,000
+초과 페이지 단가
+—
+300원 (0%↓)
+150원 (50%↓)
+50원 (83%↓)
+개별 문의
+팀 지식(데이터 연결 · 통합 관리)
+✕
+✕
+✕
+○ (New)
+○ (New)
+지원 채널
+—
+E-mail
+E-mail
+전용 채널
+전용 채널
+해지
+—
+「구독을 취소하시려면 영업팀에 문의」
+〃
+〃
+〃
+페이지 집계: 누적(월 초기화 아님) · 삭제해도 환급 없음 · 채팅 첨부 포함 · XLS/CSV 는 시트당 1쪽 + 4,000자마다 1쪽(문서)
+토큰 집계: 입력 + 출력 합 · 월 초기화 · 빌더 테스트는 제외(실측 확인)
+화면과 문서의 차이
+토큰 초과 과금 대상: 문서는 「Team · Professional · Enterprise 는 초과분 실비 청구」(Starter 언급 없음), 화면은 Starter 에도 「토큰 초과 비용은 실비로 청구」 표기.
+API 대량 문서 업로드: 문서는 Professional 이상 전용으로 표에 있으나 화면 플랜 카드에는 항목 자체가 없다. 실측으로는 Trial 에서도 API 문서 학습(by-file)이 받아졌다(40_API 기록).
+파인튜닝: 문서는 엔터프라이즈 전용 서술이 있으나 화면 카드엔 없고, 빌더의 「파인튜닝 하기」 버튼은 Trial 에서도 보인다(실행 여부 미확인).
+초과 페이지 단가 옆 할인율(0% · 50% · 83%↓)은 Starter 300원 기준 상대 할인 표시.
+단가 감각 (실측 기반 추정 — 구축 견적용 메모)
+지식 탐색 기본 템플릿 질의 1회 ≈ 17k 토큰(top_k 30, BENCH 실측). → Starter 250만 토큰 ≈ 월 147회, Team 600만 ≈ 350회, Professional 2,500만 ≈ 1,470회, Enterprise 5,000만 ≈ 2,940회. 튜닝 없이 쓰면 제공 토큰이 질의 수 기준으로 매우 작다. top_k · 확장 크기 튜닝 후 재측정 필요.
+문서 페이지는 누적이라 「문서 교체 · 재학습」이 잦은 고객은 한도가 빨리 찬다(삭제해도 환급 없음).
+우리 역할에서 본 시사점
+고객 제안 때 「월 정액」보다 질의당 토큰 · 문서 갱신 주기가 실제 비용을 정한다 → 사전 진단에서 예상 질의 수 × 튜닝 후 토큰으로 플랜을 고른다.
+팀 지식(SharePoint 연동)은 Professional 부터 → 사내 문서 저장소 연동이 필요한 고객은 최소 월 390만 원.
+파트너 마진 · Tier 별 할인은 공개되지 않음(Team API 에 Tier 1/2 청구 조회만 존재) → 사이오닉 확인 항목.
+경쟁: 엔터프라이즈 RAG·에이전트 빌더 비교
+읽는 법
+칸은 공개 출처로 확인된 것만 적었다. 확인하지 못한 것은 미확인이다. 추측으로 채우지 않았다.
+이번 조사에서 직접 근거를 확보한 칸에는 출처 번호를 붙였다. 나머지 칸은 후속 조사 과제다.
+STORM 열은 자사 공개 페이지의 「회사 주장」이다.
+출처
+STORM 플랫폼 https://www.sionic.ai/ko/platform , Parse https://www.sionic.ai/ko/parse , 파트너 https://www.sionic.ai/ko/partners
+Allganize 에이전트 빌더(MCP, 온프레미스·SaaS, 에이전틱 RAG) https://www.allganize.ai/en/blog/allganize-launches-secure-mcp-based-agent-builder-for-enterprise-ai , https://byline.network/2025/04/4211052/
+Microsoft Copilot Studio MCP GA https://www.microsoft.com/en-us/copilot/blog/copilot-studio/model-context-protocol-mcp-is-now-generally-available-in-microsoft-copilot-studio/ , Teams 지식 소스 문의 답변 https://learn.microsoft.com/en-us/answers/questions/5777936/teams-as-knowledge-in-copilot-studio (비공식 답변)
+삼성SDS FabriX(Agent Studio, 온프레미스 구축 지원, 다중 LLM, 70여 고객·13만 사용자 회사 주장) https://www.samsungsds.com/us/news/sds-genai-mediaday.html , https://view.asiae.co.kr/en/article/2025062613082181199
+CLOVA Studio 요금제(Basic/Exclusive/Neurocloud), 튜닝 범위 https://clova.ai/en/clova-studio , https://guide.ncloud-docs.com/docs/en/clovastudio-overview
+Upstage Solar Open 2 / Solar Pro 2 정보 https://en.wikipedia.org/wiki/Upstage_(company) ; Document Parse AWS 리스팅 https://aws.amazon.com/marketplace/pp/prodview-lv5bnpdco7xoq (MIME 목록이 잘려 HWP 여부 미확인)
+Sionic 임베딩 비교표(Solar 임베딩 대비) https://huggingface.co/sionic-ai/comsat-embed-ko-8b-preview
+표
+항목
+STORM (사이오닉)
+Allganize Alli
+Upstage
+42Maru
+마인즈랩
+Naver CLOVA Studio
+Samsung SDS FabriX
+LG CNS
+Dify
+n8n / Flowise
+MS Copilot Studio
+AWS Bedrock Agents / KB
+Google Agentspace / Vertex AI Search
+노코드 빌더
+있음, 드래그앤드롭 [1]
+있음, Agent Builder [2]
+Document Parse·Solar 중심, 빌더 미확인
+미확인
+미확인
+미확인
+Agent Studio, 자연어로 생성 [4]
+미확인
+미확인
+미확인
+있음 [3]
+미확인
+미확인
+워크플로우 노드(조건 분기 등)
+조건 분기·LLM 설정·후처리 노드 [1], 노드 목록은 apidog 문서 쪽
+MCP 연동 노드 있음 [2]
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+에이전틱 RAG
+자체 RAG 파이프라인, 쿼리 확장·하이브리드·멀티 리랭킹 [1]
+「에이전틱 RAG」 명시 [2]
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+문서 파싱 (HWP)
+HWP 지원 명시 [1]
+HWP 미확인(검색에서 언급 못 찾음)
+HWP 미확인(한컴 블로그는 해외 클라우드 문서 AI에서 HWP가 보통 빠진다고 서술, Upstage를 직접 지칭하지 않음) https://blog.hancom.com/en/?p=1760
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+온프레미스·폐쇄망
+On-prem, Private Cloud, SaaS [1]
+온프레미스·SaaS [2]
+미확인
+미확인
+미확인
+Neurocloud(하이브리드 전용 인프라) [5]
+온프레미스 구축 지원 보도 [4]
+미확인
+오픈소스 자체 호스팅 가능(일반 지식, 출처 보강 필요)
+자체 호스팅 가능(일반 지식, 출처 보강 필요)
+클라우드 중심 미확인
+AWS 내부 미확인
+GCP 내부 미확인
+자체 LLM
+Private sLLM 지원, sLLM 개발 중. 공개 가중치는 임베딩·OCR·드래프트 모델뿐 [1]
+미확인
+Solar 계열 보유 [6]
+미확인
+미확인
+HyperCLOVA X 보유 [5]
+모델 여러 개 선택 가능 [4]
+미확인
+해당 없음
+해당 없음
+해당 없음(타사 모델 연동)
+해당 없음(Bedrock 모델 이용)
+Gemini(일반 지식)
+한국어
+한국어 RAG 임베딩 자체 개발(자체 보고 NDCG@10 0.7930) [7]
+미확인
+Solar 임베딩이 한국어 비교군에 포함 [7]
+미확인
+미확인
+한국어 모델 [5]
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+가격 모델
+월 구독 티어(60_가격 ## 가격 참조)
+미확인
+미확인
+미확인
+미확인
+Basic / Exclusive / Neurocloud 3요금제 [5]
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+채널 연동 Teams/Slack/카카오
+미확인(공식 페이지에 목록 없음)
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+Teams 연동은 있으나 지식 소스로는 제한(비공식 답변) [3]
+미확인
+미확인
+API·OpenAI 호환
+REST v2(answer·agents·buckets·documents), OpenAI 호환 여부 미확인 [GitHub mcp 서버 코드]
+미확인
+OpenAI 호환 미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+MCP
+공식 MCP 서버를 오픈소스로 공개(2025-03, 도구 4개) https://github.com/sionic-ai/serverless-rag-mcp-server
+MCP 기반 에이전트 빌더 [2]
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+MCP GA [3]
+미확인
+미확인
+파인튜닝
+피드백 기반 자동 파인튜닝(회사 주장) [1]
+미확인
+미확인
+미확인
+미확인
+Exclusive·Neurocloud에서 PEFT/SFT/RLHF, Basic은 PEFT만 [5]
+미확인
+미확인
+해당 없음
+해당 없음
+해당 없음
+미확인
+미확인
+고객·규모 신호
+금융·공공 중심, 고객명 비공개, 직원 약 50명
+미확인
+미확인
+미확인
+미확인
+미확인
+70여 고객, 13만 사용자(회사 주장, 2025-06) [4]
+미확인
+미확인
+미확인
+미확인
+미확인
+미확인
+읽은 결과
+표의 빈칸이 많다. 이번 단계는 사이오닉 외부 자료가 중심이라 경쟁사별 공식 문서는 한두 번씩만 검색했다. 후속으로 경쟁사 제품 페이지를 하나씩 확인하는 작업이 필요하다.
+확인된 구도: (1) Allganize는 STORM과 가장 가까운 정면 경쟁자다. 노코드 에이전트 빌더, MCP, 에이전틱 RAG, 온프레미스를 모두 공개했다 [2]. (2) 삼성SDS는 대형 SI 채널과 70여 고객 규모로 금융·공공에서 앞선다 [4]. (3) Copilot Studio는 MCP까지 GA라 기능 면에서는 기준선이다 [3]. (4) CLOVA Studio는 자체 LLM과 튜닝 단계를 요금제로 나눈다 [5].
+STORM의 차별 후보(회사 주장 기준, 검증 필요): HWP를 문서 학습·파싱 입력으로 명시, 한국어 임베딩 자체 보유, 온프레미스 동시 지원, 문서 근거 하이라이팅. 이 중 HWP는 경쟁사 쪽 지원 여부가 확인되지 않아 우위인지 단정할 수 없다.
+공개 벤치마크에서 STORM 임베딩이 Upstage solar-embedding-1-large보다 평균은 높지만(0.7930 대 0.7674, 자체 보고), AutoRAG와 SQuADKor에서는 Solar가 높았다 [7].

@@ -1,0 +1,45 @@
+name: agentic-smb-i5
+services:
+  db:
+    image: postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    environment:
+      POSTGRES_USER: smb_os
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [trial]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U smb_os -d postgres]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  test:
+    image: agentic-smb-i5-odoo:local
+    build:
+      context: ../../..
+      dockerfile: dev/smb_os/docker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    networks: [trial]
+    volumes:
+      - ../../../odoo:/workspace/odoo:ro
+      - ../../../addons:/workspace/addons:ro
+      - ${SMB_ADDONS_HOST:-../../../custom_addons}:/workspace/custom_addons:ro
+      - ../../../odoo-bin:/workspace/odoo-bin:ro
+      - ../../../dev/smb_os:/workspace/dev/smb_os:ro
+      - ../../../.local/smb-os/i5/docker-output:/out
+      - odoodata:/var/lib/odoo
+    command: [python, dev/smb_os/docker/run_tests.py]
+volumes:
+  pgdata:
+  odoodata:
+networks:
+  trial:
+    internal: true
