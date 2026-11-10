@@ -14,6 +14,13 @@
       "always_on": false
     },
     {
+      "pack_id": "pos.sales",
+      "requires_modules": [
+        "agentic_smb_pos_sales"
+      ],
+      "always_on": false
+    },
+    {
       "pack_id": "sales.settlement",
       "requires_modules": [
         "agentic_smb"

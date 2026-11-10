@@ -1,0 +1,90 @@
+{
+  "checks": {
+    "the scratch database is a clone of the upgraded test database and has the POS sales tables": true,
+    "a store with an owner, a collection account, an Agent account, a connection and three stocked products exists": true,
+    "sync 1: the catalog and the four orders of the business day were collected completely and stored": true,
+    "sync 1: every order says why it is not ready, and nothing became a sales order": true,
+    "sync 1: the reconciliation lists the three completed orders that are not sales orders, with their amount": true,
+    "the owner mapped the three product codes": true,
+    "sync 2: the same orders were not stored again and the two ready orders were projected": true,
+    "sync 2: two confirmed sales orders carry the provider totals without tax lines, and no invoice exists": true,
+    "sync 2: both deliveries are done and the stock went down by the ordered quantities": true,
+    "sync 2: the reconciliation now differs only by the order whose item has no product code": true,
+    "sync 3: collecting and projecting the same day again adds no order, sales order, delivery, stock move or message": true,
+    "sync 3: the repeated reconciliation compared the same documents": true,
+    "the POS sales agent compiled with the pack compiler and three runs are pending": true,
+    "run A: the real model ran and the run is verified": true,
+    "run A: the calls of the real model were settled at the reported usage, without overrun": true,
+    "run A: one draft, and its verdict, amounts, difference codes and evidence are those of the latest reconciliation": true,
+    "run A: the summary is the text of the model, between 1 and 600 characters": true,
+    "run A: the draft is the last decision the model returned": true,
+    "run A: the worker called the routes in the order of the compiled graph": true,
+    "run A: only the tables of a pack run grew; no document, stock move, message or approval request was created": true,
+    "a manager cancelled the sales order of order 002 in Odoo": true,
+    "run B: the reconciliation is older than the documents, so the read is refused before any model call and the run failed": true,
+    "sync 4: the new reconciliation names the cancelled sales order and counts only the confirmed one": true,
+    "run C: with the fixture model the run is verified and its note carries the two difference codes": true,
+    "no approval request exists, because the pack sends nothing": true,
+    "no service key is in a log, a trace or a provider file": true,
+    "timing: 100 orders were ingested, all became sales orders, and their day reconciles as matched": true
+  },
+  "timings_seconds": {
+    "clone": 17.3,
+    "shell setup": 22.4,
+    "odoo start": 5.5,
+    "day sync 1": 0.6,
+    "shell map": 6.7,
+    "day sync 2": 1.2,
+    "day sync 3": 1.1,
+    "shell runs": 5.4,
+    "run A (real model)": 11.2,
+    "shell cancel_sale": 3.7,
+    "day sync 4": 0.4,
+    "shell timing": 16.1
+  },
+  "numbers": {
+    "model_calls": [
+      {
+        "input_tokens": 909,
+        "output_tokens": 114,
+        "micro_usd": 148
+      }
+    ],
+    "model_cost_micro_usd": 148,
+    "model_note": {
+      "summary": "우선 미투영으로 표시된 주문 MOCK-RETAIL-004가 매출 합계에 반영되지 않은 이유를 확인해 주세요.",
+      "verdict": "needs_review",
+      "sale_minor": "9800",
+      "evidence_refs": [
+        "pos-sales-policy@1",
+        "fdb0187b-6382-4929-85ab-a203e883cb93"
+      ],
+      "completed_minor": "11800",
+      "difference_codes": [
+        "not_projected"
+      ],
+      "unprojected_minor": "2000"
+    },
+    "run_a_rows_added": {
+      "smb_control_event": 41,
+      "smb_control_request": 36,
+      "smb_pack_call": 1,
+      "smb_tool_draft": 1
+    },
+    "timing_100_orders": {
+      "orders": 100,
+      "sync": "complete",
+      "projected": 100,
+      "failed": [],
+      "verdict": "matched",
+      "order_count": 100,
+      "sale_minor": "100000",
+      "seconds": {
+        "ingest": 0.39,
+        "project": 11.52,
+        "reconcile": 0.03
+      },
+      "business_date": "2026-11-07"
+    }
+  }
+}

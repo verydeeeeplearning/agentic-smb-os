@@ -1,0 +1,21 @@
+id,name,model_id,group_id/id,operation,domain
+pos_sales_sync_read,POS sales sync read,smb.pos.sales.sync,agentic_smb.group_smb_user,r,
+pos_sales_sync_company,POS sales sync company,smb.pos.sales.sync,,crud,"[('company_id','in',company_ids)]"
+pos_sales_sync_store,POS sales sync store,smb.pos.sales.sync,,crud,"[('store_id.member_ids','in',[user.id])]"
+pos_sales_item_read,POS sales item read,smb.pos.sales.item,agentic_smb.group_smb_user,r,
+pos_sales_item_company,POS sales item company,smb.pos.sales.item,,crud,"[('company_id','in',company_ids)]"
+pos_sales_item_store,POS sales item store,smb.pos.sales.item,,crud,"[('store_id.member_ids','in',[user.id])]"
+pos_sales_mapping_read,POS sales mapping read,smb.pos.sales.mapping,agentic_smb.group_smb_user,r,
+pos_sales_mapping_company,POS sales mapping company,smb.pos.sales.mapping,,crud,"[('company_id','in',company_ids)]"
+pos_sales_mapping_store,POS sales mapping store,smb.pos.sales.mapping,,crud,"[('store_id.member_ids','in',[user.id])]"
+pos_sales_order_read,POS sales order read,smb.pos.sales.order,agentic_smb.group_smb_user,r,
+pos_sales_order_company,POS sales order company,smb.pos.sales.order,,crud,"[('company_id','in',company_ids)]"
+pos_sales_order_store,POS sales order store,smb.pos.sales.order,,crud,"[('store_id.member_ids','in',[user.id])]"
+pos_sales_receipt_read,POS sales receipt read,smb.pos.sales.receipt,agentic_smb.group_smb_user,r,
+pos_sales_receipt_company,POS sales receipt company,smb.pos.sales.receipt,,crud,"[('company_id','in',company_ids)]"
+pos_sales_receipt_store,POS sales receipt store,smb.pos.sales.receipt,,crud,"[('store_id.member_ids','in',[user.id])]"
+pos_sales_reconcile_read,POS sales reconcile read,smb.pos.sales.reconcile,agentic_smb.group_smb_user,r,
+pos_sales_reconcile_company,POS sales reconcile company,smb.pos.sales.reconcile,,crud,"[('company_id','in',company_ids)]"
+pos_sales_reconcile_store,POS sales reconcile store,smb.pos.sales.reconcile,,crud,"[('store_id.member_ids','in',[user.id])]"
+pos_sales_reconcile_intake_manager,POS sales reconcile intake manager,smb.pos.sales.reconcile.intake,agentic_smb.group_smb_manager,crud,
+pos_sales_mapping_intake_manager,POS sales mapping intake manager,smb.pos.sales.mapping.intake,agentic_smb.group_smb_manager,crud,

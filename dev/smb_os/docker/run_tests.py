@@ -15,7 +15,8 @@ from verify_test_log import summarize
 label = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid4().hex[:8]
 addon = Path('/workspace/custom_addons/agentic_smb')
 modules = os.environ.get('SMB_TEST_MODULES', 'agentic_smb').split(',')
-if modules not in (['agentic_smb'], ['agentic_smb', 'agentic_smb_replenishment']):
+if modules not in (['agentic_smb'], ['agentic_smb', 'agentic_smb_replenishment'],
+                   ['agentic_smb', 'agentic_smb_replenishment', 'agentic_smb_pos_sales']):
     raise SystemExit('Unsupported test module selection')
 source_suffixes = ('.py', '.xml', '.csv') if len(modules) == 1 else ('.py', '.xml', '.csv', '.js', '.scss')
 

@@ -16,6 +16,23 @@
   "partial_refund_policy": "No independent refund event or partial-refund identifier is invented from payment snapshots.",
   "raw_storage": "Original response bytes remain only in ignored local provider-raw files. The normalized envelope omits customer and card details.",
   "payment_raw_hash_semantics": "SHA-256 of canonical original payment JSON object; page raw_hash is SHA-256 of exact HTTP response bytes.",
+  "additional_contracts": {
+    "toss-place-orders@1": {
+      "added": "2026-11-10",
+      "resources": ["merchant", "orders_with_line_items_charge_and_payment_states"],
+      "kept_fields": "Order id, state, source and times; per line the item code, title, category title, quantity, price type, unit price, option amount and codes, line discount, tax-free flag and dining option; the charge amounts; payment id, state and amount.",
+      "left_out": "Orderer, order and line memos, requested info, card details, accruals and redemptions.",
+      "item_identity": "An order line carries no catalog item id in the public spec. The only stable key is item.code, which can be null. A null or blank code stays null; a title is never used as a key.",
+      "option_amount_assumption": "options_minor is the sum of choice priceValue x choice quantity for one unit of the item. lines_total_minor is the sum of (unit price + options) x quantity. A consumer must compare it with charge.list_minor before trusting it.",
+      "unknown_value_policy": "An order with an UNDEFINED enum, a non-integer amount or a payment of another order is quarantined and the window stays incomplete."
+    },
+    "toss-place-catalog@1": {
+      "added": "2026-11-10",
+      "resources": ["merchant", "catalog_items"],
+      "semantics": "The current item list, not a window of changes. Options, combos, rules, schedules and price variations are not collected.",
+      "duplicate_policy": "A repeated item id is quarantined. Two items sharing one code are reported as an observation."
+    }
+  },
   "actual_merchant_call_verified": false,
   "sources": [
     "https://docs.tossplace.com/reference/open-api/common.html",

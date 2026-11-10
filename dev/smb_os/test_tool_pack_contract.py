@@ -14,6 +14,7 @@ from tool_pack_contract import (EnabledPacks, PackError, PackRegistry, ToolPack,
 
 CORE_DIR = ROOT / 'custom_addons/agentic_smb/tool_packs'
 INVENTORY_DIR = ROOT / 'custom_addons/agentic_smb_replenishment/tool_packs'
+POS_SALES_DIR = ROOT / 'custom_addons/agentic_smb_pos_sales/tool_packs'
 
 AGENT = {'system_prompt': 'Write one note.', 'max_calls': 2, 'decision_schema': {
     'type': 'object', 'additionalProperties': False, 'required': ['summary'],
@@ -333,10 +334,27 @@ class FileTest(unittest.TestCase):
         self.assertEqual((settlement.read_tool_keys, settlement.action_tool_keys, settlement.evaluator_keys),
                          (('read_settlement_policy', 'read_settlement_reconciliation'), ('draft_settlement_note',), ('settlement_note_matches_reconcile@1',)))
 
+    def test_the_pos_sales_pack_reads_twice_drafts_one_note_and_sends_nothing(self):
+        packs = {pack.pack_id: pack for pack in PackRegistry().load_directory(POS_SALES_DIR)}
+        self.assertEqual(sorted(packs), ['pos.sales'])
+        pack = packs['pos.sales']
+        self.assertEqual((pack.runtime, pack.always_on, pack.requires_modules, pack.subject_fields),
+                         ('generic', False, ('agentic_smb_pos_sales',), ('connection_ref', 'business_date')))
+        self.assertEqual((pack.read_tool_keys, pack.action_tool_keys, pack.evaluator_keys),
+                         (('read_pos_sales_policy', 'read_pos_sales_reconciliation'), ('draft_pos_sales_close_note',),
+                          ('pos_sales_close_note_matches_reconcile@1',)))
+        self.assertIsNone(pack.send_tool)
+        self.assertEqual({tool.effect for tool in pack.tools}, {'none', 'draft'})
+        schema = pack.agent['decision_schema']
+        self.assertEqual(sorted(schema['required']), sorted(schema['properties']))
+        self.assertEqual(sorted(schema['required']), ['completed_minor', 'difference_codes', 'evidence_refs', 'sale_minor',
+                                                      'summary', 'unprojected_minor', 'verdict'])
+
     def test_the_shipped_packs_do_not_share_a_tool_key(self):
         registry = PackRegistry()
         registry.load_directory(CORE_DIR)
         registry.load_directory(INVENTORY_DIR)
+        registry.load_directory(POS_SALES_DIR)
         keys = [key for pack in registry.packs() for key in (*pack.read_tool_keys, *pack.action_tool_keys, *pack.evaluator_keys)]
         self.assertEqual(len(keys), len(set(keys)))
 

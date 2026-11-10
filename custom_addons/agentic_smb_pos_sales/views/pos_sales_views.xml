@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_sales_item_list" model="ir.ui.view">
+        <field name="name">smb.pos.sales.item.list</field><field name="model">smb.pos.sales.item</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0" decoration-muted="not listed">
+            <field name="connection_id"/><field name="title"/><field name="code" placeholder="코드 없음"/><field name="category_title" optional="show"/>
+            <field name="price_minor"/><field name="state" optional="show"/><field name="mapping_state" widget="badge" decoration-success="mapping_state == 'mapped'" decoration-warning="mapping_state != 'mapped'"/><field name="product_id"/><field name="listed" optional="hide"/>
+            <button name="action_map" type="object" string="상품 대응" class="btn-link" groups="agentic_smb.group_smb_manager" invisible="not code"/>
+        </list></field>
+    </record>
+    <record id="pos_sales_item_search" model="ir.ui.view">
+        <field name="name">smb.pos.sales.item.search</field><field name="model">smb.pos.sales.item</field>
+        <field name="arch" type="xml"><search><field name="title"/><field name="code"/><field name="connection_id"/>
+            <filter name="listed" string="현재 목록에 있음" domain="[('listed', '=', True)]"/>
+            <filter name="no_code" string="상품 코드 없음" domain="[('code', '=', False)]"/>
+        </search></field>
+    </record>
+    <record id="pos_sales_item_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.item.form</field><field name="model">smb.pos.sales.item</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header><button name="action_map" type="object" string="상품 대응" class="btn-primary" groups="agentic_smb.group_smb_manager" invisible="not code"/></header><sheet>
+            <div class="alert alert-info" role="status">공급자 POS의 상품 목록에서 읽은 자료입니다. 이 화면에서 공급자의 상품을 변경할 수 없습니다. 주문은 상품 코드로 Odoo 상품과 대응하므로, 상품 코드가 없는 상품은 공급자 POS에서 코드를 입력해야 합니다.</div>
+            <group><group><field name="title"/><field name="code"/><field name="category_title"/><field name="barcode"/><field name="product_id"/></group>
+                <group><field name="connection_id"/><field name="state"/><field name="enabled"/><field name="price_type"/><field name="price_minor"/><field name="listed"/><field name="source_updated_at"/><field name="sync_id"/><field name="item_ref"/></group></group>
+        </sheet></form></field>
+    </record>
+    <record id="pos_sales_mapping_list" model="ir.ui.view">
+        <field name="name">smb.pos.sales.mapping.list</field><field name="model">smb.pos.sales.mapping</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0" decoration-muted="status == 'retired'">
+            <field name="code"/><field name="product_id"/><field name="status"/><field name="revision"/><field name="create_date" string="정한 시각"/><field name="created_by_id" optional="show"/><field name="retired_at" optional="show"/><field name="connection_id" optional="show"/>
+            <button name="action_retire" type="object" string="대응 해제" class="btn-link" groups="agentic_smb.group_smb_manager" invisible="status != 'active'" confirm="이 상품 코드의 대응을 해제합니다. 이 코드가 포함된 주문은 다시 '상품 대응 필요' 상태가 됩니다."/>
+        </list></field>
+    </record>
+    <record id="pos_sales_mapping_search" model="ir.ui.view">
+        <field name="name">smb.pos.sales.mapping.search</field><field name="model">smb.pos.sales.mapping</field>
+        <field name="arch" type="xml"><search><field name="code"/><field name="product_id"/><field name="connection_id"/>
+            <filter name="active" string="적용 중" domain="[('status', '=', 'active')]"/>
+        </search></field>
+    </record>
+    <record id="pos_sales_order_list" model="ir.ui.view">
+        <field name="name">smb.pos.sales.order.list</field><field name="model">smb.pos.sales.order</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0" decoration-muted="readiness in ('cancelled', 'open', 'no_lines')">
+            <field name="order_ref"/><field name="readiness" widget="badge" decoration-success="readiness == 'ready'" decoration-warning="readiness in ('mapping_required', 'code_missing', 'amount_review', 'payment_review', 'unsupported_price')"/><field name="waiting_note"/><field name="projection_state" widget="badge" decoration-success="projection_state in ('projected', 'reviewed')" decoration-danger="projection_state == 'review'" decoration-muted="projection_state == 'pending'"/><field name="sale_order_name"/><field name="state"/><field name="total_minor"/><field name="line_count" optional="hide"/><field name="source_created_at" optional="show"/><field name="source_updated_at"/><field name="connection_id" optional="hide"/>
+        </list></field>
+    </record>
+    <record id="pos_sales_order_search" model="ir.ui.view">
+        <field name="name">smb.pos.sales.order.search</field><field name="model">smb.pos.sales.order</field>
+        <field name="arch" type="xml"><search><field name="order_ref"/><field name="connection_id"/>
+            <filter name="ready" string="반영 가능" domain="[('readiness', '=', 'ready'), ('projection_state', '=', 'pending')]"/><filter name="projected" string="반영 완료" domain="[('projection_state', 'in', ('projected', 'reviewed'))]"/><filter name="review" string="반영 후 변경 확인 필요" domain="[('projection_state', '=', 'review')]"/>
+            <filter name="waiting" string="확인 필요" domain="[('readiness', 'in', ('mapping_required', 'code_missing', 'amount_review', 'payment_review', 'unsupported_price'))]"/>
+            <group><filter name="by_readiness" string="반영 준비 상태" context="{'group_by': 'readiness'}"/></group>
+        </search></field>
+    </record>
+    <record id="pos_sales_order_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.order.form</field><field name="model">smb.pos.sales.order</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header><button name="action_project" type="object" string="판매 주문으로 반영" class="btn-primary" groups="agentic_smb.group_smb_manager" invisible="readiness != 'ready' or projection_state != 'pending'" confirm="이 주문을 판매 주문 1건으로 확정하고 출고로 재고를 차감합니다. 반영한 뒤에는 이 화면에서 되돌릴 수 없습니다."/></header><sheet>
+            <div class="alert alert-info" role="status">공급자 POS에서 읽은 주문의 현재 상태입니다. '반영 준비 상태'는 이 주문을 판매 주문으로 만들 수 있는지와 그렇지 않은 이유를 표시합니다. 반영하면 판매 주문 1건을 확정하고 출고로 재고를 차감하며, 송장과 회계 전표는 만들지 않습니다.</div>
+            <div class="alert alert-danger" role="alert" invisible="projection_state != 'review'">이 주문은 판매 주문으로 반영한 뒤에 공급자 POS에서 취소되었거나 내용이 변경되었습니다. 판매 주문과 재고는 자동으로 되돌리지 않았습니다. 실물과 결제를 확인한 뒤 '반영 기록'에서 확인 완료로 표시해야 합니다.</div>
+            <div class="alert alert-warning" role="alert" invisible="not projection_error">마지막 반영 시도가 실패했습니다. 사유: <field name="projection_error" nolabel="1" class="d-inline"/></div>
+            <group><group><field name="order_ref"/><field name="readiness" widget="badge" decoration-success="readiness == 'ready'" decoration-warning="readiness in ('mapping_required', 'code_missing', 'amount_review', 'payment_review', 'unsupported_price')"/><field name="waiting_note" invisible="not waiting_note"/><field name="state"/><field name="total_minor"/></group>
+                <group><field name="projection_state" widget="badge" decoration-success="projection_state in ('projected', 'reviewed')" decoration-danger="projection_state == 'review'" decoration-muted="projection_state == 'pending'"/><field name="receipt_id" string="판매 주문 (반영 기록)" invisible="not receipt_id"/><field name="connection_id"/><field name="source_created_at"/><field name="source_updated_at"/><field name="sync_id"/><field name="public_id" string="주문 참조"/></group></group>
+            <notebook><page string="주문 품목"><field name="lines_text" nolabel="1"/></page><page string="공급자 원본 자료"><field name="snapshot"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="pos_sales_sync_list" model="ir.ui.view">
+        <field name="name">smb.pos.sales.sync.list</field><field name="model">smb.pos.sales.sync</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0" decoration-warning="status == 'quarantined'">
+            <field name="connection_id"/><field name="kind"/><field name="status"/><field name="completed_at"/><field name="received_count"/><field name="applied_count"/><field name="ignored_count"/>
+        </list></field>
+    </record>
+    <record id="pos_sales_sync_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.sync.form</field><field name="model">smb.pos.sales.sync</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet>
+            <group><group><field name="connection_id"/><field name="kind"/><field name="status"/><field name="completed_at"/></group>
+                <group><field name="window_from"/><field name="window_to"/><field name="received_count"/><field name="applied_count"/><field name="ignored_count"/></group></group>
+            <notebook><page string="수집 범위"><field name="page_receipts"/></page><page string="확인이 필요한 사유"><field name="problem_codes"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="pos_sales_receipt_list" model="ir.ui.view">
+        <field name="name">smb.pos.sales.receipt.list</field><field name="model">smb.pos.sales.receipt</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0">
+            <field name="sale_order_name"/><field name="order_id"/><field name="status" widget="badge" decoration-success="status != 'review'" decoration-danger="status == 'review'"/><field name="review_reason"/><field name="total_minor"/><field name="picking_names" optional="show"/><field name="projected_at"/><field name="connection_id" optional="hide"/>
+        </list></field>
+    </record>
+    <record id="pos_sales_receipt_search" model="ir.ui.view">
+        <field name="name">smb.pos.sales.receipt.search</field><field name="model">smb.pos.sales.receipt</field>
+        <field name="arch" type="xml"><search><field name="sale_order_name"/><field name="order_id"/><field name="connection_id"/>
+            <filter name="review" string="변경 확인 필요" domain="[('status', '=', 'review')]"/>
+        </search></field>
+    </record>
+    <record id="pos_sales_receipt_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.receipt.form</field><field name="model">smb.pos.sales.receipt</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header><button name="action_resolve_review" type="object" string="변경 확인 완료" class="btn-primary" groups="agentic_smb.group_smb_manager" invisible="status != 'review'" confirm="공급자 주문의 취소 또는 변경을 확인했다고 기록합니다. 판매 주문 취소, 환불, 재고 복원은 이 버튼으로 실행되지 않습니다."/></header><sheet>
+            <div class="alert alert-info" role="status">공급자 POS 주문 1건을 판매 주문 1건으로 반영한 기록입니다. 금액은 공급자가 보고한 값이며, 세액과 공급가액은 기록만 하고 Odoo 회계에 전표를 만들지 않았습니다.</div>
+            <div class="alert alert-danger" role="alert" invisible="status != 'review'">반영한 뒤에 공급자 주문이 취소되었거나 변경되었습니다. 판매 주문과 재고는 그대로입니다. 실물과 결제를 확인한 뒤 '변경 확인 완료'를 누릅니다.</div>
+            <group><group><field name="sale_order_name"/><field name="picking_names"/><field name="order_id"/><field name="status" widget="badge" decoration-success="status != 'review'" decoration-danger="status == 'review'"/><field name="review_reason" invisible="not review_reason"/></group>
+                <group><field name="total_minor"/><field name="discount_minor"/><field name="supply_minor"/><field name="tax_minor"/></group></group>
+            <group><group><field name="projected_at"/><field name="projected_by_id"/></group><group><field name="reviewed_at" invisible="not reviewed_at"/><field name="reviewed_by_id" invisible="not reviewed_by_id"/><field name="connection_id"/></group></group>
+            <notebook><page string="반영에 사용한 상품 대응"><field name="mapping_text" nolabel="1"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="pos_sales_mapping_intake_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.mapping.intake.form</field><field name="model">smb.pos.sales.mapping.intake</field>
+        <field name="arch" type="xml"><form string="상품 대응">
+            <div class="alert alert-info" role="status">이 상품 코드가 포함된 주문 품목을 선택한 Odoo 상품의 판매로 처리합니다. 이미 대응이 있으면 이전 대응은 이력으로 남고, 새 대응이 적용됩니다.</div>
+            <group><field name="connection_id"/><field name="item_code"/><field name="item_title"/><field name="product_id" options="{'no_create': True}"/><field name="request_key" invisible="1"/></group>
+            <footer><button name="action_apply" type="object" string="대응 저장" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
+        </form></field>
+    </record>
+    <record id="pos_sales_reconcile_intake_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.reconcile.intake.form</field><field name="model">smb.pos.sales.reconcile.intake</field>
+        <field name="arch" type="xml"><form string="영업일 대조 실행">
+            <div class="alert alert-info" role="status">선택한 영업일에 생성된 공급자 POS 주문을, 그 주문으로 만든 판매 주문과 주문 단위로 비교하고 결과를 기록합니다. 주문, 판매 주문, 재고, 회계 전표는 변경하지 않습니다. 영업일은 매장의 시간대를 기준으로 합니다.</div>
+            <group><field name="connection_id" options="{'no_create': True, 'no_open': True}"/><field name="business_date"/><field name="request_key" invisible="1"/></group>
+            <footer><button name="action_apply" type="object" string="대조 실행" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
+        </form></field>
+    </record>
+    <record id="pos_sales_reconcile_intake_action" model="ir.actions.act_window"><field name="name">영업일 대조 실행</field><field name="res_model">smb.pos.sales.reconcile.intake</field><field name="view_mode">form</field><field name="target">new</field></record>
+    <record id="pos_sales_reconcile_list" model="ir.ui.view">
+        <field name="name">smb.pos.sales.reconcile.list</field><field name="model">smb.pos.sales.reconcile</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0">
+            <header><button name="%(pos_sales_reconcile_intake_action)d" type="action" string="영업일 대조 실행" class="btn-primary" display="always" groups="agentic_smb.group_smb_manager"/></header>
+            <field name="business_date"/><field name="verdict" widget="badge" decoration-success="verdict == 'matched'" decoration-warning="verdict == 'needs_review'"/><field name="difference_count"/><field name="order_count"/><field name="completed_minor"/><field name="sale_minor"/><field name="unprojected_minor"/><field name="as_of"/><field name="requested_by_id" optional="show"/><field name="connection_id" optional="hide"/>
+        </list></field>
+    </record>
+    <record id="pos_sales_reconcile_search" model="ir.ui.view">
+        <field name="name">smb.pos.sales.reconcile.search</field><field name="model">smb.pos.sales.reconcile</field>
+        <field name="arch" type="xml"><search><field name="business_date"/><field name="connection_id"/>
+            <filter name="needs_review" string="확인 필요" domain="[('verdict', '=', 'needs_review')]"/><filter name="matched" string="일치" domain="[('verdict', '=', 'matched')]"/>
+            <group><filter name="by_day" string="영업일" context="{'group_by': 'business_date:day'}"/></group>
+        </search></field>
+    </record>
+    <record id="pos_sales_reconcile_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.reconcile.form</field><field name="model">smb.pos.sales.reconcile</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet>
+            <div class="alert alert-info" role="status">한 영업일에 생성된 공급자 POS 주문을, 그 주문으로 만든 판매 주문과 주문 단위로 비교한 기록입니다. 대조 시각의 상태를 기록한 것이며, 주문, 판매 주문, 재고, 회계 전표를 변경하지 않습니다. 대조한 뒤에 주문이나 판매 주문이 변경되면 대조를 다시 실행해야 합니다.</div>
+            <div class="alert alert-warning" role="alert" invisible="source_complete">이 영업일 전체를 포함하는 완료된 주문 수집이 없거나, 해결되지 않은 수집 문제가 있습니다. 따라서 이 대조 결과는 '일치'로 판정하지 않습니다.</div>
+            <group><group><field name="business_date"/><field name="verdict" widget="badge" decoration-success="verdict == 'matched'" decoration-warning="verdict == 'needs_review'"/><field name="difference_count"/><field name="order_count"/><field name="source_complete"/></group>
+                <group><field name="completed_minor"/><field name="sale_minor"/><field name="unprojected_minor"/></group></group>
+            <group><group><field name="connection_id"/><field name="timezone"/></group><group><field name="as_of"/><field name="requested_by_id"/><field name="public_id" string="대조 참조"/></group></group>
+            <notebook><page string="차이 내용"><field name="difference_text" nolabel="1" placeholder="차이가 없습니다."/></page><page string="대조 결과 원본"><field name="result"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="pos_sales_reconcile_action" model="ir.actions.act_window"><field name="name">일 매출 대조</field><field name="res_model">smb.pos.sales.reconcile</field><field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_empty_folder">실행한 일 매출 대조가 없습니다</p><p>'영업일 대조 실행'을 누르면 선택한 영업일의 POS 주문과 판매 주문을 주문 단위로 비교한 결과가 여기에 기록됩니다.</p></field></record>
+    <record id="pos_sales_order_action" model="ir.actions.act_window"><field name="name">POS 주문</field><field name="res_model">smb.pos.sales.order</field><field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_empty_folder">수집한 POS 주문이 없습니다</p><p>주문 수집을 실행하면 공급자 POS의 주문과 반영 준비 상태가 여기에 표시됩니다.</p></field></record>
+    <record id="pos_sales_item_action" model="ir.actions.act_window"><field name="name">POS 상품과 대응</field><field name="res_model">smb.pos.sales.item</field><field name="view_mode">list,form</field><field name="context">{'search_default_listed': 1}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_empty_folder">수집한 POS 상품이 없습니다</p><p>상품 목록 수집을 실행하면 공급자 POS의 상품이 여기에 표시되고, 각 상품 코드를 Odoo 상품과 대응할 수 있습니다.</p></field></record>
+    <record id="pos_sales_mapping_action" model="ir.actions.act_window"><field name="name">상품 대응 이력</field><field name="res_model">smb.pos.sales.mapping</field><field name="view_mode">list</field><field name="context">{'search_default_active': 1}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_empty_folder">정한 상품 대응이 없습니다</p><p>'POS 상품과 대응' 화면에서 상품 코드마다 Odoo 상품을 선택합니다.</p></field></record>
+    <record id="pos_sales_receipt_action" model="ir.actions.act_window"><field name="name">판매 주문 반영 기록</field><field name="res_model">smb.pos.sales.receipt</field><field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_empty_folder">판매 주문으로 반영한 POS 주문이 없습니다</p><p>'POS 주문'에서 반영 가능한 주문을 반영하면 만들어진 판매 주문과 출고가 여기에 기록됩니다.</p></field></record>
+    <record id="pos_sales_sync_action" model="ir.actions.act_window"><field name="name">주문·상품 수집 기록</field><field name="res_model">smb.pos.sales.sync</field><field name="view_mode">list,form</field></record>
+    <menuitem id="pos_sales_order_menu" name="POS 주문" parent="agentic_smb.smb_operations_menu" action="pos_sales_order_action" sequence="40"/>
+    <menuitem id="pos_sales_receipt_menu" name="판매 주문 반영 기록" parent="agentic_smb.smb_operations_menu" action="pos_sales_receipt_action" sequence="45"/>
+    <menuitem id="pos_sales_reconcile_menu" name="일 매출 대조" parent="agentic_smb.smb_operations_menu" action="pos_sales_reconcile_action" sequence="47"/>
+    <menuitem id="pos_sales_item_menu" name="POS 상품과 대응" parent="agentic_smb.smb_operations_menu" action="pos_sales_item_action" sequence="50"/>
+    <menuitem id="pos_sales_mapping_menu" name="상품 대응 이력" parent="agentic_smb.smb_operations_menu" action="pos_sales_mapping_action" sequence="60"/>
+    <menuitem id="pos_sales_sync_menu" name="주문·상품 수집 기록" parent="agentic_smb.smb_operations_menu" action="pos_sales_sync_action" sequence="70"/>
+</odoo>

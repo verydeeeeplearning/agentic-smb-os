@@ -17,7 +17,13 @@ SECRET_KEY = 'MOCK-SECRET-I7'
 WINDOW_FROM = '2026-11-06T00:00:00Z'
 WINDOW_TO = '2026-11-07T00:00:00Z'
 SCENARIOS = ('normal', 'cancelled', 'auth_failure', 'rate_limited', 'unavailable', 'partial_page_failure',
-             'conflicting_snapshot', 'unknown_enum', 'invalid_amount', 'merchant_mismatch', 'repeat_page', 'malformed', 'redirect')
+             'conflicting_snapshot', 'unknown_enum', 'invalid_amount', 'merchant_mismatch', 'repeat_page', 'malformed', 'redirect',
+             'retail')
+# A small retail catalog: three items with a product code and one without, which a store must fix before it can be mapped.
+CATALOG = (('MOCK-ITEM-001', 'SKU-WATER-500', '생수 500ml', 1000, '8800000000017'),
+           ('MOCK-ITEM-002', 'SKU-RAMEN-01', '컵라면', 1500, '8800000000024'),
+           ('MOCK-ITEM-003', 'SKU-UMBRELLA', '우산', 7000, None),
+           ('MOCK-ITEM-004', None, '코드 없는 상품', 2000, None))
 
 
 def payment(index, amount, state='APPROVED', updated='2026-11-06T10:00:00Z'):
@@ -39,7 +45,49 @@ def order(row):
                 'taxExemptAmount': 0, 'totalAmount': row['amount']}}
 
 
+def catalog_for(_scenario):
+    return [{'id': item_id, 'merchantId': int(MERCHANT_REF), 'title': title, 'code': code, 'state': 'ON_SALE', 'enabled': True,
+             'order': index, 'description': '', 'imageUrl': None, 'labels': [], 'diningOptions': ['TOGO'], 'options': [],
+             'category': {'id': 'MOCK-CATEGORY-001', 'merchantId': int(MERCHANT_REF), 'title': '매장 상품', 'code': None,
+                          'enabled': True, 'order': 1, 'createdAt': '2026-11-01T00:00:00Z', 'updatedAt': '2026-11-01T00:00:00Z'},
+             'price': {'title': '기본', 'priceType': 'FIXED', 'priceUnit': 1, 'priceValue': price, 'barcode': barcode},
+             'createdAt': '2026-11-01T00:00:00Z', 'updatedAt': '2026-11-05T00:00:00Z'}
+            for index, (item_id, code, title, price, barcode) in enumerate(CATALOG, 1)]
+
+
+def retail_order(index, lines, *, discount=0, state='COMPLETED', at='2026-11-06T10:00:00Z'):
+    """A retail order made of (catalog position, quantity) lines, paid in full by one card payment."""
+    items = [(CATALOG[position], quantity) for position, quantity in lines]
+    listed = sum(price * quantity for (_id, _code, _title, price, _barcode), quantity in items)
+    total = listed - discount
+    cancelled = state == 'CANCELLED'
+    return {'id': 'MOCK-RETAIL-' + index, 'merchantId': int(MERCHANT_REF), 'source': 'POS', 'orderState': state,
+            'orderKey': 'MOCK-RETAIL-' + index, 'orderNumber': index, 'createdAt': '2026-11-06T09:00:00Z', 'updatedAt': at,
+            'completedAt': None if cancelled else at, 'cancelledAt': at if cancelled else None,
+            'lineItems': [{'diningOption': 'TOGO', 'quantity': quantity, 'memo': None, 'optionChoices': [], 'appliedDiscounts': [],
+                           'item': {'title': title, 'code': code, 'category': {'title': '매장 상품', 'code': None}},
+                           'itemPrice': {'title': '기본', 'priceType': 'FIXED', 'priceUnit': 1, 'priceValue': price,
+                                         'isTaxFree': False, 'taxPercentage': 10, 'taxInclusive': True}}
+                          for (_id, code, title, price, _barcode), quantity in items],
+            'payments': [{'id': 'MOCK-RETAIL-PAY-' + index, 'merchantId': int(MERCHANT_REF), 'orderId': 'MOCK-RETAIL-' + index,
+                          'state': 'CANCELLED' if cancelled else 'APPROVED', 'sourceType': 'CARD', 'paymentMethod': 'CARD_NFC',
+                          'amount': total, 'taxAmount': total - total * 10 // 11, 'supplyAmount': total * 10 // 11,
+                          'taxExemptAmount': 0, 'tipAmount': 0, 'approvedNo': 'MOCK-APPROVAL',
+                          'approvedAt': '2026-11-06T09:00:00Z', 'cancelledAt': at if cancelled else None,
+                          'createdAt': '2026-11-06T09:00:00Z', 'updatedAt': at}],
+            'discounts': [{'title': '매장 할인', 'type': 'FIXED_AMOUNT', 'code': None, 'amount': discount, 'percentage': 0.0,
+                           'fixedAmount': discount}] if discount else [],
+            'accruals': [], 'redemptions': [],
+            'chargePrice': {'listPrice': listed, 'discountAmount': discount, 'tipAmount': 0, 'serviceChargeAmount': 0,
+                            'taxAmount': total - total * 10 // 11, 'supplyAmount': total * 10 // 11, 'taxExemptAmount': 0,
+                            'totalAmount': total}}
+
+
 def rows_for(scenario):
+    if scenario == 'retail':
+        return [retail_order('001', [(0, 2), (1, 1)]), retail_order('002', [(2, 1)], discount=700, at='2026-11-06T10:30:00Z'),
+                retail_order('003', [(1, 2)], state='CANCELLED', at='2026-11-06T11:00:00Z'),
+                retail_order('004', [(3, 1)], at='2026-11-06T11:30:00Z')]
     first = payment('001', 10000)
     second = payment('002', 2500, 'CANCELLED', '2026-11-06T11:00:00Z')
     if scenario == 'cancelled':
@@ -124,6 +172,15 @@ class MockHandler(BaseHTTPRequestHandler):
         if parsed.path == prefix:
             return self.respond(200, {'resultType': 'SUCCESS', 'success': {'id': int(MERCHANT_REF),
                 'name': 'MOCK CONTRACT STORE', 'displayName': 'MOCK CONTRACT STORE', 'businessNumber': '0000000000'}}, scenario)
+        if parsed.path == prefix + '/catalog/items':
+            try:
+                query = parse_qs(parsed.query)
+                page, size = int(query['page'][0]), int(query['size'][0])
+                if not 1 <= page <= 100 or not 1 <= size <= 500:
+                    raise ValueError('invalid_query')
+            except (ValueError, KeyError):
+                return self.respond(400, {'resultType': 'FAIL'}, scenario)
+            return self.respond(200, {'resultType': 'SUCCESS', 'success': catalog_for(scenario)[(page - 1) * size:page * size]}, scenario)
         if parsed.path != prefix + '/order/orders':
             return self.respond(404, {'resultType': 'FAIL'}, scenario)
         try:

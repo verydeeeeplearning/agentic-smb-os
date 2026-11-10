@@ -1,0 +1,106 @@
+"""Bring one business day of provider POS orders into Odoo sales.
+
+For one connection and one business day the worker collects the catalog and the orders from the provider, posts them to
+the POS sales routes, asks the server to turn the ready orders into sales orders and asks for the reconciliation of that
+day. Every decision is the server's: the worker maps nothing, creates no document and compares nothing itself.
+"""
+
+import argparse
+from datetime import date, datetime, time, timedelta, timezone
+import json
+from pathlib import Path
+from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from i2_worker import ControlClient
+from mock_toss_place import ACCESS_KEY, MERCHANT_REF, SECRET_KEY
+from toss_place import TossPlaceClient, TossPlaceError
+
+ROOT = Path(__file__).resolve().parents[2]
+DIRECTORY = ROOT / '.local/smb-os/pos-sales'
+MOCK_PORT = 18877
+
+
+class PosSalesClient(ControlClient):
+    """The service account of a store: POS sales routes, and the failure report of the provider connection."""
+
+    def pos(self, reference, command, body=None, key=None):
+        return self.request('pos_sales/connections', reference, command, body, key, 'operations_worker')
+
+    def ops(self, kind, reference, action, body=None, key=None):
+        return self.request('operations/' + kind, reference, action, body, key, 'operations_worker')
+
+
+def day_window(business_date, zone_name):
+    """The start and the end of one business day in the store timezone, as UTC texts the provider client accepts."""
+    try:
+        day, zone = date.fromisoformat(business_date), ZoneInfo(zone_name)
+    except (TypeError, ZoneInfoNotFoundError) as error:
+        raise ValueError('invalid_business_day') from error
+    if day.isoformat() != business_date:
+        raise ValueError('invalid_business_day')
+
+    def midnight(value):
+        return datetime.combine(value, time.min, zone).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    return midnight(day), midnight(day + timedelta(days=1))
+
+
+def sync_day(service, source, connection_ref, business_date, *, page_size=100, project_limit=50, max_rounds=20):
+    """Collect, post, project and reconcile one business day. Returns what happened; `outcome` is one of
+    matched, needs_review, incomplete or failed."""
+    summary = service.pos(connection_ref, 'read')
+    if summary['source_mode'] != source.mode:
+        raise ValueError('source_mode_mismatch')
+    start, end = day_window(business_date, summary['timezone'])
+    result = {'connection_ref': connection_ref, 'business_date': business_date, 'window': {'from': start, 'to': end}}
+    try:
+        catalog = source.collect_catalog(page_size=page_size)
+        orders = source.collect_orders(start, end, page_size=page_size)
+    except TossPlaceError as error:
+        result['provider_error'] = error.payload()
+        failure = 'authentication_failed' if error.status in (401, 403) else 'transport_failed'
+        result['failure'] = service.ops('connections', connection_ref, 'failure', {'code': failure})
+        result['outcome'] = 'failed'
+        return result
+    result['catalog'] = service.pos(connection_ref, 'ingest_catalog', {'envelope': catalog}, catalog['catalog_ref'])
+    result['orders'] = service.pos(connection_ref, 'ingest_orders', {'envelope': orders}, orders['sync_ref'])
+    if not result['orders']['complete']:
+        # The server recorded the collection and alerted the owner. Orders of a partial day are not turned into sales.
+        result['outcome'] = 'incomplete'
+        return result
+    projected = []
+    for _round in range(max_rounds):
+        batch = service.pos(connection_ref, 'project', {'limit': project_limit})
+        projected += batch['projected']
+        if not batch['projected'] or not batch['remaining_ready']:
+            break
+    result['projection'] = {'projected': projected, 'failed': batch['failed'], 'remaining_ready': batch['remaining_ready']}
+    result['reconciliation'] = service.pos(connection_ref, 'reconcile', {'business_date': business_date})
+    result['outcome'] = 'matched' if result['reconciliation']['is_match'] else 'needs_review'
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--connection', required=True)
+    parser.add_argument('--date', required=True, help='business day in the store timezone, YYYY-MM-DD')
+    args = parser.parse_args()
+    settings = json.loads((DIRECTORY / 'worker-config.json').read_text(encoding='utf-8-sig'))
+    if settings['url'] != 'http://127.0.0.1:8069':
+        raise SystemExit('Only the isolated local server is supported')
+    service = PosSalesClient(settings)
+    source = TossPlaceClient(ACCESS_KEY, SECRET_KEY, MERCHANT_REF, mode='mock_contract', base_url='http://127.0.0.1:%d' % MOCK_PORT,
+                             allowed_mock_ports=(MOCK_PORT,), raw_directory=DIRECTORY / 'raw')
+    try:
+        result = sync_day(service, source, args.connection, args.date)
+    finally:
+        source.close()
+    path = DIRECTORY / ('sync-' + uuid4().hex + '.json')
+    path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(json.dumps({'outcome': result['outcome'], 'connection_ref': args.connection, 'business_date': args.date,
+                      'file': path.relative_to(ROOT).as_posix()}))
+    raise SystemExit(0 if result['outcome'] in ('matched', 'needs_review') else 2)
+
+
+if __name__ == '__main__':
+    main()
