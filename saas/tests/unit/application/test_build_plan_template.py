@@ -5,7 +5,8 @@ import unittest
 from saas.application.build_plan_template import BuildPlanTemplate
 from saas.application.dtos import AssetWarmup, BuildTemplateRequest
 from saas.application.errors import DatabaseAlreadyExistsError, TemplateNameNotAllowedError, TemplateVerificationError
-from saas.domain.errors import UnknownPlanError
+from saas.domain.errors import RequiredBundleNotIncludedError, UnknownPlanError
+from saas.domain.package import BundleCatalog, BundleSpec
 from saas.domain.plan import ModuleManifest, PlanCatalog, PlanTier
 
 PREFIX = 'smb_os_tpl_'
@@ -81,8 +82,15 @@ class FakeOdoo:
         return AssetWarmup(bundle_count=self.r.bundles, seconds=1.5)
 
 
+class FakeBundles:
+    def load(self):
+        return BundleCatalog((BundleSpec('platform.core', 'Agent platform', modules=('mail',), required=True),
+                              BundleSpec('shop.sales', 'Shop sales', modules=('sale',))))
+
+
 def build(recorder, prefix=PREFIX):
-    return BuildPlanTemplate(FakeManifests(), FakeCatalog(), FakeDatabase(recorder), FakeOdoo(recorder), allowed_prefix=prefix)
+    return BuildPlanTemplate(FakeManifests(), FakeCatalog(), FakeDatabase(recorder), FakeOdoo(recorder), allowed_prefix=prefix,
+                             bundles=FakeBundles())
 
 
 class BuildPlanTemplateTest(unittest.TestCase):
@@ -157,6 +165,34 @@ class BuildPlanTemplateTest(unittest.TestCase):
         recorder.fail_at, recorder.fail_drop = 'install', True
         with self.assertRaisesRegex(RuntimeError, 'boom at install'):
             build(recorder).execute(BuildTemplateRequest('starter', NAME))
+
+
+class BuildBundleTemplateTest(unittest.TestCase):
+    CORE = PREFIX + 'core'
+
+    def test_a_template_of_bundles_installs_the_modules_the_bundles_name(self):
+        recorder = Recorder(installed=frozenset({'base', 'mail'}))
+        result = build(recorder).execute(BuildTemplateRequest('', self.CORE, bundles=('platform.core',)))
+        self.assertEqual(recorder.calls, [('create', self.CORE), ('base', self.CORE), ('country', self.CORE, 'KR'),
+                                          ('install', self.CORE, ('mail',)), ('warm', self.CORE)])
+        self.assertEqual((result.plan_name, result.database_name, result.module_count), ('bundles:platform.core', self.CORE, 2))
+
+    def test_the_country_module_is_expected_when_the_bundles_bring_its_trigger(self):
+        recorder = Recorder()
+        result = build(recorder).execute(BuildTemplateRequest('', PREFIX + 'sales', bundles=('shop.sales', 'platform.core')))
+        self.assertEqual(recorder.calls[3], ('install', PREFIX + 'sales', ('mail', 'sale')))
+        self.assertEqual((result.plan_name, result.module_count), ('bundles:platform.core,shop.sales', 4))
+
+    def test_bundles_that_break_the_rules_of_a_package_are_refused_before_any_step(self):
+        recorder = Recorder()
+        with self.assertRaises(RequiredBundleNotIncludedError):
+            build(recorder).execute(BuildTemplateRequest('', self.CORE, bundles=('shop.sales',)))
+        self.assertEqual(recorder.calls, [])
+
+    def test_a_request_names_a_plan_or_bundles_but_not_both_and_not_neither(self):
+        for plan, bundles in (('starter', ('platform.core',)), ('', ())):
+            with self.subTest(plan=plan, bundles=bundles), self.assertRaises(ValueError):
+                BuildTemplateRequest(plan, self.CORE, bundles=bundles)
 
 
 if __name__ == '__main__':

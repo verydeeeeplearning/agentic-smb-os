@@ -170,5 +170,41 @@ class ServiceRoleTest(unittest.TestCase):
                     ServiceRole(*args)
 
 
+def package_tenant(revision=1):
+    return Tenant.request_package('cafe1', revision, T0).activate(('control_worker',), EXPIRY)
+
+
+class PackageTenantTest(unittest.TestCase):
+    def test_a_package_tenant_carries_its_revision_under_the_plan_name_kept_for_packages(self):
+        tenant = Tenant.request_package('cafe1', 1, T0)
+        self.assertEqual((tenant.plan_name, tenant.package_revision, tenant.status, tenant.database_name),
+                         ('package', 1, TenantStatus.PROVISIONING, 'smb_os_t_cafe1'))
+        self.assertIsNone(provisioning().package_revision)
+        with self.assertRaises(InvalidTenantIdError):
+            Tenant.request_package('Bad Id', 1, T0)
+
+    def test_a_new_revision_replaces_the_number_and_the_locked_modules(self):
+        changed = package_tenant().with_package(2, frozenset({'crm'}))
+        self.assertEqual((changed.package_revision, changed.locked_modules, changed.plan_name, changed.status),
+                         (2, frozenset({'crm'}), 'package', TenantStatus.ACTIVE))
+        self.assertEqual(changed.with_package(2, frozenset()).locked_modules, frozenset())  # the same revision again is a repeat
+
+    def test_a_revision_never_goes_back_and_only_an_active_package_tenant_takes_one(self):
+        for tenant, revision in ((package_tenant(2), 1), (Tenant.request_package('cafe1', 1, T0), 2), (active(), 1),
+                                 (package_tenant().suspend(LATER), 2)):
+            with self.subTest(status=tenant.status.value, plan=tenant.plan_name, revision=revision):
+                with self.assertRaises(InvalidTenantStateError):
+                    tenant.with_package(revision, frozenset())
+
+    def test_roles_can_be_added_to_an_active_tenant_only(self):
+        self.assertEqual(package_tenant().with_service_roles(('control_worker', 'crm_worker')).service_roles, ('control_worker', 'crm_worker'))
+        with self.assertRaises(InvalidTenantStateError):
+            package_tenant().suspend(LATER).with_service_roles(('control_worker',))
+
+    def test_a_package_tenant_does_not_move_to_a_plan(self):
+        with self.assertRaises(InvalidTenantStateError):
+            package_tenant().with_plan('growth', frozenset())
+
+
 if __name__ == '__main__':
     unittest.main()

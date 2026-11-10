@@ -14,7 +14,7 @@ from saas.application.errors import TenantModulesMismatchError
 from saas.application.ports import (ManifestReaderPort, OdooRunnerPort, PlanCatalogPort, TenantAdminPort, TenantDatabasePort,
                                     TenantRegistryPort, ToolPackCatalogPort)
 from saas.application.provision_tenant import COUNTRY
-from saas.application.tenant_support import load_tenant, to_view
+from saas.application.tenant_support import apply_module_locks, load_tenant, to_view
 from saas.domain.tenant import TenantStatus
 from saas.domain.tool_pack import tool_packs_of_plan
 
@@ -30,6 +30,7 @@ class ChangePlan:
     def execute(self, request: ChangeTenantPlanRequest) -> TenantView:
         tenant = load_tenant(self._registry, request.tenant_id)
         tenant.require(TenantStatus.ACTIVE, 'a plan change')
+        tenant.require_plan('a plan change')
         apps = self._catalog.load().selected_apps(request.target_plan)
         wanted = frozenset(self._closure.execute(PlanClosureRequest(request.target_plan, frozenset({COUNTRY}))).modules)
         packs = tool_packs_of_plan(self._catalog.load(), self._tool_packs.load(), request.target_plan, wanted)  # a bad catalog stops before any change
@@ -44,15 +45,9 @@ class ChangePlan:
         if absent:
             raise TenantModulesMismatchError(f'plan {request.target_plan} needs {sorted(absent)} but they are not installed')
         locked = installed - wanted
-        self._apply_locks(database, tenant.locked_modules, locked)
+        apply_module_locks(self._admin, database, tenant.locked_modules, locked)
         self._admin.set_tool_packs(database, packs)  # written on every call, so a repeated call also repairs a missing or stale list
         changed = tenant.with_plan(request.target_plan, locked)
         self._registry.save(changed)
         _logger.info('tenant %s is on plan %s with %d locked modules', tenant.tenant_id, request.target_plan, len(locked))
         return to_view(changed)
-
-    def _apply_locks(self, database: str, previously_locked: frozenset[str], locked: frozenset[str]) -> None:
-        if locked - previously_locked:
-            self._admin.set_modules_locked(database, locked - previously_locked, True)
-        if previously_locked - locked:
-            self._admin.set_modules_locked(database, previously_locked - locked, False)

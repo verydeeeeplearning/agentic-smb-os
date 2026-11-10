@@ -15,6 +15,10 @@ class TemplateVerificationError(DomainError):
     """The finished template does not match the plan."""
 
 
+class TemplateNotFoundError(DomainError):
+    """No template database can be copied for the package: each one is missing or holds a module the package lacks."""
+
+
 class ExternalSystemError(Exception):
     """An adapter could not use the system behind its port (database, Odoo process). The original error is the __cause__.
 
@@ -127,3 +131,16 @@ class RestoreVerificationError(DomainError):
 
 class BackupRestoreError(ExternalSystemError):
     """A backup could not be written, read or restored, or it does not match its manifest. The adapter removed what it had created."""
+
+
+class PackageChangeFailedError(ExternalSystemError):
+    """Installing the modules of a new package revision failed. The message says whether the database was restored from
+    the backup taken just before. The tenant stays out of service until an operator resumes it."""
+
+
+class PackageRevisionConflictError(DomainError):
+    """A package revision that is already stored now comes with different content. A stored revision never changes."""
+
+
+class PackageRevisionOrderError(DomainError):
+    """A package revision must be the one after the latest stored revision; the first one is 1."""

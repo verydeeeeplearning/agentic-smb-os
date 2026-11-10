@@ -10,10 +10,16 @@ from enum import Enum
 
 from saas.domain.backup import BackupRecord
 from saas.domain.errors import InvalidTenantIdError, InvalidTenantStateError
+from saas.domain.plan import PACKAGE_PLAN
 
 _TENANT_ID = re.compile(r'[a-z][a-z0-9]{2,23}')  # also a valid sub-domain label and database name part
 DATABASE_PREFIX = 'smb_os_t_'
 _MAX_FAILURE = 300
+
+
+def check_tenant_id(tenant_id: object) -> None:
+    if not isinstance(tenant_id, str) or not _TENANT_ID.fullmatch(tenant_id):
+        raise InvalidTenantIdError(f'{tenant_id!r} must be 3 to 24 lowercase letters or digits and start with a letter')
 
 
 class TenantStatus(str, Enum):
@@ -49,13 +55,18 @@ class Tenant:
     suspended_at: datetime | None = None
     failure: str | None = None
     deleted_at: datetime | None = None
+    package_revision: int | None = None  # the package revision the database holds; None for a tenant on a plan
 
     @classmethod
     def request(cls, tenant_id: str, plan_name: str, now: datetime) -> 'Tenant':
-        if not _TENANT_ID.fullmatch(tenant_id):
-            raise InvalidTenantIdError(f'{tenant_id!r} must be 3 to 24 lowercase letters or digits and start with a letter')
+        check_tenant_id(tenant_id)
         return cls(tenant_id=tenant_id, plan_name=plan_name, status=S.PROVISIONING,
                    database_name=DATABASE_PREFIX + tenant_id, created_at=now)
+
+    @classmethod
+    def request_package(cls, tenant_id: str, revision: int, now: datetime) -> 'Tenant':
+        """A tenant whose contents come from a package instead of a plan."""
+        return replace(cls.request(tenant_id, PACKAGE_PLAN, now), package_revision=revision)
 
     def _move(self, target: TenantStatus, **changes) -> 'Tenant':
         if target not in TRANSITIONS[self.status]:
@@ -66,6 +77,15 @@ class Tenant:
         """Fail early, before any work is done, when the tenant is not in the status an action needs."""
         if self.status is not status:
             raise InvalidTenantStateError(f'tenant {self.tenant_id} is {self.status.value}; {action} needs {status.value}')
+
+    def require_plan(self, action: str) -> None:
+        """Fail early, before any work is done, when the tenant follows a package: a plan has no say over it."""
+        if self.package_revision is not None:
+            raise InvalidTenantStateError(f'tenant {self.tenant_id} follows a package; {action} is for a tenant on a plan')
+
+    def require_package(self, action: str) -> None:
+        if self.package_revision is None:
+            raise InvalidTenantStateError(f'tenant {self.tenant_id} is on plan {self.plan_name}; {action} is for a tenant that follows a package')
 
     def activate(self, service_roles: tuple[str, ...], keys_expire_at: datetime) -> 'Tenant':
         self.require(S.PROVISIONING, 'activation')  # two statuses lead to ACTIVE, so the table alone is not enough
@@ -92,7 +112,21 @@ class Tenant:
 
     def with_plan(self, plan_name: str, locked_modules: frozenset[str]) -> 'Tenant':
         self.require(S.ACTIVE, 'a plan change')
+        self.require_plan('a plan change')
         return replace(self, plan_name=plan_name, locked_modules=frozenset(locked_modules))
+
+    def with_package(self, revision: int, locked_modules: frozenset[str]) -> 'Tenant':
+        """The database now holds this package revision. The same revision again is a repeat; an earlier one is refused."""
+        self.require(S.ACTIVE, 'a package change')
+        self.require_package('a package change')
+        if revision < self.package_revision:
+            raise InvalidTenantStateError(f'tenant {self.tenant_id} holds package revision {self.package_revision}; {revision} is older')
+        return replace(self, package_revision=revision, locked_modules=frozenset(locked_modules))
+
+    def with_service_roles(self, service_roles: tuple[str, ...]) -> 'Tenant':
+        """The roles that have an account and a stored key, after a role was added for a module that arrived."""
+        self.require(S.ACTIVE, 'a change of service roles')
+        return replace(self, service_roles=tuple(service_roles))
 
     def with_keys(self, keys_expire_at: datetime) -> 'Tenant':
         self.require(S.ACTIVE, 'a key rotation')

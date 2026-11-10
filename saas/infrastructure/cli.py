@@ -4,8 +4,13 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli plan-closure --plan starter --country KR
   python -m saas.infrastructure.cli plan-tool-packs --plan growth --country KR
   python -m saas.infrastructure.cli build-template --plan starter --database smb_os_tpl_starter
+  python -m saas.infrastructure.cli build-template --bundles platform.core --database smb_os_tpl_core
+  python -m saas.infrastructure.cli package-validate --file customers/cafe1.json     (what the package installs; changes nothing)
   python -m saas.infrastructure.cli init-control
   python -m saas.infrastructure.cli provision --tenant cafe1 --plan starter --request-key <unique text>
+  python -m saas.infrastructure.cli provision --package customers/cafe1.json --request-key <unique text>   (revision 1 of a package)
+  python -m saas.infrastructure.cli package-apply --file customers/cafe1.json        (the next revision of the package of a tenant)
+  python -m saas.infrastructure.cli package-show --tenant cafe1                      (every stored revision, oldest first)
   python -m saas.infrastructure.cli change-plan --tenant cafe1 --plan growth
   python -m saas.infrastructure.cli suspend|resume|rotate-keys|backup|show --tenant cafe1
   python -m saas.infrastructure.cli backup --tenant cafe1 --kind dump          (pg_dump of a tenant in service; the default is a snapshot of a suspended one)
@@ -38,9 +43,10 @@ from dataclasses import asdict
 from pathlib import Path
 
 from saas.application.cell_health import prometheus_text
-from saas.application.dtos import (BuildTemplateRequest, CellHealthRequest, ChangeModelBudgetRequest, ChangeTenantPlanRequest,
-                                   DeleteTenantRequest, ExportUsageRequest, ModelUsageRequest, PlanClosureRequest, PlanToolPacksRequest,
-                                   ProvisionTenantRequest, PruneBackupsRequest, RestoreBackupRequest, ScheduledBackupRequest,
+from saas.application.dtos import (BuildTemplateRequest, CellHealthRequest, ChangeModelBudgetRequest, ChangePackageRequest,
+                                   ChangeTenantPlanRequest, DeleteTenantRequest, ExportUsageRequest, ModelUsageRequest,
+                                   PackageClosureRequest, PlanClosureRequest, PlanToolPacksRequest, ProvisionPackageRequest,
+                                   ProvisionTenantRequest, ProvisionTenantResult, PruneBackupsRequest, RestoreBackupRequest, ScheduledBackupRequest,
                                    TenantRequest, UpgradeCellRequest)
 from saas.application.errors import ExternalSystemError
 from saas.application.tenant_support import backup_view, load_tenant, to_view
@@ -56,6 +62,10 @@ TENANT_COMMANDS = ('change-plan', 'suspend', 'resume', 'rotate-keys', 'backup', 
 KINDS = {'snapshot': SNAPSHOT, 'dump': PG_DUMP}
 
 
+def _comma_separated(text: str) -> tuple[str, ...]:
+    return tuple(item for item in text.split(',') if item)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--control-database', default='smb_os_control')
@@ -69,18 +79,27 @@ def _parser() -> argparse.ArgumentParser:
     packs = commands.add_parser('plan-tool-packs', help='print the tool packs a plan switches on')
     packs.add_argument('--plan', required=True)
     packs.add_argument('--country', action='append', default=[], help='company country code, repeatable')
-    build = commands.add_parser('build-template', help='install a plan into a new database and warm its assets')
-    build.add_argument('--plan', required=True)
+    build = commands.add_parser('build-template', help='install a plan or a set of bundles into a new database and warm its assets')
+    build.add_argument('--plan', default='')
+    build.add_argument('--bundles', type=_comma_separated, default=(), help='comma separated bundle ids, instead of --plan')
     build.add_argument('--database', required=True)
     build.add_argument('--country', default='KR')
     build.add_argument('--allowed-prefix', default='smb_os_tpl_')
     build.add_argument('--http-port', type=int, default=8070)
     build.add_argument('--odoo-python', type=Path, default=ROOT / '.venv-smb' / 'Scripts' / 'python.exe')
     commands.add_parser('init-control', help='create the control-plane database and its tables if missing')
-    provision = commands.add_parser('provision', help='create a tenant from the template of a plan (safe to repeat with the same key)')
-    provision.add_argument('--tenant', required=True)
-    provision.add_argument('--plan', required=True)
+    provision = commands.add_parser('provision', help='create a tenant from a plan or from a package file (safe to repeat with the same key)')
+    provision.add_argument('--tenant', help='needed with --plan; with --package it may be left out and must otherwise match the file')
+    provision.add_argument('--plan')
+    provision.add_argument('--package', type=Path, help='a package file (JSON) at revision 1, instead of --plan')
     provision.add_argument('--request-key', required=True, help='any text; the same key returns the same result')
+    validate = commands.add_parser('package-validate', help='check a package file and print what it installs; changes nothing')
+    validate.add_argument('--file', type=Path, required=True)
+    validate.add_argument('--country', default='KR', help='company country to compute for; a tenant is always created with KR')
+    apply = commands.add_parser('package-apply', help='move a tenant to the next revision of its package')
+    apply.add_argument('--file', type=Path, required=True)
+    show_package = commands.add_parser('package-show', help='the package revisions of a tenant, oldest first')
+    show_package.add_argument('--tenant', required=True)
     for name in TENANT_COMMANDS:
         sub = commands.add_parser(name, help=f'{name} a tenant')
         sub.add_argument('--tenant', required=True)
@@ -110,7 +129,7 @@ def _parser() -> argparse.ArgumentParser:
     prune.add_argument('--deleted-days', type=int, help='days the backups of a deleted tenant are kept')
     upgrade = commands.add_parser('upgrade-cell', help='update the Odoo modules of the templates and of every tenant of the cell')
     upgrade.add_argument('--module', action='append', default=[], help='an Odoo module to update, repeatable; the product modules when missing')
-    upgrade.add_argument('--tenants', help='comma separated tenant ids; every tenant when missing')
+    upgrade.add_argument('--tenants', type=_comma_separated, default=(), help='comma separated tenant ids; every tenant when missing')
     upgrade.add_argument('--rehearse', action='store_true', help='update restored copies only; nothing real is changed')
     upgrade.add_argument('--max-failures', type=int, default=1, help='stop the rollout when this many tenants failed')
     upgrade.add_argument('--no-templates', action='store_true')
@@ -168,7 +187,16 @@ def _run(args, plane):
     if args.command == 'plan-tool-packs':
         return plane.show_plan_tool_packs.execute(PlanToolPacksRequest(args.plan, frozenset(args.country)))
     if args.command == 'build-template':
-        return plane.build_plan_template.execute(BuildTemplateRequest(args.plan, args.database, args.country))
+        return plane.build_plan_template.execute(BuildTemplateRequest(args.plan, args.database, args.country, args.bundles))
+    if args.command == 'package-validate':
+        return plane.compute_package_closure.execute(PackageClosureRequest(plane.read_package(args.file), frozenset({args.country})))
+    if args.command == 'package-apply':
+        return plane.change_package.execute(ChangePackageRequest(plane.read_package(args.file)))
+    if args.command == 'package-show':
+        tenant = load_tenant(plane.registry, args.tenant)
+        revisions = [{'revision': spec.revision, 'digest': spec.digest(), 'package': spec.as_record()}
+                     for spec in plane.registry.list_package_specs(args.tenant)]
+        return {'tenant_id': tenant.tenant_id, 'applied_revision': tenant.package_revision, 'revisions': revisions}
     if args.command == 'init-control':
         plane.registry.ensure_schema()
         plane.runtime_store.ensure_database()
@@ -182,7 +210,7 @@ def _run(args, plane):
     if args.command == 'gateway':
         return _serve_gateway(plane, args)
     if args.command == 'provision':
-        return plane.provision_tenant.execute(ProvisionTenantRequest(args.request_key, args.tenant, args.plan))
+        return _provision(args, plane)
     if args.command == 'list':
         return [to_view(tenant) for tenant in plane.registry.list_all()]
     if args.command == 'scheduled-backups':
@@ -190,9 +218,8 @@ def _run(args, plane):
     if args.command == 'prune-backups':
         return plane.prune_backups.execute(PruneBackupsRequest(args.dry_run))
     if args.command == 'upgrade-cell':
-        tenants = tuple(item for item in (args.tenants or '').split(',') if item)
         return plane.upgrade_cell.execute(UpgradeCellRequest(
-            modules=tuple(args.module) or plane.settings.upgrade_modules, tenants=tenants, rehearse=args.rehearse,
+            modules=tuple(args.module) or plane.settings.upgrade_modules, tenants=args.tenants, rehearse=args.rehearse,
             max_failures=args.max_failures, include_templates=not args.no_templates))
     if args.command == 'monitor':
         return plane.cell_health.execute(CellHealthRequest(gateway_url=args.gateway_url, period=args.period))
@@ -211,6 +238,19 @@ def _run(args, plane):
         'delete': lambda: plane.delete_tenant.execute(DeleteTenantRequest(args.tenant, getattr(args, 'confirm', ''))),
         'show': lambda: to_view(load_tenant(plane.registry, args.tenant)),
     }[args.command]()
+
+
+def _provision(args: argparse.Namespace, plane: ControlPlane) -> ProvisionTenantResult:
+    if bool(args.plan) == bool(args.package):
+        raise ValueError('provision needs --plan or --package, exactly one of the two')
+    if args.package:
+        spec = plane.read_package(args.package)
+        if args.tenant and args.tenant != spec.tenant_id:
+            raise ValueError(f'--tenant {args.tenant} is not the tenant of the package, {spec.tenant_id}')
+        return plane.provision_tenant.execute_package(ProvisionPackageRequest(args.request_key, spec))
+    if not args.tenant:
+        raise ValueError('provision --plan needs --tenant')
+    return plane.provision_tenant.execute(ProvisionTenantRequest(args.request_key, args.tenant, args.plan))
 
 
 def _serve_gateway(plane, args) -> None:

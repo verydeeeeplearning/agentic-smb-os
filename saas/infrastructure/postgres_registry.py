@@ -2,15 +2,18 @@
 
 The uniqueness of request keys and tenant ids is enforced by the database, so concurrent callers cannot both win."""
 
+from datetime import datetime
+
 import psycopg
 from psycopg import errors, sql
-
-from saas.application.errors import IdempotencyConflictError, TenantAlreadyExistsError, TenantNotFoundError
-from saas.domain.backup import BackupRecord, RestoreCheck
-from saas.domain.tenant import Tenant
-from saas.infrastructure.postgres_errors import translate_database_errors
 from psycopg.types.json import Jsonb
 
+from saas.application.errors import (IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
+                                     TenantAlreadyExistsError, TenantNotFoundError)
+from saas.domain.backup import BackupRecord, RestoreCheck
+from saas.domain.package import PackageSpec
+from saas.domain.tenant import Tenant
+from saas.infrastructure.postgres_errors import translate_database_errors
 from saas.infrastructure.postgres_support import (CONTROL_SCHEMA, TENANT_COLUMNS, TENANT_UPDATES, checked_name, connection_options,
                                                   tenant_from_row, tenant_values)
 
@@ -132,3 +135,33 @@ class PostgresTenantRegistry:
             row = connection.execute('SELECT location, checked_at, ok, differences, seconds FROM restore_checks WHERE tenant_id = %s '
                                      'ORDER BY checked_at DESC, id DESC LIMIT 1', [tenant_id]).fetchone()
         return RestoreCheck(location=row[0], checked_at=row[1], ok=row[2], differences=tuple(row[3]), seconds=row[4]) if row else None
+
+    def add_package_spec(self, spec: PackageSpec, recorded_at: datetime) -> bool:
+        with self._connect() as connection, connection.transaction():
+            # The lock on the tenant row makes writers of one tenant take turns, so two of them cannot both be "the next revision".
+            if connection.execute('SELECT 1 FROM tenants WHERE tenant_id = %s FOR UPDATE', [spec.tenant_id]).fetchone() is None:
+                raise TenantNotFoundError(spec.tenant_id)
+            stored = connection.execute('SELECT digest FROM package_specs WHERE tenant_id = %s AND revision = %s',
+                                        [spec.tenant_id, spec.revision]).fetchone()
+            if stored is not None:
+                if stored[0] != spec.digest():
+                    raise PackageRevisionConflictError(f'revision {spec.revision} of the package of {spec.tenant_id} is stored with other content')
+                return False
+            latest = connection.execute('SELECT coalesce(max(revision), 0) FROM package_specs WHERE tenant_id = %s',
+                                        [spec.tenant_id]).fetchone()[0]
+            if spec.revision != latest + 1:
+                raise PackageRevisionOrderError(f'the next package revision of {spec.tenant_id} is {latest + 1}, not {spec.revision}')
+            connection.execute('INSERT INTO package_specs (tenant_id, revision, digest, spec, recorded_at) VALUES (%s, %s, %s, %s, %s)',
+                               [spec.tenant_id, spec.revision, spec.digest(), Jsonb(spec.as_record()), recorded_at])
+            return True
+
+    def latest_package_spec(self, tenant_id: str) -> PackageSpec | None:
+        with self._connect() as connection:
+            row = connection.execute('SELECT spec FROM package_specs WHERE tenant_id = %s ORDER BY revision DESC LIMIT 1',
+                                     [tenant_id]).fetchone()
+        return PackageSpec.from_record(row[0]) if row else None
+
+    def list_package_specs(self, tenant_id: str) -> tuple[PackageSpec, ...]:
+        with self._connect() as connection:
+            rows = connection.execute('SELECT spec FROM package_specs WHERE tenant_id = %s ORDER BY revision', [tenant_id]).fetchall()
+        return tuple(PackageSpec.from_record(row[0]) for row in rows)

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import tempfile
 import types
 import unittest
 from datetime import timedelta
@@ -11,14 +12,16 @@ from pathlib import Path
 from saas.application.backup_tenant import BackupTenant
 from saas.application.errors import DatabaseOperationError
 from saas.application.change_plan import ChangePlan
+from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.rotate_service_keys import RotateServiceKeys
+from saas.infrastructure.bundle_catalog_json import read_package_spec
 from saas.infrastructure.cli import main
 from saas.infrastructure.composition import ControlPlaneSettings
 from saas.tests.fakes import ROLES, World
-from saas.application.dtos import AcquireLeaseRequest
+from saas.application.dtos import AcquireLeaseRequest, BuildTemplateResult
 from saas.application.plan_tool_packs import ShowPlanToolPacks
 from saas.application.errors import BackupRestoreError
-from saas.tests.wiring import (acquire_lease, backup_dump, cell_health, change_model_budget, delete_tenant, export_usage, provision_tenant,
+from saas.tests.wiring import (acquire_lease, backup_dump, cell_health, change_model_budget, change_package, delete_tenant, export_usage, provision_tenant,
                                prune_backups, report_model_usage, restore_backup, resume_tenant, scheduled_backups, suspend_tenant,
                                upgrade_cell)
 
@@ -47,6 +50,12 @@ class FakePlane:
         self.show_plan_tool_packs = ShowPlanToolPacks(w.manifests, w.catalog, w.tool_pack_catalog)
         self.leases = w.leases
         self.change_model_budget = change_model_budget(w)
+        self.change_package = change_package(w)
+        self.read_package = read_package_spec
+        self.compute_package_closure = ComputePackageClosure(w.manifests, w.bundles)
+        self.built = []  # the template requests the command line made
+        self.build_plan_template = types.SimpleNamespace(
+            execute=lambda request: self.built.append(request) or BuildTemplateResult('built', request.database_name, 2, 0))
         self.report_model_usage = report_model_usage(w)
         self.prepared = []
         self.registry.ensure_schema = lambda: self.prepared.append('control database')
@@ -391,6 +400,103 @@ class CliPhase6Test(CliCase):
     def test_export_usage_with_a_bad_period_exits_2(self):
         code, out, err = self.run_cli('export-usage', '--period', 'last-month')
         self.assertEqual((code, out, json.loads(err)['error']), (2, '', 'InvalidUsagePeriodError'))
+
+
+CORE, SALES, CRM = 'platform.core', 'shop.sales', 'crm.pipeline'
+
+
+class CliPackageTest(CliCase):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def spec_file(self, revision, *bundles, **extra):
+        path = self.folder / f'cafe1-r{revision}-{len(bundles)}.json'
+        path.write_text(json.dumps({'tenant_id': 'cafe1', 'revision': revision, 'bundles': list(bundles), **extra}), encoding='utf-8')
+        return str(path)
+
+    def provision_package(self, *bundles):
+        return self.run_cli('provision', '--package', self.spec_file(1, *(bundles or (CORE, SALES))), '--request-key', 'k1')
+
+    def test_package_validate_prints_what_a_package_installs_and_changes_nothing(self):
+        code, out, err = self.run_cli('package-validate', '--file', self.spec_file(1, CORE, SALES))
+        report = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((report['modules'], report['tool_packs'], report['setup'], report['revision']),
+                         (['base', 'kr_sale', 'mail', 'sale'], ['shop.stock'], ['warehouse'], 1))
+        self.assertEqual((self.plane.world.registry.list_all(), list(self.plane.world.journal)), ((), []))
+
+    def test_a_refused_package_or_a_file_that_is_not_a_package_exits_2(self):
+        not_json = self.folder / 'broken.json'
+        not_json.write_text('{not json', encoding='utf-8')
+        for path in (self.spec_file(1, SALES), self.spec_file(1, CORE, 'shop.unknown'), str(not_json), str(self.folder / 'missing.json')):
+            for command in (('package-validate', '--file', path), ('provision', '--package', path, '--request-key', 'k1'),
+                            ('package-apply', '--file', path)):
+                with self.subTest(command=command[0], file=Path(path).name):
+                    code, out, err = self.run_cli(*command)
+                    self.assertEqual((code, out), (2, ''))
+                    self.assertIn('"error"', err)
+        self.assertEqual(self.plane.world.registry.list_all(), ())
+
+    def test_provision_from_a_package_file_creates_the_tenant_the_file_names(self):
+        code, out, err = self.provision_package()
+        view = json.loads(out)['tenant']
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((view['tenant_id'], view['plan_name'], view['package_revision'], view['status']), ('cafe1', 'package', 1, 'active'))
+        for secret in self.plane.world.generator.issued:
+            self.assertNotIn(secret, out)
+
+    def test_provision_takes_a_plan_or_a_package_and_the_tenant_must_be_the_one_of_the_package(self):
+        file = self.spec_file(1, CORE, SALES)
+        for argv in (('--request-key', 'k1'), ('--plan', 'starter', '--request-key', 'k1'),
+                     ('--tenant', 'cafe1', '--plan', 'starter', '--package', file, '--request-key', 'k1'),
+                     ('--tenant', 'cafe2', '--package', file, '--request-key', 'k1')):
+            with self.subTest(argv=argv):
+                code, out, err = self.run_cli('provision', *argv)
+                self.assertEqual((code, out), (2, ''))
+        self.assertEqual(self.plane.world.registry.list_all(), ())
+        code, out, _ = self.run_cli('provision', '--tenant', 'cafe1', '--package', file, '--request-key', 'k1')
+        self.assertEqual((code, json.loads(out)['created']), (0, True))
+
+    def test_package_apply_changes_the_package_and_package_show_lists_every_revision(self):
+        self.provision_package()
+        code, out, err = self.run_cli('package-apply', '--file', self.spec_file(2, CORE, SALES, CRM))
+        result = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((result['tenant']['package_revision'], result['installed'], result['tool_packs']),
+                         (2, ['crm'], ['crm.followup', 'shop.stock']))
+        code, out, _ = self.run_cli('package-show', '--tenant', 'cafe1')
+        shown = json.loads(out)
+        self.assertEqual((code, shown['applied_revision'], [item['revision'] for item in shown['revisions']]), (0, 2, [1, 2]))
+        self.assertEqual(shown['revisions'][1]['package']['bundles'], [CORE, SALES, CRM])
+        self.assertEqual(len(shown['revisions'][1]['digest']), 64)
+
+    def test_package_show_for_a_tenant_on_a_plan_has_no_revision_and_an_unknown_tenant_exits_2(self):
+        self.provision()
+        code, out, _ = self.run_cli('package-show', '--tenant', 'cafe1')
+        self.assertEqual((code, json.loads(out)), (0, {'tenant_id': 'cafe1', 'applied_revision': None, 'revisions': []}))
+        code, out, err = self.run_cli('package-show', '--tenant', 'ghost')
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('TenantNotFoundError', err)
+
+    def test_a_package_change_that_was_rolled_back_exits_1(self):
+        self.provision_package()
+        self.plane.world.journal.fail_at['install'] = DatabaseOperationError('the install failed')
+        code, out, err = self.run_cli('package-apply', '--file', self.spec_file(2, CORE, SALES, CRM))
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('PackageChangeFailedError', err)
+
+    def test_a_template_is_built_from_a_plan_or_from_bundles(self):
+        code, out, _ = self.run_cli('build-template', '--bundles', 'platform.core,shop.sales', '--database', 'smb_os_tpl_core')
+        self.assertEqual((code, json.loads(out)['database_name']), (0, 'smb_os_tpl_core'))
+        self.run_cli('build-template', '--plan', 'starter', '--database', 'smb_os_tpl_starter')
+        self.assertEqual([(request.plan_name, request.bundles) for request in self.plane.built],
+                         [('', ('platform.core', 'shop.sales')), ('starter', ())])
+        for argv in (('--database', 'smb_os_tpl_x'), ('--plan', 'starter', '--bundles', 'platform.core', '--database', 'smb_os_tpl_x')):
+            code, out, err = self.run_cli('build-template', *argv)
+            self.assertEqual((code, out), (2, ''))
 
 
 if __name__ == '__main__':

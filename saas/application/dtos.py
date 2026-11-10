@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from saas.domain.fingerprint import DataFingerprint
+from saas.domain.package import PackageSpec
 from saas.domain.secret import Secret
 
 
@@ -49,6 +50,26 @@ class PlanToolPacks:
 
 
 @dataclass(frozen=True)
+class PackageClosureRequest:
+    spec: PackageSpec
+    company_countries: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class PackageClosure:
+    tenant_id: str
+    revision: int
+    modules: tuple[str, ...]  # every module the customer database ends up with, sorted
+    module_count: int
+    selected_modules: tuple[str, ...]  # what the bundles and the customer name, before dependencies are added
+    tool_packs: tuple[str, ...]
+    workflows: tuple[str, ...]
+    connectors: tuple[str, ...]
+    setup: tuple[str, ...]
+    model_budget_micro_usd: int | None
+
+
+@dataclass(frozen=True)
 class AssetWarmup:
     bundle_count: int
     seconds: float
@@ -56,9 +77,14 @@ class AssetWarmup:
 
 @dataclass(frozen=True)
 class BuildTemplateRequest:
-    plan_name: str
+    plan_name: str  # empty when the template is built from bundles
     database_name: str
     country_code: str = 'KR'
+    bundles: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        if bool(self.plan_name) == bool(self.bundles):
+            raise ValueError('a template is built from a plan or from bundles, exactly one of the two')
 
 
 @dataclass(frozen=True)
@@ -81,6 +107,7 @@ class TenantView:
     keys_expire_at: datetime | None
     suspended_at: datetime | None
     failure: str | None
+    package_revision: int | None = None  # the package revision the database holds; None for a tenant on a plan
 
 
 @dataclass(frozen=True)
@@ -96,6 +123,27 @@ class ProvisionTenantRequest:
     request_key: str
     tenant_id: str
     plan_name: str
+
+
+@dataclass(frozen=True)
+class ProvisionPackageRequest:
+    request_key: str
+    spec: PackageSpec  # revision 1 of the customer's package; the tenant id is the one the package names
+
+
+@dataclass(frozen=True)
+class ChangePackageRequest:
+    spec: PackageSpec  # the revision after the latest stored one, or the latest again to finish an interrupted change
+
+
+@dataclass(frozen=True)
+class ChangePackageResult:
+    tenant: TenantView
+    installed: tuple[str, ...]  # the modules Odoo was asked to add; their dependencies came with them
+    locked: tuple[str, ...]  # modules this call hid because the package no longer has them
+    unlocked: tuple[str, ...]  # modules this call showed again
+    tool_packs: tuple[str, ...]  # what the database may run now
+    backup: str | None  # the dump taken before the install; None when nothing had to be installed
 
 
 @dataclass(frozen=True)

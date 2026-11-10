@@ -12,10 +12,11 @@ from dataclasses import dataclass
 
 from saas.domain.errors import (
     DependencyCycleError, DomainError, DuplicatePlanAppError, DuplicatePlanNameError, DuplicatePlanToolPackError,
-    EmptyCatalogError, ModuleNotInstallableError, UnknownModuleError, UnknownPlanError,
+    EmptyCatalogError, ModuleNotInstallableError, ReservedPlanNameError, UnknownModuleError, UnknownPlanError,
 )
 
 ROOT_MODULE = 'base'
+PACKAGE_PLAN = 'package'  # the plan name of a tenant whose contents come from a package; never a plan of the catalog
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,8 @@ class PlanCatalog:
             raise EmptyCatalogError('a catalog needs at least one plan')
         names, owner, pack_owner = set(), {}, {}
         for tier in self.tiers:
+            if tier.name == PACKAGE_PLAN:
+                raise ReservedPlanNameError(f'{PACKAGE_PLAN} names the tenants that follow a package')
             if tier.name in names:
                 raise DuplicatePlanNameError(tier.name)
             names.add(tier.name)

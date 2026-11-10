@@ -3,8 +3,10 @@
 import threading
 from datetime import timedelta
 
-from saas.application.errors import IdempotencyConflictError, TenantAlreadyExistsError, TenantNotFoundError
+from saas.application.errors import (IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
+                                     TenantAlreadyExistsError, TenantNotFoundError)
 from saas.domain.backup import PG_DUMP, BackupRecord, RestoreCheck
+from saas.domain.package import PackageSpec
 from saas.domain.tenant import Tenant, TenantStatus
 from saas.tests.fakes import T0
 
@@ -13,6 +15,10 @@ PRINT_A, PRINT_B = 'a' * 64, 'b' * 64
 
 def new_tenant(tenant_id='cafe1', plan='starter'):
     return Tenant.request(tenant_id, plan, T0)
+
+
+def package(*bundles, revision=1, **options):
+    return PackageSpec('cafe1', revision, tuple(bundles), **options)
 
 
 class RegistryContract:
@@ -42,6 +48,16 @@ class RegistryContract:
         self.registry.save(deleted)
         self.assertEqual(self.registry.get('cafe1'), deleted)
         self.assertEqual(self.registry.get('cafe1').deleted_at, T0 + timedelta(days=2))
+
+    def test_the_package_revision_of_a_tenant_survives_a_round_trip(self):
+        tenant = Tenant.request_package('cafe1', 1, T0)
+        self.registry.register('k1', PRINT_A, tenant)
+        self.registry.register('k2', PRINT_B, new_tenant('cafe2'))
+        self.assertEqual(self.registry.get('cafe1'), tenant)
+        changed = tenant.activate(('control_worker',), T0 + timedelta(days=90)).with_package(2, frozenset({'crm'}))
+        self.registry.save(changed)
+        self.assertEqual(self.registry.get('cafe1'), changed)
+        self.assertEqual([item.package_revision for item in self.registry.list_all()], [2, None])
 
     def test_times_come_back_in_utc_so_a_stored_tenant_prints_like_a_new_one(self):
         self.registry.register('k1', PRINT_A, new_tenant())
@@ -169,3 +185,71 @@ class RegistryContract:
     def test_a_restore_check_for_an_unknown_tenant_is_refused(self):
         with self.assertRaises(TenantNotFoundError):
             self.registry.add_restore_check('ghost', RestoreCheck('x', T0, True, (), 1.0))
+
+    def test_package_revisions_are_stored_in_order_and_come_back_equal(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        self.assertIsNone(self.registry.latest_package_spec('cafe1'))
+        self.assertEqual(self.registry.list_package_specs('cafe1'), ())
+        first = package('platform.core')
+        second = package('platform.core', 'sales.orders', revision=2, custom_modules=('customer_cafe1_loyalty',),
+                         workflows=('pos.daily_close',), connectors=('toss_place',), model_budget_micro_usd=5)
+        self.assertTrue(self.registry.add_package_spec(first, T0))
+        self.assertTrue(self.registry.add_package_spec(second, T0 + timedelta(hours=1)))
+        self.assertEqual(self.registry.latest_package_spec('cafe1'), second)
+        self.assertEqual(self.registry.list_package_specs('cafe1'), (first, second))
+
+    def test_the_same_revision_with_the_same_content_is_stored_once(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        self.assertTrue(self.registry.add_package_spec(package('platform.core'), T0))
+        self.assertFalse(self.registry.add_package_spec(package('platform.core'), T0 + timedelta(days=1)))
+        self.assertEqual(len(self.registry.list_package_specs('cafe1')), 1)
+
+    def test_the_same_revision_with_other_content_is_a_conflict_and_changes_nothing(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        self.registry.add_package_spec(package('platform.core'), T0)
+        with self.assertRaises(PackageRevisionConflictError):
+            self.registry.add_package_spec(package('platform.core', 'sales.orders'), T0)
+        self.assertEqual(self.registry.list_package_specs('cafe1'), (package('platform.core'),))
+
+    def test_a_revision_must_follow_the_latest_one(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        with self.assertRaises(PackageRevisionOrderError):
+            self.registry.add_package_spec(package('platform.core', revision=2), T0)
+        self.registry.add_package_spec(package('platform.core'), T0)
+        with self.assertRaises(PackageRevisionOrderError):
+            self.registry.add_package_spec(package('platform.core', 'sales.orders', revision=3), T0)
+        self.assertEqual([spec.revision for spec in self.registry.list_package_specs('cafe1')], [1])
+
+    def test_a_package_for_an_unknown_tenant_is_refused(self):
+        with self.assertRaises(TenantNotFoundError):
+            self.registry.add_package_spec(package('platform.core'), T0)
+
+    def test_the_packages_of_two_tenants_do_not_mix(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        self.registry.register('k2', PRINT_B, new_tenant('cafe2'))
+        self.registry.add_package_spec(package('platform.core'), T0)
+        other = PackageSpec('cafe2', 1, ('platform.core', 'sales.orders'))
+        self.registry.add_package_spec(other, T0)
+        self.assertEqual(self.registry.latest_package_spec('cafe1'), package('platform.core'))
+        self.assertEqual(self.registry.latest_package_spec('cafe2'), other)
+
+    def test_concurrent_writers_of_one_revision_store_it_once(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        outcomes, errors = [], []
+        barrier = threading.Barrier(8)
+
+        def attempt():
+            barrier.wait()
+            try:
+                outcomes.append(self.registry.add_package_spec(package('platform.core'), T0))
+            except Exception as error:  # a worker thread must report, not crash silently
+                errors.append(error)
+
+        threads = [threading.Thread(target=attempt) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(outcomes), [False] * 7 + [True])
+        self.assertEqual(len(self.registry.list_package_specs('cafe1')), 1)

@@ -9,7 +9,9 @@ from pathlib import Path
 from saas.application.backup_tenant import BackupTenant
 from saas.application.build_plan_template import BuildPlanTemplate
 from saas.application.cell_health import ReportCellHealth
+from saas.application.change_package import ChangePackage
 from saas.application.change_plan import ChangePlan
+from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.compute_plan_closure import ComputePlanClosure
 from saas.application.delete_tenant import DeleteTenant
 from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
@@ -26,8 +28,10 @@ from saas.application.upgrade_cell import UpgradeCell
 from saas.application.usage_export import ExportUsage
 from saas.domain.backup import PG_DUMP, SNAPSHOT
 from saas.domain.monitoring import MonitorThresholds
+from saas.domain.package import PackageSpec
 from saas.domain.retention import RetentionPolicy
 from saas.domain.tenant import TenantStatus
+from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec
 from saas.infrastructure.cluster_snapshot_backup import ClusterSnapshotBackup
 from saas.infrastructure.file_secret_store import FileSecretStore
 from saas.infrastructure.manifest_reader import OdooManifestReader
@@ -66,6 +70,7 @@ class ControlPlaneSettings:
     log_dir: Path = ROOT / '.local' / 'smb-os' / 'tenants'
     http_port: int = 8070
     template_prefix: str = 'smb_os_tpl_'
+    core_template: str = 'smb_os_tpl_core'  # built from the bundles every package carries; the smallest database a package copies
     template_log_dir: Path = ROOT / '.local' / 'smb-os' / 'templates'
     key_lifetime: timedelta = field(default=timedelta(days=90))
     runtime_database: str = 'smb_os_runtime_dev'
@@ -117,6 +122,15 @@ class ControlPlane:
         return JsonToolPackCatalogReader(self.settings.root / 'saas' / 'config' / 'tool_packs.json')
 
     @cached_property
+    def _bundles(self) -> JsonBundleCatalogReader:
+        return JsonBundleCatalogReader(self.settings.root / 'saas' / 'config' / 'bundles.json')
+
+    @cached_property
+    def _package_templates(self) -> tuple[str, ...]:
+        """The databases a package may be copied from: the core template and the template of every plan."""
+        return (self.settings.core_template, *(self.settings.template_prefix + name for name in self._catalog.load().names()))
+
+    @cached_property
     def _roles(self):
         return load_service_roles(self.settings.root / 'saas' / 'config' / 'service_roles.json')
 
@@ -134,6 +148,15 @@ class ControlPlane:
     def compute_plan_closure(self) -> ComputePlanClosure:
         return ComputePlanClosure(self._manifests, self._catalog)
 
+    @staticmethod
+    def read_package(path: Path) -> PackageSpec:
+        """One customer package from the JSON file an operator wrote."""
+        return read_package_spec(path)
+
+    @cached_property
+    def compute_package_closure(self) -> ComputePackageClosure:
+        return ComputePackageClosure(self._manifests, self._bundles)
+
     @cached_property
     def show_plan_tool_packs(self) -> ShowPlanToolPacks:
         return ShowPlanToolPacks(self._manifests, self._catalog, self._tool_pack_catalog)
@@ -143,7 +166,7 @@ class ControlPlane:
         s = self.settings
         runner = SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=s.odoo_config, log_dir=s.template_log_dir, port=s.http_port)
         admin = PostgresDatabaseAdmin(host=s.pg_host, port=s.pg_port, user=s.pg_user)
-        return BuildPlanTemplate(self._manifests, self._catalog, admin, runner, allowed_prefix=s.template_prefix)
+        return BuildPlanTemplate(self._manifests, self._catalog, admin, runner, allowed_prefix=s.template_prefix, bundles=self._bundles)
 
     @cached_property
     def _clock(self) -> SystemClock:
@@ -175,11 +198,19 @@ class ControlPlane:
                                self._manifests, self._catalog, self._roles, template_prefix=self.settings.template_prefix,
                                key_lifetime=self.settings.key_lifetime, runtime=self.runtime_store,
                                gateway=self.gateway_accounts, model_budget_micro_usd=self.settings.model_budget_micro_usd,
-                               tool_packs=self._tool_pack_catalog)
+                               tool_packs=self._tool_pack_catalog, runner=self._runner, bundles=self._bundles,
+                               packages=self.registry, package_templates=self._package_templates)
 
     @cached_property
     def change_plan(self) -> ChangePlan:
         return ChangePlan(self.registry, self.databases, self._runner, self._admin, self._manifests, self._catalog, self._tool_pack_catalog)
+
+    @cached_property
+    def change_package(self) -> ChangePackage:
+        return ChangePackage(self.registry, self.databases, self._runner, self._admin, self.secrets, self._manifests, self._bundles,
+                             self._tool_pack_catalog, self.registry, self.gateway_accounts, self._clock, self._roles, self.backup_dump,
+                             self.restore_backup, self.suspend_tenant, self.resume_tenant,
+                             model_budget_micro_usd=self.settings.model_budget_micro_usd)
 
     @cached_property
     def suspend_tenant(self) -> SuspendTenant:
@@ -240,7 +271,8 @@ class ControlPlane:
     @cached_property
     def upgrade_cell(self) -> UpgradeCell:
         return UpgradeCell(self.registry, self.databases, self._runner, self.backup_dump, self.restore_backup, self.suspend_tenant,
-                           self.resume_tenant, self._catalog, self._clock, template_prefix=self.settings.template_prefix)
+                           self.resume_tenant, self._catalog, self._clock, template_prefix=self.settings.template_prefix,
+                           extra_templates=(self.settings.core_template,))
 
     @cached_property
     def cell_health(self) -> ReportCellHealth:

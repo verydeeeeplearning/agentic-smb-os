@@ -10,12 +10,13 @@ from datetime import datetime, timedelta, timezone
 
 from saas.application.dtos import ConsistentCopy, ProviderReply
 from saas.application.errors import (CallNotFoundError, GatewayAccountExistsError, GatewayAccountNotFoundError,
-                                     IdempotencyConflictError, RuntimeStoreExistsError, TenantAlreadyExistsError,
-                                     TenantNotFoundError)
+                                     IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
+                                     RuntimeStoreExistsError, TenantAlreadyExistsError, TenantNotFoundError)
 from saas.domain.backup import PG_DUMP, SNAPSHOT, BackupRecord, RestoreCheck  # noqa: F401
 from saas.domain.fingerprint import DataFingerprint
 from saas.domain.gateway_account import GatewayAccount
 from saas.domain.model_usage import CallStatus, PeriodUsage
+from saas.domain.package import BundleCatalog, BundleSpec
 from saas.domain.plan import ModuleManifest, PlanCatalog, PlanTier
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
@@ -23,6 +24,7 @@ from saas.domain.tool_pack import ToolPackCatalog, ToolPackSpec
 from saas.domain.tenant import TenantStatus
 
 T0 = datetime(2026, 11, 8, 9, 0, tzinfo=timezone.utc)
+CORE = frozenset({'base', 'mail'})  # what the smallest package installs, see FakeBundles
 STARTER = frozenset({'base', 'mail', 'sale', 'kr_sale'})
 GROWTH = STARTER | {'crm'}
 ROLES = (
@@ -53,6 +55,16 @@ class FakeToolPacks:
     def load(self):
         return ToolPackCatalog((ToolPackSpec('core.base', frozenset(), always_on=True), ToolPackSpec('shop.stock', frozenset({'sale'})),
                                 ToolPackSpec('crm.followup', frozenset({'crm'}))))
+
+
+class FakeBundles:
+    """The platform every package carries, a sales bundle that needs a warehouse, and a CRM bundle that needs sales."""
+
+    def load(self):
+        return BundleCatalog((BundleSpec('platform.core', 'Agent platform', modules=('mail',), required=True),
+                              BundleSpec('shop.sales', 'Shop sales', modules=('sale',), tool_packs=('shop.stock',), setup=('warehouse',)),
+                              BundleSpec('crm.pipeline', 'CRM pipeline', modules=('crm',), tool_packs=('crm.followup',),
+                                         requires=('shop.sales',))))
 
 
 class Journal(list):
@@ -99,7 +111,7 @@ class SequenceSecrets:
 class InMemoryRegistry:
     def __init__(self):
         self._lock = threading.Lock()
-        self._tenants, self._keys, self._backups, self._checks = {}, {}, {}, {}
+        self._tenants, self._keys, self._backups, self._checks, self._packages = {}, {}, {}, {}, {}
 
     def register(self, request_key, fingerprint, tenant):
         with self._lock:
@@ -156,13 +168,34 @@ class InMemoryRegistry:
         checks = self._checks.get(tenant_id, [])
         return max(enumerate(checks), key=lambda item: (item[1].checked_at, item[0]))[1] if checks else None  # a tie goes to the later one
 
+    def add_package_spec(self, spec, recorded_at):
+        with self._lock:
+            if spec.tenant_id not in self._tenants:
+                raise TenantNotFoundError(spec.tenant_id)
+            stored = self._packages.setdefault(spec.tenant_id, [])
+            if spec.revision <= len(stored):
+                if stored[spec.revision - 1].digest() != spec.digest():
+                    raise PackageRevisionConflictError(f'revision {spec.revision} of the package of {spec.tenant_id} is stored with other content')
+                return False
+            if spec.revision != len(stored) + 1:
+                raise PackageRevisionOrderError(f'the next package revision of {spec.tenant_id} is {len(stored) + 1}, not {spec.revision}')
+            stored.append(spec)
+            return True
+
+    def latest_package_spec(self, tenant_id):
+        stored = self._packages.get(tenant_id, [])
+        return stored[-1] if stored else None
+
+    def list_package_specs(self, tenant_id):
+        return tuple(self._packages.get(tenant_id, []))
+
 
 class FakeDatabases:
     """Template databases and tenant databases, each a set of installed module names."""
 
     def __init__(self, journal, templates=None):
         self.j = journal
-        self.databases = {'smb_os_tpl_starter': set(STARTER), 'smb_os_tpl_growth': set(GROWTH)}
+        self.databases = {'smb_os_tpl_core': set(CORE), 'smb_os_tpl_starter': set(STARTER), 'smb_os_tpl_growth': set(GROWTH)}
         self.databases.update(templates or {})
         self.rows = {}  # database -> {table: row count}; what the fingerprint reports
         self.checks = {}  # database -> {table: content checksum}
@@ -242,6 +275,9 @@ class FakeAdmin:
     def set_tool_packs(self, database, packs):
         self.j.step('tool_packs', database, tuple(packs))
         self.tool_packs[database] = tuple(packs)
+
+    def run_setup(self, database, steps):
+        self.j.step('setup', database, tuple(steps))
 
 
 class FakeRunner:
@@ -502,6 +538,7 @@ class World:
         self.dumps = FakeBackups(self.journal, self.databases, kind=PG_DUMP)
         self.probe = FakeServiceProbe()
         self.manifests, self.catalog, self.tool_pack_catalog = FakeManifests(), FakeCatalog(), FakeToolPacks()
+        self.bundles = FakeBundles()
         self.leases = InMemoryLeases(self.registry)
         self.runtime = InMemoryRuntimeStore(self.journal)
         self.gateway = InMemoryGatewayAccounts(self.journal)

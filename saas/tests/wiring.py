@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from saas.application.backup_tenant import BackupTenant
 from saas.application.cell_health import ReportCellHealth
+from saas.application.change_package import ChangePackage
 from saas.application.delete_tenant import DeleteTenant
 from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
 from saas.application.prune_backups import PruneBackups
@@ -28,14 +29,22 @@ BUDGET = 2_000_000  # micro USD per month, the development default
 PRICES = {'gpt-6-luna': ModelPrice('gpt-6-luna', input_micro_usd_per_10_tokens=1, output_micro_usd_per_10_tokens=5)}
 ODOO_URL = 'http://{tenant_id}.localhost:8069'
 GATEWAY_URL = 'http://127.0.0.1:8090'
+TEMPLATES = ('smb_os_tpl_core', 'smb_os_tpl_starter', 'smb_os_tpl_growth')  # what a package may be copied from
 
 
-def provision_tenant(w, *, catalog=None, **overrides):
+def provision_tenant(w, *, catalog=None, roles=ROLES, **overrides):
     options = dict(template_prefix='smb_os_tpl_', key_lifetime=LIFETIME, runtime=w.runtime, gateway=w.gateway,
-                   model_budget_micro_usd=BUDGET, tool_packs=w.tool_pack_catalog)
+                   model_budget_micro_usd=BUDGET, tool_packs=w.tool_pack_catalog, runner=w.runner, bundles=w.bundles,
+                   packages=w.registry, package_templates=TEMPLATES)
     options.update(overrides)
-    return ProvisionTenant(w.registry, w.databases, w.admin, w.secrets, w.generator, w.clock, w.manifests, catalog or w.catalog, ROLES,
+    return ProvisionTenant(w.registry, w.databases, w.admin, w.secrets, w.generator, w.clock, w.manifests, catalog or w.catalog, roles,
                            **options)
+
+
+def change_package(w):
+    return ChangePackage(w.registry, w.databases, w.runner, w.admin, w.secrets, w.manifests, w.bundles, w.tool_pack_catalog, w.registry,
+                         w.gateway, w.clock, ROLES, backup_dump(w), restore_backup(w), suspend_tenant(w), resume_tenant(w),
+                         model_budget_micro_usd=BUDGET)
 
 
 def suspend_tenant(w):

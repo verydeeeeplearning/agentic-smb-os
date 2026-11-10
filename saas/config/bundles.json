@@ -1,0 +1,41 @@
+{
+  "bundles": [
+    {
+      "id": "platform.core",
+      "title": "Agent 개발 플랫폼",
+      "required": true,
+      "modules": ["agentic_smb"]
+    },
+    {
+      "id": "sales.orders",
+      "title": "판매 주문 관리",
+      "modules": ["sale_management", "contacts"]
+    },
+    {
+      "id": "inventory.stock",
+      "title": "재고 관리",
+      "modules": ["stock"],
+      "setup": ["warehouse"]
+    },
+    {
+      "id": "purchase.orders",
+      "title": "발주 관리",
+      "modules": ["purchase"]
+    },
+    {
+      "id": "pos.toss_sales",
+      "title": "토스 POS 매출 반영",
+      "modules": ["agentic_smb_pos_sales"],
+      "tool_packs": ["pos.sales"],
+      "requires": ["sales.orders", "inventory.stock"],
+      "setup": ["company_currency_krw", "warehouse"]
+    },
+    {
+      "id": "inventory.replenishment",
+      "title": "재고 보충",
+      "modules": ["agentic_smb_replenishment"],
+      "tool_packs": ["inventory.replenishment"],
+      "requires": ["inventory.stock", "purchase.orders"]
+    }
+  ]
+}

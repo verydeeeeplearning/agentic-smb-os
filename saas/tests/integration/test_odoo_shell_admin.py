@@ -8,15 +8,18 @@ The test creates one database named smb_os_t_ut<hex> and removes it (and its fil
 
 import json
 import os
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 from uuid import uuid4
 
 import psycopg
 
+from saas.application.errors import OdooCommandError
 from saas.domain.secret import Secret
-from saas.infrastructure.odoo_shell_admin import OdooShellTenantAdmin
+from saas.infrastructure.odoo_shell_admin import SCRIPTS, OdooShellTenantAdmin
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase
 from saas.infrastructure.service_roles_json import load_service_roles
 
@@ -125,6 +128,75 @@ class OdooShellTenantAdminTest(unittest.TestCase):
             admin.set_tool_packs(database, [])
             self.assertEqual(admin.inspect(database)['tool_packs'], '[]')  # empty text would mean "no limit"; "[]" means only the always-on packs
             self.assertEqual(identity(TEMPLATE), template_identity)
+
+def company_facts(database):
+    """(currency, number of warehouses or None when stock is not installed) of every company."""
+    with psycopg.connect(dbname=database, host='127.0.0.1', port=54329, user='smb_os', autocommit=True) as connection:
+        has_stock = connection.execute("SELECT to_regclass('public.stock_warehouse')").fetchone()[0] is not None
+        count = '(SELECT count(*) FROM stock_warehouse w WHERE w.company_id = co.id)' if has_stock else 'NULL'
+        return connection.execute(f'SELECT cur.name, {count} FROM res_company co JOIN res_currency cur ON cur.id = co.currency_id '
+                                  'ORDER BY co.id').fetchall()
+
+
+def execute(database, statement):
+    with psycopg.connect(dbname=database, host='127.0.0.1', port=54329, user='smb_os', autocommit=True) as connection:
+        connection.execute(statement)
+
+
+@unittest.skipUnless(os.environ.get('SAAS_RUN_ODOO') == '1', 'set SAAS_RUN_ODOO=1 to run the slow Odoo integration test')
+class RunSetupTest(unittest.TestCase):
+    """The setup steps of a package on real clones. Needs smb_os_tpl_core (no stock) and the Starter template (stock, KRW)."""
+
+    def setUp(self):
+        self.databases = PostgresTenantDatabase(filestore_root=FILESTORE)
+        self.admin = OdooShellTenantAdmin(root=ROOT, python=ROOT / '.venv-smb' / 'Scripts' / 'python.exe',
+                                          config=ROOT / '.local' / 'smb-os' / 'odoo.conf', log_dir=ROOT / '.local' / 'smb-os' / 'tenants-test')
+
+    def clone(self, template):
+        if not self.databases.exists(template):
+            self.skipTest(f'{template} does not exist')
+        database = 'smb_os_t_ut' + uuid4().hex[:8]
+        self.addCleanup(self.databases.drop, database)
+        self.databases.clone(template, database)
+        return database
+
+    def test_the_currency_step_moves_a_company_without_entries_to_krw_and_can_run_again(self):
+        database = self.clone('smb_os_tpl_core')
+        execute(database, "UPDATE res_company SET currency_id = (SELECT id FROM res_currency WHERE name = 'USD')")
+        self.assertEqual(company_facts(database), [('USD', None)])
+        self.admin.run_setup(database, ('company_currency_krw',))
+        self.assertEqual(company_facts(database), [('KRW', None)])
+        self.admin.run_setup(database, ('company_currency_krw',))
+        self.assertEqual(company_facts(database), [('KRW', None)])
+        with self.subTest('the warehouse step is an error where stock is not installed, and it changes nothing'):
+            with self.assertRaises(OdooCommandError):
+                self.admin.run_setup(database, ('company_currency_krw', 'warehouse'))
+            self.assertEqual(company_facts(database), [('KRW', None)])
+
+    def test_the_warehouse_step_leaves_a_warehouse_alone_and_creates_a_missing_one(self):
+        database = self.clone(TEMPLATE)
+        self.assertEqual(company_facts(database), [('KRW', 1)])
+        self.admin.run_setup(database, ('company_currency_krw', 'warehouse'))
+        self.assertEqual(company_facts(database), [('KRW', 1)])
+        self.add_company(database)  # outside its own tests Odoo gives a new company no warehouse
+        self.assertEqual(company_facts(database), [('KRW', 1), ('KRW', 0)])
+        self.admin.run_setup(database, ('warehouse',))
+        self.assertEqual(company_facts(database), [('KRW', 1), ('KRW', 1)])
+        self.admin.run_setup(database, ('warehouse',))
+        self.assertEqual(company_facts(database), [('KRW', 1), ('KRW', 1)])
+
+    def add_company(self, database):
+        """Create a second company through Odoo, with a script of this test run the way the adapter runs its own."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        scripts = Path(folder.name)
+        (scripts / '_prelude.py').write_text((SCRIPTS / '_prelude.py').read_text(encoding='utf-8'), encoding='utf-8')
+        (scripts / 'add_company.py').write_text(
+            "company = env['res.company'].create({'name': DATA['name'], 'currency_id': env.ref('base.KRW').id, "
+            "'country_id': env.ref('base.kr').id})\nenv.cr.commit()\nemit({'company': company.id})\n", encoding='utf-8')
+        with mock.patch('saas.infrastructure.odoo_shell_admin.SCRIPTS', scripts):
+            self.admin._run(database, 'add_company', {'name': 'Second shop'})
+
 
 if __name__ == '__main__':
     unittest.main()

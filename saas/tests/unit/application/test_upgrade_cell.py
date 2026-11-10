@@ -9,7 +9,7 @@ from saas.application.upgrade_cell import UpgradeCell
 from saas.domain.backup import PG_DUMP
 from saas.domain.upgrade import UpgradeOutcome as O
 from saas.tests.ops_case import ROWS, OpsCase
-from saas.tests.wiring import backup_dump, restore_backup, suspend_tenant, upgrade_cell
+from saas.tests.wiring import backup_dump, restore_backup, resume_tenant, suspend_tenant, upgrade_cell
 
 MODULES = ('agentic_smb', 'agentic_smb_replenishment')
 STAMP = '20261108090000'  # the fake clock stands still, so scratch names are predictable
@@ -214,6 +214,16 @@ class TemplateTest(UpgradeCase):
         first_tenant_step = next(index for index, step in enumerate(entries) if self.d1 in str(step))
         last_template_step = max(index for index, step in enumerate(entries) if step[0] == 'upgrade' and 'smb_os_tpl_' in str(step))
         self.assertLess(last_template_step, first_tenant_step)
+
+    def test_the_template_packages_are_copied_from_is_upgraded_with_the_plan_templates(self):
+        w = self.w
+        cell = UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w), resume_tenant(w),
+                           w.catalog, w.clock, template_prefix='smb_os_tpl_', extra_templates=('smb_os_tpl_core', 'smb_os_tpl_gone'))
+        report = cell.execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1',)))
+        self.assertEqual({item.database: item.outcome for item in report.templates},
+                         {'smb_os_tpl_starter': O.UPGRADED.value, 'smb_os_tpl_growth': O.UPGRADED.value,
+                          'smb_os_tpl_core': O.UPGRADED.value, 'smb_os_tpl_gone': O.SKIPPED.value})
+        self.assertIn(('clone', 'smb_os_tpl_core', f'smb_os_bk_tpl_core_{STAMP}'), list(w.journal))
 
     def test_a_template_that_fails_on_its_copy_stops_the_rollout_before_any_tenant_is_touched(self):
         self.w.runner.fail_upgrade[f'smb_os_bk_tpl_starter_{STAMP}'] = OdooCommandError('template update failed')

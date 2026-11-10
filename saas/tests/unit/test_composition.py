@@ -15,7 +15,8 @@ class CompositionTest(unittest.TestCase):
         for name in ('provision_tenant', 'change_plan', 'suspend_tenant', 'resume_tenant', 'rotate_service_keys', 'backup_tenant',
                      'delete_tenant', 'acquire_lease', 'renew_lease', 'release_lease', 'assign_worker', 'change_model_budget',
                      'report_model_usage', 'show_plan_tool_packs', 'backup_dump', 'restore_backup', 'scheduled_backups', 'prune_backups',
-                     'upgrade_cell', 'cell_health', 'export_usage'):
+                     'upgrade_cell', 'cell_health', 'export_usage', 'change_package', 'compute_package_closure',
+                     'build_plan_template'):
             with self.subTest(use_case=name):
                 self.assertTrue(hasattr(getattr(plane, name), 'execute'))
 

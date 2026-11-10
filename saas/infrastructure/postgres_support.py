@@ -8,10 +8,10 @@ from saas.domain.tenant import Tenant, TenantStatus
 
 NAME = re.compile(r'[a-z][a-z0-9_]{0,62}')
 
-TENANT_COLUMNS = ('tenant_id, plan_name, status, database_name, created_at, locked_modules, service_roles, '
-                  'keys_expire_at, suspended_at, failure, deleted_at')
-TENANT_UPDATES = ('plan_name = %s, status = %s, database_name = %s, created_at = %s, locked_modules = %s, service_roles = %s, '
-                  'keys_expire_at = %s, suspended_at = %s, failure = %s, deleted_at = %s')
+_TENANT_FIELDS = ('tenant_id', 'plan_name', 'status', 'database_name', 'created_at', 'locked_modules', 'service_roles',
+                  'keys_expire_at', 'suspended_at', 'failure', 'deleted_at', 'package_revision')
+TENANT_COLUMNS = ', '.join(_TENANT_FIELDS)
+TENANT_UPDATES = ', '.join(f'{name} = %s' for name in _TENANT_FIELDS[1:])  # every column but the key, in the order of tenant_values
 
 CONTROL_SCHEMA = """
 CREATE TABLE IF NOT EXISTS tenants (
@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS tenants (
     failure text
 );
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS package_revision integer CHECK (package_revision >= 1);
 CREATE TABLE IF NOT EXISTS request_keys (
     request_key text PRIMARY KEY,
     fingerprint text NOT NULL,
@@ -77,6 +78,14 @@ CREATE TABLE IF NOT EXISTS model_calls (
     created_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS model_calls_usage ON model_calls (tenant_id, period);
+CREATE TABLE IF NOT EXISTS package_specs (
+    tenant_id text NOT NULL REFERENCES tenants (tenant_id),
+    revision integer NOT NULL CHECK (revision >= 1),
+    digest text NOT NULL,
+    spec jsonb NOT NULL,
+    recorded_at timestamptz NOT NULL,
+    PRIMARY KEY (tenant_id, revision)
+);
 """
 
 
@@ -94,11 +103,13 @@ def checked_name(name: str) -> str:
 def tenant_values(tenant: Tenant) -> tuple:
     return (tenant.tenant_id, tenant.plan_name, tenant.status.value, tenant.database_name, tenant.created_at,
             Jsonb(sorted(tenant.locked_modules)), Jsonb(list(tenant.service_roles)), tenant.keys_expire_at,
-            tenant.suspended_at, tenant.failure, tenant.deleted_at)
+            tenant.suspended_at, tenant.failure, tenant.deleted_at, tenant.package_revision)
 
 
 def tenant_from_row(row: tuple) -> Tenant:
-    (tenant_id, plan_name, status, database_name, created_at, locked, roles, keys_expire_at, suspended_at, failure, deleted_at) = row
+    (tenant_id, plan_name, status, database_name, created_at, locked, roles, keys_expire_at, suspended_at, failure, deleted_at,
+     package_revision) = row
     return Tenant(tenant_id=tenant_id, plan_name=plan_name, status=TenantStatus(status), database_name=database_name,
                   created_at=created_at, locked_modules=frozenset(locked), service_roles=tuple(roles),
-                  keys_expire_at=keys_expire_at, suspended_at=suspended_at, failure=failure, deleted_at=deleted_at)
+                  keys_expire_at=keys_expire_at, suspended_at=suspended_at, failure=failure, deleted_at=deleted_at,
+                  package_revision=package_revision)

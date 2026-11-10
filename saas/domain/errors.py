@@ -17,6 +17,10 @@ class DuplicatePlanAppError(DomainError):
     pass
 
 
+class ReservedPlanNameError(DomainError):
+    """The name is kept for tenants whose contents come from a package, so no plan may carry it."""
+
+
 class UnknownPlanError(DomainError):
     pass
 
@@ -87,6 +91,50 @@ class UnknownToolPackError(DomainError):
 
 class ToolPackModulesMissingError(DomainError):
     """A plan lists a tool pack whose required Odoo modules the plan does not install."""
+
+
+class InvalidBundleError(DomainError):
+    """A feature bundle has an id, a title or a listed name that is not in the allowed form."""
+
+
+class DuplicateBundleError(DomainError):
+    pass
+
+
+class UnknownBundleError(DomainError):
+    pass
+
+
+class BundleRequirementCycleError(DomainError):
+    pass
+
+
+class RequiredBundleMissingError(DomainError):
+    """A bundle catalog has no bundle that every package carries. The Agent platform is sold with every package."""
+
+
+class InvalidPackageSpecError(DomainError):
+    """The description of a customer package is not in the allowed form."""
+
+
+class InvalidCustomModuleError(InvalidPackageSpecError):
+    """A customer module is not named customer_<tenant id>_<name>."""
+
+
+class RequiredBundleNotIncludedError(DomainError):
+    """A package leaves out a bundle that every package carries."""
+
+
+class BundleRequirementNotIncludedError(DomainError):
+    """A package lists a bundle without a bundle that one requires."""
+
+
+class UndeclaredWorkflowError(DomainError):
+    """A package lists a workflow that none of its bundles offers."""
+
+
+class UndeclaredConnectorError(DomainError):
+    """A package lists a connector that none of its bundles offers."""
 
 
 class InvalidRetentionPolicyError(DomainError, ValueError):

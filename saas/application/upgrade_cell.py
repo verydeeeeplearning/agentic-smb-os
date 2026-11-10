@@ -1,6 +1,7 @@
 """Use case: update the Odoo modules of every tenant of a cell, templates first, one tenant at a time.
 
-Order. The plan templates come first, because a tenant created afterwards copies them. A template cannot be restored by this
+Order. The templates come first (those of the plans, then the ones packages are copied from), because a tenant created
+afterwards copies them. A template cannot be restored by this
 control plane (its name is protected from drop and create), so it is updated on a copy first and only then in place. Then the
 tenants go one after the other in id order, the first being the canary. Each tenant is suspended, dumped, updated, compared
 with its state before the update and put back in service. If the update fails or loses rows of a data table, its database is
@@ -40,10 +41,11 @@ class _DataLost(Exception):
 class UpgradeCell:
     def __init__(self, registry: TenantRegistryPort, databases: TenantDatabasePort, runner: OdooRunnerPort, backup: BackupTenant,
                  restore: RestoreBackup, suspend: SuspendTenant, resume: ResumeTenant, catalog: PlanCatalogPort, clock: ClockPort,
-                 *, template_prefix: str):
+                 *, template_prefix: str, extra_templates: Sequence[str] = ()):
         self._registry, self._databases, self._runner = registry, databases, runner
         self._backup, self._restore, self._suspend, self._resume = backup, restore, suspend, resume
         self._catalog, self._clock, self._template_prefix = catalog, clock, template_prefix
+        self._extra_templates = tuple(extra_templates)  # templates that belong to no plan, such as the one packages are copied from
 
     def execute(self, request: UpgradeCellRequest) -> UpgradeReport:
         selected, skipped = self._select(request)
@@ -86,19 +88,19 @@ class UpgradeCell:
     # ------------------------------------------------------------------ templates
     def _templates(self, request: UpgradeCellRequest) -> tuple[TemplateUpgrade, ...]:
         results = []
-        for plan in self._catalog.load().names():
-            database = f'{self._template_prefix}{plan}'
+        plan_templates = [f'{self._template_prefix}{plan}' for plan in self._catalog.load().names()]
+        for database in dict.fromkeys([*plan_templates, *self._extra_templates]):
             if not self._databases.exists(database):
                 results.append(TemplateUpgrade(database, O.SKIPPED.value, 'the template database does not exist'))
                 continue
-            item = self._template(database, plan, request)
+            item = self._template(database, request)
             results.append(item)
             if O(item.outcome) in FAILURES:
                 break  # no tenant is created or changed on a template that does not update
         return tuple(results)
 
-    def _template(self, database: str, plan: str, request: UpgradeCellRequest) -> TemplateUpgrade:
-        scratch = f'smb_os_bk_tpl_{plan}_{self._stamp()}'
+    def _template(self, database: str, request: UpgradeCellRequest) -> TemplateUpgrade:
+        scratch = f'smb_os_bk_tpl_{database.removeprefix(self._template_prefix)}_{self._stamp()}'
         try:
             self._databases.clone(database, scratch)
             self._update_and_compare(scratch, request.modules)

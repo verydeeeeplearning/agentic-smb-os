@@ -4,7 +4,7 @@ import ast
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from saas.domain.plan import ModuleManifest
+from saas.domain.plan import ROOT_MODULE, ModuleManifest
 
 
 def _parse(path: Path) -> ModuleManifest:
@@ -12,7 +12,10 @@ def _parse(path: Path) -> ModuleManifest:
         data = ast.literal_eval(path.read_text(encoding='utf-8'))
     except (ValueError, SyntaxError) as error:
         raise ValueError(f'cannot read manifest {path}: {error}') from error
-    depends = tuple(data.get('depends', ()))
+    name = path.parent.name
+    # Odoo (odoo/modules/module.py) gives every module but `base` the dependency `base` when its manifest names none.
+    # Without this a module such as base_report_wkhtmltox, which installs itself, would be missing from every computed set.
+    depends = () if name == ROOT_MODULE else tuple(data.get('depends') or (ROOT_MODULE,))
     auto_install = data.get('auto_install')
     if auto_install is True:
         triggers = frozenset(depends)
@@ -21,7 +24,7 @@ def _parse(path: Path) -> ModuleManifest:
     else:
         triggers = None
     return ModuleManifest(
-        name=path.parent.name, depends=depends, installable=bool(data.get('installable', True)),
+        name=name, depends=depends, installable=bool(data.get('installable', True)),
         application=bool(data.get('application', False)), auto_install_on=triggers,
         countries=frozenset(data.get('countries', ())),
     )

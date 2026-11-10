@@ -1,0 +1,6 @@
+{
+  "tenant_id": "posshop",
+  "revision": 1,
+  "bundles": ["platform.core", "sales.orders", "inventory.stock", "pos.toss_sales"],
+  "limits": {"model_budget_micro_usd": 3000000}
+}

@@ -4,7 +4,7 @@ import unittest
 
 from saas.domain.errors import (
     DependencyCycleError, DuplicatePlanAppError, DuplicatePlanNameError, EmptyCatalogError,
-    ModuleNotInstallableError, UnknownModuleError, UnknownPlanError,
+    ModuleNotInstallableError, ReservedPlanNameError, UnknownModuleError, UnknownPlanError,
 )
 from saas.domain.plan import ModuleManifest, PlanCatalog, PlanTier, compute_install_closure, plan_change
 
@@ -125,6 +125,10 @@ class PlanChangeTest(unittest.TestCase):
     def test_upgrade_installs_only_the_new_modules(self):
         change = plan_change(frozenset({'base', 'sale'}), frozenset({'base', 'sale', 'crm'}))
         self.assertEqual((change.install, change.lock), (frozenset({'crm'}), frozenset()))
+
+    def test_the_name_kept_for_package_tenants_cannot_be_a_plan(self):
+        with self.assertRaises(ReservedPlanNameError):
+            PlanCatalog((PlanTier('starter', ('sale',)), PlanTier('package', ('crm',))))
 
     def test_downgrade_locks_modules_and_never_removes_them(self):
         change = plan_change(frozenset({'base', 'sale', 'crm'}), frozenset({'base', 'sale'}))

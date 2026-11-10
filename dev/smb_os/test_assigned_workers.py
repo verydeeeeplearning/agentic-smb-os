@@ -23,11 +23,10 @@ sys.path.insert(0, str(ROOT))
 
 from saas.application.dtos import AcquireLeaseRequest, ProvisionTenantRequest, TenantRequest  # noqa: E402
 from saas.application.errors import LeaseUnavailableError  # noqa: E402
-from saas.application.provision_tenant import ProvisionTenant  # noqa: E402
 from saas.domain.errors import InvalidTenantStateError  # noqa: E402
 from saas.domain.service_role import ServiceRole  # noqa: E402
 from saas.tests.fakes import ROLES, World  # noqa: E402
-from saas.tests.wiring import (BUDGET, GATEWAY_URL, LIFETIME, acquire_lease, assign_worker, release_lease,  # noqa: E402
+from saas.tests.wiring import (GATEWAY_URL, acquire_lease, assign_worker, provision_tenant, release_lease,  # noqa: E402
                                renew_lease, suspend_tenant)
 
 MONITOR = '12345678-1234-5678-1234-567812345678'
@@ -39,9 +38,7 @@ OPERATIONS_ROLE = ServiceRole('operations_worker', ('agentic_smb.group_smb_opera
 def tenant_world():
     """A starter tenant that, like one with the replenishment module, has a replenishment_worker service account."""
     w = World()
-    ProvisionTenant(w.registry, w.databases, w.admin, w.secrets, w.generator, w.clock, w.manifests, w.catalog,
-                    ROLES + (REPLENISHMENT_ROLE, OPERATIONS_ROLE), template_prefix='smb_os_tpl_', key_lifetime=LIFETIME, runtime=w.runtime,
-                    gateway=w.gateway, model_budget_micro_usd=BUDGET, tool_packs=w.tool_pack_catalog).execute(ProvisionTenantRequest('req-1', 'cafe1', 'starter'))
+    provision_tenant(w, roles=ROLES + (REPLENISHMENT_ROLE, OPERATIONS_ROLE)).execute(ProvisionTenantRequest('req-1', 'cafe1', 'starter'))
     return w
 
 

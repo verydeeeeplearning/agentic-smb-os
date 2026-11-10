@@ -12,6 +12,7 @@ from saas.domain.fingerprint import DataFingerprint
 from saas.domain.gateway_account import GatewayAccount
 from saas.domain.lease import Lease
 from saas.domain.model_usage import CallRecord, PeriodUsage
+from saas.domain.package import BundleCatalog, PackageSpec
 from saas.domain.plan import ModuleManifest, PlanCatalog
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
@@ -27,6 +28,26 @@ class ManifestReaderPort(Protocol):
 class PlanCatalogPort(Protocol):
     def load(self) -> PlanCatalog:
         """The current plan definitions."""
+
+
+class BundleCatalogPort(Protocol):
+    def load(self) -> BundleCatalog:
+        """The feature bundles a package may list. Raises a DomainError when the catalog breaks its own rules."""
+
+
+class PackageSpecPort(Protocol):
+    """The numbered revisions of each customer's package. A stored revision never changes."""
+
+    def add_package_spec(self, spec: PackageSpec, recorded_at: datetime) -> bool:
+        """Store a revision. True when it was stored now, False when the same revision with the same content was already there.
+
+        The same revision with other content raises PackageRevisionConflictError. A revision that is not the one after the
+        latest (1 for the first) raises PackageRevisionOrderError. An unknown tenant raises TenantNotFoundError."""
+
+    def latest_package_spec(self, tenant_id: str) -> PackageSpec | None: ...
+
+    def list_package_specs(self, tenant_id: str) -> Sequence[PackageSpec]:
+        """Every revision of the tenant, oldest first."""
 
 
 class ToolPackCatalogPort(Protocol):
@@ -149,6 +170,10 @@ class TenantAdminPort(Protocol):
     def set_tool_packs(self, database: str, packs: Sequence[str]) -> None:
         """Write the ids of the tool packs this database may run, replacing the list that was there. An empty list switches
         every pack off except those that are always on. Nothing the packs already made is removed."""
+
+    def run_setup(self, database: str, steps: Sequence[str]) -> None:
+        """Run the named one-time preparations (saas.domain.package.SETUP_STEPS) in the given order. A step changes nothing
+        when the database is already as it wants it, so the call can be repeated. Raises OdooCommandError when a step fails."""
 
 
 class SecretStorePort(Protocol):

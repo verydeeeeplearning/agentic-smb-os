@@ -1,5 +1,6 @@
 """OdooShellTenantAdmin without starting Odoo: how the process is called and what is kept out of messages."""
 
+import ast
 import json
 import subprocess
 import tempfile
@@ -9,8 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 from saas.application.errors import OdooCommandError
+from saas.domain.package import SETUP_STEPS
 from saas.domain.secret import Secret
-from saas.infrastructure.odoo_shell_admin import MARKER, OdooShellTenantAdmin
+from saas.infrastructure.odoo_shell_admin import MARKER, SCRIPTS, OdooShellTenantAdmin
 from saas.tests.fakes import ROLES
 
 PASSWORD = Secret('ADMIN-PASSWORD-VALUE')
@@ -108,6 +110,44 @@ class OdooShellTenantAdminUnitTest(unittest.TestCase):
         self.assertIn('svc_control_worker', accounts)
         self.assertIn('svc_crm_worker', accounts)
         self.assertIn('[\\"crm\\", \\"sale\\"]', locking)  # modules are sorted so the call is repeatable
+
+
+class RunSetupUnitTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.admin = OdooShellTenantAdmin(root=Path('C:/odoo'), python=Path('C:/py/python.exe'), config=Path('C:/odoo.conf'),
+                                          log_dir=Path(folder.name), timeout=5)
+
+    @staticmethod
+    def reply(**steps):
+        return completed(MARKER + json.dumps({'steps': steps}) + '\n')
+
+    def test_the_steps_are_sent_in_the_given_order_to_the_setup_script(self):
+        with mock.patch('subprocess.run', return_value=self.reply(company_currency_krw='unchanged', warehouse='changed')) as run:
+            self.admin.run_setup('smb_os_t_cafe1', ('company_currency_krw', 'warehouse'))
+        source = run.call_args.kwargs['input']
+        compile(source, '<test>', 'exec')
+        payload = json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
+        self.assertEqual(payload, {'steps': ['company_currency_krw', 'warehouse']})
+        self.assertIn('def step_warehouse', source)
+
+    def test_every_step_a_bundle_may_name_has_its_function_in_the_script(self):
+        source = (SCRIPTS / 'run_setup.py').read_text(encoding='utf-8')
+        for step in SETUP_STEPS:
+            with self.subTest(step=step):
+                self.assertIn(f"'{step}': step_{step}", source)
+                self.assertIn(f'def step_{step}(env):', source)
+
+    def test_no_step_does_not_start_odoo(self):
+        with mock.patch('subprocess.run') as run:
+            self.admin.run_setup('smb_os_t_cafe1', ())
+        run.assert_not_called()
+
+    def test_a_step_the_script_did_not_report_is_an_error(self):
+        with mock.patch('subprocess.run', return_value=self.reply(warehouse='changed')):
+            with self.assertRaisesRegex(OdooCommandError, 'company_currency_krw'):
+                self.admin.run_setup('smb_os_t_cafe1', ('company_currency_krw', 'warehouse'))
 
 
 if __name__ == '__main__':

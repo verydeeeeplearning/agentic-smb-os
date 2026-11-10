@@ -52,6 +52,14 @@ class OdooShellTenantAdmin:
     def set_tool_packs(self, database: str, packs: Sequence[str]) -> None:
         self._run(database, 'set_tool_packs', {'packs': sorted(set(packs))})  # an empty list must run: it switches every pack off
 
+    def run_setup(self, database: str, steps: Sequence[str]) -> None:
+        if not steps:
+            return
+        reported = self._run(database, 'run_setup', {'steps': list(steps)}).get('steps', {})
+        silent = [step for step in steps if step not in reported]
+        if silent:
+            raise OdooCommandError(f'the tenant database did not report the setup steps {silent}')
+
     def inspect(self, database: str, roles: Sequence[ServiceRole] = (), keys: Mapping[str, Secret] | None = None,
                 admin_password: Secret | None = None) -> dict:
         """Read-only report on the access of a tenant: which keys authenticate, the groups and state of the service
