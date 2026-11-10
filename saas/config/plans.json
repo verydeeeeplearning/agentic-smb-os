@@ -1,0 +1,17 @@
+{
+  "plans": [
+    {
+      "name": "starter",
+      "apps": ["contacts", "mail", "calendar", "project_todo", "project", "sale_management", "purchase", "stock", "account", "point_of_sale", "agentic_smb", "agentic_smb_replenishment"],
+      "tool_packs": ["inventory.replenishment", "sales.settlement"]
+    },
+    {
+      "name": "growth",
+      "apps": ["hr_skills", "crm", "hr", "hr_attendance", "hr_holidays", "hr_expense", "mass_mailing", "mass_mailing_sms", "survey", "website", "website_sale", "im_livechat", "pos_restaurant"]
+    },
+    {
+      "name": "full",
+      "apps": ["mrp", "repair", "maintenance", "fleet", "hr_recruitment", "website_hr_recruitment", "lunch", "website_event", "website_slides", "marketing_card", "data_recycle"]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "pack_id": "inventory.replenishment",
+  "version": 1,
+  "title": "재고 보충",
+  "requires_modules": [
+    "agentic_smb_replenishment",
+    "purchase_stock"
+  ],
+  "always_on": false,
+  "runtime": "own",
+  "tools": [
+    {
+      "key": "read_replenishment_inventory",
+      "kind": "read",
+      "effect": "none",
+      "summary": "가상 매장의 창고, 발주, 독립된 도착 증거를 고정된 사실로 읽습니다."
+    },
+    {
+      "key": "read_replenishment_policy",
+      "kind": "read",
+      "effect": "none",
+      "summary": "고정된 위임, 단가, 기한, 발주 상한을 읽습니다."
+    },
+    {
+      "key": "apply_replenishment_decision",
+      "kind": "action",
+      "effect": "virtual",
+      "summary": "가상 회사의 실제 Odoo 발주와 입고 문서로 결정을 실행합니다. 외부 공급자에게는 연락하지 않습니다."
+    }
+  ],
+  "evaluators": [
+    {
+      "key": "native_stock_target@1",
+      "summary": "실제 재고와 발주 잔량이 목표를 충족하는지 확인합니다."
+    }
+  ]
+}

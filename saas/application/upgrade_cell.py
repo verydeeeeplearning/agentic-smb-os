@@ -1,0 +1,196 @@
+"""Use case: update the Odoo modules of every tenant of a cell, templates first, one tenant at a time.
+
+Order. The plan templates come first, because a tenant created afterwards copies them. A template cannot be restored by this
+control plane (its name is protected from drop and create), so it is updated on a copy first and only then in place. Then the
+tenants go one after the other in id order, the first being the canary. Each tenant is suspended, dumped, updated, compared
+with its state before the update and put back in service. If the update fails or loses rows of a data table, its database is
+dropped and restored from the dump taken a moment before, and the tenant stays suspended: all tenants of a cell run the same
+code, so only an operator can say when a tenant whose update failed is safe to resume.
+
+Isolation. Every tenant is handled inside its own try block, so nothing that happens to one tenant touches another. The
+rollout stops once `max_failures` tenants failed, and the tenants after them are not started.
+
+Rehearsal. The same steps on copies: the tenant's fresh dump is restored into a scratch database, the update runs there and
+the scratch database is dropped. Nothing real is suspended, changed or restored, so it can run while the cell is serving."""
+
+import logging
+from collections.abc import Sequence
+
+from saas.application.backup_tenant import BackupTenant
+from saas.application.dtos import (RestoreBackupRequest, TemplateUpgrade, TenantRequest, TenantUpgrade, UpgradeCellRequest,
+                                   UpgradeReport)
+from saas.application.errors import TenantNotFoundError
+from saas.application.ports import ClockPort, OdooRunnerPort, PlanCatalogPort, TenantDatabasePort, TenantRegistryPort
+from saas.application.restore_backup import RestoreBackup, error_text
+from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
+from saas.domain.fingerprint import loss_differences
+from saas.domain.tenant import Tenant, TenantStatus
+from saas.domain.upgrade import FAILURES, UpgradeOutcome, must_stop, select_for_rollout
+
+_logger = logging.getLogger(__name__)
+O = UpgradeOutcome
+
+
+class _DataLost(Exception):
+    def __init__(self, differences: tuple[str, ...]):
+        super().__init__('the update lost data: ' + '; '.join(differences))
+        self.differences = differences
+
+
+class UpgradeCell:
+    def __init__(self, registry: TenantRegistryPort, databases: TenantDatabasePort, runner: OdooRunnerPort, backup: BackupTenant,
+                 restore: RestoreBackup, suspend: SuspendTenant, resume: ResumeTenant, catalog: PlanCatalogPort, clock: ClockPort,
+                 *, template_prefix: str):
+        self._registry, self._databases, self._runner = registry, databases, runner
+        self._backup, self._restore, self._suspend, self._resume = backup, restore, suspend, resume
+        self._catalog, self._clock, self._template_prefix = catalog, clock, template_prefix
+
+    def execute(self, request: UpgradeCellRequest) -> UpgradeReport:
+        selected, skipped = self._select(request)
+        templates = self._templates(request) if request.include_templates else ()
+        template_failed = any(O(item.outcome) in FAILURES for item in templates)
+        results, failures, stopped = [], 0, template_failed
+        for tenant in selected:
+            if template_failed or (not request.rehearse and must_stop(failures, request.max_failures)):
+                results.append(self._result(tenant.tenant_id, O.NOT_STARTED, detail='the rollout stopped before this tenant'))
+                stopped = True
+                continue
+            item = self._rehearse(tenant, request.modules) if request.rehearse else self._upgrade(tenant, request.modules)
+            results.append(item)
+            if O(item.outcome) in FAILURES:
+                failures += 1
+        results.extend(self._result(tenant.tenant_id, O.SKIPPED, detail=reason) for tenant, reason in skipped)
+        return UpgradeReport(rehearsal=request.rehearse, templates=tuple(templates), tenants=tuple(results), stopped=stopped)
+
+    # ------------------------------------------------------------------ which tenants
+    def _select(self, request: UpgradeCellRequest):
+        for tenant_id in request.tenants:  # an unknown id stops everything before the first change
+            if self._registry.get(tenant_id) is None:
+                raise TenantNotFoundError(tenant_id)
+        return select_for_rollout(self._registry.list_all(), request.tenants)
+
+    @staticmethod
+    def _result(tenant_id: str, outcome: UpgradeOutcome, backup: str | None = None, differences: Sequence[str] = (), detail: str = '',
+                seconds: float = 0.0) -> TenantUpgrade:
+        return TenantUpgrade(tenant_id, outcome.value, backup, tuple(differences), detail, seconds)
+
+    def _stamp(self) -> str:
+        return f'{self._clock.now():%Y%m%d%H%M%S}'
+
+    def _drop_quietly(self, database: str) -> None:
+        try:
+            self._databases.drop(database)
+        except Exception as error:  # a scratch database that stays is a nuisance, and must not hide the real result
+            _logger.warning('could not drop scratch database %s: %s', database, error)
+
+    # ------------------------------------------------------------------ templates
+    def _templates(self, request: UpgradeCellRequest) -> tuple[TemplateUpgrade, ...]:
+        results = []
+        for plan in self._catalog.load().names():
+            database = f'{self._template_prefix}{plan}'
+            if not self._databases.exists(database):
+                results.append(TemplateUpgrade(database, O.SKIPPED.value, 'the template database does not exist'))
+                continue
+            item = self._template(database, plan, request)
+            results.append(item)
+            if O(item.outcome) in FAILURES:
+                break  # no tenant is created or changed on a template that does not update
+        return tuple(results)
+
+    def _template(self, database: str, plan: str, request: UpgradeCellRequest) -> TemplateUpgrade:
+        scratch = f'smb_os_bk_tpl_{plan}_{self._stamp()}'
+        try:
+            self._databases.clone(database, scratch)
+            self._update_and_compare(scratch, request.modules)
+        except Exception as error:
+            return TemplateUpgrade(database, O.REHEARSAL_FAILED.value, f'the update failed on a copy: {error_text(error)}')
+        finally:
+            self._drop_quietly(scratch)
+        if request.rehearse:
+            return TemplateUpgrade(database, O.REHEARSAL_PASSED.value, 'the update works on a copy; the template was not changed')
+        try:
+            self._update_and_compare(database, request.modules)
+        except Exception as error:
+            return TemplateUpgrade(database, O.FAILED.value, f'the update worked on a copy but failed in place; rebuild the template: {error_text(error)}')
+        return TemplateUpgrade(database, O.UPGRADED.value, '')
+
+    def _update_and_compare(self, database: str, modules: Sequence[str]) -> None:
+        before = self._databases.fingerprint(database)
+        self._runner.upgrade_modules(database, modules)
+        differences = loss_differences(before, self._databases.fingerprint(database))
+        if differences:
+            raise _DataLost(differences)
+
+    # ------------------------------------------------------------------ tenants
+    def _upgrade(self, tenant: Tenant, modules: Sequence[str]) -> TenantUpgrade:
+        started, tenant_id, database = self._clock.now(), tenant.tenant_id, tenant.database_name
+        was_active = tenant.status is TenantStatus.ACTIVE
+
+        def done(outcome, backup=None, differences=(), detail=''):
+            return self._result(tenant_id, outcome, backup, differences, detail, (self._clock.now() - started).total_seconds())
+
+        try:
+            if was_active:
+                self._suspend.execute(TenantRequest(tenant_id))
+        except Exception as error:
+            return done(O.FAILED, detail=f'the tenant could not be suspended, nothing was changed: {error_text(error)}')
+        try:
+            record = self._backup.execute(TenantRequest(tenant_id))
+            before = self._databases.fingerprint(database)
+        except Exception as error:  # nothing was changed yet, so the tenant simply goes back into service
+            return done(O.BACKUP_FAILED, detail=self._back_into_service(tenant_id, was_active, error_text(error)))
+        try:
+            self._runner.upgrade_modules(database, modules)
+            differences = loss_differences(before, self._databases.fingerprint(database))
+            if differences:
+                raise _DataLost(differences)
+        except Exception as error:
+            return self._roll_back(tenant, record, error, done)
+        if was_active:
+            try:
+                self._resume.execute(TenantRequest(tenant_id))
+            except Exception as error:
+                return done(O.UPGRADED_NOT_RESUMED, record.location, detail=f'the update worked but the tenant could not be resumed: {error_text(error)}')
+        return done(O.UPGRADED, record.location)
+
+    def _back_into_service(self, tenant_id: str, was_active: bool, reason: str) -> str:
+        if not was_active:
+            return reason
+        try:
+            self._resume.execute(TenantRequest(tenant_id))
+        except Exception as error:
+            return f'{reason}; the tenant could not be resumed either: {error_text(error)}'
+        return reason
+
+    def _roll_back(self, tenant: Tenant, record, error: Exception, done) -> TenantUpgrade:
+        differences = error.differences if isinstance(error, _DataLost) else ()
+        reason = error_text(error)
+        _logger.warning('tenant %s: the update failed (%s); restoring %s', tenant.tenant_id, reason, record.location)
+        try:
+            self._databases.drop(tenant.database_name)
+            self._restore.execute(RestoreBackupRequest(tenant.tenant_id, location=record.location, kind=record.kind, keep=True))
+        except Exception as restore_error:
+            return done(O.ROLLBACK_FAILED, record.location, differences,
+                        f'{reason}; restoring the backup failed too: {error_text(restore_error)}')
+        return done(O.ROLLED_BACK, record.location, differences, reason)
+
+    # ------------------------------------------------------------------ rehearsal
+    def _rehearse(self, tenant: Tenant, modules: Sequence[str]) -> TenantUpgrade:
+        started, tenant_id = self._clock.now(), tenant.tenant_id
+        scratch, location = f'smb_os_bk_rh_{tenant_id}_{self._stamp()}', None
+
+        def done(outcome, differences=(), detail=''):
+            return self._result(tenant_id, outcome, location, differences, detail, (self._clock.now() - started).total_seconds())
+
+        try:
+            view = self._backup.execute(TenantRequest(tenant_id))
+            location = view.location
+            self._restore.execute(RestoreBackupRequest(tenant_id, location=location, kind=view.kind, target_database=scratch, keep=True))
+            self._update_and_compare(scratch, modules)
+        except _DataLost as lost:
+            return done(O.REHEARSAL_FAILED, lost.differences, str(lost))
+        except Exception as error:
+            return done(O.REHEARSAL_FAILED, detail=error_text(error))
+        finally:
+            self._drop_quietly(scratch)
+        return done(O.REHEARSAL_PASSED, detail='the dump restores and the update works on the copy')

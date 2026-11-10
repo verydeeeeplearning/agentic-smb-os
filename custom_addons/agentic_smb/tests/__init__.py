@@ -16,3 +16,8 @@ from . import test_release_target_http
 from . import test_operations
 from . import test_operations_http
 from . import test_inference_concurrency
+from . import test_tool_packs
+from . import test_pack_runtime
+from . import test_pack_effects
+from . import test_pack_effect_expiry
+from . import test_pack_effect_ui

@@ -1,0 +1,134 @@
+"""TenantRegistryPort stored in a PostgreSQL database of its own (the control-plane database).
+
+The uniqueness of request keys and tenant ids is enforced by the database, so concurrent callers cannot both win."""
+
+import psycopg
+from psycopg import errors, sql
+
+from saas.application.errors import IdempotencyConflictError, TenantAlreadyExistsError, TenantNotFoundError
+from saas.domain.backup import BackupRecord, RestoreCheck
+from saas.domain.tenant import Tenant
+from saas.infrastructure.postgres_errors import translate_database_errors
+from psycopg.types.json import Jsonb
+
+from saas.infrastructure.postgres_support import (CONTROL_SCHEMA, TENANT_COLUMNS, TENANT_UPDATES, checked_name, connection_options,
+                                                  tenant_from_row, tenant_values)
+
+_ATTEMPTS = 3
+
+
+@translate_database_errors
+class PostgresTenantRegistry:
+    def __init__(self, *, database: str = 'smb_os_control', host: str = '127.0.0.1', port: int = 54329, user: str = 'smb_os'):
+        self._database = checked_name(database)
+        self._connection = connection_options(host, port, user)
+
+    def _connect(self, database: str | None = None):
+        return psycopg.connect(dbname=database or self._database, **self._connection)
+
+    def ensure_schema(self) -> None:
+        """Create the control-plane database and its tables if they are missing. Safe to repeat."""
+        with psycopg.connect(dbname='postgres', autocommit=True, **self._connection) as admin:
+            if admin.execute('SELECT 1 FROM pg_database WHERE datname = %s', [self._database]).fetchone() is None:
+                admin.execute(sql.SQL("CREATE DATABASE {} OWNER {} ENCODING 'UTF8' TEMPLATE template0").format(
+                    sql.Identifier(self._database), sql.Identifier(self._connection['user'])))
+        with self._connect() as connection:
+            connection.execute(CONTROL_SCHEMA)
+
+    def register(self, request_key: str, fingerprint: str, tenant: Tenant) -> tuple[Tenant, bool]:
+        for _ in range(_ATTEMPTS):
+            try:
+                with self._connect() as connection, connection.transaction():
+                    return self._register(connection, request_key, fingerprint, tenant)
+            except errors.UniqueViolation:
+                continue  # a concurrent caller registered this key first; the next pass finds it
+        raise RuntimeError(f'could not register request key {request_key!r} after {_ATTEMPTS} attempts')
+
+    def _register(self, connection, request_key: str, fingerprint: str, tenant: Tenant) -> tuple[Tenant, bool]:
+        known = self._known_tenant(connection, request_key, fingerprint)
+        if known is not None:
+            return known, False
+        placeholders = ', '.join(['%s'] * len(TENANT_COLUMNS.split(',')))
+        inserted = connection.execute(
+            f'INSERT INTO tenants ({TENANT_COLUMNS}) VALUES ({placeholders}) ON CONFLICT (tenant_id) DO NOTHING RETURNING tenant_id',
+            tenant_values(tenant)).fetchone()
+        if inserted is None:
+            known = self._known_tenant(connection, request_key, fingerprint)  # the other caller may have just committed this key
+            if known is not None:
+                return known, False
+            if self._replace_failed(connection, tenant) is None:
+                raise TenantAlreadyExistsError(tenant.tenant_id)
+        connection.execute('INSERT INTO request_keys (request_key, fingerprint, tenant_id) VALUES (%s, %s, %s)',
+                           [request_key, fingerprint, tenant.tenant_id])
+        return tenant, True
+
+    @staticmethod
+    def _known_tenant(connection, request_key: str, fingerprint: str) -> Tenant | None:
+        known = connection.execute('SELECT fingerprint, tenant_id FROM request_keys WHERE request_key = %s', [request_key]).fetchone()
+        if known is None:
+            return None
+        if known[0] != fingerprint:
+            raise IdempotencyConflictError(request_key)
+        return tenant_from_row(connection.execute(f'SELECT {TENANT_COLUMNS} FROM tenants WHERE tenant_id = %s', [known[1]]).fetchone())
+
+    @staticmethod
+    def _replace_failed(connection, tenant: Tenant):
+        row = tenant_values(tenant)
+        return connection.execute(f"UPDATE tenants SET {TENANT_UPDATES} WHERE tenant_id = %s AND status = 'failed' RETURNING tenant_id",
+                                  [*row[1:], row[0]]).fetchone()
+
+    def get(self, tenant_id: str) -> Tenant | None:
+        with self._connect() as connection:
+            row = connection.execute(f'SELECT {TENANT_COLUMNS} FROM tenants WHERE tenant_id = %s', [tenant_id]).fetchone()
+        return tenant_from_row(row) if row else None
+
+    def save(self, tenant: Tenant) -> None:
+        row = tenant_values(tenant)
+        with self._connect() as connection:
+            updated = connection.execute(f'UPDATE tenants SET {TENANT_UPDATES} WHERE tenant_id = %s', [*row[1:], row[0]]).rowcount
+        if updated != 1:
+            raise TenantNotFoundError(tenant.tenant_id)
+
+    def list_all(self) -> tuple[Tenant, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(f'SELECT {TENANT_COLUMNS} FROM tenants ORDER BY tenant_id').fetchall()
+        return tuple(tenant_from_row(row) for row in rows)
+
+    def add_backup(self, tenant_id: str, record: BackupRecord) -> None:
+        try:
+            with self._connect() as connection:
+                connection.execute('INSERT INTO backups (tenant_id, kind, location, taken_at, size_bytes) VALUES (%s, %s, %s, %s, %s)',
+                                   [tenant_id, record.kind, record.location, record.taken_at, record.size_bytes])
+        except errors.ForeignKeyViolation:
+            raise TenantNotFoundError(tenant_id) from None
+
+    def latest_backup(self, tenant_id: str) -> BackupRecord | None:
+        with self._connect() as connection:
+            row = connection.execute('SELECT kind, location, taken_at, size_bytes FROM backups WHERE tenant_id = %s '
+                                     'ORDER BY taken_at DESC, id DESC LIMIT 1', [tenant_id]).fetchone()
+        return BackupRecord(kind=row[0], location=row[1], taken_at=row[2], size_bytes=row[3]) if row else None
+
+    def list_backups(self, tenant_id: str) -> tuple[BackupRecord, ...]:
+        with self._connect() as connection:
+            rows = connection.execute('SELECT kind, location, taken_at, size_bytes FROM backups WHERE tenant_id = %s '
+                                      'ORDER BY taken_at, id', [tenant_id]).fetchall()
+        return tuple(BackupRecord(kind=row[0], location=row[1], taken_at=row[2], size_bytes=row[3]) for row in rows)
+
+    def remove_backup(self, tenant_id: str, location: str) -> None:
+        with self._connect() as connection:
+            connection.execute('DELETE FROM backups WHERE tenant_id = %s AND location = %s', [tenant_id, location])
+
+    def add_restore_check(self, tenant_id: str, check: RestoreCheck) -> None:
+        try:
+            with self._connect() as connection:
+                connection.execute('INSERT INTO restore_checks (tenant_id, location, checked_at, ok, differences, seconds) '
+                                   'VALUES (%s, %s, %s, %s, %s, %s)',
+                                   [tenant_id, check.location, check.checked_at, check.ok, Jsonb(list(check.differences)), check.seconds])
+        except errors.ForeignKeyViolation:
+            raise TenantNotFoundError(tenant_id) from None
+
+    def latest_restore_check(self, tenant_id: str) -> RestoreCheck | None:
+        with self._connect() as connection:
+            row = connection.execute('SELECT location, checked_at, ok, differences, seconds FROM restore_checks WHERE tenant_id = %s '
+                                     'ORDER BY checked_at DESC, id DESC LIMIT 1', [tenant_id]).fetchone()
+        return RestoreCheck(location=row[0], checked_at=row[1], ok=row[2], differences=tuple(row[3]), seconds=row[4]) if row else None

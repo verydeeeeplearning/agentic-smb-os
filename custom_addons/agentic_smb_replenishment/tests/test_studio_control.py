@@ -7,7 +7,8 @@ from uuid import uuid4
 
 from odoo import Command
 from odoo.exceptions import AccessError
-from odoo.tests import HttpCase, tagged
+from odoo.tests import tagged
+from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
 from odoo.addons.agentic_smb.models.control_record import ControlError, now
 
@@ -545,7 +546,7 @@ class TestInventoryControlAuthoring(StudioControlFixture, StudioAuthoringFixture
 
 
 @tagged('-at_install', 'post_install')
-class TestInventoryControlHttp(StudioControlFixture, ReplenishmentFixture, HttpCase):
+class TestInventoryControlHttp(StudioControlFixture, ReplenishmentFixture, SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

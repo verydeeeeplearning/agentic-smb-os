@@ -72,6 +72,9 @@ class TestInventoryMonitorConcurrency(BaseCase):
                 env['res.partner'].browse(partner_ids).unlink()
                 env['stock.rule'].with_context(active_test=False).search([('company_id', '=', company_id)]).unlink()
                 env['stock.warehouse'].browse(warehouse_id).unlink()
+                if 'payment.provider' in env:
+                    # Creating a company copies the installed payment providers into it, and they block its deletion.
+                    env['payment.provider'].with_context(active_test=False).search([('company_id', '=', company_id)]).unlink()
                 env['res.company'].browse(company_id).unlink()
         self.addCleanup(cleanup)
         return store_id, monitor_id, worker_id, {'allowed_company_ids': [company_id]}

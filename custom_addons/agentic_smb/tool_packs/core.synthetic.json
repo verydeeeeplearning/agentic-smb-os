@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "pack_id": "core.synthetic",
+  "version": 1,
+  "title": "기본 합성 업무",
+  "requires_modules": [],
+  "always_on": true,
+  "runtime": "own",
+  "tools": [
+    {
+      "key": "read_goal",
+      "kind": "read",
+      "effect": "none",
+      "summary": "목표의 현재 금액, 상태, 수정 번호와 고정된 스냅샷을 읽습니다."
+    },
+    {
+      "key": "read_policy",
+      "kind": "read",
+      "effect": "none",
+      "summary": "현재 위임, 허용된 합성 행동과 대상, 업무 예산과 모델 예산을 읽습니다."
+    },
+    {
+      "key": "synthetic.spend",
+      "kind": "action",
+      "effect": "synthetic",
+      "summary": "합성 공급자에게 지출을 요청합니다. 실제 결제는 일어나지 않습니다."
+    }
+  ],
+  "evaluators": [
+    {
+      "key": "spend_with_citation@1",
+      "summary": "저장된 합성 지출 결과와 인용한 승인 자료가 결정과 일치하는지 확인합니다."
+    }
+  ]
+}

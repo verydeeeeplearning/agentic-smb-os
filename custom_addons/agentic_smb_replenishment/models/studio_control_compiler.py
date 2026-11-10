@@ -4,8 +4,9 @@ import math
 import re
 
 from odoo.addons.agentic_smb.models.control_record import digest, money
+from odoo.addons.agentic_smb.models.tool_pack import pack_for_compiler
 from ..inventory_control_contract import CONDITION_REGISTRY_VERSION, PREDICATES, WAIT_PORTS, role_map, template as template
-from .replenishment import PROFILE, quantity
+from .replenishment import PACK_ID, PROFILE, quantity
 from .studio_compiler import fail
 
 COMPILER_VERSION = 'native-inventory-2'
@@ -24,7 +25,8 @@ def ports(node):
     return [(REGULAR_PORTS[node['kind']], '다음 단계')]
 
 
-def compile_definition(definition):
+def compile_definition(definition, packs=None):
+    pack = pack_for_compiler(packs, PACK_ID)
     if (not isinstance(definition, dict) or set(definition) != {'schema_version', 'workflow_type', 'nodes', 'edges', 'layout'}
             or type(definition.get('schema_version')) is not int or definition['schema_version'] != 4
             or definition['workflow_type'] != 'inventory_replenishment'):
@@ -49,7 +51,7 @@ def compile_definition(definition):
             if money(config['budget_minor']) > 100000000:
                 fail('inventory_node_config', key)
         elif kind == 'read':
-            if set(config) != {'tool_key'} or config['tool_key'] not in ('read_replenishment_inventory', 'read_replenishment_policy'):
+            if not pack.allows_node(kind, config):
                 fail('inventory_node_config', key)
             reads.append(config['tool_key'])
         elif kind == 'agent':
@@ -64,15 +66,15 @@ def compile_definition(definition):
                     or not 5 <= config['interval_seconds'] <= 3600 or type(config['max_rechecks']) is not int
                     or not 1 <= config['max_rechecks'] <= 12):
                 fail('inventory_wait_bounds', key)
-        elif kind == 'action' and config != {'tool_key': 'apply_replenishment_decision'}:
+        elif kind == 'action' and not pack.allows_node(kind, config):
             fail('inventory_node_config', key)
-        elif kind == 'verify' and config != {'evaluator': 'native_stock_target@1'}:
+        elif kind == 'verify' and not pack.allows_node(kind, config):
             fail('inventory_node_config', key)
         elif kind == 'end' and config:
             fail('inventory_node_config', key)
     if (any(counts.get(kind) != count for kind, count in {'start': 1, 'read': 2, 'condition': 3, 'agent': 3,
             'action': 1, 'verify': 1, 'wait': 1, 'end': 1}.items()) or sorted(predicates) != sorted(PREDICATES)
-            or sorted(reads) != ['read_replenishment_inventory', 'read_replenishment_policy']):
+            or sorted(reads) != sorted(pack.read_tool_keys)):
         fail('inventory_control_cardinality')
     actual = {}
     for edge in edges:

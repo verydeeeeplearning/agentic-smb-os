@@ -81,6 +81,8 @@ smb_control_request_i2_store,smb.control.request store,smb.control.request,,crud
 smb_control_request_actor,I2 request actor,smb.control.request,,crud,"[('actor_id','=',user.id)]"
 smb_control_scenario_manager,I2 setup wizard,smb.control.scenario,agentic_smb.group_smb_manager,crud,
 smb_goal_revision_manager,I2 deadline wizard,smb.goal.revision,agentic_smb.group_smb_manager,crud,
+smb_pack_effect_decision_manager,Pack effect decision wizard,smb.pack.effect.decision,agentic_smb.group_smb_manager,crud,
+smb_pack_effect_grant_manager,Pack effect grant wizard,smb.pack.effect.grant,agentic_smb.group_smb_manager,crud,
 smb_agent_run_read,SDK execution read,smb.agent.run,agentic_smb.group_smb_user,r,
 smb_agent_run_company,SDK execution company,smb.agent.run,,crud,"[('company_id','in',company_ids)]"
 smb_agent_run_store,SDK execution store,smb.agent.run,,crud,"[('store_id.member_ids','in',[user.id])]"
@@ -166,3 +168,18 @@ smb_operations_call_read,smb.operations.call read,smb.operations.call,agentic_sm
 smb_operations_call_company,smb.operations.call company,smb.operations.call,,crud,"[('company_id','in',company_ids)]"
 smb_operations_call_store,smb.operations.call store,smb.operations.call,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_operations_intake_manager,smb.operations.intake manager,smb.operations.intake,agentic_smb.group_smb_manager,crud,
+smb_pack_run_read,Pack run read,smb.pack.run,agentic_smb.group_smb_user,r,
+smb_pack_run_company,Pack run company,smb.pack.run,,crud,"[('company_id','in',company_ids)]"
+smb_pack_run_store,Pack run store,smb.pack.run,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_pack_call_read,Pack model call read,smb.pack.call,agentic_smb.group_smb_user,r,
+smb_pack_call_company,Pack model call company,smb.pack.call,,crud,"[('company_id','in',company_ids)]"
+smb_pack_call_store,Pack model call store,smb.pack.call,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_tool_draft_read,Tool draft read,smb.tool.draft,agentic_smb.group_smb_user,r,
+smb_tool_draft_company,Tool draft company,smb.tool.draft,,crud,"[('company_id','in',company_ids)]"
+smb_tool_draft_store,Tool draft store,smb.tool.draft,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_pack_effect_read,Pack effect read,smb.pack.effect,agentic_smb.group_smb_user,r,
+smb_pack_effect_company,Pack effect company,smb.pack.effect,,crud,"[('company_id','in',company_ids)]"
+smb_pack_effect_store,Pack effect store,smb.pack.effect,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_pack_effect_receipt_read,Pack effect receipt read,smb.pack.effect.receipt,agentic_smb.group_smb_user,r,
+smb_pack_effect_receipt_company,Pack effect receipt company,smb.pack.effect.receipt,,crud,"[('company_id','in',company_ids)]"
+smb_pack_effect_receipt_store,Pack effect receipt store,smb.pack.effect.receipt,,crud,"[('store_id.member_ids','in',[user.id])]"

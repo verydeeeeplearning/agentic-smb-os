@@ -5,14 +5,15 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from odoo import Command
-from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tests import new_test_user, tagged
+from .http_case import SmbHttpCase
 
 from ..models.agent_profile import PROFILE
 from ..models.control_record import digest
 
 
 @tagged('-at_install', 'post_install')
-class TestReleaseTargetHttp(HttpCase):
+class TestReleaseTargetHttp(SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

@@ -1,0 +1,129 @@
+"""Errors raised by use cases. They are domain errors so callers can still catch everything at once."""
+
+from saas.domain.errors import DomainError, InvalidTenantStateError
+
+
+class TemplateNameNotAllowedError(DomainError):
+    """The database name is not a plain identifier or does not start with the allowed prefix."""
+
+
+class DatabaseAlreadyExistsError(DomainError):
+    """A build never reuses or replaces an existing database."""
+
+
+class TemplateVerificationError(DomainError):
+    """The finished template does not match the plan."""
+
+
+class ExternalSystemError(Exception):
+    """An adapter could not use the system behind its port (database, Odoo process). The original error is the __cause__.
+
+    It is not a business-rule failure, so it is not a DomainError; callers decide whether to retry."""
+
+
+class DatabaseOperationError(ExternalSystemError):
+    pass
+
+
+class OdooCommandError(ExternalSystemError):
+    """An Odoo process failed, timed out, or did not return what the caller needs. Details are in the log file it names."""
+
+
+class TenantNotFoundError(DomainError):
+    pass
+
+
+class TenantAlreadyExistsError(DomainError):
+    """The tenant id is taken by a tenant that has not failed. Ids of deleted tenants are never reused."""
+
+
+class IdempotencyConflictError(DomainError):
+    """A request key that was used before now comes with different content."""
+
+
+class TenantModulesMismatchError(DomainError):
+    """The modules installed in a tenant database do not match what its plan requires."""
+
+
+class DeletionNotAllowedError(InvalidTenantStateError):
+    """Only a suspended tenant (or one already being deleted) may be deleted."""
+
+
+class ConfirmationMismatchError(DomainError):
+    """The confirmation value is not the tenant id."""
+
+
+class BackupRequiredError(DomainError):
+    """Deletion needs a backup taken at or after the suspension."""
+
+
+class LeaseUnavailableError(DomainError):
+    """Another worker holds an active lease for this tenant and workload."""
+
+
+class MissingSecretError(DomainError):
+    """A secret the assignment needs is not in the secret store."""
+
+
+class GatewayAccountExistsError(DomainError):
+    pass
+
+
+class GatewayAccountNotFoundError(DomainError):
+    pass
+
+
+class GatewayAuthenticationError(DomainError):
+    """The gateway token is missing or unknown."""
+
+
+class GatewayAccountInactiveError(DomainError):
+    """The tenant is suspended at the gateway."""
+
+
+class ModelNotPricedError(DomainError):
+    """The requested model has no price, so its cost cannot be bounded."""
+
+
+class ModelBudgetExceededError(DomainError):
+    """The call would take the tenant over its monthly budget."""
+
+
+class InvalidModelRequestError(DomainError):
+    pass
+
+
+class ProviderUnavailableError(ExternalSystemError):
+    """The model provider did not answer."""
+
+
+class RuntimeStoreExistsError(DomainError):
+    pass
+
+
+class CallNotFoundError(DomainError):
+    pass
+
+
+class BackupNotFoundError(DomainError):
+    """No backup of the tenant matches the request."""
+
+
+class UnsupportedBackupKindError(DomainError):
+    """The control plane has no adapter for this kind of backup."""
+
+
+class RestoreTargetExistsError(DomainError):
+    """A restore never overwrites a database."""
+
+
+class RestoreVerificationError(DomainError):
+    """The restored database does not equal what was backed up. The restored copy has been removed."""
+
+    def __init__(self, message: str, differences: tuple[str, ...] = ()):
+        super().__init__(message)
+        self.differences = tuple(differences)
+
+
+class BackupRestoreError(ExternalSystemError):
+    """A backup could not be written, read or restored, or it does not match its manifest. The adapter removed what it had created."""

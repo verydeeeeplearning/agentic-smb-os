@@ -1,0 +1,10 @@
+{
+  "roles": [
+    {"name": "control_worker", "groups": ["agentic_smb.group_smb_worker"], "scope": "smb_control"},
+    {"name": "effect_executor", "groups": ["agentic_smb.group_smb_executor"], "scope": "smb_control"},
+    {"name": "operations_worker", "groups": ["agentic_smb.group_smb_operations_worker"], "scope": "smb_operations"},
+    {"name": "release_executor", "groups": ["agentic_smb.group_smb_release_executor"], "scope": "smb_release"},
+    {"name": "replenishment_worker", "groups": ["agentic_smb_replenishment.group_replenishment_worker"],
+     "scope": "smb_replenishment", "required_module": "agentic_smb_replenishment"}
+  ]
+}

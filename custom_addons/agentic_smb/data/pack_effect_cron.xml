@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- An effect request that waits for the owner for more than 24 hours ends as expired even when nobody calls the server. -->
+    <record id="cron_expire_pack_effects" model="ir.cron">
+        <field name="name">Agentic SMB: expire effect requests that waited too long</field>
+        <field name="model_id" ref="model_smb_pack_effect"/>
+        <field name="state">code</field>
+        <field name="code">model._expire_lapsed()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

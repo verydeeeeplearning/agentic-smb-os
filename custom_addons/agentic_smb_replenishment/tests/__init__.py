@@ -12,3 +12,4 @@ from . import test_portfolio_run as test_portfolio_run
 from . import test_portfolio_http as test_portfolio_http
 from . import test_portfolio_replan as test_portfolio_replan
 from . import test_portfolio_control as test_portfolio_control
+from . import test_tool_packs as test_tool_packs

@@ -1,0 +1,24 @@
+{
+  "packs": [
+    {
+      "pack_id": "core.synthetic",
+      "requires_modules": [],
+      "always_on": true
+    },
+    {
+      "pack_id": "inventory.replenishment",
+      "requires_modules": [
+        "agentic_smb_replenishment",
+        "purchase_stock"
+      ],
+      "always_on": false
+    },
+    {
+      "pack_id": "sales.settlement",
+      "requires_modules": [
+        "agentic_smb"
+      ],
+      "always_on": false
+    }
+  ]
+}

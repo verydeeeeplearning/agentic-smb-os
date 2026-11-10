@@ -5,7 +5,8 @@ from uuid import uuid4
 
 from odoo import Command
 from odoo.exceptions import AccessError, ConcurrencyError
-from odoo.tests import HttpCase, tagged
+from odoo.tests import tagged
+from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
 from odoo.addons.agentic_smb.models.control_record import ControlError, digest, now
 
@@ -559,7 +560,7 @@ class TestInventoryMonitor(MonitorFixture, ReplenishmentCommon):
 
 
 @tagged('-at_install', 'post_install')
-class TestInventoryMonitorHttp(MonitorFixture, ReplenishmentFixture, HttpCase):
+class TestInventoryMonitorHttp(MonitorFixture, ReplenishmentFixture, SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

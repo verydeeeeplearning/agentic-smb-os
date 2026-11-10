@@ -1,0 +1,174 @@
+{
+ "recorded": "2026-11-08",
+ "environment": {
+  "os": "Windows 11",
+  "logical_cpus": 22,
+  "ram_gb": 31.5,
+  "postgres": "port 54329, max_connections 50, shared_buffers 128MB",
+  "odoo_mode": "workers=0 threaded; Windows cannot run prefork",
+  "host_memory_note": "Available RAM was 0.1-0.8 GB during most runs (WSL VM about 5 GB and other apps), so latencies are unreliable; private bytes are reliable."
+ },
+ "M1_regression_237_modules": {
+  "post_tests": 502,
+  "failed": 0,
+  "errors": 2,
+  "agentic_smb_tests": 243,
+  "agentic_smb_replenishment_tests": 369,
+  "seconds": 603,
+  "error_cause": "test_monitor_concurrency cleanup (line 75) unlinks a test company; payment_provider rows copied per new company by payment/models/res_company.py create (payment_custom installed in the 237 set) violate RESTRICT FK payment_provider_company_id_fkey",
+  "python_standalone_tests": {
+   "ran": 194,
+   "ok": true
+  },
+  "first_attempt_note": "A first run lost the agentic_smb tests because Git Bash rewrote the /agentic_smb tag; fixed with MSYS_NO_PATHCONV=1"
+ },
+ "M2_install_from_scratch": {
+  "starter": {
+   "modules": 107,
+   "base_init_s": 31.7,
+   "install_apps_s": 90.3,
+   "db_mb": 76
+  },
+  "growth": {
+   "modules": 184,
+   "base_init_s": 16.1,
+   "install_apps_s": 160.7,
+   "db_mb": 110
+  },
+  "full": {
+   "modules": 237,
+   "base_init_s": 16.4,
+   "install_apps_s": 217.0,
+   "db_mb": 124
+  }
+ },
+ "M3_clone": {
+  "starter_cold": {
+   "runs_total_s": [
+    5.02,
+    9.56,
+    9.72
+   ],
+   "mean_total_s": 8.1,
+   "db_mb": 76,
+   "filestore_mb": 0.4
+  },
+  "full_cold": {
+   "runs_total_s": [
+    15.3,
+    22.69,
+    16.0
+   ],
+   "mean_total_s": 18.0,
+   "db_mb": 124,
+   "filestore_mb": 2.3
+  },
+  "full_warm_assets": {
+   "runs_total_s": [
+    17.53,
+    17.27,
+    16.5
+   ],
+   "mean_total_s": 17.1,
+   "db_mb": 125,
+   "filestore_mb": 14.2
+  }
+ },
+ "M4_memory_threaded_process": {
+  "baseline_private_mb": 85,
+  "private_mb_by_tenant_count_warm_then_cold": [
+   [
+    "smb_os_p0_t4",
+    200,
+    0.64
+   ],
+   [
+    "smb_os_p0_t5",
+    227,
+    0.78
+   ],
+   [
+    "smb_os_p0_t6",
+    256,
+    0.61
+   ],
+   [
+    "smb_os_p0_t2",
+    337,
+    74.55
+   ],
+   [
+    "smb_os_p0_t3",
+    368,
+    20.53
+   ],
+   [
+    "smb_os_p0_t1",
+    369,
+    0.67
+   ]
+  ],
+  "cold_assets_first_fetch_s": {
+   "t1_alone": 87.86
+  }
+ },
+ "builds_raw": {
+  "starter": {
+   "create_db_s": 0.8,
+   "init_base": {
+    "exit": 0,
+    "seconds": 31.7
+   },
+   "install_apps": {
+    "exit": 0,
+    "seconds": 90.3,
+    "selected": 12
+   },
+   "installed_modules": 107,
+   "l10n_installed": [
+    "l10n_kr",
+    "l10n_kr_sale"
+   ],
+   "db_size_bytes": 79345343,
+   "tier": "starter"
+  },
+  "growth": {
+   "create_db_s": 0.4,
+   "init_base": {
+    "exit": 0,
+    "seconds": 16.1
+   },
+   "install_apps": {
+    "exit": 0,
+    "seconds": 160.7,
+    "selected": 25
+   },
+   "installed_modules": 184,
+   "l10n_installed": [
+    "l10n_kr",
+    "l10n_kr_sale"
+   ],
+   "db_size_bytes": 115586751,
+   "tier": "growth"
+  },
+  "full": {
+   "create_db_s": 0.6,
+   "init_base": {
+    "exit": 0,
+    "seconds": 16.4
+   },
+   "install_apps": {
+    "exit": 0,
+    "seconds": 217.0,
+    "selected": 36
+   },
+   "installed_modules": 237,
+   "l10n_installed": [
+    "l10n_kr",
+    "l10n_kr_sale"
+   ],
+   "db_size_bytes": 130422463,
+   "tier": "full"
+  }
+ }
+}

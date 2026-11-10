@@ -1,0 +1,286 @@
+"""Upgrading the tenants of a cell: templates first, one tenant at a time, a failed tenant restored from its own dump, and a
+rehearsal on copies that never touches a real tenant."""
+
+import unittest
+
+from saas.application.dtos import UpgradeCellRequest
+from saas.application.errors import BackupRestoreError, DatabaseOperationError, OdooCommandError, TenantNotFoundError
+from saas.application.upgrade_cell import UpgradeCell
+from saas.domain.backup import PG_DUMP
+from saas.domain.upgrade import UpgradeOutcome as O
+from saas.tests.ops_case import ROWS, OpsCase
+from saas.tests.wiring import backup_dump, restore_backup, suspend_tenant, upgrade_cell
+
+MODULES = ('agentic_smb', 'agentic_smb_replenishment')
+STAMP = '20261108090000'  # the fake clock stands still, so scratch names are predictable
+MOVES = {'accounts_active', 'backup', 'upgrade', 'restore', 'drop', 'clone'}
+
+
+class UpgradeCase(OpsCase):
+    def setUp(self):
+        super().setUp()
+        self.d1, self.d2 = self.add_tenant('cafe1'), self.add_tenant('cafe2')
+        self.d3 = self.add_tenant('cafe3', suspended=True)
+
+    def run_upgrade(self, **options):
+        self.mark = len(self.w.journal)
+        options.setdefault('modules', MODULES)
+        return upgrade_cell(self.w).execute(UpgradeCellRequest(**options))
+
+    def outcomes(self, report):
+        return {item.tenant_id: item.outcome for item in report.tenants}
+
+    def untouched(self, database):
+        return self.trail(database, self.mark) == []
+
+
+class ApplyTest(UpgradeCase):
+    def test_every_tenant_in_service_is_upgraded_and_ends_in_the_status_it_started_in(self):
+        report = self.run_upgrade()
+        self.assertEqual(self.outcomes(report), {'cafe1': O.UPGRADED.value, 'cafe2': O.UPGRADED.value, 'cafe3': O.UPGRADED.value})
+        self.assertEqual([self.status(name) for name in ('cafe1', 'cafe2', 'cafe3')], ['active', 'active', 'suspended'])
+        self.assertFalse(report.stopped)
+
+    def test_an_active_tenant_is_suspended_dumped_upgraded_and_resumed_in_that_order(self):
+        self.run_upgrade()
+        self.assertEqual(self.trail(self.d1, self.mark, MOVES), ['accounts_active', 'backup', 'upgrade', 'accounts_active'])
+        self.assertEqual(self.trail(self.d3, self.mark, MOVES), ['backup', 'upgrade'])  # already suspended: not resumed
+
+    def test_every_tenant_has_a_dump_taken_just_before_its_upgrade(self):
+        report = self.run_upgrade()
+        for item in report.tenants:
+            records = self.w.registry.list_backups(item.tenant_id)
+            self.assertEqual(([record.kind for record in records], item.backup), ([PG_DUMP], records[0].location))
+
+    def test_the_tenants_go_one_after_the_other_in_id_order(self):
+        self.run_upgrade()
+        order = [entry[1] for entry in list(self.w.journal)[self.mark:] if entry[0] == 'upgrade' and entry[1].startswith('smb_os_t_')]
+        self.assertEqual(order, [self.d1, self.d2, self.d3])
+
+    def test_the_modules_to_upgrade_are_passed_to_odoo(self):
+        self.run_upgrade(modules=('agentic_smb',))
+        self.assertIn(('upgrade', self.d1, ('agentic_smb',)), list(self.w.journal))
+
+    def test_a_list_of_tenants_narrows_the_upgrade_and_an_unknown_id_changes_nothing(self):
+        report = self.run_upgrade(tenants=('cafe2',))
+        self.assertEqual(self.outcomes(report), {'cafe2': O.UPGRADED.value})
+        self.assertTrue(self.untouched(self.d1) and self.untouched(self.d3))
+        mark = len(self.w.journal)
+        with self.assertRaises(TenantNotFoundError):
+            upgrade_cell(self.w).execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1', 'ghost')))
+        self.assertEqual(len(self.w.journal), mark)
+
+    def test_tenants_that_are_not_in_service_are_reported_as_skipped(self):
+        self.add_raw_tenant('cafe4', 'failed')
+        self.add_raw_tenant('cafe5', 'provisioning')
+        report = self.run_upgrade()
+        self.assertEqual((self.outcomes(report)['cafe4'], self.outcomes(report)['cafe5']), (O.SKIPPED.value, O.SKIPPED.value))
+        self.assertEqual({item.tenant_id: item.detail for item in report.tenants if item.outcome == O.SKIPPED.value},
+                         {'cafe4': 'failed', 'cafe5': 'provisioning'})
+
+    def test_a_request_without_modules_or_with_a_zero_failure_limit_is_refused(self):
+        for options in ({'modules': ()}, {'max_failures': 0}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.run_upgrade(**options)
+
+
+class FailureTest(UpgradeCase):
+    def test_a_tenant_whose_upgrade_fails_is_restored_from_its_dump_and_the_others_are_not_affected(self):
+        self.w.runner.fail_upgrade[self.d2] = OdooCommandError('odoo update exited with 1')
+        report = self.run_upgrade(max_failures=2)
+        self.assertEqual(self.outcomes(report), {'cafe1': O.UPGRADED.value, 'cafe2': O.ROLLED_BACK.value, 'cafe3': O.UPGRADED.value})
+        self.assertEqual(self.w.databases.rows[self.d2], ROWS)
+        self.assertEqual(self.w.databases.fingerprint(self.d2), self.w.dumps.stored[report.tenants[1].backup])
+        self.assertEqual(self.status('cafe2'), 'suspended')  # the code is the new one; the operator decides when to resume
+        failed = report.tenants[1]
+        self.assertIn('odoo update exited with 1', failed.detail)
+        self.assertEqual(self.trail(self.d1, self.mark, {'restore', 'drop'}), [])
+        self.assertEqual(self.trail(self.d3, self.mark, {'restore', 'drop'}), [])
+        self.assertEqual((self.status('cafe1'), self.status('cafe3')), ('active', 'suspended'))
+
+    def test_by_default_the_rollout_stops_at_the_first_failure_and_leaves_the_rest_untouched(self):
+        self.w.runner.fail_upgrade[self.d1] = OdooCommandError('boom')
+        report = self.run_upgrade()
+        self.assertEqual(self.outcomes(report), {'cafe1': O.ROLLED_BACK.value, 'cafe2': O.NOT_STARTED.value, 'cafe3': O.NOT_STARTED.value})
+        self.assertTrue(report.stopped)
+        self.assertTrue(self.untouched(self.d2) and self.untouched(self.d3))
+        self.assertEqual((self.status('cafe2'), self.status('cafe3')), ('active', 'suspended'))
+
+    def test_a_loss_of_rows_is_caught_and_rolled_back(self):
+        self.w.runner.on_upgrade[self.d1] = lambda database: self.w.databases.rows[database].update(smb_pack_run=0)
+        report = self.run_upgrade(max_failures=2)
+        item = report.tenants[0]
+        self.assertEqual(item.outcome, O.ROLLED_BACK.value)
+        self.assertTrue(any('smb_pack_run' in difference for difference in item.differences))
+        self.assertEqual(self.w.databases.rows[self.d1]['smb_pack_run'], 2)
+
+    def test_rows_of_tables_that_an_upgrade_rewrites_are_not_a_loss(self):
+        self.w.runner.on_upgrade[self.d1] = lambda database: self.w.databases.rows[database].update(ir_ui_view=10, smb_pack_run=3)
+        self.assertEqual(self.run_upgrade().tenants[0].outcome, O.UPGRADED.value)
+
+    def test_when_the_dump_cannot_be_restored_the_tenant_is_left_suspended_and_reported_as_not_restored(self):
+        self.w.runner.fail_upgrade[self.d1] = OdooCommandError('boom')
+        self.w.dumps.fail_restore = BackupRestoreError('disk full')
+        report = self.run_upgrade()
+        item = report.tenants[0]
+        self.assertEqual(item.outcome, O.ROLLBACK_FAILED.value)
+        self.assertIn('disk full', item.detail)
+        self.assertEqual(self.status('cafe1'), 'suspended')
+        self.assertTrue(report.stopped)
+
+    def test_a_tenant_whose_dump_fails_is_not_touched_and_is_put_back_in_service(self):
+        self.w.dumps.fail_for[self.d1] = DatabaseOperationError('pg_dump exited with 1')
+        report = self.run_upgrade(max_failures=2)
+        self.assertEqual(report.tenants[0].outcome, O.BACKUP_FAILED.value)
+        self.assertEqual(self.trail(self.d1, self.mark, {'upgrade', 'drop'}), [])
+        self.assertEqual(self.status('cafe1'), 'active')
+        self.assertEqual(report.tenants[1].outcome, O.UPGRADED.value)
+
+    def test_an_upgrade_that_worked_but_could_not_resume_the_tenant_is_reported(self):
+        class BrokenResume:
+            def execute(self, request):
+                raise DatabaseOperationError('the accounts could not be switched on')
+
+        w = self.w
+        cell = UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w), BrokenResume(),
+                           w.catalog, w.clock, template_prefix='smb_os_tpl_')
+        report = cell.execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1',)))
+        self.assertEqual(report.tenants[0].outcome, O.UPGRADED_NOT_RESUMED.value)
+        self.assertEqual(self.status('cafe1'), 'suspended')
+
+
+class BrokenStep:
+    """A suspend or resume use case that always fails."""
+
+    def execute(self, request):
+        raise DatabaseOperationError('the accounts could not be switched')
+
+
+class StepFailureTest(UpgradeCase):
+    def cell(self, *, suspend=None, resume=None):
+        w = self.w
+        return UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend or suspend_tenant(w),
+                           resume or BrokenStep(), w.catalog, w.clock, template_prefix='smb_os_tpl_')
+
+    def test_a_tenant_that_cannot_be_suspended_is_not_touched(self):
+        mark = len(self.w.journal)
+        report = self.cell(suspend=BrokenStep()).execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1',), include_templates=False))
+        self.assertEqual(report.tenants[0].outcome, O.FAILED.value)
+        self.assertIn('could not be suspended', report.tenants[0].detail)
+        self.assertEqual(self.trail(self.d1, mark, {'backup', 'upgrade', 'drop'}), [])
+        self.assertEqual(self.status('cafe1'), 'active')
+
+    def test_a_failed_dump_that_cannot_put_the_tenant_back_in_service_says_so(self):
+        self.w.dumps.fail_for[self.d1] = DatabaseOperationError('pg_dump exited with 1')
+        report = self.cell().execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1',), include_templates=False))
+        item = report.tenants[0]
+        self.assertEqual(item.outcome, O.BACKUP_FAILED.value)
+        self.assertIn('pg_dump exited with 1', item.detail)
+        self.assertIn('could not be resumed either', item.detail)
+        self.assertEqual(self.status('cafe1'), 'suspended')
+
+
+    def test_a_failed_dump_of_a_tenant_that_was_suspended_before_leaves_it_suspended(self):
+        self.w.dumps.fail_for[self.d3] = DatabaseOperationError('pg_dump exited with 1')
+        report = self.run_upgrade(tenants=('cafe3',), include_templates=False)
+        self.assertEqual((report.tenants[0].outcome, report.tenants[0].detail), (O.BACKUP_FAILED.value, 'pg_dump exited with 1'))
+        self.assertEqual(self.status('cafe3'), 'suspended')
+
+
+class TemplateTest(UpgradeCase):
+    def test_a_template_that_worked_on_its_copy_but_fails_in_place_is_reported_and_stops_the_rollout(self):
+        self.w.runner.fail_upgrade['smb_os_tpl_starter'] = OdooCommandError('in place failed')
+        report = self.run_upgrade()
+        self.assertEqual(report.templates[0].outcome, O.FAILED.value)
+        self.assertIn('rebuild the template', report.templates[0].detail)
+        self.assertTrue(report.stopped)
+        self.assertEqual(set(self.outcomes(report).values()), {O.NOT_STARTED.value})
+
+    def test_a_scratch_copy_that_cannot_be_dropped_does_not_hide_the_result(self):
+        self.w.databases.fail_drop = True
+        report = self.run_upgrade(tenants=('cafe1',))
+        self.assertEqual({item.outcome for item in report.templates}, {O.UPGRADED.value})
+        self.assertEqual(self.outcomes(report), {'cafe1': O.UPGRADED.value})
+
+    def test_a_template_is_upgraded_on_a_copy_first_and_then_in_place_before_any_tenant(self):
+        report = self.run_upgrade()
+        self.assertEqual({item.database: item.outcome for item in report.templates},
+                         {'smb_os_tpl_starter': O.UPGRADED.value, 'smb_os_tpl_growth': O.UPGRADED.value})
+        entries = [(entry[0], entry[1:]) for entry in list(self.w.journal)[self.mark:]]
+        scratch = f'smb_os_bk_tpl_starter_{STAMP}'
+        about_starter = [step for step in entries if 'smb_os_tpl_starter' in str(step) or scratch in str(step)]
+        self.assertEqual(about_starter, [('clone', ('smb_os_tpl_starter', scratch)), ('upgrade', (scratch, MODULES)), ('drop', (scratch,)),
+                                         ('upgrade', ('smb_os_tpl_starter', MODULES))])
+        first_tenant_step = next(index for index, step in enumerate(entries) if self.d1 in str(step))
+        last_template_step = max(index for index, step in enumerate(entries) if step[0] == 'upgrade' and 'smb_os_tpl_' in str(step))
+        self.assertLess(last_template_step, first_tenant_step)
+
+    def test_a_template_that_fails_on_its_copy_stops_the_rollout_before_any_tenant_is_touched(self):
+        self.w.runner.fail_upgrade[f'smb_os_bk_tpl_starter_{STAMP}'] = OdooCommandError('template update failed')
+        report = self.run_upgrade()
+        self.assertEqual(report.templates[0].outcome, O.REHEARSAL_FAILED.value)
+        self.assertNotIn(('upgrade', 'smb_os_tpl_starter', MODULES), list(self.w.journal))
+        self.assertEqual(set(self.outcomes(report).values()), {O.NOT_STARTED.value})
+        self.assertTrue(report.stopped)
+        for database in (self.d1, self.d2, self.d3):
+            self.assertTrue(self.untouched(database))
+        self.assertFalse(self.w.databases.exists(f'smb_os_bk_tpl_starter_{STAMP}'))  # the copy is removed even when it failed
+
+    def test_a_template_that_does_not_exist_is_skipped(self):
+        del self.w.databases.databases['smb_os_tpl_growth']
+        report = self.run_upgrade()
+        self.assertEqual({item.database: item.outcome for item in report.templates}['smb_os_tpl_growth'], O.SKIPPED.value)
+        self.assertEqual(self.outcomes(report)['cafe1'], O.UPGRADED.value)
+
+    def test_templates_can_be_left_out(self):
+        report = self.run_upgrade(include_templates=False)
+        self.assertEqual(report.templates, ())
+        self.assertNotIn(('upgrade', 'smb_os_tpl_starter', MODULES), list(self.w.journal))
+
+
+class RehearsalTest(UpgradeCase):
+    def test_a_rehearsal_upgrades_restored_copies_and_never_touches_a_real_tenant(self):
+        report = self.run_upgrade(rehearse=True)
+        self.assertEqual(self.outcomes(report), {name: O.REHEARSAL_PASSED.value for name in ('cafe1', 'cafe2', 'cafe3')})
+        self.assertTrue(report.rehearsal)
+        upgraded = [entry[1] for entry in list(self.w.journal)[self.mark:] if entry[0] == 'upgrade']
+        self.assertTrue(all(name.startswith(('smb_os_bk_rh_', 'smb_os_bk_tpl_')) for name in upgraded), upgraded)
+        for database in (self.d1, self.d2, self.d3):
+            self.assertEqual(self.trail(database, self.mark, {'accounts_active', 'upgrade', 'drop', 'restore'}), [])
+        self.assertEqual([self.status(name) for name in ('cafe1', 'cafe2', 'cafe3')], ['active', 'active', 'suspended'])
+        self.assertEqual([name for name in self.w.databases.databases if name.startswith(('smb_os_bk_rh_', 'smb_os_bk_tpl_'))], [])
+
+    def test_a_rehearsal_does_not_change_the_templates_in_place(self):
+        self.run_upgrade(rehearse=True)
+        self.assertNotIn(('upgrade', 'smb_os_tpl_starter', MODULES), list(self.w.journal))
+
+    def test_a_tenant_whose_copy_fails_is_reported_and_the_others_are_still_rehearsed(self):
+        self.w.runner.fail_upgrade[f'smb_os_bk_rh_cafe2_{STAMP}'] = OdooCommandError('copy failed')
+        report = self.run_upgrade(rehearse=True)
+        self.assertEqual(self.outcomes(report), {'cafe1': O.REHEARSAL_PASSED.value, 'cafe2': O.REHEARSAL_FAILED.value,
+                                                 'cafe3': O.REHEARSAL_PASSED.value})
+        self.assertFalse(report.stopped)
+        self.assertFalse(self.w.databases.exists(f'smb_os_bk_rh_cafe2_{STAMP}'))
+
+    def test_a_rehearsal_finds_a_loss_of_rows_on_the_copy(self):
+        self.w.runner.on_upgrade[f'smb_os_bk_rh_cafe1_{STAMP}'] = lambda database: self.w.databases.rows[database].update(res_partner=1)
+        item = self.run_upgrade(rehearse=True).tenants[0]
+        self.assertEqual(item.outcome, O.REHEARSAL_FAILED.value)
+        self.assertTrue(any('res_partner' in difference for difference in item.differences))
+        self.assertEqual(self.w.databases.rows[self.d1]['res_partner'], 5)
+
+    def test_a_dump_that_cannot_be_restored_fails_the_rehearsal(self):
+        self.w.dumps.fail_restore = BackupRestoreError('pg_restore exited with 1')
+        item = self.run_upgrade(rehearse=True).tenants[0]
+        self.assertEqual(item.outcome, O.REHEARSAL_FAILED.value)
+        self.assertIn('pg_restore exited with 1', item.detail)
+
+    def test_a_rehearsal_leaves_a_dump_and_a_passing_restore_check_for_each_tenant(self):
+        self.run_upgrade(rehearse=True)
+        for name in ('cafe1', 'cafe2', 'cafe3'):
+            self.assertEqual(len(self.w.registry.list_backups(name)), 1)
+            self.assertTrue(self.w.registry.latest_restore_check(name).ok)
+
+
+if __name__ == '__main__':
+    unittest.main()

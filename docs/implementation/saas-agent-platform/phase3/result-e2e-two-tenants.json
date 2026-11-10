@@ -1,0 +1,123 @@
+{
+  "checks": {
+    "tna2a6dd1 is active with a runtime store and a gateway account": true,
+    "tnb2a6dd1 is active with a runtime store and a gateway account": true,
+    "each key opens its own tenant on the shared server": true,
+    "neither key opens the other tenant": true,
+    "both workers hold a lease at the same moment": true,
+    "both workers are still running": true,
+    "the suspended tenant's worker stops by itself": true,
+    "the other tenant's worker keeps running": true,
+    "the second tenant's worker ran to the end without losing its lease": true,
+    "neither worker could use its key on the other tenant": true,
+    "neither worker could read the other tenant's runtime schema": true,
+    "both workers did real work in their own tenant": true,
+    "the tenant over its budget was refused while the other tenant was not": true,
+    "the over-budget tenant never went past its limit": true,
+    "the ledger counts each tenant's calls separately and they match what the workers saw": true,
+    "the provider received exactly the calls the ledger settled": true,
+    "every provider request carried the gateway's own key and none a tenant token": true,
+    "the suspended tenant's token is refused by the gateway": true,
+    "each runtime schema holds rows of its own tenant only": true,
+    "a runtime login cannot read the other tenant's schema": true,
+    "no secret in any table of the tenant A database": true,
+    "no secret in any table of the tenant B database": true,
+    "no secret in any table of the control database": true,
+    "no secret in any table of the runtime database": true,
+    "no secret in any log of the gateway, the Odoo server, the workers or the provisioning": true
+  },
+  "timings_seconds": {
+    "provision tna2a6dd1": 14.7,
+    "provision tnb2a6dd1": 16.1,
+    "odoo start": 3.7,
+    "suspend A": 4.2
+  },
+  "numbers": {
+    "refusal_kinds_seen_by_a_client": {
+      "2a6dd1->2a6dd1": "http:200 rpc-error"
+    },
+    "summary_a": {
+      "event": "probe.summary",
+      "tenant": "tna2a6dd1",
+      "lease_lost": true,
+      "already_running": false,
+      "seconds": 17.2,
+      "refusals": {
+        "cross:rpc:control_transport_error": 13,
+        "cross:transport:ChunkedEncodingError": 6,
+        "cross:transport:ConnectionError": 1,
+        "own:transport:ConnectionError": 1,
+        "own:rpc:control_transport_error": 2,
+        "own:transport:ChunkedEncodingError": 1
+      },
+      "odoo_authenticated": 16,
+      "cross_odoo_refused": 20,
+      "runtime_written": 20,
+      "runtime_cross_denied": 20,
+      "model_ok": 12,
+      "model_suspended": 8,
+      "odoo_refused": 4
+    },
+    "summary_b": {
+      "event": "probe.summary",
+      "tenant": "tnb2a6dd1",
+      "lease_lost": false,
+      "already_running": false,
+      "seconds": 60.7,
+      "refusals": {
+        "cross:transport:ChunkedEncodingError": 17,
+        "cross:rpc:control_transport_error": 61
+      },
+      "odoo_authenticated": 78,
+      "cross_odoo_refused": 78,
+      "runtime_written": 78,
+      "runtime_cross_denied": 78,
+      "model_ok": 4,
+      "model_budget": 74
+    },
+    "stopped_after_seconds": 7.2,
+    "usage": {
+      "tna2a6dd1": {
+        "tenant_id": "tna2a6dd1",
+        "period": "2026-11",
+        "monthly_limit_micro_usd": 2000000,
+        "used_micro_usd": 240,
+        "held_micro_usd": 0,
+        "rejected_calls": 0,
+        "calls": 12
+      },
+      "tnb2a6dd1": {
+        "tenant_id": "tnb2a6dd1",
+        "period": "2026-11",
+        "monthly_limit_micro_usd": 100,
+        "used_micro_usd": 80,
+        "held_micro_usd": 0,
+        "rejected_calls": 74,
+        "calls": 78
+      }
+    },
+    "ledger": {
+      "tna2a6dd1": {
+        "settled": 12
+      },
+      "tnb2a6dd1": {
+        "rejected": 74,
+        "settled": 4
+      }
+    },
+    "scanned_tables": {
+      "tenant A": 712,
+      "tenant B": 712,
+      "control": 6,
+      "runtime": 2
+    },
+    "scanned_files": 11
+  },
+  "tenants": [
+    "tna2a6dd1",
+    "tnb2a6dd1"
+  ],
+  "probe_seconds": 60,
+  "lease_ttl_seconds": 6,
+  "budget_of_second_tenant_micro_usd": 100
+}

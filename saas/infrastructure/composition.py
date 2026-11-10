@@ -1,0 +1,290 @@
+"""Composition root of the control plane: the one place that picks adapters and hands them to the use cases."""
+
+import shutil
+from dataclasses import dataclass, field
+from datetime import timedelta
+from functools import cached_property
+from pathlib import Path
+
+from saas.application.backup_tenant import BackupTenant
+from saas.application.build_plan_template import BuildPlanTemplate
+from saas.application.cell_health import ReportCellHealth
+from saas.application.change_plan import ChangePlan
+from saas.application.compute_plan_closure import ComputePlanClosure
+from saas.application.delete_tenant import DeleteTenant
+from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
+from saas.application.plan_tool_packs import ShowPlanToolPacks
+from saas.application.provision_tenant import ProvisionTenant
+from saas.application.prune_backups import PruneBackups
+from saas.application.relay_model_call import RelayModelCall
+from saas.application.restore_backup import RestoreBackup
+from saas.application.rotate_service_keys import RotateServiceKeys
+from saas.application.scheduled_backups import RunScheduledBackups
+from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
+from saas.application.tenant_lease import AcquireTenantLease, AssignWorker, ReleaseTenantLease, RenewTenantLease
+from saas.application.upgrade_cell import UpgradeCell
+from saas.application.usage_export import ExportUsage
+from saas.domain.backup import PG_DUMP, SNAPSHOT
+from saas.domain.monitoring import MonitorThresholds
+from saas.domain.retention import RetentionPolicy
+from saas.domain.tenant import TenantStatus
+from saas.infrastructure.cluster_snapshot_backup import ClusterSnapshotBackup
+from saas.infrastructure.file_secret_store import FileSecretStore
+from saas.infrastructure.manifest_reader import OdooManifestReader
+from saas.infrastructure.model_gateway_server import ModelGatewayServer
+from saas.infrastructure.model_prices_json import load_model_prices
+from saas.infrastructure.odoo_runner import SubprocessOdooRunner
+from saas.infrastructure.odoo_shell_admin import OdooShellTenantAdmin
+from saas.infrastructure.openai_responses_provider import OpenAiResponsesProvider, read_api_key
+from saas.infrastructure.pg_dump_backup import PgDumpBackup
+from saas.infrastructure.plan_catalog_json import JsonPlanCatalogReader
+from saas.infrastructure.postgres_admin import PostgresDatabaseAdmin
+from saas.infrastructure.postgres_gateway import PostgresGatewayAccounts, PostgresUsageLedger
+from saas.infrastructure.postgres_registry import PostgresTenantRegistry
+from saas.infrastructure.postgres_runtime_store import PostgresRuntimeStore
+from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase
+from saas.infrastructure.postgres_tenant_leases import PostgresTenantLeases
+from saas.infrastructure.service_probe import TcpServiceProbe
+from saas.infrastructure.service_roles_json import load_service_roles
+from saas.infrastructure.system_services import RandomSecretGenerator, SystemClock, UuidGenerator
+from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@dataclass(frozen=True)
+class ControlPlaneSettings:
+    root: Path = ROOT
+    pg_host: str = '127.0.0.1'
+    pg_port: int = 54329
+    pg_user: str = 'smb_os'
+    control_database: str = 'smb_os_control'
+    data_dir: Path = ROOT / '.local' / 'smb-os' / 'odoo-data'
+    secrets_dir: Path = ROOT / '.local' / 'smb-os' / 'secrets'
+    odoo_python: Path = ROOT / '.venv-smb' / 'Scripts' / 'python.exe'
+    odoo_config: Path = ROOT / '.local' / 'smb-os' / 'odoo.conf'
+    log_dir: Path = ROOT / '.local' / 'smb-os' / 'tenants'
+    http_port: int = 8070
+    template_prefix: str = 'smb_os_tpl_'
+    template_log_dir: Path = ROOT / '.local' / 'smb-os' / 'templates'
+    key_lifetime: timedelta = field(default=timedelta(days=90))
+    runtime_database: str = 'smb_os_runtime_dev'
+    # Temporary development default (2 USD per month). The real platform limits are undecided: plan document, section 4.2.
+    model_budget_micro_usd: int = 2_000_000
+    odoo_url_template: str = 'http://{tenant_id}.localhost:8069'
+    gateway_url: str = 'http://127.0.0.1:8090'
+    model_provider_url: str = 'https://api.openai.com/v1'
+    model_key_file: Path = ROOT / '.local' / 'smb-os' / 'i3' / 'model.env'
+    # Operations (6단계). The values of retention and thresholds are provisional defaults: plan document, sections 4.2 and 7.
+    backup_dir: Path = ROOT / '.local' / 'smb-os' / 'backups' / 'tenants'
+    pg_bin_dir: Path | None = ROOT / '.local' / 'smb-os' / 'pg-client'  # the folder with pg_dump and pg_restore; the PATH when missing
+    retention: RetentionPolicy = RetentionPolicy()
+    thresholds: MonitorThresholds = MonitorThresholds()
+    upgrade_modules: tuple[str, ...] = ('agentic_smb', 'agentic_smb_replenishment')
+
+
+class ControlPlane:
+    """Builds each adapter once and wires it into the use cases. Nothing else in the package knows the concrete classes."""
+
+    def __init__(self, settings: ControlPlaneSettings = ControlPlaneSettings()):
+        self.settings = settings
+
+    @cached_property
+    def registry(self) -> PostgresTenantRegistry:
+        s = self.settings
+        return PostgresTenantRegistry(database=s.control_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def databases(self) -> PostgresTenantDatabase:
+        s = self.settings
+        return PostgresTenantDatabase(filestore_root=s.data_dir / 'filestore', host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def secrets(self) -> FileSecretStore:
+        return FileSecretStore(self.settings.secrets_dir)
+
+    @cached_property
+    def _manifests(self) -> OdooManifestReader:
+        root = self.settings.root
+        return OdooManifestReader([root / 'odoo' / 'addons', root / 'addons', root / 'custom_addons'])
+
+    @cached_property
+    def _catalog(self) -> JsonPlanCatalogReader:
+        return JsonPlanCatalogReader(self.settings.root / 'saas' / 'config' / 'plans.json')
+
+    @cached_property
+    def _tool_pack_catalog(self) -> JsonToolPackCatalogReader:
+        return JsonToolPackCatalogReader(self.settings.root / 'saas' / 'config' / 'tool_packs.json')
+
+    @cached_property
+    def _roles(self):
+        return load_service_roles(self.settings.root / 'saas' / 'config' / 'service_roles.json')
+
+    @cached_property
+    def _admin(self) -> OdooShellTenantAdmin:
+        s = self.settings
+        return OdooShellTenantAdmin(root=s.root, python=s.odoo_python, config=s.odoo_config, log_dir=s.log_dir)
+
+    @cached_property
+    def _runner(self) -> SubprocessOdooRunner:
+        s = self.settings
+        return SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=s.odoo_config, log_dir=s.log_dir, port=s.http_port)
+
+    @cached_property
+    def compute_plan_closure(self) -> ComputePlanClosure:
+        return ComputePlanClosure(self._manifests, self._catalog)
+
+    @cached_property
+    def show_plan_tool_packs(self) -> ShowPlanToolPacks:
+        return ShowPlanToolPacks(self._manifests, self._catalog, self._tool_pack_catalog)
+
+    @cached_property
+    def build_plan_template(self) -> BuildPlanTemplate:
+        s = self.settings
+        runner = SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=s.odoo_config, log_dir=s.template_log_dir, port=s.http_port)
+        admin = PostgresDatabaseAdmin(host=s.pg_host, port=s.pg_port, user=s.pg_user)
+        return BuildPlanTemplate(self._manifests, self._catalog, admin, runner, allowed_prefix=s.template_prefix)
+
+    @cached_property
+    def _clock(self) -> SystemClock:
+        return SystemClock()
+
+    @cached_property
+    def leases(self) -> PostgresTenantLeases:
+        s = self.settings
+        return PostgresTenantLeases(database=s.control_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def runtime_store(self) -> PostgresRuntimeStore:
+        s = self.settings
+        return PostgresRuntimeStore(database=s.runtime_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def gateway_accounts(self) -> PostgresGatewayAccounts:
+        s = self.settings
+        return PostgresGatewayAccounts(database=s.control_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def usage_ledger(self) -> PostgresUsageLedger:
+        s = self.settings
+        return PostgresUsageLedger(database=s.control_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def provision_tenant(self) -> ProvisionTenant:
+        return ProvisionTenant(self.registry, self.databases, self._admin, self.secrets, RandomSecretGenerator(), self._clock,
+                               self._manifests, self._catalog, self._roles, template_prefix=self.settings.template_prefix,
+                               key_lifetime=self.settings.key_lifetime, runtime=self.runtime_store,
+                               gateway=self.gateway_accounts, model_budget_micro_usd=self.settings.model_budget_micro_usd,
+                               tool_packs=self._tool_pack_catalog)
+
+    @cached_property
+    def change_plan(self) -> ChangePlan:
+        return ChangePlan(self.registry, self.databases, self._runner, self._admin, self._manifests, self._catalog, self._tool_pack_catalog)
+
+    @cached_property
+    def suspend_tenant(self) -> SuspendTenant:
+        return SuspendTenant(self.registry, self._admin, self._clock, self._roles, self.gateway_accounts)
+
+    @cached_property
+    def resume_tenant(self) -> ResumeTenant:
+        return ResumeTenant(self.registry, self._admin, self._roles, self.gateway_accounts)
+
+    @cached_property
+    def rotate_service_keys(self) -> RotateServiceKeys:
+        return RotateServiceKeys(self.registry, self._admin, self.secrets, self._clock, self._roles,
+                                 key_lifetime=self.settings.key_lifetime)
+
+    def pg_tool(self, name: str) -> str:
+        """pg_dump or pg_restore: the one in the tool folder when it has it, otherwise the one on the PATH."""
+        folder = self.settings.pg_bin_dir
+        if folder is not None:
+            for candidate in (f'{name}.exe', name):
+                if (folder / candidate).is_file():
+                    return str(folder / candidate)
+        return shutil.which(name) or name
+
+    @cached_property
+    def _snapshot_backup(self) -> ClusterSnapshotBackup:
+        return ClusterSnapshotBackup(self.databases)
+
+    @cached_property
+    def _dump_backup(self) -> PgDumpBackup:
+        s = self.settings
+        return PgDumpBackup(self.databases, root=s.backup_dir, pg_dump=self.pg_tool('pg_dump'), pg_restore=self.pg_tool('pg_restore'),
+                            host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def backup_tenant(self) -> BackupTenant:
+        return BackupTenant(self.registry, self._snapshot_backup, self._clock)
+
+    @cached_property
+    def backup_dump(self) -> BackupTenant:
+        return BackupTenant(self.registry, self._dump_backup, self._clock, allowed_statuses=(TenantStatus.ACTIVE, TenantStatus.SUSPENDED))
+
+    @cached_property
+    def _backup_ports(self) -> dict:
+        return {SNAPSHOT: self._snapshot_backup, PG_DUMP: self._dump_backup}
+
+    @cached_property
+    def restore_backup(self) -> RestoreBackup:
+        return RestoreBackup(self.registry, self._backup_ports, self.databases, self._clock)
+
+    @cached_property
+    def scheduled_backups(self) -> RunScheduledBackups:
+        return RunScheduledBackups(self.registry, self.backup_dump, self.restore_backup, self._clock)
+
+    @cached_property
+    def prune_backups(self) -> PruneBackups:
+        return PruneBackups(self.registry, self._backup_ports, self._clock, self.settings.retention)
+
+    @cached_property
+    def upgrade_cell(self) -> UpgradeCell:
+        return UpgradeCell(self.registry, self.databases, self._runner, self.backup_dump, self.restore_backup, self.suspend_tenant,
+                           self.resume_tenant, self._catalog, self._clock, template_prefix=self.settings.template_prefix)
+
+    @cached_property
+    def cell_health(self) -> ReportCellHealth:
+        return ReportCellHealth(self.registry, self.databases, self.leases, self.gateway_accounts, self.usage_ledger, TcpServiceProbe(),
+                                self._clock, self.settings.thresholds)
+
+    @cached_property
+    def export_usage(self) -> ExportUsage:
+        return ExportUsage(self.registry, self.gateway_accounts, self.usage_ledger, self._clock)
+
+    @cached_property
+    def delete_tenant(self) -> DeleteTenant:
+        return DeleteTenant(self.registry, self.databases, self.secrets, self.runtime_store, self.gateway_accounts, self._clock)
+
+    @cached_property
+    def acquire_lease(self) -> AcquireTenantLease:
+        return AcquireTenantLease(self.leases, self._clock)
+
+    @cached_property
+    def renew_lease(self) -> RenewTenantLease:
+        return RenewTenantLease(self.leases, self._clock)
+
+    @cached_property
+    def release_lease(self) -> ReleaseTenantLease:
+        return ReleaseTenantLease(self.leases, self._clock)
+
+    @cached_property
+    def assign_worker(self) -> AssignWorker:
+        s = self.settings
+        return AssignWorker(self.acquire_lease, self.release_lease, self.registry, self.secrets,
+                            odoo_url_template=s.odoo_url_template, gateway_url=s.gateway_url)
+
+    @cached_property
+    def change_model_budget(self) -> ChangeModelBudget:
+        return ChangeModelBudget(self.registry, self.gateway_accounts)
+
+    @cached_property
+    def report_model_usage(self) -> ReportModelUsage:
+        return ReportModelUsage(self.registry, self.gateway_accounts, self.usage_ledger, self._clock)
+
+    def model_gateway_server(self, host: str, port: int) -> ModelGatewayServer:
+        """The gateway process. It is the only one that reads the provider key, and only when it is built."""
+        s = self.settings
+        provider = OpenAiResponsesProvider(base_url=s.model_provider_url, key=read_api_key(s.model_key_file))
+        prices = load_model_prices(s.root / 'saas' / 'config' / 'model_prices.json')
+        relay = RelayModelCall(self.gateway_accounts, self.usage_ledger, provider, self._clock, UuidGenerator(), prices)
+        return ModelGatewayServer(relay, host=host, port=port)

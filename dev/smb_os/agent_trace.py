@@ -22,8 +22,8 @@ class ReceivedTrace(BaseCallbackHandler):
     raise_error = True
     run_inline = True
 
-    def __init__(self, client, run_ref, directory):
-        self.client, self.run_ref = client, run_ref
+    def __init__(self, client, run_ref, directory, namespace='sdk/runs'):
+        self.client, self.run_ref, self.namespace = client, run_ref, namespace
         self.path = Path(directory) / (run_ref + '.jsonl')
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = RLock()
@@ -38,7 +38,7 @@ class ReceivedTrace(BaseCallbackHandler):
             os.fsync(out.fileno())
 
     def _send(self, item):
-        acknowledgement = self.client.request('sdk/runs', self.run_ref, 'event',
+        acknowledgement = self.client.request(self.namespace, self.run_ref, 'event',
                                               {'kind': item['kind'], 'payload': item['payload']}, item['event_key'])
         self._write({'ack': item['event_key'], 'event_ref': acknowledgement['event_ref']})
 

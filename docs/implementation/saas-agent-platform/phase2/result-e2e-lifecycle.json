@@ -1,0 +1,40 @@
+{
+ "finished_at": "2026-11-08T12:04:07.865654+00:00",
+ "checks": {
+  "provision creates an active tenant": true,
+  "the same request key creates nothing new": true,
+  "the tenant database exists with 107 modules": true,
+  "stored admin password and every stored key work in the tenant": true,
+  "the tenant has its own database.secret": true,
+  "upgrade installs exactly the Growth modules": true,
+  "upgrade keeps the data written before it": true,
+  "downgrade locks the extra modules and removes none": true,
+  "downgrade keeps the data": true,
+  "locked modules have hidden menus": true,
+  "deleting an active tenant is refused": true,
+  "suspension stops the service keys": true,
+  "deleting without a backup is refused": true,
+  "backup is a database in the cluster": true,
+  "deleting with a wrong confirmation is refused": true,
+  "deletion removes the database, the file store and the secrets": true,
+  "the backup survives the deletion": true,
+  "the backup restores into a database with the same data": true,
+  "the control plane keeps the deleted tenant and its backup": true
+ },
+ "seconds": {
+  "01 init-control": 1.3,
+  "02 provision starter": 19.1,
+  "provision_total": 19.1,
+  "04 provision starter": 0.6,
+  "05 change-plan growth": 76.2,
+  "06 plan-closure growth": 0.7,
+  "07 change-plan starter": 5.7,
+  "08 delete": 0.5,
+  "09 suspend": 7.6,
+  "10 delete": 0.6,
+  "11 backup": 14.2,
+  "12 delete": 0.6,
+  "13 delete": 8.6,
+  "14 show": 0.6
+ }
+}

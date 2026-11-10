@@ -22,7 +22,8 @@ import requests
 
 from agent_trace import ReceivedTrace
 from i2_worker import ControlClient
-from i3_worker import InferenceBudget, RUNTIME_DSN, load_model_key
+import tenant_runtime
+from i3_worker import InferenceBudget, load_model_key
 from replenishment_schema import ReplenishmentDecision
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -70,8 +71,8 @@ def trace_directory(run):
     return ROOT / '.local/smb-os/monitor/traces' if run.get('facts', {}).get('monitor') else DIRECTORY / 'traces'
 
 
-def configured_model(profile):
-    return ChatOpenAI(model=profile['model'], api_key=load_model_key(), use_responses_api=True,
+def configured_model(profile, settings=None):
+    return ChatOpenAI(model=profile['model'], **tenant_runtime.model_connection(settings or {}, load_model_key), use_responses_api=True,
         reasoning={'effort': 'none'}, max_tokens=profile['max_output_tokens'], max_retries=0,
         timeout=30, store=False, model_kwargs={'parallel_tool_calls': False})
 
@@ -100,7 +101,7 @@ def recover(client, run):
         from inventory_graph_worker import execute_graph
         return execute_graph(client, run, resume=True)
     client.current_run = run['run_ref']
-    with psycopg.connect(RUNTIME_DSN, autocommit=True, prepare_threshold=0, row_factory=dict_row) as db:
+    with psycopg.connect(tenant_runtime.runtime_dsn(tenant_runtime.settings_of(client)), autocommit=True, prepare_threshold=0, row_factory=dict_row) as db:
         saver = PostgresSaver(db, serde=SERIALIZER)
         checkpoint = saver.get_tuple({'configurable': {'thread_id': run['thread_ref']}})
         if not checkpoint or not checkpoint.checkpoint['channel_values'].get('structured_response'):
@@ -186,9 +187,10 @@ def execute(client, task, *, crash_after_apply=False, crash_before_apply=False, 
         return receipt
 
     profile = run['profile']
-    model = configured_model(profile)
+    model = configured_model(profile, tenant_runtime.settings_of(client))
     try:
-        with psycopg.connect(RUNTIME_DSN, autocommit=True, prepare_threshold=0, row_factory=dict_row) as db, tracing_context(enabled=False):
+        with psycopg.connect(tenant_runtime.runtime_dsn(tenant_runtime.settings_of(client)), autocommit=True, prepare_threshold=0,
+                             row_factory=dict_row) as db, tracing_context(enabled=False):
             saver = PostgresSaver(db, serde=SERIALIZER)
             agent = create_agent(model, [read_replenishment_inventory, read_replenishment_policy], checkpointer=saver,
                 response_format=ToolStrategy(ReplenishmentDecision, handle_errors=False),
@@ -252,8 +254,16 @@ def main():
     if not 1 <= args.max_seconds <= 300:
         raise SystemExit('Watch duration must be between 1 and 300 seconds')
     settings = json.loads((DIRECTORY / 'worker-config.json').read_text(encoding='utf-8'))
-    if settings['url'] != 'http://127.0.0.1:8069':
-        raise SystemExit('Only the isolated local virtual company is supported')
+    with tenant_runtime.serving(settings, address_message='Only the isolated local virtual company is supported',
+                                workload='replenishment:' + args.task.lower(), roles=('replenishment_worker',),
+                                interrupt_on_loss=True) as served:
+        if served is None:
+            print(json.dumps({'status': 'already_running', 'task_ref': args.task}), flush=True)
+            return
+        run_task(args, served.settings)
+
+
+def run_task(args, settings):
     os.environ['LANGSMITH_TRACING'] = 'false'
     os.environ['LANGCHAIN_TRACING_V2'] = 'false'
     client = ReplenishmentClient(settings)

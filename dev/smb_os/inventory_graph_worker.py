@@ -18,7 +18,8 @@ import psycopg
 from psycopg.rows import dict_row
 
 from agent_trace import ReceivedTrace
-from i3_worker import InferenceBudget, RUNTIME_DSN
+import tenant_runtime
+from i3_worker import InferenceBudget
 from replenishment_schema import ReplenishmentDecision
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'custom_addons/agentic_smb_replenishment'))
@@ -123,7 +124,7 @@ def build_graph(client, run, trace, saver, *, model=None, crash_after_apply=Fals
                 output = invoke_tool(reads[settings['tool_key']], {}, config)
                 updates = {'evidence': dict(state.get('evidence', {}), **{settings['tool_key']: output})}
             elif kind == 'agent':
-                planner = create_agent(model or runtime.configured_model(run['profile']), [],
+                planner = create_agent(model or runtime.configured_model(run['profile'], tenant_runtime.settings_of(client)), [],
                     response_format=ToolStrategy(ReplenishmentDecision, handle_errors=False),
                     middleware=[InferenceBudget(client, {'goal_ref': run['task_ref'], 'run_ref': run['run_ref']}, {}, trace)],
                     system_prompt=SYSTEM)
@@ -200,7 +201,8 @@ def execute_graph(client, run, *, resume=False, crash_after_apply=False, crash_b
               'metadata': {'task_ref': run['task_ref'], 'workflow_version_ref': run['facts']['workflow_asset']['version_ref'],
                            'trace_ref': run['run_ref']}}
     try:
-        with psycopg.connect(RUNTIME_DSN, autocommit=True, prepare_threshold=0, row_factory=dict_row) as db, tracing_context(enabled=False):
+        with psycopg.connect(tenant_runtime.runtime_dsn(tenant_runtime.settings_of(client)), autocommit=True, prepare_threshold=0,
+                             row_factory=dict_row) as db, tracing_context(enabled=False):
             saver = PostgresSaver(db, serde=runtime.SERIALIZER)
             graph = build_graph(client, run, trace, saver, crash_after_apply=crash_after_apply, crash_before_apply=crash_before_apply)
             if resume:

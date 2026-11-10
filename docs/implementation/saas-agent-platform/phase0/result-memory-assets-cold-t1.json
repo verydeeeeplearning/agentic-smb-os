@@ -1,0 +1,30 @@
+{
+ "rows": [
+  {
+   "step": "baseline_no_tenant",
+   "working_set_mb": 107,
+   "private_mb": 86
+  },
+  {
+   "step": "tenant_1",
+   "tenant": "smb_os_p0_t1",
+   "login_page_s": 12.62,
+   "login_status": 200,
+   "authenticate_s": 1.02,
+   "authenticate_status": 200,
+   "authenticated": true,
+   "webclient_s": 2.64,
+   "webclient_status": 200,
+   "asset_urls": 3,
+   "assets_s": 87.86,
+   "assets_mb": 11.9,
+   "assets_failed": 0,
+   "working_set_mb": 271,
+   "private_mb": 248,
+   "host_available_ram_gb": 0.11,
+   "host_swap_percent": 15.5
+  }
+ ],
+ "note": null,
+ "mode": "threaded (workers=0), Windows"
+}

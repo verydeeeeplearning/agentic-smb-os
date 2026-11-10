@@ -3,14 +3,15 @@
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from odoo.tests import HttpCase, tagged
+from odoo.tests import tagged
+from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
 from .common import ReplenishmentFixture
 from .test_portfolio_run import PortfolioFixture, RUN
 
 
 @tagged('-at_install', 'post_install')
-class TestPortfolioHttp(PortfolioFixture, ReplenishmentFixture, HttpCase):
+class TestPortfolioHttp(PortfolioFixture, ReplenishmentFixture, SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

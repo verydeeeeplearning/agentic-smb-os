@@ -1,0 +1,378 @@
+"""Data that crosses the use-case boundary. Plain values only, no domain entities."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from saas.domain.fingerprint import DataFingerprint
+from saas.domain.secret import Secret
+
+
+@dataclass(frozen=True)
+class PlanClosureRequest:
+    plan_name: str
+    company_countries: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class PlanClosure:
+    plan_name: str
+    modules: tuple[str, ...]
+    module_count: int
+
+
+@dataclass(frozen=True)
+class PlanChangeRequest:
+    current_plan: str
+    target_plan: str
+    company_countries: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class PlanChangeResult:
+    install: tuple[str, ...]
+    lock: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class PlanToolPacksRequest:
+    plan_name: str
+    company_countries: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class PlanToolPacks:
+    plan_name: str
+    tool_packs: tuple[str, ...]  # the packs the plan switches on
+    always_on: tuple[str, ...]  # the packs that are on in every plan
+
+
+@dataclass(frozen=True)
+class AssetWarmup:
+    bundle_count: int
+    seconds: float
+
+
+@dataclass(frozen=True)
+class BuildTemplateRequest:
+    plan_name: str
+    database_name: str
+    country_code: str = 'KR'
+
+
+@dataclass(frozen=True)
+class BuildTemplateResult:
+    plan_name: str
+    database_name: str
+    module_count: int
+    warmed_bundles: int
+
+
+@dataclass(frozen=True)
+class TenantView:
+    """What callers may see of a tenant. It carries no secret, only the names under which secrets are stored."""
+    tenant_id: str
+    plan_name: str
+    status: str
+    database_name: str
+    service_roles: tuple[str, ...]
+    locked_modules: tuple[str, ...]
+    keys_expire_at: datetime | None
+    suspended_at: datetime | None
+    failure: str | None
+
+
+@dataclass(frozen=True)
+class BackupView:
+    kind: str
+    location: str
+    taken_at: datetime
+    size_bytes: int
+
+
+@dataclass(frozen=True)
+class ProvisionTenantRequest:
+    request_key: str
+    tenant_id: str
+    plan_name: str
+
+
+@dataclass(frozen=True)
+class ProvisionTenantResult:
+    tenant: TenantView
+    created: bool  # False when the request key was seen before and the stored result is returned
+
+
+@dataclass(frozen=True)
+class TenantRequest:
+    tenant_id: str
+
+
+@dataclass(frozen=True)
+class ChangeTenantPlanRequest:
+    tenant_id: str
+    target_plan: str
+
+
+@dataclass(frozen=True)
+class DeleteTenantRequest:
+    tenant_id: str
+    confirm: str  # must equal tenant_id
+
+
+@dataclass(frozen=True)
+class AcquireLeaseRequest:
+    tenant_id: str
+    workload: str
+    holder: str
+    ttl_seconds: int
+
+
+@dataclass(frozen=True)
+class RenewLeaseRequest:
+    tenant_id: str
+    workload: str
+    holder: str
+    epoch: int
+    ttl_seconds: int
+
+
+@dataclass(frozen=True)
+class ReleaseLeaseRequest:
+    tenant_id: str
+    workload: str
+    holder: str
+    epoch: int
+
+
+@dataclass(frozen=True)
+class LeaseGrant:
+    tenant_id: str
+    workload: str
+    holder: str
+    epoch: int
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class AssignWorkerRequest:
+    tenant_id: str
+    workload: str
+    holder: str
+    ttl_seconds: int
+    roles: tuple[str, ...]  # the service roles this worker needs; it receives the keys of these roles only
+
+
+@dataclass(frozen=True)
+class WorkerAssignment:
+    """Everything a worker needs to serve one tenant. It carries secrets; only the worker that asked may keep it."""
+    lease: LeaseGrant
+    odoo_url: str
+    service_keys: Mapping[str, Secret]
+    runtime_dsn: Secret
+    gateway_url: str
+    gateway_token: Secret
+
+
+@dataclass(frozen=True)
+class ChangeModelBudgetRequest:
+    tenant_id: str
+    monthly_limit_micro_usd: int
+
+
+@dataclass(frozen=True)
+class ModelUsageRequest:
+    tenant_id: str
+    period: str | None = None  # YYYY-MM; the current month when missing
+
+
+@dataclass(frozen=True)
+class ModelUsageView:
+    tenant_id: str
+    period: str
+    monthly_limit_micro_usd: int
+    used_micro_usd: int  # settled cost
+    held_micro_usd: int  # reserved or unknown calls: money that may still be owed
+    rejected_calls: int
+    calls: int
+
+
+@dataclass(frozen=True)
+class ProviderReply:
+    status: int
+    body: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class RelayRequest:
+    token: Secret
+    payload: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class RelayResult:
+    status: int
+    body: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class RestoreBackupRequest:
+    tenant_id: str
+    location: str | None = None  # the newest backup of `kind` when missing
+    kind: str = 'pg_dump'
+    target_database: str | None = None  # the tenant's own database name when missing, and then only if that database is gone
+    keep: bool = True  # False: the restore is only a test, the copy is removed afterwards
+
+
+@dataclass(frozen=True)
+class RestoreReport:
+    tenant_id: str
+    location: str
+    database: str
+    kept: bool
+    seconds: float
+
+
+@dataclass(frozen=True)
+class ScheduledBackupRequest:
+    interval_hours: int = 24
+    verify: bool = False  # restore every new dump into a scratch database and compare it, then remove the copy
+
+    def __post_init__(self):
+        if type(self.interval_hours) is not int or self.interval_hours < 1:
+            raise ValueError('the interval between backups is a whole number of hours, at least 1')
+
+
+@dataclass(frozen=True)
+class ScheduledBackupItem:
+    tenant_id: str
+    action: str  # backed_up, fresh (a recent dump exists) or failed
+    location: str | None
+    verified: bool | None  # None when verification was not asked for
+    error: str | None
+
+
+@dataclass(frozen=True)
+class PruneBackupsRequest:
+    dry_run: bool = False
+
+
+@dataclass(frozen=True)
+class PrunedBackup:
+    tenant_id: str
+    kind: str
+    location: str
+    taken_at: datetime
+    removed: bool
+    error: str | None
+
+
+@dataclass(frozen=True)
+class UpgradeCellRequest:
+    modules: tuple[str, ...]  # the Odoo modules to update, as in `odoo -u`
+    tenants: tuple[str, ...] = ()  # every tenant of the cell when empty
+    rehearse: bool = False  # upgrade restored copies only; no real tenant and no template is changed
+    max_failures: int = 1  # the rollout stops when this many tenants failed; a rehearsal always goes through all
+    include_templates: bool = True
+
+    def __post_init__(self):
+        if not self.modules:
+            raise ValueError('an upgrade needs at least one module')
+        if type(self.max_failures) is not int or self.max_failures < 1:
+            raise ValueError('the failure limit is a whole number of at least 1')
+
+
+@dataclass(frozen=True)
+class TemplateUpgrade:
+    database: str
+    outcome: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class TenantUpgrade:
+    tenant_id: str
+    outcome: str
+    backup: str | None  # the location of the dump taken before the change
+    differences: tuple[str, ...]  # what an upgrade lost, when it did
+    detail: str
+    seconds: float
+
+
+@dataclass(frozen=True)
+class UpgradeReport:
+    rehearsal: bool
+    templates: tuple[TemplateUpgrade, ...]
+    tenants: tuple[TenantUpgrade, ...]
+    stopped: bool  # some tenants were not started because a template or too many tenants failed
+
+
+@dataclass(frozen=True)
+class CellHealthRequest:
+    gateway_url: str | None = None  # the model gateway is only checked when its address is given
+    period: str | None = None  # the month whose model budget is read; the current month when missing
+
+
+@dataclass(frozen=True)
+class AlertView:
+    severity: str
+    code: str
+    subject: str
+    message: str
+
+
+@dataclass(frozen=True)
+class TenantHealth:
+    tenant_id: str
+    status: str
+    database_exists: bool
+    lease_count: int
+    expired_lease_count: int
+    max_lease_lag_seconds: float  # how long the most overdue lease has been expired; 0 when none is
+    budget_used_micro_usd: int  # settled plus held
+    budget_limit_micro_usd: int | None
+    last_dump_age_seconds: float | None
+    last_restore_check_ok: bool | None
+    last_restore_check_age_seconds: float | None
+
+
+@dataclass(frozen=True)
+class CellHealthReport:
+    generated_at: datetime
+    period: str
+    status_counts: Mapping[str, int]
+    tenants: tuple[TenantHealth, ...]
+    alerts: tuple[AlertView, ...]
+
+
+@dataclass(frozen=True)
+class ExportUsageRequest:
+    period: str | None = None  # YYYY-MM; the current month when missing
+
+
+@dataclass(frozen=True)
+class UsageRow:
+    tenant_id: str
+    status: str  # the tenant status, or 'unknown' for a tenant the registry does not have
+    period: str
+    calls: int
+    settled_micro_usd: int
+    held_micro_usd: int
+    rejected_calls: int
+    monthly_limit_micro_usd: int | None  # None when the gateway account is closed
+
+
+@dataclass(frozen=True)
+class UsageExport:
+    period: str
+    rows: tuple[UsageRow, ...]
+    totals: UsageRow
+
+
+@dataclass(frozen=True)
+class ConsistentCopy:
+    """A view of one tenant database that stays the same while it is open. `fingerprint` describes exactly that view, and a
+    dump made with `snapshot` contains exactly that view, so the two can be compared even while the tenant keeps working."""
+    snapshot: str
+    fingerprint: DataFingerprint

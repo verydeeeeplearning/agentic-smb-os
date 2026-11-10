@@ -3,7 +3,9 @@
 import math
 
 from odoo.addons.agentic_smb.models.control_record import digest
+from odoo.addons.agentic_smb.models.tool_pack import pack_for_compiler
 from ..inventory_expression_contract import REGISTRY_VERSION, expression_tree, projected_definition, role_map
+from .replenishment import PACK_ID
 from .studio_control_compiler import CONTROL_PROFILE, compile_definition as compile_control
 from .studio_compiler import fail
 
@@ -12,7 +14,8 @@ EXPRESSION_PROFILE = dict(CONTROL_PROFILE, version='replenishment-nested-luna-1'
                           prompt_version='virtual-replenishment@3', tool_registry_version=REGISTRY_VERSION)
 
 
-def compile_definition(definition):
+def compile_definition(definition, packs=None):
+    pack_for_compiler(packs, PACK_ID)
     if (not isinstance(definition, dict) or type(definition.get('schema_version')) is not int
             or definition['schema_version'] != 5 or set(definition) != {'schema_version', 'workflow_type', 'nodes', 'edges', 'layout'}
             or not isinstance(definition['nodes'], list) or not 14 <= len(definition['nodes']) <= 16
@@ -54,7 +57,7 @@ def compile_definition(definition):
     if len(set(roles['loop_refs'])) != len(loops):
         fail('inventory_nested_topology')
     # The previous compiler checks every ordinary role/tool, branch merge and effect guard.
-    normalized, _hash = compile_control(projected)
+    normalized, _hash = compile_control(projected, packs)
     config = by_id[roles['wait']]['config']
     if type(config.get('max_rechecks')) is not int or config['max_rechecks'] != capacity:
         fail('inventory_nested_total_limit', roles['wait'])

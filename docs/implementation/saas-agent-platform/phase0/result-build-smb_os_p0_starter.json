@@ -1,0 +1,19 @@
+{
+ "create_db_s": 0.8,
+ "init_base": {
+  "exit": 0,
+  "seconds": 31.7
+ },
+ "install_apps": {
+  "exit": 0,
+  "seconds": 90.3,
+  "selected": 12
+ },
+ "installed_modules": 107,
+ "l10n_installed": [
+  "l10n_kr",
+  "l10n_kr_sale"
+ ],
+ "db_size_bytes": 79345343,
+ "tier": "starter"
+}

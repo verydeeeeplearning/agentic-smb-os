@@ -24,7 +24,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
 from agent_trace import ReceivedTrace, message_payload
 from i2_worker import ControlClient
-from i3_worker import AgentState, RUNTIME_DSN, load_model_key
+import tenant_runtime
+from i3_worker import AgentState, load_model_key
 
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = '''You propose a bounded edit to one agent draft. Call read_draft and read_authoring_rules before proposing.
@@ -168,7 +169,7 @@ def build_graph(client, record, trace, model, checkpointer):
         return client.request('authoring/requests', reference, 'rules')
 
     def plan(state, config: RunnableConfig):
-        chosen = model if model is not None else authoring_model(record)
+        chosen = model if model is not None else authoring_model(record, tenant_runtime.settings_of(client))
         planner = create_agent(model=chosen, tools=[read_draft, read_authoring_rules], system_prompt=system,
             response_format=ToolStrategy(schema.model_json_schema(), handle_errors=False),
             middleware=[ModelCallLimitMiddleware(run_limit=4, exit_behavior='error'),
@@ -213,10 +214,11 @@ def source_versions():
     return versions
 
 
-def authoring_model(record):
+def authoring_model(record, settings=None):
     if record['execution_kind'] == 'stub':
         return AuthoringFixture()
-    return ChatOpenAI(model=record['profile']['model'], api_key=load_model_key(), use_responses_api=True,
+    return ChatOpenAI(model=record['profile']['model'], **tenant_runtime.model_connection(settings or {}, load_model_key),
+        use_responses_api=True,
         reasoning={'effort': 'none'}, max_tokens=record['profile']['max_output_tokens'], max_retries=0,
         timeout=30, store=False, model_kwargs={'parallel_tool_calls': False})
 
@@ -224,7 +226,7 @@ def authoring_model(record):
 def execute_request(client, reference, *, mode='real', stop_after_plan=False, stop_after_execution=False,
                     model=None, checkpointer=None, trace_directory=None):
     from contextlib import nullcontext
-    if client.settings['url'] != 'http://127.0.0.1:8069':
+    if not tenant_runtime.address_allowed(client.settings):
         raise RuntimeError('Only the isolated local server is supported')
     os.environ['LANGSMITH_TRACING'] = os.environ['LANGCHAIN_TRACING_V2'] = 'false'
     record = client.request('authoring/requests', reference, 'read')
@@ -238,7 +240,7 @@ def execute_request(client, reference, *, mode='real', stop_after_plan=False, st
     trace = AuthoringTrace(client, reference, directory)
     config = {'configurable': {'thread_id': record['thread_ref']}, 'recursion_limit': 30, 'callbacks': [trace],
         'metadata': {'authoring_ref': reference, 'base_ref': record['base_ref']}}
-    context = nullcontext(checkpointer) if checkpointer is not None else PostgresSaver.from_conn_string(RUNTIME_DSN)
+    context = nullcontext(checkpointer) if checkpointer is not None else PostgresSaver.from_conn_string(tenant_runtime.runtime_dsn(tenant_runtime.settings_of(client)))
     with context as saver, tracing_context(enabled=False):
         graph = build_graph(client, record, trace, model, saver)
         try:
@@ -290,6 +292,17 @@ def main():
     args = parser.parse_args()
     path = '.local/smb-os/studio/worker-config.json' if args.native else '.local/smb-os/i2/worker-config.json'
     settings = json.loads((ROOT / path).read_text(encoding='utf-8'))
+    with tenant_runtime.serving(settings, address_message='Only the isolated local server is supported',
+                                workload='authoring:' + args.request.lower(),
+                                roles=('replenishment_worker',) if args.native else ('control_worker',),
+                                interrupt_on_loss=True) as served:
+        if served is None:
+            print(json.dumps({'status': 'already_running', 'request_ref': args.request}), flush=True)
+            return
+        run_request(args, served.settings)
+
+
+def run_request(args, settings):
     if args.native:
         settings = dict(settings, worker_key=settings['replenishment_worker_key'])
     client = AuthoringClient(settings, namespace_prefix='replenishment/' if args.native else '')

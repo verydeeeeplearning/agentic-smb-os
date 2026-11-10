@@ -1,0 +1,6 @@
+{
+  "comment": "Copy of the rates in custom_addons/agentic_smb/models/agent_profile.py (pricing_date 2026-11-06). A test keeps the two equal.",
+  "models": {
+    "gpt-6-luna": {"input_micro_usd_per_10_tokens": 1, "output_micro_usd_per_10_tokens": 5}
+  }
+}

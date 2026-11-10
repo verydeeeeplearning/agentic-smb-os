@@ -23,6 +23,7 @@ from langgraph.graph.message import add_messages
 from langsmith import tracing_context
 from pydantic import BaseModel, ConfigDict, Field
 
+import tenant_runtime
 from agent_trace import ReceivedTrace, message_payload
 from i2_worker import ControlClient
 
@@ -265,14 +266,21 @@ def main():
     parser.add_argument('--mode', choices=['real', 'stub'], default='real')
     args = parser.parse_args()
     settings = json.loads((ROOT / '.local/smb-os/i2/worker-config.json').read_text(encoding='utf-8-sig'))
-    if settings['url'] != 'http://127.0.0.1:8069':
-        raise SystemExit('Only the isolated local server is supported')
+    with tenant_runtime.serving(settings, address_message='Only the isolated local server is supported',
+                                workload='goal:' + args.goal.lower(), roles=('control_worker',), interrupt_on_loss=True) as served:
+        if served is None:
+            print(json.dumps({'status': 'already_running', 'goal_ref': args.goal}), flush=True)
+            return
+        run_goal(args, served.settings)
+
+
+def run_goal(args, settings):
     os.environ['LANGSMITH_TRACING'] = 'false'
     os.environ['LANGCHAIN_TRACING_V2'] = 'false'
     client = ControlClient(settings)
     goal = client.call('worker', args.goal, 'read')
     config = {'configurable': {'thread_id': goal['runtime_thread_id']}, 'recursion_limit': 30}
-    with PostgresSaver.from_conn_string(RUNTIME_DSN) as checkpointer, tracing_context(enabled=False):
+    with PostgresSaver.from_conn_string(tenant_runtime.runtime_dsn(settings)) as checkpointer, tracing_context(enabled=False):
         checkpoint = checkpointer.get_tuple(config)
         if goal['status'] == 'succeeded' and checkpoint:
             client.log('replay.no_model', goal_ref=args.goal, checkpoint_id=checkpoint.config['configurable']['checkpoint_id'])
@@ -291,8 +299,8 @@ def main():
             model = FixtureModel(amount=goal['amount_minor'], goal_revision=goal['revision'],
                                  goal_evidence=goal['deployment_snapshot_ref'], policy_evidence=goal['delegation_ref'])
         else:
-            model = ChatOpenAI(model=profile['model'], api_key=load_model_key(), use_responses_api=True,
-                               reasoning={'effort': 'none'}, max_tokens=profile['max_output_tokens'],
+            model = ChatOpenAI(model=profile['model'], **tenant_runtime.model_connection(settings, load_model_key),
+                               use_responses_api=True, reasoning={'effort': 'none'}, max_tokens=profile['max_output_tokens'],
                                max_retries=0, timeout=30, store=False, model_kwargs={'parallel_tool_calls': False})
         graph = build_graph(client, goal, run, lease, trace, model, checkpointer)
         config['callbacks'] = [trace]

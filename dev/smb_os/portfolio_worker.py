@@ -13,7 +13,8 @@ import psycopg
 from psycopg.rows import dict_row
 
 from agent_trace import ReceivedTrace
-from i3_worker import InferenceBudget, RUNTIME_DSN
+import tenant_runtime
+from i3_worker import InferenceBudget
 from portfolio_schema import PortfolioDecision
 from replenishment_worker import ReplenishmentClient, configured_model, source_versions
 
@@ -180,11 +181,12 @@ def execute_portfolio(client, monitor_ref, *, run=None, model=None, checkpointer
         return run
     trace = ReceivedTrace(client, run['run_ref'], trace_directory)
     if checkpointer is None:
-        with psycopg.connect(RUNTIME_DSN, autocommit=True, prepare_threshold=0, row_factory=dict_row) as db:
-            return execute_portfolio(client, monitor_ref, run=run, model=model or configured_model(run['profile']),
+        with psycopg.connect(tenant_runtime.runtime_dsn(tenant_runtime.settings_of(client)), autocommit=True, prepare_threshold=0,
+                             row_factory=dict_row) as db:
+            return execute_portfolio(client, monitor_ref, run=run, model=model or configured_model(run['profile'], tenant_runtime.settings_of(client)),
                 checkpointer=PostgresSaver(db, serde=SERIALIZER), trace_directory=trace_directory,
                 crash_before_apply=crash_before_apply, crash_after_apply=crash_after_apply)
-    model = model or configured_model(run['profile'])
+    model = model or configured_model(run['profile'], tenant_runtime.settings_of(client))
     correction, decision = None, None
     for attempt in (1, 2):
         try:
@@ -226,7 +228,8 @@ def recover_portfolio(client, run, *, trace_directory=TRACE_DIRECTORY, checkpoin
         client.log('portfolio.usage_unresolved', trace_ref=run['run_ref'])
         return None
     if checkpointer is None:
-        with psycopg.connect(RUNTIME_DSN, autocommit=True, prepare_threshold=0, row_factory=dict_row) as db:
+        with psycopg.connect(tenant_runtime.runtime_dsn(tenant_runtime.settings_of(client)), autocommit=True, prepare_threshold=0,
+                             row_factory=dict_row) as db:
             return recover_portfolio(client, run, trace_directory=trace_directory,
                                      checkpointer=PostgresSaver(db, serde=SERIALIZER))
     checkpoint = checkpointer.get_tuple({'configurable': {'thread_id': run['thread_ref']}})

@@ -1,11 +1,12 @@
 from uuid import uuid4
 
 from odoo import Command
-from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tests import new_test_user, tagged
+from .http_case import SmbHttpCase
 
 
 @tagged('-at_install', 'post_install')
-class TestFoundationHttp(HttpCase):
+class TestFoundationHttp(SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

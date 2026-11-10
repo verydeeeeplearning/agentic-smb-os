@@ -1,0 +1,68 @@
+{
+ "rows": [
+  {
+   "step": "baseline_no_tenant",
+   "working_set_mb": 107,
+   "private_mb": 86
+  },
+  {
+   "step": "tenant_1",
+   "tenant": "smb_os_p0_a_starter1",
+   "login_page_s": 2.17,
+   "login_status": 200,
+   "authenticate_s": 0.7,
+   "authenticate_status": 200,
+   "authenticated": true,
+   "webclient_s": 1.31,
+   "webclient_status": 200,
+   "asset_urls": 3,
+   "assets_s": 0.53,
+   "assets_mb": 9.9,
+   "assets_failed": 0,
+   "working_set_mb": 176,
+   "private_mb": 152,
+   "host_available_ram_gb": 10.95,
+   "host_swap_percent": 8.0
+  },
+  {
+   "step": "tenant_2",
+   "tenant": "smb_os_p0_a_growth1",
+   "login_page_s": 3.92,
+   "login_status": 200,
+   "authenticate_s": 0.59,
+   "authenticate_status": 200,
+   "authenticated": true,
+   "webclient_s": 1.17,
+   "webclient_status": 200,
+   "asset_urls": 3,
+   "assets_s": 0.61,
+   "assets_mb": 11.6,
+   "assets_failed": 0,
+   "working_set_mb": 224,
+   "private_mb": 201,
+   "host_available_ram_gb": 11.92,
+   "host_swap_percent": 7.9
+  },
+  {
+   "step": "tenant_3",
+   "tenant": "smb_os_p0_a_full1",
+   "login_page_s": 6.28,
+   "login_status": 200,
+   "authenticate_s": 0.69,
+   "authenticate_status": 200,
+   "authenticated": true,
+   "webclient_s": 1.19,
+   "webclient_status": 200,
+   "asset_urls": 3,
+   "assets_s": 0.61,
+   "assets_mb": 11.9,
+   "assets_failed": 0,
+   "working_set_mb": 260,
+   "private_mb": 237,
+   "host_available_ram_gb": 11.78,
+   "host_swap_percent": 7.9
+  }
+ ],
+ "note": null,
+ "mode": "threaded (workers=0), Windows"
+}

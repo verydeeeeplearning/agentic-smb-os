@@ -8,10 +8,9 @@ import os
 from pathlib import Path
 import time
 
-import psycopg
 import requests
 
-from i3_worker import RUNTIME_DSN
+import tenant_runtime
 from i4a_worker import AuthoringClient, execute_request
 from monitor_worker import MonitorClient, process_task, save_state
 
@@ -45,23 +44,23 @@ def main():
     if args.max_seconds is not None and args.max_seconds < 1:
         raise SystemExit('Evaluation duration must be positive')
     settings = json.loads((DIRECTORY / 'worker-config.json').read_text(encoding='utf-8'))
-    if settings['url'] != 'http://127.0.0.1:8069':
-        raise SystemExit('Studio worker is restricted to the isolated local server')
-    os.environ['LANGSMITH_TRACING'] = 'false'
-    os.environ['LANGCHAIN_TRACING_V2'] = 'false'
-    DIRECTORY.mkdir(parents=True, exist_ok=True)
-    logger = logging.getLogger('smb.studio.worker')
-    logger.setLevel(logging.INFO)
-    logger.addHandler(RotatingFileHandler(DIRECTORY / 'service.jsonl', maxBytes=1000000, backupCount=3, encoding='utf-8'))
-    client = MonitorClient(settings, logger)
-    author = AuthoringClient(dict(settings, worker_key=settings['replenishment_worker_key']), namespace_prefix='replenishment/')
-    author.log = client.log
-    with psycopg.connect(RUNTIME_DSN, autocommit=True, prepare_threshold=0) as lock:
-        if not lock.execute('SELECT pg_try_advisory_lock(hashtextextended(%s, 0))',
-            ['smb.inventory.studio:' + str(settings['worker_uid'])]).fetchone()[0]:
+    with tenant_runtime.serving(settings, address_message='Studio worker is restricted to the isolated local server',
+                                lock_key='smb.inventory.studio:' + str(settings.get('worker_uid')), workload='studio',
+                                roles=('replenishment_worker',)) as served:
+        os.environ['LANGSMITH_TRACING'] = 'false'
+        os.environ['LANGCHAIN_TRACING_V2'] = 'false'
+        DIRECTORY.mkdir(parents=True, exist_ok=True)
+        logger = logging.getLogger('smb.studio.worker')
+        logger.setLevel(logging.INFO)
+        logger.addHandler(RotatingFileHandler(DIRECTORY / 'service.jsonl', maxBytes=1000000, backupCount=3, encoding='utf-8'))
+        if served is None:
             print(json.dumps({'status': 'already_running'}), flush=True)
             return
-        state = {'status': 'running', 'pid': os.getpid(), 'instance_ref': client.run_ref, 'worker_uid': settings['worker_uid']}
+        settings, lock = served.settings, served.lock
+        client = MonitorClient(settings, logger)
+        author = AuthoringClient(dict(settings, worker_key=settings['replenishment_worker_key']), namespace_prefix='replenishment/')
+        author.log = client.log
+        state = {'status': 'running', 'pid': os.getpid(), 'instance_ref': client.run_ref, 'worker_uid': settings.get('worker_uid')}
         save_state(DIRECTORY / 'service.json', state)
         print(json.dumps(state), flush=True)
         started = time.monotonic()

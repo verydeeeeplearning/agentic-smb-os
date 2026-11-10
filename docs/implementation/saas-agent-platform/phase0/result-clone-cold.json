@@ -1,0 +1,29 @@
+[
+ {
+  "target": "smb_os_p0_t1",
+  "label": "cold",
+  "db_clone_s": 14.47,
+  "filestore_copy_s": 0.83,
+  "total_s": 15.3,
+  "db_bytes": 130261519,
+  "filestore_bytes": 2427985
+ },
+ {
+  "target": "smb_os_p0_t2",
+  "label": "cold",
+  "db_clone_s": 21.48,
+  "filestore_copy_s": 1.2,
+  "total_s": 22.69,
+  "db_bytes": 130261519,
+  "filestore_bytes": 2427985
+ },
+ {
+  "target": "smb_os_p0_t3",
+  "label": "cold",
+  "db_clone_s": 15.31,
+  "filestore_copy_s": 0.69,
+  "total_s": 16.0,
+  "db_bytes": 130277903,
+  "filestore_bytes": 2427985
+ }
+]

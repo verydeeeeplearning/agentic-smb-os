@@ -4,18 +4,21 @@ import re
 
 from .control_record import ControlError, digest, identifier
 from .knowledge import RETRIEVAL_PROFILE
+from .tool_pack import pack_for_compiler
 
 COMPILER_VERSION = 'smb-linear-1'
+PACK_ID = 'core.synthetic'
 PORTS = {'start': 'next', 'read': 'success', 'knowledge': 'success', 'agent': 'proposed', 'action': 'result', 'verify': 'checked'}
 
 
 def template(index_refs, instruction='목표·정책과 승인 자료를 확인하고 근거를 인용해 합성 업무를 수행합니다.', query='합성 요청'):
+    pack = pack_for_compiler(None, PACK_ID)
     nodes = [
         {'id': 'start', 'kind': 'start', 'config': {}},
         {'id': 'manual', 'kind': 'knowledge', 'config': {'slot': 'manual', 'query': query, 'top_k': 2}},
         {'id': 'planner', 'kind': 'agent', 'config': {'instruction': instruction}},
-        {'id': 'apply', 'kind': 'action', 'config': {'tool_key': 'synthetic.spend'}},
-        {'id': 'check', 'kind': 'verify', 'config': {'evaluator': 'spend_with_citation@1'}},
+        {'id': 'apply', 'kind': 'action', 'config': {'tool_key': pack.action_tool_keys[0]}},
+        {'id': 'check', 'kind': 'verify', 'config': {'evaluator': pack.evaluator_keys[0]}},
         {'id': 'end', 'kind': 'end', 'config': {}},
     ]
     return {'schema_version': 2, 'nodes': nodes,
@@ -23,7 +26,8 @@ def template(index_refs, instruction='목표·정책과 승인 자료를 확인�
             'knowledge_slots': [{'name': 'manual', 'index_refs': index_refs, 'retrieval_profile': RETRIEVAL_PROFILE}]}
 
 
-def compile_definition(definition):
+def compile_definition(definition, packs=None):
+    pack = pack_for_compiler(packs, PACK_ID)
     if not isinstance(definition, dict) or set(definition) != {'schema_version', 'nodes', 'edges', 'knowledge_slots'} or type(definition.get('schema_version')) is not int or definition['schema_version'] != 2:
         raise ControlError('unsupported_definition_schema', 422)
     nodes, edges, slots = definition['nodes'], definition['edges'], definition['knowledge_slots']
@@ -53,7 +57,7 @@ def compile_definition(definition):
         counts[kind] = counts.get(kind, 0) + 1
         if kind in ('start', 'end') and config:
             raise ControlError('invalid_terminal_config', 422)
-        if kind == 'read' and (set(config) != {'tool_key'} or config['tool_key'] not in ('read_goal', 'read_policy')):
+        if kind == 'read' and not pack.allows_node(kind, config):
             raise ControlError('unsupported_read_tool', 422)
         if kind == 'knowledge' and (set(config) != {'slot', 'query', 'top_k'} or config['slot'] != 'manual'
                 or not isinstance(config['query'], str) or not 1 <= len(config['query'].strip()) <= 200
@@ -61,9 +65,9 @@ def compile_definition(definition):
             raise ControlError('invalid_knowledge_node', 422)
         if kind == 'agent' and (set(config) != {'instruction'} or not isinstance(config['instruction'], str) or not 1 <= len(config['instruction'].strip()) <= 1200):
             raise ControlError('invalid_agent_node', 422)
-        if kind == 'action' and config != {'tool_key': 'synthetic.spend'}:
+        if kind == 'action' and not pack.allows_node(kind, config):
             raise ControlError('unsupported_action', 422)
-        if kind == 'verify' and config != {'evaluator': 'spend_with_citation@1'}:
+        if kind == 'verify' and not pack.allows_node(kind, config):
             raise ControlError('unsupported_evaluator', 422)
     if any(counts.get(k) != 1 for k in ('start', 'end', 'agent', 'action', 'verify')) or not 1 <= counts.get('knowledge', 0) <= 2 or counts.get('read', 0) > 2:
         raise ControlError('required_node_cardinality', 422)

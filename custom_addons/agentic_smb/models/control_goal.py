@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 from odoo import fields, models
-from odoo.exceptions import AccessError
 
 from .control_record import BOUNDARY, TARGET, TOOL, BigEpoch, ControlError, atomic, digest, identifier, iso, lookup, money, now, remember, role, signature, token
 
@@ -117,23 +116,7 @@ class SmbGoal(models.Model):
             raise ControlError('deadline_passed')
         if not self.store_id.active:
             raise ControlError('store_unavailable', 403)
-        delegation = self.delegation_id
-        stamp = now(self.env)
-        if delegation.status != 'active' or not delegation.valid_from <= stamp < delegation.valid_until:
-            raise ControlError('delegation_required', 403)
-        grantor = delegation.grantor_id.sudo()
-        if (not grantor.active or grantor not in self.store_id.sudo().member_ids
-                or self.company_id not in grantor.company_ids
-                or not grantor.with_user(grantor).has_group('agentic_smb.group_smb_manager')):
-            raise ControlError('grantor_permission_revoked', 403)
-        try:
-            self.store_id.with_user(grantor).with_context(allowed_company_ids=[self.company_id.id]).check_access('read')
-        except AccessError as exc:
-            raise ControlError('grantor_permission_revoked', 403) from exc
-        if TOOL not in delegation.permitted_action_keys or TARGET not in delegation.allowed_counterparty_refs:
-            raise ControlError('delegation_scope', 403)
-        if int(self.amount_minor) > int(delegation.amount_limit_minor):
-            raise ControlError('delegation_limit', 403)
+        self.delegation_id._usable_for(TOOL, TARGET, int(self.amount_minor))
         snapshot = self.deployment_snapshot_id
         if snapshot.snapshot_hash != digest(snapshot.normalized_settings) or snapshot.normalized_settings.get('tool_key') != TOOL:
             raise ControlError('snapshot_invalid')

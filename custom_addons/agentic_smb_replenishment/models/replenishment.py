@@ -5,9 +5,11 @@ from odoo import fields, models
 
 from odoo.addons.agentic_smb.models.agent_profile import I4_PROFILE
 from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, identifier, iso, lookup, money, now, remember, role
+from odoo.addons.agentic_smb.models.tool_pack import require_pack
 
 PROFILE = dict(I4_PROFILE, version='replenishment-luna-1', prompt_version='virtual-replenishment@1',
                tool_registry_version='replenishment-readonly@1')
+PACK_ID = 'inventory.replenishment'
 BOUNDARY = {'mode': 'virtual_erp', 'native_purchase_and_stock': True, 'external_supplier_contacted': False,
             'real_payment': False, 'physical_receipt_verified': False}
 
@@ -117,6 +119,7 @@ class ReplenishmentTask(models.Model):
     @atomic
     def _new(self, environment, target_qty, budget_minor, due_at, key):
         role(self.env, 'manager')
+        require_pack(self.env, PACK_ID)
         environment = environment.with_env(self.env)._validate()
         target, budget = quantity(target_qty), money(budget_minor)
         if budget > 100000000 or not isinstance(due_at, datetime) or due_at.tzinfo is not None:

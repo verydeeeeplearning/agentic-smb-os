@@ -1,0 +1,213 @@
+{
+  "completed": true,
+  "all_passed": true,
+  "results": {
+    "tpa8f6b2c is active": true,
+    "tpb8f6b2c is active": true,
+    "tpc8f6b2c is active": true,
+    "every tenant holds its own seeded partners and a stored file": true,
+    "the tenants come from a template that lacks the Phase 5 tables": true,
+    "the backup is a folder with the dump, the file store and the manifest": true,
+    "the manifest records the row counts, the checksums, the modules and the file store of the very snapshot": true,
+    "the tenant stays in service while it is backed up": true,
+    "the restore equals the manifest exactly and the copy is kept": true,
+    "the restore test is recorded as passed": true,
+    "Odoo reads the copy: the partners, the bytes of the stored file, the modules and the stores": true,
+    "the copy differs from the live tenant only by its name": true,
+    "the restored copy and its file store are removed afterwards": true,
+    "a dump with one changed byte is refused before any database is created": true,
+    "the schedule skips the tenant with a fresh dump and backs up and verifies the others": true,
+    "the restore tests of all three tenants are recorded as passed": true,
+    "no scratch database of the verification is left": true,
+    "a model call of tpa8f6b2c is relayed": true,
+    "a model call of tpb8f6b2c is relayed": true,
+    "the export equals the ledger for every tenant": true,
+    "the calls counted are the calls made, and the provider received exactly them": true,
+    "the totals are the sums of the rows": true,
+    "the CSV of the command line says the same": true,
+    "with the gateway up and every tenant backed up there is nothing above info": true,
+    "an unreachable gateway is critical": true,
+    "the Prometheus text says it, and the exit code is 4": true,
+    "with the gateway up the exit code is 0": true,
+    "a worker lease that expired and was not taken over raises worker_lease_expired": true,
+    "the calls of B cost something, so a budget can be set at their cost": true,
+    "a budget at 80 percent or more raises model_budget_near_limit": true,
+    "a budget that is used up raises model_budget_exhausted (critical)": true,
+    "the gateway refuses the next call of that tenant and the provider is not asked": true,
+    "the refusal is counted as a rejected call in the export": true,
+    "the rehearsal passed for every template copy and every tenant copy": true,
+    "it changed no real tenant (data, tables, version, status)": true,
+    "it changed no template": true,
+    "it left no scratch copy": true,
+    "A and C are upgraded, B is rolled back, and the rollout was not stopped": true,
+    "the loss was found by name": true,
+    "A and C now have the Phase 5 tables, their data is complete and they are in service again": true,
+    "A and C lost no row and no module": true,
+    "B is exactly what its dump says, without the Phase 5 tables, and it stays suspended": true,
+    "Odoo reads B after the rollback: all partners and the stored file": true,
+    "the command line upgrades B once the fault is gone (exit 0, B stays suspended for the operator)": true,
+    "the operator resumes B": true,
+    "the dry run lists what would go and removes nothing": true,
+    "the real run removes exactly those": true,
+    "the folders on disk and the records agree, and every tenant keeps its newest dump": true,
+    "the monitor reports the missing database as critical": true,
+    "and the command line exits with 4": true,
+    "`restore` brings C back under its own name and the comparison with the dump passes": true,
+    "Odoo reads C again: all partners and the stored file": true,
+    "the monitor no longer reports it": true,
+    "no token, password or key appears in command output, manifests or shell logs": true,
+    "nothing of this run is left": true
+  },
+  "timings": {
+    "provision tpa8f6b2c": 19.0,
+    "provision tpb8f6b2c": 20.9,
+    "provision tpc8f6b2c": 19.8,
+    "odoo shell seed-tpa8f6b2c": 3.9,
+    "odoo shell seed-tpb8f6b2c": 4.0,
+    "odoo shell seed-tpc8f6b2c": 3.8,
+    "pg_dump backup of A (in service)": 3.7,
+    "restore of A (create, pg_restore, files, exact comparison)": 14.5,
+    "odoo shell read-copy": 4.0,
+    "scheduled backups (2 dumps, 2 verified restores)": 39.0,
+    "rehearsal (3 template copies and 3 tenant copies)": 171.4,
+    "rollout of 3 tenants (B fails and is restored)": 94.9,
+    "odoo shell read-b-after-rollback": 4.1,
+    "fresh dump of C before the drill": 4.9,
+    "restore of C by the command line (process start included)": 28.0,
+    "odoo shell read-c-after-drill": 5.1,
+    "recovery drill: from the alert to a tenant Odoo can read": 33.1
+  },
+  "numbers": {
+    "base": {
+      "tpa8f6b2c": {
+        "partners": 5,
+        "attachments": 1,
+        "users": 9,
+        "files": 154,
+        "file_bytes": 10928365,
+        "modules": 107,
+        "tables": 715,
+        "phase5_tables": false
+      },
+      "tpb8f6b2c": {
+        "partners": 8,
+        "attachments": 1,
+        "users": 9,
+        "files": 154,
+        "file_bytes": 11033365,
+        "modules": 107,
+        "tables": 715,
+        "phase5_tables": false
+      },
+      "tpc8f6b2c": {
+        "partners": 3,
+        "attachments": 1,
+        "users": 9,
+        "files": 154,
+        "file_bytes": 10896865,
+        "modules": 107,
+        "tables": 715,
+        "phase5_tables": false
+      }
+    },
+    "backup A": {
+      "bytes": 10049552,
+      "files": [
+        "database.dump",
+        "files.zip",
+        "manifest.json"
+      ]
+    },
+    "usage": {
+      "tpa8f6b2c": {
+        "tenant_id": "tpa8f6b2c",
+        "status": "active",
+        "period": "2026-11",
+        "calls": 3,
+        "settled_micro_usd": 60,
+        "held_micro_usd": 0,
+        "rejected_calls": 0,
+        "monthly_limit_micro_usd": 2000000
+      },
+      "tpb8f6b2c": {
+        "tenant_id": "tpb8f6b2c",
+        "status": "active",
+        "period": "2026-11",
+        "calls": 5,
+        "settled_micro_usd": 100,
+        "held_micro_usd": 0,
+        "rejected_calls": 0,
+        "monthly_limit_micro_usd": 2000000
+      },
+      "tpc8f6b2c": {
+        "tenant_id": "tpc8f6b2c",
+        "status": "active",
+        "period": "2026-11",
+        "calls": 0,
+        "settled_micro_usd": 0,
+        "held_micro_usd": 0,
+        "rejected_calls": 0,
+        "monthly_limit_micro_usd": 2000000
+      }
+    },
+    "budget used by B (micro USD)": 100,
+    "rehearsal": {
+      "templates": [
+        [
+          "smb_os_tpl_starter",
+          "rehearsal_passed"
+        ],
+        [
+          "smb_os_tpl_growth",
+          "rehearsal_passed"
+        ],
+        [
+          "smb_os_tpl_full",
+          "rehearsal_passed"
+        ]
+      ],
+      "tenants": [
+        [
+          "tpa8f6b2c",
+          "rehearsal_passed",
+          30.6
+        ],
+        [
+          "tpb8f6b2c",
+          "rehearsal_passed",
+          34.7
+        ],
+        [
+          "tpc8f6b2c",
+          "rehearsal_passed",
+          34.8
+        ]
+      ]
+    },
+    "rollout": {
+      "tpa8f6b2c": [
+        "upgraded",
+        26.2,
+        []
+      ],
+      "tpb8f6b2c": [
+        "rolled_back",
+        41.4,
+        [
+          "table res_partner lost rows: 19 before, 17 after"
+        ]
+      ],
+      "tpc8f6b2c": [
+        "upgraded",
+        27.3,
+        []
+      ]
+    },
+    "dump records before the prune": {
+      "tpa8f6b2c": 3,
+      "tpb8f6b2c": 4,
+      "tpc8f6b2c": 3
+    },
+    "left after clean-up": []
+  }
+}

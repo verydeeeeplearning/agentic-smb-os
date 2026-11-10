@@ -1,0 +1,71 @@
+{
+  "checks": {
+    "the scratch database is a clone of the upgraded test database and has the effect tables": true,
+    "a store with a manager, a worker and an executor, a compiled agent and two pending runs exist": true,
+    "run A: the real model ran and the run is verified": true,
+    "run A: exactly the calls of the real model were settled, without overrun": true,
+    "run A trace: every event the worker wrote to disk was acknowledged by Odoo": true,
+    "run A trace: Odoo holds the same model events and the same token numbers as the received trace": true,
+    "run A: one draft, and it is the last decision the real model returned": true,
+    "run A: the server opened exactly one pending effect request and nothing was sent": true,
+    "run A: the request carries the note of the real model and the connection of the run, and its hash is the hash of its content": true,
+    "before the approval the executor is refused and the provider has not been touched": true,
+    "the executor, as the process that sends, finds nothing to do and sends nothing": true,
+    "the owner approved with a delegation, and the approval record names the owner, the delegation and the budget": true,
+    "approving sent nothing": true,
+    "the executor sent once, found the message by its key after the cut response, and reported the confirmed result": true,
+    "the provider stored exactly one message and received exactly one send for the request": true,
+    "Odoo holds one receipt, its signature verifies with the secret, and it names this effect, this authorization and this payload": true,
+    "the effect is confirmed and no violation was flagged": true,
+    "the message the provider stored is the approved payload: same counterparty, amount and text, and the text is the note of the real model": true,
+    "the events of the effect are the proposal, the approval, the one authorization, the unknown result and the confirmation, in that order": true,
+    "a second executor run after the end sends nothing": true,
+    "run B: verified with the fixture model and one pending effect request": true,
+    "run B: the executor is refused while it is not approved": true,
+    "run B: the owner declined it, and the executor is refused again": true,
+    "two effect requests exist, one confirmed and one declined, and none is left unsent and approved": true,
+    "the provider received one message for the one approved effect and none for the other": true,
+    "no order, entry, stock move, payment or message was created in Odoo": true,
+    "zero unapproved external effects and zero duplicate sends": true
+  },
+  "timings_seconds": {
+    "clone": 5.9,
+    "shell setup": 3.9,
+    "odoo start": 3.1,
+    "run A (real model)": 7.9
+  },
+  "numbers": {
+    "model_calls": [
+      {
+        "input_tokens": 782,
+        "output_tokens": 135,
+        "micro_usd": 146
+      }
+    ],
+    "model_cost_micro_usd": 146,
+    "model_note": {
+      "summary": "수신된 이벤트 범위에서 예상 금액과 대사 금액이 일치합니다. 매입 10000원, 환불 2000원, 순액 8000원입니다. 초안이며 게시 또는 지급 처리된 것은 아닙니다.",
+      "verdict": "matched",
+      "net_minor": "8000",
+      "evidence_refs": [
+        "settlement-policy@1",
+        "4fea44f0-c469-4292-9e66-91ee378d81f8"
+      ],
+      "captured_minor": "10000",
+      "refunded_minor": "2000",
+      "difference_codes": []
+    },
+    "smb_rows_added": {
+      "smb_budget_account": 1,
+      "smb_control_event": 91,
+      "smb_control_request": 74,
+      "smb_delegation": 1,
+      "smb_pack_call": 2,
+      "smb_pack_effect": 2,
+      "smb_pack_effect_receipt": 1,
+      "smb_tool_draft": 2
+    },
+    "unapproved_external_effects": 0,
+    "duplicate_sends": 0
+  }
+}

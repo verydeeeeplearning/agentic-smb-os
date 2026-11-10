@@ -1,0 +1,112 @@
+{
+  "checks": {
+    "the growth plan switches on both packs and the synthetic pack is always on": true,
+    "the tenant is active on the growth plan": true,
+    "provisioning wrote the pack list of the plan into the tenant database": true,
+    "the sales and settlement agent compiled with the pack compiler and two runs are pending": true,
+    "run A is verified through the generic pack worker": true,
+    "the worker called the routes in the order of the compiled graph": true,
+    "the killed run is still running and holds no model call": true,
+    "run B resumed from its checkpoint, read nothing again and is verified": true,
+    "both runs left checkpoints in the runtime schema of the tenant": true,
+    "only pack tables grew, and no order, entry, stock move, payment or message was created": true,
+    "run 1: verified, one draft in status draft, one settled model call, trace kept": true,
+    "run 2: verified, one draft in status draft, one settled model call, trace kept": true,
+    "with both packs listed, the sales agent compiles and a run can start": true,
+    "with only the inventory pack listed, the sales agent can neither compile nor start": true,
+    "with only the sales pack listed, the inventory pack is refused and the sales agent works": true,
+    "with an empty list only the always-on pack stays, and the finished run and its version stay readable": true,
+    "an unreadable setting stops new work with its own error instead of turning everything on": true,
+    "the check put the setting back": true,
+    "the drafts of the finished runs are still there after the packs were switched off": true,
+    "the list was altered by hand": true,
+    "moving down to starter locks modules and writes the pack list of starter": true,
+    "moving back to growth unlocks everything and keeps the pack list": true,
+    "after the plan changes the sales agent compiles and a run can start again": true
+  },
+  "timings_seconds": {
+    "provision": 62.3,
+    "shell setup": 17.3,
+    "odoo start": 25.3,
+    "run A": 7.8,
+    "shell gate": 17.6,
+    "change plan to starter": 30.4,
+    "shell gate-final": 15.1
+  },
+  "numbers": {
+    "rows_added": {
+      "smb_control_event": 88,
+      "smb_control_request": 78,
+      "smb_pack_call": 2,
+      "smb_tool_draft": 2
+    },
+    "first_draft": {
+      "summary": "Unit fixture note, no model called.",
+      "verdict": "matched",
+      "net_minor": "8000",
+      "evidence_refs": [
+        "settlement-policy@1",
+        "c4c95523-d8f1-4b7f-aaf7-374e9c6ffef9"
+      ],
+      "captured_minor": "10000",
+      "refunded_minor": "2000",
+      "difference_codes": []
+    },
+    "gate": {
+      "both on": {
+        "enabled": [
+          "core.synthetic",
+          "inventory.replenishment",
+          "sales.settlement"
+        ],
+        "compile": "accepted",
+        "new_run": "accepted",
+        "require_inventory": "accepted",
+        "require_core": "accepted",
+        "finished_run_status": "verified",
+        "version_still_there": true
+      },
+      "only inventory": {
+        "enabled": [
+          "core.synthetic",
+          "inventory.replenishment"
+        ],
+        "compile": "tool_pack_not_enabled",
+        "new_run": "tool_pack_not_enabled",
+        "require_inventory": "accepted",
+        "require_core": "accepted",
+        "finished_run_status": "verified",
+        "version_still_there": true
+      },
+      "only sales": {
+        "enabled": [
+          "core.synthetic",
+          "sales.settlement"
+        ],
+        "compile": "accepted",
+        "new_run": "accepted",
+        "require_inventory": "tool_pack_not_enabled",
+        "require_core": "accepted",
+        "finished_run_status": "verified",
+        "version_still_there": true
+      },
+      "none listed": {
+        "enabled": [
+          "core.synthetic"
+        ],
+        "compile": "tool_pack_not_enabled",
+        "new_run": "tool_pack_not_enabled",
+        "require_inventory": "tool_pack_not_enabled",
+        "require_core": "accepted",
+        "finished_run_status": "verified",
+        "version_still_there": true
+      },
+      "unreadable setting": {
+        "setting_error": "tool_pack_setting_invalid",
+        "compile": "tool_pack_setting_invalid",
+        "new_run": "tool_pack_setting_invalid"
+      }
+    }
+  },
+  "tenant": "tpk6f6c35"
+}

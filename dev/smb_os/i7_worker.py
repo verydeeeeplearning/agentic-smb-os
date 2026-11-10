@@ -19,7 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_trace import ReceivedTrace
 from i2_worker import ControlClient
-from i3_worker import InferenceBudget, RUNTIME_DSN, load_model_key
+import tenant_runtime
+from i3_worker import InferenceBudget, load_model_key
 
 ROOT = Path(__file__).resolve().parents[2]
 INSTRUCTION = '연결한 매장의 수집 구간과 경보를 조회하고, 현재 조회 가능 여부와 승인·취소 snapshot 금액을 근거 참조와 함께 확인해 주세요.'
@@ -63,8 +64,16 @@ def main():
     parser.add_argument('--key', required=True)
     args = parser.parse_args()
     settings = json.loads((ROOT / '.local/smb-os/i7/worker-config.json').read_text(encoding='utf-8'))
-    if settings['url'] != 'http://127.0.0.1:8069':
-        raise SystemExit('Only the isolated local server is supported')
+    with tenant_runtime.serving(settings, address_message='Only the isolated local server is supported',
+                                workload='operations:' + args.connection.lower(), roles=('operations_worker',),
+                                interrupt_on_loss=True) as served:
+        if served is None:
+            print(json.dumps({'status': 'already_running', 'connection_ref': args.connection}), flush=True)
+            return
+        run_connection(args, served.settings)
+
+
+def run_connection(args, settings):
     os.environ['LANGSMITH_TRACING'] = 'false'
     os.environ['LANGCHAIN_TRACING_V2'] = 'false'
     client = OperationsClient(settings)
@@ -100,10 +109,10 @@ def main():
                 'evidence_refs': [actual['connection_ref'], actual['window_ref']]}
 
     profile = run['profile']
-    model = ChatOpenAI(model=profile['model'], api_key=load_model_key(), use_responses_api=True,
+    model = ChatOpenAI(model=profile['model'], **tenant_runtime.model_connection(settings, load_model_key), use_responses_api=True,
         reasoning={'effort': 'none'}, max_tokens=profile['max_output_tokens'], max_retries=0,
         timeout=30, store=False, model_kwargs={'parallel_tool_calls': False})
-    with PostgresSaver.from_conn_string(RUNTIME_DSN) as checkpointer, tracing_context(enabled=False):
+    with PostgresSaver.from_conn_string(tenant_runtime.runtime_dsn(settings)) as checkpointer, tracing_context(enabled=False):
         agent = create_agent(model, [read_connection_window, read_alert_status], checkpointer=checkpointer,
             response_format=ToolStrategy(OperationsDecision, handle_errors=False),
             middleware=[InferenceBudget(client, {'goal_ref': args.connection, 'run_ref': run['run_ref']}, {}, trace)],

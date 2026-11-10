@@ -1,0 +1,259 @@
+"""Interfaces the use cases need. Infrastructure implements them; nothing here knows how."""
+
+from collections.abc import Callable, Collection, Mapping, Sequence
+from contextlib import AbstractContextManager
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Protocol
+
+from saas.application.dtos import AssetWarmup, ConsistentCopy, ProviderReply
+from saas.domain.backup import BackupRecord, RestoreCheck
+from saas.domain.fingerprint import DataFingerprint
+from saas.domain.gateway_account import GatewayAccount
+from saas.domain.lease import Lease
+from saas.domain.model_usage import CallRecord, PeriodUsage
+from saas.domain.plan import ModuleManifest, PlanCatalog
+from saas.domain.secret import Secret
+from saas.domain.service_role import ServiceRole
+from saas.domain.tenant import Tenant
+from saas.domain.tool_pack import ToolPackCatalog
+
+
+class ManifestReaderPort(Protocol):
+    def read_all(self) -> Mapping[str, ModuleManifest]:
+        """Every Odoo module known to the deployment, by technical name."""
+
+
+class PlanCatalogPort(Protocol):
+    def load(self) -> PlanCatalog:
+        """The current plan definitions."""
+
+
+class ToolPackCatalogPort(Protocol):
+    def load(self) -> ToolPackCatalog:
+        """The tool packs the platform offers, with the Odoo modules each one needs."""
+
+
+class DatabaseAdminPort(Protocol):
+    def database_exists(self, name: str) -> bool: ...
+
+    def create_database(self, name: str) -> None:
+        """Create an empty database. Fails if it already exists."""
+
+    def drop_database(self, name: str) -> None: ...
+
+    def set_company_country(self, name: str, country_code: str) -> None:
+        """Set the country of the main company of an initialised Odoo database."""
+
+    def installed_modules(self, name: str) -> frozenset[str]: ...
+
+
+class OdooRunnerPort(Protocol):
+    def initialize_base(self, name: str) -> None:
+        """Run Odoo once so the empty database receives the `base` module."""
+
+    def install_modules(self, name: str, modules: Sequence[str]) -> None: ...
+
+    def upgrade_modules(self, name: str, modules: Sequence[str]) -> None:
+        """Update the modules in the database, as `odoo -u` does. Raises OdooCommandError when the update fails."""
+
+    def warm_assets(self, name: str) -> AssetWarmup:
+        """Open the web client once so the asset bundles are generated and stored in the database."""
+
+
+class TenantRegistryPort(Protocol):
+    """The control plane's own record of tenants, request keys and backups."""
+
+    def register(self, request_key: str, fingerprint: str, tenant: Tenant) -> tuple[Tenant, bool]:
+        """Store a new tenant under a request key, atomically.
+
+        A known key with the same fingerprint returns (stored tenant, False); with another fingerprint it raises
+        IdempotencyConflictError. A new key for a tenant id that exists raises TenantAlreadyExistsError, except when
+        that tenant has failed: then it is replaced by the given tenant and (tenant, True) is returned."""
+
+    def get(self, tenant_id: str) -> Tenant | None: ...
+
+    def save(self, tenant: Tenant) -> None:
+        """Replace the stored tenant. Raises TenantNotFoundError for an unknown id."""
+
+    def list_all(self) -> Sequence[Tenant]:
+        """Every tenant ordered by id."""
+
+    def add_backup(self, tenant_id: str, record: BackupRecord) -> None: ...
+
+    def latest_backup(self, tenant_id: str) -> BackupRecord | None:
+        """The newest backup of any kind."""
+
+    def list_backups(self, tenant_id: str) -> Sequence[BackupRecord]:
+        """Every backup of the tenant, oldest first."""
+
+    def remove_backup(self, tenant_id: str, location: str) -> None:
+        """Forget one backup record. Removing a record that is not there is not an error."""
+
+    def add_restore_check(self, tenant_id: str, check: RestoreCheck) -> None:
+        """Raises TenantNotFoundError for an unknown tenant."""
+
+    def latest_restore_check(self, tenant_id: str) -> RestoreCheck | None:
+        """The newest restore test; of two at the same moment, the one added last."""
+
+
+class TenantDatabasePort(Protocol):
+    def exists(self, database: str) -> bool: ...
+
+    def clone(self, source: str, database: str, *, disconnect_source: bool = False) -> None:
+        """Copy a database and its file store under a new name. Fails if the target exists.
+
+        `disconnect_source` ends other sessions on the source first; it is only for a source that is out of service."""
+
+    def drop(self, database: str) -> None:
+        """Remove the database and its file store. A missing database is not an error."""
+
+    def installed_modules(self, database: str) -> frozenset[str]: ...
+
+    def size_bytes(self, database: str) -> int: ...
+
+    def create_empty(self, database: str) -> None:
+        """Create a database with nothing in it, under a name this port may create. Fails if it exists."""
+
+    def archive_files(self, database: str, archive: Path) -> tuple[int, int]:
+        """Pack the file store of the database into one archive file. Returns the number of files packed and their size in bytes."""
+
+    def unpack_files(self, database: str, archive: Path) -> None:
+        """Unpack an archive made by archive_files as the file store of the database."""
+
+    def fingerprint(self, database: str) -> DataFingerprint:
+        """Describe the data of the database: row counts, content checksums, installed modules and file store size."""
+
+    def consistent_copy(self, database: str) -> AbstractContextManager[ConsistentCopy]:
+        """Hold a view of the database that does not change while the context is open, and describe it. A dump made from the
+        view of the context is exactly the state the description names, whatever the tenant does meanwhile."""
+
+
+class TenantAdminPort(Protocol):
+    """Administration inside one tenant's Odoo database. Nothing here can uninstall a module or delete data."""
+
+    def initialize(self, database: str, admin_password: Secret, roles: Sequence[ServiceRole],
+                   keys_expire_at: datetime) -> Mapping[str, Secret]:
+        """First run on a cloned database, in one Odoo session: set the administrator password, replace the identity
+        values copied from the template (database.secret, database.uuid), create the service account of each role and
+        return one API key per role name."""
+
+    def issue_service_keys(self, database: str, roles: Sequence[ServiceRole], keys_expire_at: datetime) -> Mapping[str, Secret]:
+        """Revoke the current keys of the roles and return one new key per role name."""
+
+    def set_service_accounts_active(self, database: str, roles: Sequence[ServiceRole], active: bool) -> None: ...
+
+    def set_modules_locked(self, database: str, modules: Collection[str], locked: bool) -> None:
+        """Hide (or show again) the menus of the modules. The modules and their data stay."""
+
+    def set_tool_packs(self, database: str, packs: Sequence[str]) -> None:
+        """Write the ids of the tool packs this database may run, replacing the list that was there. An empty list switches
+        every pack off except those that are always on. Nothing the packs already made is removed."""
+
+
+class SecretStorePort(Protocol):
+    def put(self, tenant_id: str, name: str, secret: Secret) -> None: ...
+
+    def get(self, tenant_id: str, name: str) -> Secret | None: ...
+
+    def delete_all(self, tenant_id: str) -> None: ...
+
+
+class SecretGeneratorPort(Protocol):
+    def new_secret(self) -> Secret: ...
+
+
+class ClockPort(Protocol):
+    def now(self) -> datetime:
+        """The current time, timezone-aware (UTC)."""
+
+
+class BackupPort(Protocol):
+    """One kind of backup. The record it returns carries that kind."""
+
+    def create(self, tenant_id: str, database: str, taken_at: datetime) -> BackupRecord:
+        """Copy the database (and its file store) of a tenant."""
+
+    def restore(self, record: BackupRecord, database: str) -> None:
+        """Create `database` from the backup. All or nothing: a failure leaves no database and no files behind, and raises
+        BackupRestoreError. An existing database is never touched."""
+
+    def expected_fingerprint(self, record: BackupRecord) -> DataFingerprint:
+        """What a database restored from this backup has to look like."""
+
+    def remove(self, record: BackupRecord) -> None:
+        """Destroy the copy. A copy that is already gone is not an error."""
+
+
+class ServiceProbePort(Protocol):
+    def is_reachable(self, url: str) -> bool:
+        """Whether something answers at the address. Never raises."""
+
+
+class TenantLeasePort(Protocol):
+    """Where leases are stored. The tenant row and the lease row are locked together, so a lease cannot be granted or renewed
+    for a tenant that is being suspended or deleted at the same moment."""
+
+    def transact(self, tenant_id: str, workload: str, decide: Callable[[Tenant | None, Lease | None], Lease | None]) -> Lease | None:
+        """In one atomic step, call decide(tenant, current lease) and store the lease it returns (None stores nothing).
+        Whatever decide raises leaves the stored lease unchanged and is raised to the caller. Returns what decide returned."""
+
+    def list_all(self) -> Sequence[Lease]:
+        """Every stored lease ordered by tenant and workload, expired ones included."""
+
+
+class RuntimeStorePort(Protocol):
+    """The private place where one tenant's workers keep their checkpoints and locks."""
+
+    def create(self, tenant_id: str, password: Secret) -> Secret:
+        """Create the store with credentials that reach nothing else. Returns the connection string. All or nothing:
+        a failure leaves nothing behind, and an existing store raises RuntimeStoreExistsError."""
+
+    def drop(self, tenant_id: str) -> None:
+        """Remove the store and its credentials. A missing store is not an error."""
+
+
+class GatewayAccountPort(Protocol):
+    """Who may call the model gateway. A token is stored only as a hash."""
+
+    def open(self, tenant_id: str, token: Secret, monthly_limit_micro_usd: int) -> None:
+        """Raises GatewayAccountExistsError when the tenant already has an account."""
+
+    def find_by_token(self, token: Secret) -> GatewayAccount | None: ...
+
+    def find_by_tenant(self, tenant_id: str) -> GatewayAccount | None: ...
+
+    def set_active(self, tenant_id: str, active: bool) -> None:
+        """Raises GatewayAccountNotFoundError for an unknown tenant."""
+
+    def set_limit(self, tenant_id: str, monthly_limit_micro_usd: int) -> None:
+        """Raises GatewayAccountNotFoundError for an unknown tenant."""
+
+    def close(self, tenant_id: str) -> None:
+        """Remove the token so it never authenticates again. The usage records stay. A missing account is not an error."""
+
+
+class UsageLedgerPort(Protocol):
+    """Record of every model call. Each change is atomic and serialised, so two calls cannot both take the last of a budget."""
+
+    def record_call(self, tenant_id: str, period: str, decide: Callable[[PeriodUsage], CallRecord]) -> CallRecord:
+        """Call decide with the usage of the period, store the record it returns and return it. Calls of one tenant run one at a time."""
+
+    def change_call(self, call_id: str, decide: Callable[[CallRecord], CallRecord]) -> CallRecord:
+        """Call decide with the stored record and store the record it returns. Raises CallNotFoundError for an unknown id."""
+
+    def usage(self, tenant_id: str, period: str) -> PeriodUsage: ...
+
+    def usage_by_tenant(self, period: str) -> Mapping[str, PeriodUsage]:
+        """The usage of every tenant that has at least one call in the period, by tenant id."""
+
+    def get(self, call_id: str) -> CallRecord | None: ...
+
+
+class ModelProviderPort(Protocol):
+    def respond(self, payload: Mapping[str, Any]) -> ProviderReply:
+        """Send a Responses API request. Any HTTP answer is returned as it is. Raises ProviderUnavailableError when no answer came."""
+
+
+class IdGeneratorPort(Protocol):
+    def new_id(self) -> str: ...

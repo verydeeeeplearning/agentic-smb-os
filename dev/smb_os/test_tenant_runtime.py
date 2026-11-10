@@ -1,0 +1,238 @@
+"""Where a worker gets its tenant from: the legacy local files, or an assignment from the SaaS control plane.
+
+The control plane is replaced by the saas in-memory fakes, so these tests need no database and no Odoo."""
+
+import time
+import types
+import unittest
+from datetime import timedelta
+from pathlib import Path
+import sys
+
+import tenant_runtime
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from saas.application.dtos import AcquireLeaseRequest, ProvisionTenantRequest, TenantRequest  # noqa: E402
+from saas.domain.errors import LeaseLostError  # noqa: E402
+from saas.tests.fakes import World  # noqa: E402
+from saas.tests.wiring import (acquire_lease, assign_worker, provision_tenant, release_lease, renew_lease,  # noqa: E402
+                               suspend_tenant)
+
+LEGACY = {'url': 'http://127.0.0.1:8069', 'worker_key': 'legacy-worker-key', 'replenishment_worker_key': 'legacy-rep-key'}
+ASSIGNED = {'assignment': {'tenant_id': 'cafe1'}, 'unrelated': 'kept'}
+
+
+def plane_for(world):
+    return types.SimpleNamespace(assign_worker=assign_worker(world), renew_lease=renew_lease(world), release_lease=release_lease(world))
+
+
+def active_world():
+    w = World()
+    provision_tenant(w).execute(ProvisionTenantRequest('req-1', 'cafe1', 'starter'))
+    return w
+
+
+class FakeMonotonic:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class LegacyModeTest(unittest.TestCase):
+    def test_a_settings_file_without_an_assignment_is_the_legacy_local_setup(self):
+        self.assertFalse(tenant_runtime.is_assigned(LEGACY))
+        self.assertTrue(tenant_runtime.is_assigned(ASSIGNED))
+
+    def test_the_legacy_address_check_is_unchanged(self):
+        tenant_runtime.require_address(LEGACY, 'refused')
+        for url in ('http://127.0.0.1:8070', 'http://example.com', 'https://127.0.0.1:8069', 'http://localhost:8069'):
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(SystemExit, 'refused'):
+                    tenant_runtime.require_address(dict(LEGACY, url=url), 'refused')
+
+    def test_the_legacy_runtime_store_and_model_key_are_the_ones_the_workers_always_used(self):
+        import i3_worker
+        self.assertEqual(tenant_runtime.runtime_dsn(LEGACY), i3_worker.RUNTIME_DSN)
+        self.assertEqual(tenant_runtime.model_connection(LEGACY, lambda: 'file-key'), {'api_key': 'file-key'})
+
+    def test_serving_without_a_lock_key_hands_the_same_settings_back_and_takes_no_lock(self):
+        with tenant_runtime.serving(LEGACY, address_message='refused') as served:
+            self.assertEqual((served.settings, served.lock), (LEGACY, None))
+
+    def test_the_settings_keys_follow_the_service_role_names(self):
+        self.assertEqual(tenant_runtime.SETTINGS_KEYS, {
+            'control_worker': 'worker_key', 'effect_executor': 'executor_key', 'operations_worker': 'operations_worker_key',
+            'release_executor': 'release_executor_key', 'replenishment_worker': 'replenishment_worker_key'})
+
+
+class LocalhostNamesTest(unittest.TestCase):
+    """RFC 6761 lets an application resolve *.localhost itself; Windows does not, and a tenant address is <tenant>.localhost."""
+
+    def setUp(self):
+        import socket
+        self.socket = socket
+        original = socket.getaddrinfo
+        self.addCleanup(setattr, socket, 'getaddrinfo', original)
+        self.calls = []
+        socket.getaddrinfo = lambda host, *args, **kwargs: self.calls.append(host) or [(2, 1, 6, '', ('203.0.113.9', 80))]
+
+    def test_any_localhost_name_resolves_to_this_machine_and_other_names_are_untouched(self):
+        tenant_runtime.resolve_localhost_names()
+        self.socket.getaddrinfo('cafe1.localhost', 8071)
+        self.socket.getaddrinfo('CAFE1.LOCALHOST.', 8071)
+        self.socket.getaddrinfo('example.com', 443)
+        self.socket.getaddrinfo('notlocalhost', 443)
+        self.assertEqual(self.calls, ['127.0.0.1', '127.0.0.1', 'example.com', 'notlocalhost'])
+
+    def test_installing_twice_does_not_stack_wrappers(self):
+        tenant_runtime.resolve_localhost_names()
+        first = self.socket.getaddrinfo
+        tenant_runtime.resolve_localhost_names()
+        self.assertIs(self.socket.getaddrinfo, first)
+
+
+class ControlPlaneChoiceTest(unittest.TestCase):
+    def test_the_assignment_may_name_the_control_database_and_the_addresses_but_nothing_else(self):
+        settings = tenant_runtime.control_plane_settings({'tenant_id': 'cafe1', 'control_plane': {
+            'control_database': 'smb_os_ctl_x', 'gateway_url': 'http://127.0.0.1:8191', 'odoo_url_template': 'http://{tenant_id}.localhost:8071'}})
+        self.assertEqual((settings.control_database, settings.gateway_url, settings.odoo_url_template),
+                         ('smb_os_ctl_x', 'http://127.0.0.1:8191', 'http://{tenant_id}.localhost:8071'))
+
+    def test_without_a_choice_the_defaults_apply(self):
+        from saas.infrastructure.composition import ControlPlaneSettings
+        self.assertEqual(tenant_runtime.control_plane_settings({'tenant_id': 'cafe1'}), ControlPlaneSettings())
+
+    def test_a_setting_that_could_redirect_secrets_or_data_is_refused(self):
+        for key in ('secrets_dir', 'model_provider_url', 'model_key_file', 'odoo_python', 'data_dir', 'unknown'):
+            with self.subTest(key=key):
+                with self.assertRaises(SystemExit):
+                    tenant_runtime.control_plane_settings({'tenant_id': 'cafe1', 'control_plane': {key: 'x'}})
+
+
+class AssignedModeTest(unittest.TestCase):
+    def setUp(self):
+        self.w = active_world()
+        self.plane = plane_for(self.w)
+
+    def serve(self, holder='worker-a', roles=('control_worker',), settings=ASSIGNED, **options):
+        return tenant_runtime.serving(settings, address_message='refused', lock_key='unused-in-assigned-mode', workload='monitor:m1',
+                                      roles=roles, plane=self.plane, holder=holder, heartbeat=False, **options)
+
+    def test_the_settings_are_completed_from_the_assignment_and_nothing_else_is_taken_from_the_file(self):
+        with self.serve() as served:
+            settings = served.settings
+            self.assertEqual(settings['url'], 'http://cafe1.localhost:8069')
+            self.assertEqual(settings['worker_key'], self.w.secrets.get('cafe1', 'service/control_worker').reveal())
+            self.assertEqual(settings['runtime_dsn'], self.w.secrets.get('cafe1', 'runtime_dsn').reveal())
+            self.assertEqual(settings['model_api_key'], self.w.secrets.get('cafe1', 'gateway_token').reveal())
+            self.assertEqual(settings['model_base_url'], 'http://127.0.0.1:8090/v1')
+            self.assertEqual(settings['unrelated'], 'kept')
+            self.assertEqual(settings['assignment'], {'tenant_id': 'cafe1', 'workload': 'monitor:m1', 'epoch': 1})
+
+    def test_a_worker_gets_only_the_keys_of_the_roles_it_asked_for(self):
+        w = World()
+        provision_tenant(w).execute(ProvisionTenantRequest('req-9', 'cafe2', 'growth'))
+        self.plane = plane_for(w)
+        self.w = w
+        with tenant_runtime.serving({'assignment': {'tenant_id': 'cafe2'}}, address_message='refused', workload='monitor:m1',
+                                    roles=('control_worker',), plane=self.plane, holder='worker-a', heartbeat=False) as served:
+            self.assertIn('worker_key', served.settings)
+            self.assertNotIn('crm_worker_key', served.settings)  # the tenant has that role too; this worker did not ask for it
+            self.assertEqual(served.settings['worker_key'], w.secrets.get('cafe2', 'service/control_worker').reveal())
+
+    def test_the_runtime_store_and_the_model_connection_come_from_the_assignment(self):
+        with self.serve() as served:
+            self.assertTrue(tenant_runtime.runtime_dsn(served.settings).startswith('postgresql://rt_cafe1:'))
+            self.assertEqual(tenant_runtime.model_connection(served.settings, lambda: self.fail('the provider key file must not be read')),
+                             {'api_key': served.settings['model_api_key'], 'base_url': 'http://127.0.0.1:8090/v1'})
+
+    def test_the_lease_is_held_while_serving_and_given_back_afterwards(self):
+        acquire = acquire_lease(self.w)
+        with self.serve():
+            with self.assertRaises(Exception):
+                acquire.execute(AcquireLeaseRequest('cafe1', 'monitor:m1', 'worker-b', 60))
+        self.assertEqual(acquire.execute(AcquireLeaseRequest('cafe1', 'monitor:m1', 'worker-b', 60)).epoch, 2)
+
+    def test_a_second_worker_for_the_same_workload_is_told_it_is_already_running(self):
+        with self.serve('worker-a'):
+            with self.serve('worker-b') as second:
+                self.assertIsNone(second)
+
+    def test_the_lock_answers_select_1_while_the_lease_is_held(self):
+        with self.serve() as served:
+            self.assertEqual(served.lock.execute('SELECT 1').fetchone(), (1,))
+
+    def test_after_the_tenant_is_suspended_the_worker_finds_out_at_its_next_ownership_check(self):
+        with self.serve() as served:
+            served.lock.execute('SELECT 1')
+            suspend_tenant(self.w).execute(TenantRequest('cafe1'))
+            served.lock.beat()  # what the heartbeat does every few seconds
+            with self.assertRaises(LeaseLostError):
+                served.lock.execute('SELECT 1')
+
+    def test_a_lease_nobody_renewed_is_lost_when_its_time_is_up(self):
+        clock = FakeMonotonic()
+        with tenant_runtime.serving(ASSIGNED, address_message='refused', workload='monitor:m1', roles=(), plane=self.plane,
+                                    holder='worker-a', ttl_seconds=60, heartbeat=False, monotonic=clock) as served:
+            clock.now += 59
+            served.lock.execute('SELECT 1')
+            clock.now += 2
+            with self.assertRaises(LeaseLostError):
+                served.lock.execute('SELECT 1')
+
+    def test_only_select_1_is_understood(self):
+        with self.serve() as served:
+            with self.assertRaises(ValueError):
+                served.lock.execute('DELETE FROM anything')
+
+    def test_giving_the_lease_back_does_not_fail_when_the_tenant_is_already_gone(self):
+        with self.serve() as served:
+            suspend_tenant(self.w).execute(TenantRequest('cafe1'))
+            served.lock.beat()
+        # leaving the block released nothing it still owned and raised nothing
+
+    def test_a_failure_in_the_body_still_gives_the_lease_back(self):
+        with self.assertRaises(RuntimeError):
+            with self.serve():
+                raise RuntimeError('worker crashed')
+        self.assertEqual(acquire_lease(self.w).execute(AcquireLeaseRequest('cafe1', 'monitor:m1', 'worker-b', 60)).epoch, 2)
+
+    def test_the_heartbeat_keeps_extending_the_lease_while_the_worker_is_busy(self):
+        with tenant_runtime.serving(ASSIGNED, address_message='refused', workload='monitor:m1', roles=(), plane=self.plane,
+                                    holder='worker-a', ttl_seconds=5) as served:
+            first = self.w.leases.list_all()[0].expires_at
+            self.w.clock.advance(seconds=3)
+            deadline = time.monotonic() + 6
+            while self.w.leases.list_all()[0].expires_at == first and time.monotonic() < deadline:
+                time.sleep(0.1)
+            self.assertGreater(self.w.leases.list_all()[0].expires_at, first)
+            served.lock.execute('SELECT 1')
+
+    def test_a_heartbeat_that_loses_the_lease_makes_the_next_check_fail(self):
+        with tenant_runtime.serving(ASSIGNED, address_message='refused', workload='monitor:m1', roles=(), plane=self.plane,
+                                    holder='worker-a', ttl_seconds=5) as served:
+            suspend_tenant(self.w).execute(TenantRequest('cafe1'))
+            deadline = time.monotonic() + 6
+            while time.monotonic() < deadline:
+                try:
+                    served.lock.execute('SELECT 1')
+                except LeaseLostError:
+                    return
+                time.sleep(0.1)
+            self.fail('the worker never noticed that its tenant was suspended')
+
+    def test_the_holder_name_is_made_safe_for_a_lease(self):
+        self.assertRegex(tenant_runtime.default_holder(), r'^[A-Za-z0-9_:.@-]{1,100}$')
+
+    def test_ttl_constants_stay_within_what_a_lease_allows(self):
+        self.assertGreaterEqual(tenant_runtime.DEFAULT_TTL_SECONDS, 5)
+        self.assertLessEqual(tenant_runtime.DEFAULT_TTL_SECONDS, 600)
+        self.assertEqual(timedelta(seconds=tenant_runtime.DEFAULT_TTL_SECONDS).total_seconds(), tenant_runtime.DEFAULT_TTL_SECONDS)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,509 @@
+"""In-memory stand-ins for the control-plane ports, shared by the unit tests.
+
+All fakes write to one Journal so a test can check the global order of calls. The InMemoryRegistry is also run
+against the same contract tests as the PostgreSQL registry (registry_contract.py)."""
+
+import contextlib
+import hashlib
+import threading
+from datetime import datetime, timedelta, timezone
+
+from saas.application.dtos import ConsistentCopy, ProviderReply
+from saas.application.errors import (CallNotFoundError, GatewayAccountExistsError, GatewayAccountNotFoundError,
+                                     IdempotencyConflictError, RuntimeStoreExistsError, TenantAlreadyExistsError,
+                                     TenantNotFoundError)
+from saas.domain.backup import PG_DUMP, SNAPSHOT, BackupRecord, RestoreCheck  # noqa: F401
+from saas.domain.fingerprint import DataFingerprint
+from saas.domain.gateway_account import GatewayAccount
+from saas.domain.model_usage import CallStatus, PeriodUsage
+from saas.domain.plan import ModuleManifest, PlanCatalog, PlanTier
+from saas.domain.secret import Secret
+from saas.domain.service_role import ServiceRole
+from saas.domain.tool_pack import ToolPackCatalog, ToolPackSpec
+from saas.domain.tenant import TenantStatus
+
+T0 = datetime(2026, 11, 8, 9, 0, tzinfo=timezone.utc)
+STARTER = frozenset({'base', 'mail', 'sale', 'kr_sale'})
+GROWTH = STARTER | {'crm'}
+ROLES = (
+    ServiceRole('control_worker', ('agentic_smb.group_smb_worker',), 'smb_control'),
+    ServiceRole('crm_worker', ('agentic_smb_crm.group_crm_worker',), 'smb_crm', required_module='crm'),
+)
+
+
+def manifest(name, depends=(), **options):
+    return ModuleManifest(name=name, depends=tuple(depends), **options)
+
+
+class FakeManifests:
+    def read_all(self):
+        items = [manifest('base'), manifest('mail', ['base']), manifest('sale', ['mail']), manifest('crm', ['mail']),
+                 manifest('kr_sale', ['sale'], auto_install_on=frozenset({'sale'}), countries=frozenset({'kr'}))]
+        return {item.name: item for item in items}
+
+
+class FakeCatalog:
+    def load(self):
+        return PlanCatalog((PlanTier('starter', ('sale',), ('shop.stock',)), PlanTier('growth', ('crm',), ('crm.followup',))))
+
+
+class FakeToolPacks:
+    """One pack that is always on, one that needs `sale` and one that needs `crm`."""
+
+    def load(self):
+        return ToolPackCatalog((ToolPackSpec('core.base', frozenset(), always_on=True), ToolPackSpec('shop.stock', frozenset({'sale'})),
+                                ToolPackSpec('crm.followup', frozenset({'crm'}))))
+
+
+class Journal(list):
+    """Ordered record of port calls. `fail_at` makes the named call raise once reached."""
+
+    def __init__(self):
+        super().__init__()
+        self.fail_at = {}
+
+    def step(self, name, *details):
+        self.append((name, *details))
+        error = self.fail_at.get(name)
+        if error is not None:
+            raise error
+
+    def names(self):
+        return [entry[0] for entry in self]
+
+
+class FakeClock:
+    def __init__(self, start=T0):
+        self.current = start
+
+    def now(self):
+        return self.current
+
+    def advance(self, **delta):
+        self.current += timedelta(**delta)
+
+
+class SequenceSecrets:
+    """Generates recognisable values (SECRET-1, SECRET-2, ...) so a test can search logs for them."""
+
+    def __init__(self, prefix='SECRET'):
+        self.prefix, self.count, self.issued = prefix, 0, []
+
+    def new_secret(self):
+        self.count += 1
+        secret = Secret(f'{self.prefix}-{self.count}')
+        self.issued.append(secret.reveal())
+        return secret
+
+
+class InMemoryRegistry:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._tenants, self._keys, self._backups, self._checks = {}, {}, {}, {}
+
+    def register(self, request_key, fingerprint, tenant):
+        with self._lock:
+            known = self._keys.get(request_key)
+            if known is not None:
+                tenant_id, stored_fingerprint = known
+                if stored_fingerprint != fingerprint:
+                    raise IdempotencyConflictError(request_key)
+                return self._tenants[tenant_id], False
+            existing = self._tenants.get(tenant.tenant_id)
+            if existing is not None and existing.status is not TenantStatus.FAILED:
+                raise TenantAlreadyExistsError(tenant.tenant_id)
+            self._tenants[tenant.tenant_id] = tenant
+            self._keys[request_key] = (tenant.tenant_id, fingerprint)
+            return tenant, True
+
+    def get(self, tenant_id):
+        return self._tenants.get(tenant_id)
+
+    def save(self, tenant):
+        with self._lock:
+            if tenant.tenant_id not in self._tenants:
+                raise TenantNotFoundError(tenant.tenant_id)
+            self._tenants[tenant.tenant_id] = tenant
+
+    def list_all(self):
+        return tuple(self._tenants[key] for key in sorted(self._tenants))
+
+    def add_backup(self, tenant_id, record):
+        with self._lock:
+            if tenant_id not in self._tenants:
+                raise TenantNotFoundError(tenant_id)
+            self._backups.setdefault(tenant_id, []).append(record)
+
+    def latest_backup(self, tenant_id):
+        records = self._backups.get(tenant_id, [])
+        return max(records, key=lambda record: record.taken_at) if records else None
+
+    def list_backups(self, tenant_id):
+        return tuple(sorted(self._backups.get(tenant_id, []), key=lambda record: record.taken_at))
+
+    def remove_backup(self, tenant_id, location):
+        with self._lock:
+            records = self._backups.get(tenant_id, [])
+            records[:] = [record for record in records if record.location != location]
+
+    def add_restore_check(self, tenant_id, check):
+        with self._lock:
+            if tenant_id not in self._tenants:
+                raise TenantNotFoundError(tenant_id)
+            self._checks.setdefault(tenant_id, []).append(check)
+
+    def latest_restore_check(self, tenant_id):
+        checks = self._checks.get(tenant_id, [])
+        return max(enumerate(checks), key=lambda item: (item[1].checked_at, item[0]))[1] if checks else None  # a tie goes to the later one
+
+
+class FakeDatabases:
+    """Template databases and tenant databases, each a set of installed module names."""
+
+    def __init__(self, journal, templates=None):
+        self.j = journal
+        self.databases = {'smb_os_tpl_starter': set(STARTER), 'smb_os_tpl_growth': set(GROWTH)}
+        self.databases.update(templates or {})
+        self.rows = {}  # database -> {table: row count}; what the fingerprint reports
+        self.checks = {}  # database -> {table: content checksum}
+        self.fail_drop = False
+
+    def exists(self, database):
+        return database in self.databases
+
+    def clone(self, source, database, *, disconnect_source=False):
+        self.j.step('clone', source, database)
+        self.databases[database] = set(self.databases[source])
+        self.rows[database] = dict(self.rows.get(source, {}))
+        self.checks[database] = dict(self.checks.get(source, {}))
+
+    def drop(self, database):
+        self.j.append(('drop', database))
+        if self.fail_drop:
+            raise RuntimeError('drop failed')
+        self.databases.pop(database, None)
+        self.rows.pop(database, None)
+        self.checks.pop(database, None)
+
+    def installed_modules(self, database):
+        return frozenset(self.databases[database])
+
+    def create_empty(self, database):
+        self.j.step('create_empty', database)
+        self.databases[database] = set()
+
+    def archive_files(self, database, archive):
+        self.j.step('archive_files', database)
+        return 0, 0
+
+    @contextlib.contextmanager
+    def consistent_copy(self, database):
+        yield ConsistentCopy('fake-snapshot', self.fingerprint(database))
+
+    def unpack_files(self, database, archive):
+        self.j.step('unpack_files', database)
+
+    def fingerprint(self, database):
+        return DataFingerprint(table_counts=dict(self.rows.get(database, {})), checksums=dict(self.checks.get(database, {})),
+                               modules=frozenset(self.databases[database]), file_count=0, file_bytes=0)
+
+    def size_bytes(self, database):
+        return 1000 + len(self.databases[database])
+
+
+class FakeAdmin:
+    """Stand-in for the Odoo administration port. Keys are recognisable: KEY-<role>-<n>."""
+
+    def __init__(self, journal, databases):
+        self.j, self.databases, self.count, self.tool_packs = journal, databases, 0, {}
+
+    def _keys(self, roles):
+        keys = {}
+        for role in roles:
+            self.count += 1
+            keys[role.name] = Secret(f'KEY-{role.name}-{self.count}')
+        return keys
+
+    def initialize(self, database, admin_password, roles, keys_expire_at):
+        self.j.step('initialize', database, tuple(role.name for role in roles), keys_expire_at)
+        self.last_admin_password = admin_password
+        return self._keys(roles)
+
+    def issue_service_keys(self, database, roles, keys_expire_at):
+        self.j.step('issue_keys', database, tuple(role.name for role in roles), keys_expire_at)
+        return self._keys(roles)
+
+    def set_service_accounts_active(self, database, roles, active):
+        self.j.step('accounts_active', database, tuple(role.name for role in roles), active)
+
+    def set_modules_locked(self, database, modules, locked):
+        self.j.step('lock' if locked else 'unlock', database, frozenset(modules))
+
+    def set_tool_packs(self, database, packs):
+        self.j.step('tool_packs', database, tuple(packs))
+        self.tool_packs[database] = tuple(packs)
+
+
+class FakeRunner:
+    """Installing an app adds the modules listed in `effects` (app -> modules), like Odoo's dependency resolution."""
+
+    def __init__(self, journal, databases, effects=None):
+        self.j, self.databases = journal, databases
+        self.effects = effects if effects is not None else {'crm': {'crm'}}
+        self.fail_upgrade = {}  # database -> exception raised by the upgrade
+        self.on_upgrade = {}  # database -> callable(database) run by a successful upgrade, to change data
+
+    def install_modules(self, database, modules):
+        self.j.step('install', database, tuple(modules))
+        for module in modules:
+            self.databases.databases[database] |= self.effects.get(module, set())
+
+    def upgrade_modules(self, database, modules):
+        self.j.step('upgrade', database, tuple(modules))
+        if database in self.fail_upgrade:
+            raise self.fail_upgrade[database]
+        if database in self.on_upgrade:
+            self.on_upgrade[database](database)
+
+
+class InMemorySecrets:
+    def __init__(self, journal):
+        self.j, self.values = journal, {}
+
+    def put(self, tenant_id, name, secret):
+        self.j.step('secret_put', tenant_id, name)
+        self.values[(tenant_id, name)] = secret
+
+    def get(self, tenant_id, name):
+        return self.values.get((tenant_id, name))
+
+    def delete_all(self, tenant_id):
+        self.j.append(('secrets_deleted', tenant_id))
+        for key in [key for key in self.values if key[0] == tenant_id]:
+            del self.values[key]
+
+    def names(self, tenant_id):
+        return sorted(name for (owner, name) in self.values if owner == tenant_id)
+
+
+class FakeBackups:
+    """A backup adapter of one kind. A snapshot keeps the old fixed location; a dump gets a location from the time it was taken."""
+
+    def __init__(self, journal, databases, kind=SNAPSHOT):
+        self.j, self.databases, self.kind = journal, databases, kind
+        self.stored = {}  # location -> fingerprint of the database when it was backed up
+        self.fail_for = {}  # database -> exception raised when it is backed up
+        self.fail_restore = None  # exception raised by every restore
+        self.fail_remove = {}  # location -> exception raised when it is removed
+        self.damage_restore = None  # callable(database) run after a restore, to make it differ from the backup
+
+    def create(self, tenant_id, database, taken_at):
+        self.j.step('backup', tenant_id, database)
+        if database in self.fail_for:
+            raise self.fail_for[database]
+        location = f'smb_os_bk_{tenant_id}' if self.kind == SNAPSHOT else f'dump/{tenant_id}/{taken_at:%Y%m%d%H%M%S}'
+        self.stored[location] = self.databases.fingerprint(database)
+        return BackupRecord(kind=self.kind, location=location, taken_at=taken_at, size_bytes=self.databases.size_bytes(database))
+
+    def restore(self, record, database):
+        self.j.step('restore', record.location, database)
+        if self.fail_restore is not None:
+            raise self.fail_restore
+        fingerprint = self.stored[record.location]
+        self.databases.databases[database] = set(fingerprint.modules)
+        self.databases.rows[database] = dict(fingerprint.table_counts)
+        self.databases.checks[database] = dict(fingerprint.checksums)
+        if self.damage_restore is not None:
+            self.damage_restore(database)
+
+    def expected_fingerprint(self, record):
+        return self.stored[record.location]
+
+    def remove(self, record):
+        self.j.step('backup_removed', record.location)
+        if record.location in self.fail_remove:
+            raise self.fail_remove[record.location]
+        self.stored.pop(record.location, None)
+
+
+class InMemoryLeases:
+    """Like the PostgreSQL store, it reads the tenant and the lease and writes the lease while holding one lock."""
+
+    def __init__(self, registry):
+        self._registry, self._lock, self._leases = registry, threading.Lock(), {}
+
+    def transact(self, tenant_id, workload, decide):
+        with self._lock:
+            new = decide(self._registry.get(tenant_id), self._leases.get((tenant_id, workload)))
+            if new is not None:
+                self._leases[(tenant_id, workload)] = new
+            return new
+
+    def list_all(self):
+        return tuple(self._leases[key] for key in sorted(self._leases))
+
+
+class InMemoryRuntimeStore:
+    def __init__(self, journal):
+        self.j, self.stores = journal, {}
+
+    def create(self, tenant_id, password):
+        self.j.step('runtime_create', tenant_id)
+        if tenant_id in self.stores:
+            raise RuntimeStoreExistsError(tenant_id)
+        self.stores[tenant_id] = password
+        return Secret(f'postgresql://rt_{tenant_id}:{password.reveal()}@runtime.invalid/runtime')
+
+    def drop(self, tenant_id):
+        self.j.step('runtime_drop', tenant_id)
+        self.stores.pop(tenant_id, None)
+
+
+class InMemoryGatewayAccounts:
+    """Tokens are kept as hashes, like the real store."""
+
+    def __init__(self, journal):
+        self.j, self._lock, self._accounts = journal, threading.Lock(), {}
+
+    @staticmethod
+    def _hash(token):
+        return hashlib.sha256(token.reveal().encode()).hexdigest()
+
+    def open(self, tenant_id, token, monthly_limit_micro_usd):
+        self.j.step('gateway_open', tenant_id, monthly_limit_micro_usd)
+        with self._lock:
+            if tenant_id in self._accounts:
+                raise GatewayAccountExistsError(tenant_id)
+            self._accounts[tenant_id] = {'hash': self._hash(token), 'active': True, 'limit': monthly_limit_micro_usd}
+
+    def find_by_token(self, token):
+        digest = self._hash(token)
+        for tenant_id, row in self._accounts.items():
+            if row['hash'] == digest:
+                return GatewayAccount(tenant_id, row['active'], row['limit'])
+        return None
+
+    def find_by_tenant(self, tenant_id):
+        row = self._accounts.get(tenant_id)
+        return GatewayAccount(tenant_id, row['active'], row['limit']) if row else None
+
+    def set_active(self, tenant_id, active):
+        self.j.step('gateway_active', tenant_id, active)
+        with self._lock:
+            if tenant_id not in self._accounts:
+                raise GatewayAccountNotFoundError(tenant_id)
+            self._accounts[tenant_id]['active'] = active
+
+    def set_limit(self, tenant_id, monthly_limit_micro_usd):
+        with self._lock:
+            if tenant_id not in self._accounts:
+                raise GatewayAccountNotFoundError(tenant_id)
+            self._accounts[tenant_id]['limit'] = monthly_limit_micro_usd
+
+    def close(self, tenant_id):
+        self.j.step('gateway_close', tenant_id)
+        with self._lock:
+            self._accounts.pop(tenant_id, None)
+
+
+class InMemoryLedger:
+    def __init__(self):
+        self._lock, self._calls = threading.Lock(), {}
+
+    def _usage(self, tenant_id, period):
+        rows = [row for row in self._calls.values() if row.tenant_id == tenant_id and row.period == period]
+        return PeriodUsage(
+            settled_micro_usd=sum(row.actual_micro_usd for row in rows if row.status is CallStatus.SETTLED),
+            held_micro_usd=sum(row.reserved_micro_usd for row in rows if row.status in (CallStatus.HELD, CallStatus.UNKNOWN)),
+            rejected_calls=sum(1 for row in rows if row.status is CallStatus.REJECTED), calls=len(rows))
+
+    def record_call(self, tenant_id, period, decide):
+        with self._lock:
+            record = decide(self._usage(tenant_id, period))
+            if record.call_id in self._calls:
+                raise ValueError(f'call id {record.call_id} is already used')
+            self._calls[record.call_id] = record
+            return record
+
+    def change_call(self, call_id, decide):
+        with self._lock:
+            if call_id not in self._calls:
+                raise CallNotFoundError(call_id)
+            record = decide(self._calls[call_id])
+            self._calls[call_id] = record
+            return record
+
+    def usage(self, tenant_id, period):
+        with self._lock:
+            return self._usage(tenant_id, period)
+
+    def usage_by_tenant(self, period):
+        with self._lock:
+            tenants = sorted({row.tenant_id for row in self._calls.values() if row.period == period})
+            return {tenant_id: self._usage(tenant_id, period) for tenant_id in tenants}
+
+    def get(self, call_id):
+        return self._calls.get(call_id)
+
+
+def provider_reply(input_tokens=100, output_tokens=20, *, status=200, response_id='resp_1'):
+    return ProviderReply(status, {'id': response_id, 'object': 'response', 'status': 'completed',
+                                  'output': [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'ok'}]}],
+                                  'usage': {'input_tokens': input_tokens, 'output_tokens': output_tokens,
+                                            'total_tokens': input_tokens + output_tokens}})
+
+
+class FakeProvider:
+    """Answers with the configured reply, or raises the configured error. `before_answer` runs inside the call."""
+
+    def __init__(self):
+        self.calls, self.reply, self.error, self.before_answer = [], provider_reply(), None, None
+
+    def respond(self, payload):
+        self.calls.append(payload)
+        if self.before_answer is not None:
+            self.before_answer(payload)
+        if self.error is not None:
+            raise self.error
+        return self.reply
+
+
+class FakeServiceProbe:
+    def __init__(self):
+        self.reachable, self.asked = set(), []
+
+    def is_reachable(self, url):
+        self.asked.append(url)
+        return url in self.reachable
+
+
+class SequenceIds:
+    def __init__(self, prefix='call'):
+        self.prefix, self.count = prefix, 0
+
+    def new_id(self):
+        self.count += 1
+        return f'{self.prefix}-{self.count}'
+
+
+class World:
+    """All fakes wired together. Use cases are built from it by each test module."""
+
+    def __init__(self, effects=None):
+        self.journal = Journal()
+        self.clock = FakeClock()
+        self.registry = InMemoryRegistry()
+        self.databases = FakeDatabases(self.journal)
+        self.admin = FakeAdmin(self.journal, self.databases)
+        self.runner = FakeRunner(self.journal, self.databases, effects)
+        self.secrets = InMemorySecrets(self.journal)
+        self.generator = SequenceSecrets()
+        self.backups = FakeBackups(self.journal, self.databases)
+        self.dumps = FakeBackups(self.journal, self.databases, kind=PG_DUMP)
+        self.probe = FakeServiceProbe()
+        self.manifests, self.catalog, self.tool_pack_catalog = FakeManifests(), FakeCatalog(), FakeToolPacks()
+        self.leases = InMemoryLeases(self.registry)
+        self.runtime = InMemoryRuntimeStore(self.journal)
+        self.gateway = InMemoryGatewayAccounts(self.journal)
+        self.ledger = InMemoryLedger()
+        self.provider, self.ids = FakeProvider(), SequenceIds()

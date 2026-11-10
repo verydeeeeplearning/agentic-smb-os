@@ -3,6 +3,7 @@ from datetime import timedelta
 from odoo import api, fields, models
 
 from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, identifier, iso, lookup, now, remember, role
+from odoo.addons.agentic_smb.models.tool_pack import enabled_packs
 from .replenishment import BOUNDARY, PROFILE
 from .studio_compiler import COMPILER_VERSION, ERROR_MESSAGES, compile_definition, palette, template
 from .studio_control_compiler import COMPILER_VERSION as CONTROL_COMPILER_VERSION, CONTROL_PROFILE, compile_definition as compile_control_definition
@@ -15,10 +16,10 @@ WORKER = 'agentic_smb_replenishment.group_replenishment_worker'
 NATIVE_COMPILERS = (COMPILER_VERSION, CONTROL_COMPILER_VERSION, EXPRESSION_COMPILER_VERSION)
 
 
-def native_bundle(value):
+def native_bundle(value, packs=None):
     nested = value.get('schema_version') == 5
     controlled = value.get('schema_version') in (4, 5)
-    definition, definition_hash = (compile_expression_definition if nested else compile_control_definition if controlled else compile_definition)(value)
+    definition, definition_hash = (compile_expression_definition if nested else compile_control_definition if controlled else compile_definition)(value, packs)
     roles = expression_roles(definition) if nested else role_map(definition) if controlled else {
         kind: next(node['id'] for node in definition['nodes'] if node['kind'] == kind)
         for kind in ('start', 'agent', 'action', 'verify', 'end')}
@@ -68,7 +69,7 @@ class StudioAgentDefinition(models.Model):
         if existing:
             return existing._validate(fresh=True)
         try:
-            bundle = native_bundle(head.definition)
+            bundle = native_bundle(head.definition, enabled_packs(self.env))
             artifact_hash = digest(bundle)
             values = {'valid': True, 'manifest': dict(bundle, artifact_hash=artifact_hash),
                       'artifact_hash': artifact_hash, 'errors': []}

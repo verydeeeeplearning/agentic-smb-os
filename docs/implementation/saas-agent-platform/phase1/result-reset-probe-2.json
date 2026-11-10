@@ -1,0 +1,38 @@
+{
+ "rounds": 200,
+ "new_connection_small_json": {
+  "400": 131,
+  "reset:ChunkedEncodingError": 68,
+  "reset:ConnectionError": 1
+ },
+ "new_connection_large_json": {
+  "400": 101,
+  "reset:ChunkedEncodingError": 97,
+  "reset:ConnectionError": 2
+ },
+ "new_connection_small_json_connection_close": {
+  "400": 137,
+  "reset:ChunkedEncodingError": 59,
+  "reset:ConnectionError": 4
+ },
+ "keep_alive_session_small_json": {
+  "400": 139,
+  "reset:ChunkedEncodingError": 61
+ },
+ "new_connection_small_form": {
+  "400": 200
+ },
+ "bad_bearer_new_connection": {
+  "200": 125,
+  "reset:ChunkedEncodingError": 74,
+  "reset:ConnectionError": 1
+ },
+ "bad_bearer_keep_alive_session": {
+  "200": 125,
+  "reset:ChunkedEncodingError": 74,
+  "reset:ConnectionError": 1
+ },
+ "bad_bearer_single_send": {
+  "200": 200
+ }
+}

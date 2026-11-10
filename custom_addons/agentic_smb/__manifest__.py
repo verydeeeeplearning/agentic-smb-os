@@ -24,6 +24,8 @@
         'views/smb_improvement_views.xml',
         'views/smb_release_target_views.xml',
         'views/smb_operations_views.xml',
+        'views/smb_pack_effect_views.xml',
+        'data/pack_effect_cron.xml',
     ],
     'application': True,
     'installable': True,

@@ -1,0 +1,22 @@
+{
+ "rounds": 200,
+ "new_connection_small_json": {
+  "400": 100,
+  "reset:ChunkedEncodingError": 100
+ },
+ "new_connection_large_json": {
+  "reset:ChunkedEncodingError": 171,
+  "400": 29
+ },
+ "new_connection_small_json_connection_close": {
+  "reset:ChunkedEncodingError": 74,
+  "400": 126
+ },
+ "keep_alive_session_small_json": {
+  "400": 135,
+  "reset:ChunkedEncodingError": 65
+ },
+ "new_connection_small_form": {
+  "400": 200
+ }
+}

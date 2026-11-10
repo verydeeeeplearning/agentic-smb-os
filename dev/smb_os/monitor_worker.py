@@ -10,12 +10,12 @@ from pathlib import Path
 import time
 from uuid import UUID
 
-import psycopg
+import psycopg  # noqa: F401 - the lock errors are psycopg's, and the tests patch monitor_worker.psycopg
 import requests
 
 import portfolio_worker
 import replenishment_worker as runtime
-from i3_worker import RUNTIME_DSN
+import tenant_runtime
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / '.local/smb-os/monitor'
@@ -131,21 +131,20 @@ def main():
     if args.max_seconds is not None and args.max_seconds < 1:
         raise SystemExit('Evaluation duration must be positive')
     settings = json.loads((args.config or DIRECTORY / 'worker-config.json').read_text(encoding='utf-8'))
-    if settings['url'] != 'http://127.0.0.1:8069':
-        raise SystemExit('Only the isolated local virtual company is supported')
-    os.environ['LANGSMITH_TRACING'] = 'false'
-    os.environ['LANGCHAIN_TRACING_V2'] = 'false'
-    DIRECTORY.mkdir(parents=True, exist_ok=True)
-    logger = logging.getLogger('smb.inventory.monitor')
-    logger.setLevel(logging.INFO)
-    logger.addHandler(RotatingFileHandler(DIRECTORY / ('service-' + args.monitor + '.jsonl'),
-        maxBytes=1000000, backupCount=3, encoding='utf-8'))
-    client = MonitorClient(settings, logger)
-    portfolio_client = MonitorPortfolioClient(settings, logger)
-    with psycopg.connect(RUNTIME_DSN, autocommit=True, prepare_threshold=0) as lock:
-        owned = lock.execute('SELECT pg_try_advisory_lock(hashtextextended(%s, 0))',
-                             ['smb.inventory.monitor:' + args.monitor]).fetchone()[0]
-        if not owned:
+    with tenant_runtime.serving(settings, address_message='Only the isolated local virtual company is supported',
+                                lock_key='smb.inventory.monitor:' + args.monitor, workload='monitor:' + args.monitor,
+                                roles=('replenishment_worker',)) as served:
+        os.environ['LANGSMITH_TRACING'] = 'false'
+        os.environ['LANGCHAIN_TRACING_V2'] = 'false'
+        DIRECTORY.mkdir(parents=True, exist_ok=True)
+        logger = logging.getLogger('smb.inventory.monitor')
+        logger.setLevel(logging.INFO)
+        logger.addHandler(RotatingFileHandler(DIRECTORY / ('service-' + args.monitor + '.jsonl'),
+            maxBytes=1000000, backupCount=3, encoding='utf-8'))
+        settings = served.settings if served is not None else settings
+        client = MonitorClient(settings, logger)
+        portfolio_client = MonitorPortfolioClient(settings, logger)
+        if served is None:
             client.log('monitor.already_running', monitor_ref=args.monitor)
             print(json.dumps({'status': 'already_running', 'monitor_ref': args.monitor}), flush=True)
             return
@@ -156,7 +155,7 @@ def main():
         client.log('monitor.started', **state)
         print(json.dumps(state), flush=True)
         try:
-            run_monitor(client, args.monitor, lock, portfolio_client=portfolio_client, max_seconds=args.max_seconds,
+            run_monitor(client, args.monitor, served.lock, portfolio_client=portfolio_client, max_seconds=args.max_seconds,
                         crash_after_scan=args.crash_after_scan, crash_after_apply=args.crash_after_apply,
                         crash_before_apply=args.crash_before_apply)
         finally:

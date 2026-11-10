@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_pack_effect_view_list" model="ir.ui.view">
+        <field name="name">smb.pack.effect.view.list</field>
+        <field name="model">smb.pack.effect</field>
+        <field name="arch" type="xml">
+            <list string="승인 요청" create="0" edit="0" delete="0" decoration-warning="status == 'pending'"
+                  decoration-success="status == 'confirmed'" decoration-muted="status in ('declined', 'withdrawn', 'expired', 'rejected')">
+                <field name="proposed_at" string="요청 시각"/>
+                <field name="store_id" string="매장"/>
+                <field name="counterparty_ref" string="상대"/>
+                <field name="amount_display" string="금액"/>
+                <field name="headline" string="내용"/>
+                <field name="status" string="상태" widget="badge"/>
+                <field name="expires_at" string="만료 시각"/>
+            </list>
+        </field>
+    </record>
+    <record id="smb_pack_effect_view_form" model="ir.ui.view">
+        <field name="name">smb.pack.effect.view.form</field>
+        <field name="model">smb.pack.effect</field>
+        <field name="arch" type="xml">
+            <form string="승인 요청" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_open_approve" type="object" string="승인" class="btn-primary" groups="agentic_smb.group_smb_manager"
+                            invisible="status != 'pending'"/>
+                    <button name="action_open_grant" type="object" string="위임 만들기" groups="agentic_smb.group_smb_manager"
+                            invisible="status != 'pending'"/>
+                    <button name="action_open_decline" type="object" string="거절" groups="agentic_smb.group_smb_manager"
+                            invisible="status != 'pending'"/>
+                    <button name="action_open_withdraw" type="object" string="철회" groups="agentic_smb.group_smb_manager"
+                            invisible="status not in ('pending', 'approved')"/>
+                    <field name="status" widget="statusbar" statusbar_visible="pending,approved,dispatched,confirmed"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="status" invisible="status != 'pending'">
+                        아직 아무것도 전송되지 않았습니다. 승인하기 전에 아래 상대, 금액, 보낼 내용을 확인하세요. 기한까지 승인하지 않으면 자동으로 만료됩니다.
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="status != 'approved'">
+                        승인했지만 아직 전송되지 않았습니다. 전송 실행기가 인가를 요청할 때 승인, 위임, 예산을 다시 확인합니다.
+                    </div>
+                    <group>
+                        <group string="요청">
+                            <field name="store_id" string="매장"/>
+                            <field name="counterparty_ref" string="상대"/>
+                            <field name="amount_display" string="금액"/>
+                            <field name="proposed_at" string="요청 시각"/>
+                            <field name="expires_at" string="만료 시각"/>
+                        </group>
+                        <group string="결정">
+                            <field name="decided_by_id" string="결정한 사람"/>
+                            <field name="decided_at" string="결정 시각"/>
+                            <field name="decision_reason" string="결정 이유"/>
+                            <field name="delegation_id" string="위임"/>
+                            <field name="budget_id" string="예산"/>
+                        </group>
+                    </group>
+                    <separator string="보낼 내용"/>
+                    <field name="message_text" nolabel="1" widget="text" class="w-100"/>
+                    <group string="전송 결과" invisible="status in ('pending', 'approved', 'declined', 'withdrawn', 'expired')">
+                        <field name="dispatch_authorized_at" string="전송 인가 시각"/>
+                        <field name="reservation_state" string="예산 예약"/>
+                        <field name="reserved_minor" string="예약액(원)"/>
+                        <field name="settled_minor" string="정산액(원)"/>
+                        <field name="policy_violation" string="위반 표시" invisible="not policy_violation"/>
+                    </group>
+                    <notebook>
+                        <page string="영수증" name="receipts">
+                            <field name="receipt_ids" nolabel="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="received_at" string="받은 시각"/>
+                                    <field name="receipt_hash" string="영수증 해시"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="기술 정보" name="technical">
+                            <group>
+                                <field name="public_id" string="요청 번호"/>
+                                <field name="send_tool_key" string="보내기 도구"/>
+                                <field name="payload_hash" string="내용 해시"/>
+                                <field name="draft_id" string="초안"/>
+                                <field name="run_id" string="실행"/>
+                                <field name="dispatch_ref" string="전송 인가 번호"/>
+                                <field name="revision" string="개정"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="smb_pack_effect_view_search" model="ir.ui.view">
+        <field name="name">smb.pack.effect.view.search</field>
+        <field name="model">smb.pack.effect</field>
+        <field name="arch" type="xml">
+            <search string="승인 요청">
+                <field name="counterparty_ref" string="상대"/>
+                <field name="store_id" string="매장"/>
+                <field name="public_id" string="요청 번호"/>
+                <filter name="pending" string="승인 대기" domain="[('status', '=', 'pending')]"/>
+                <filter name="approved" string="승인됨(전송 전)" domain="[('status', '=', 'approved')]"/>
+                <filter name="in_flight" string="전송 중" domain="[('status', 'in', ['dispatched', 'unknown'])]"/>
+                <filter name="closed" string="끝남" domain="[('status', 'in', ['confirmed', 'rejected', 'declined', 'withdrawn', 'expired'])]"/>
+                <group>
+                    <filter name="by_status" string="상태" context="{'group_by': 'status'}"/>
+                    <filter name="by_store" string="매장" context="{'group_by': 'store_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="smb_pack_effect_decision_view_form" model="ir.ui.view">
+        <field name="name">smb.pack.effect.decision.view.form</field>
+        <field name="model">smb.pack.effect.decision</field>
+        <field name="arch" type="xml">
+            <form string="요청 결정">
+                <field name="kind" invisible="1"/>
+                <field name="request_key" invisible="1"/>
+                <field name="usable_delegation_ids" invisible="1"/>
+                <div class="alert alert-info" role="status" invisible="kind != 'approve'">
+                    승인하면 선택한 위임의 한도와 예산 안에서 아래 내용을 보낼 수 있게 됩니다. 전송은 승인한 직후가 아니라 전송 실행기가 인가를 요청할 때 시작되며, 그때 승인, 위임, 예산을 다시 확인합니다. 쓸 수 있는 위임이 없으면 이 창을 닫고 '위임 만들기'로 먼저 만드세요.
+                </div>
+                <div class="alert alert-warning" role="status" invisible="kind != 'decline'">
+                    거절하면 이 요청은 끝나며 다시 승인할 수 없습니다. 적은 이유는 기록으로 남습니다.
+                </div>
+                <div class="alert alert-warning" role="status" invisible="kind != 'withdraw'">
+                    철회하면 아직 전송되지 않은 이 요청이 끝납니다. 이미 전송이 시작된 요청은 철회할 수 없습니다. 적은 이유는 기록으로 남습니다.
+                </div>
+                <group>
+                    <field name="effect_id" string="요청" readonly="1" force_save="1" options="{'no_open': True}"/>
+                    <field name="counterparty_ref" string="상대"/>
+                    <field name="amount_display" string="금액"/>
+                </group>
+                <separator string="보낼 내용"/>
+                <field name="message_text" nolabel="1" widget="text" class="w-100"/>
+                <group invisible="kind != 'approve'">
+                    <field name="delegation_id" string="위임" required="kind == 'approve'" domain="[('id', 'in', usable_delegation_ids)]"
+                           options="{'no_create': True, 'no_open': True}" placeholder="이 요청을 허용하는 위임을 고르세요"/>
+                </group>
+                <group invisible="kind == 'approve'">
+                    <field name="reason" string="이유" required="kind != 'approve'" placeholder="1자 이상 256자 이하"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="승인" class="btn-primary" invisible="kind != 'approve'"/>
+                    <button name="action_confirm" type="object" string="거절" class="btn-primary" invisible="kind != 'decline'"/>
+                    <button name="action_confirm" type="object" string="철회" class="btn-primary" invisible="kind != 'withdraw'"/>
+                    <button string="닫기" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="smb_pack_effect_grant_view_form" model="ir.ui.view">
+        <field name="name">smb.pack.effect.grant.view.form</field>
+        <field name="model">smb.pack.effect.grant</field>
+        <field name="arch" type="xml">
+            <form string="위임 만들기">
+                <field name="request_key" invisible="1"/>
+                <field name="store_id" invisible="1"/>
+                <div class="alert alert-info" role="status">
+                    이 요청을 승인하려면 예산과 위임이 필요합니다. 위임은 아래 도구와 상대에게만, 정한 한도 안에서, 정한 시간 동안 쓸 수 있습니다. 도구와 상대는 요청에서 가져오므로 바꿀 수 없습니다. 만든 뒤에는 이어서 승인 창이 열립니다.
+                </div>
+                <group string="요청">
+                    <field name="effect_id" string="요청" readonly="1" force_save="1" options="{'no_open': True}"/>
+                    <field name="amount_display" string="요청 금액"/>
+                    <field name="send_tool_key" string="도구" readonly="1"/>
+                    <field name="counterparty_ref" string="상대" readonly="1"/>
+                </group>
+                <group string="예산">
+                    <field name="budget_id" string="기존 예산" domain="[('store_id', '=', store_id)]" options="{'no_create': True, 'no_open': True}"
+                           invisible="new_budget_name or new_budget_limit"/>
+                    <field name="new_budget_name" string="새 예산 이름" invisible="budget_id"/>
+                    <field name="new_budget_limit" string="새 예산 한도(원)" invisible="budget_id"/>
+                </group>
+                <group string="위임">
+                    <field name="amount_limit_minor" string="한 건당 한도(원)" required="1"/>
+                    <field name="hours" string="유효 시간(1~720시간)"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="위임 만들기" class="btn-primary"/>
+                    <button string="닫기" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="smb_pack_effect_action" model="ir.actions.act_window">
+        <field name="name">승인 요청</field>
+        <field name="res_model">smb.pack.effect</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_pending': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">승인을 기다리는 요청이 없습니다.</p>
+            <p>Agent가 만든 초안이 검증을 마치면 이곳에 승인 요청으로 나타납니다. 처리를 끝낸 요청은 위 검색창에서 '승인 대기' 조건을 지우면 볼 수 있습니다.</p>
+        </field>
+    </record>
+    <menuitem id="smb_pack_effect_menu" name="승인 요청" parent="agentic_smb_menu_root" action="smb_pack_effect_action" sequence="15"/>
+</odoo>

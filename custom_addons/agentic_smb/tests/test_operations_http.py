@@ -4,13 +4,14 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 from odoo import Command
-from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tests import new_test_user, tagged
+from .http_case import SmbHttpCase
 
 from .test_operations import envelope
 
 
 @tagged('-at_install', 'post_install')
-class TestOperationsHttp(HttpCase):
+class TestOperationsHttp(SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

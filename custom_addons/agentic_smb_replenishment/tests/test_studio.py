@@ -7,7 +7,8 @@ from uuid import uuid4
 
 from odoo import Command
 from odoo.exceptions import AccessError
-from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tests import new_test_user, tagged
+from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
 from odoo.addons.agentic_smb.models.control_record import ControlError
 
@@ -317,7 +318,7 @@ class TestInventoryStudio(StudioFixture, ReplenishmentCommon):
 
 
 @tagged('-at_install', 'post_install')
-class TestInventoryStudioHttp(StudioFixture, ReplenishmentFixture, HttpCase):
+class TestInventoryStudioHttp(StudioFixture, ReplenishmentFixture, SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
