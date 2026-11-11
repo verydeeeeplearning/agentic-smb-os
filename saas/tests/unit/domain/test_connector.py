@@ -16,27 +16,60 @@ def secrets(**values):
 
 class CredentialNameTest(unittest.TestCase):
     def test_the_name_says_the_provider_and_the_store_and_is_a_valid_secret_name(self):
-        self.assertEqual(credential_name('toss_place', '420000000001'), 'connector/toss_place_420000000001')
-        self.assertEqual(credential_name('sample_pos', 'shop_77'), 'connector/sample_pos_shop_77')
-        self.assertRegex(credential_name('sample_pos', 'SHOP-77'), r'^connector/sample_pos_[0-9a-f]{16}$')
+        self.assertEqual(credential_name('toss_place', '420000000001'), 'connector/toss_place/r_420000000001')
+        self.assertEqual(credential_name('sample_pos', 'shop_77'), 'connector/sample_pos/r_shop_77')
+        self.assertRegex(credential_name('sample_pos', 'SHOP-77'), r'^connector/sample_pos/h_[0-9a-f]{16}$')
         self.assertTrue(credential_name('toss_place', '420000000001').startswith(CREDENTIAL_PREFIX))
 
     def test_a_store_reference_that_does_not_fit_gets_a_digest_and_two_references_never_share_a_name(self):
         long_name = credential_name('sample_pos', 'SHOP-' + '9' * 80)
         self.assertLessEqual(len(long_name), 64)
-        self.assertRegex(long_name, r'^connector/sample_pos_[0-9a-f]{16}$')
+        self.assertRegex(long_name, r'^connector/sample_pos/h_[0-9a-f]{16}$')
+        self.assertRegex(credential_name('sample_pos', '9' * 60), r'^connector/sample_pos/h_[0-9a-f]{16}$')   # too long, not a wrong character
         self.assertNotEqual(credential_name('sample_pos', 'SHOP-77'), credential_name('sample_pos', 'shop_77'))
-        self.assertRegex(credential_name('sample_pos', '---'), r'^connector/sample_pos_[0-9a-f]{16}$')
-        self.assertRegex(credential_name('sample_pos', ''), r'^connector/sample_pos_[0-9a-f]{16}$')   # nothing is not a reference
+        self.assertRegex(credential_name('sample_pos', '---'), r'^connector/sample_pos/h_[0-9a-f]{16}$')
+        self.assertRegex(credential_name('sample_pos', ''), r'^connector/sample_pos/h_[0-9a-f]{16}$')   # nothing is not a reference
         with self.assertRaises(InvalidConnectorError):                      # half a surrogate pair cannot be written as UTF-8
             credential_name('sample_pos', 'SHOP-\ud800')
         for provider_id in ('Sample POS', 'sample/pos', ''):                # a name is only made for a provider id that is one
             with self.subTest(provider_id=provider_id), self.assertRaises(InvalidConnectorError):
                 credential_name(provider_id, 'SHOP-77')
 
+    def test_the_provider_and_the_reference_are_kept_apart_so_no_two_pairs_share_a_name(self):
+        providers = ('toss', 'toss_place', 'toss_place_b', 'sample_pos')
+        references = ('place_42', '42', 'b_42', 'place', '', 'SHOP-77', 'shop_77', '0123456789abcdef', 'x' * 60)
+        names = {}
+        for provider_id in providers:
+            for merchant_ref in references:
+                name = credential_name(provider_id, merchant_ref)
+                self.assertNotIn(name, names, f'{(provider_id, merchant_ref)} shares a name with {names.get(name)}')
+                names[name] = (provider_id, merchant_ref)
+        digest = credential_name('sample_pos', 'SHOP-77').rsplit('h_', 1)[1]
+        self.assertNotEqual(credential_name('sample_pos', digest), credential_name('sample_pos', 'SHOP-77'))   # a reference that looks like a digest
+
+    def test_every_name_fits_the_secret_store_even_with_the_longest_provider_id(self):
+        longest = 'p' + 'q' * 31
+        for merchant_ref in ('1', '9' * 18, 'a' * 19, 'a' * 20, 'SHOP-' + '9' * 80):
+            with self.subTest(length=len(merchant_ref)):
+                name = credential_name(longest, merchant_ref)
+                self.assertLessEqual(len(name), 64)
+                self.assertRegex(name, r'^[a-z][a-z0-9_/]{0,63}$')       # the name pattern of both secret stores
+                self.assertEqual(credential_ref(name), 'control:' + name)
+        at_limit = credential_name(longest, 'a' * 19)                       # the longest reference that is still used as it is
+        self.assertEqual((len(at_limit), at_limit.split('/')[2][:2]), (64, 'r_'))
+        self.assertEqual(credential_name(longest, 'a' * 20).split('/')[2][:2], 'h_')
+
+    def test_a_store_reference_that_is_not_text_is_refused_as_a_connector_error(self):
+        for bad in (None, 42, b'x', ['a'], object()):
+            with self.subTest(bad=type(bad).__name__), self.assertRaises(InvalidConnectorError):
+                credential_name('sample_pos', bad)
+
     def test_the_reference_a_customer_database_keeps_is_the_name_behind_a_prefix(self):
-        self.assertEqual(credential_ref('connector/toss_place_420000000001'), 'control:connector/toss_place_420000000001')
-        for bad in ('service/control_worker', 'admin_password', 'connector/', 'connector/Upper', ''):
+        self.assertEqual(credential_ref('connector/toss_place/r_420000000001'), 'control:connector/toss_place/r_420000000001')
+        self.assertEqual(credential_ref('connector/sample_pos/h_0123456789abcdef'), 'control:connector/sample_pos/h_0123456789abcdef')
+        for bad in ('service/control_worker', 'admin_password', 'connector/', 'connector/Upper', '', 'connector/toss_place_420000000001',
+                    'connector/toss_place/x_1', 'connector/toss_place/r_', 'connector/toss_place/r_Upper', 'connector//r_1',
+                    'connector/toss_place/r_1/extra', 'connector/toss_place/h_' + 'a' * 60):
             with self.subTest(bad=bad), self.assertRaises(InvalidConnectorError):
                 credential_ref(bad)
 

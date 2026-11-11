@@ -405,7 +405,7 @@ class CollectionsTest(unittest.TestCase):
 
 
 SUMMARY = {'connection_ref': 'conn-1', 'provider': 'toss_place', 'merchant_ref': '420000000001', 'source_mode': 'mock_contract',
-           'credential_ref': 'control:connector/toss_place_420000000001', 'timezone': 'Asia/Seoul'}
+           'credential_ref': 'control:connector/toss_place/r_420000000001', 'timezone': 'Asia/Seoul'}
 KEYS = {'access_key': 'ACCESS-VALUE', 'secret_key': 'SECRET-VALUE'}
 
 
@@ -422,14 +422,14 @@ class SourcesTest(unittest.TestCase):
         return service.Sources(self.sales, settings, Path('raw'), build=build)
 
     def test_the_credentials_the_connection_names_are_taken_from_the_assignment(self):
-        settings = {'connector_credentials': {'connector/toss_place_420000000001': KEYS}, 'mock_providers': {'toss_place': {'port': 18999}}}
+        settings = {'connector_credentials': {'connector/toss_place/r_420000000001': KEYS}, 'mock_providers': {'toss_place': {'port': 18999}}}
         source = self.sources(settings).of('conn-1')
         self.assertEqual(self.built, [('toss_place', {'mode': 'mock_contract', 'merchant_ref': '420000000001', 'credentials': KEYS,
                                                       'raw_directory': Path('raw'), 'mock': {'port': 18999}})])
         self.assertEqual(source.mode, 'mock_contract')
 
     def test_a_connection_whose_credentials_the_worker_was_not_given_is_not_read(self):
-        for settings in ({}, {'connector_credentials': {}}, {'connector_credentials': {'connector/toss_place_9': KEYS}}):
+        for settings in ({}, {'connector_credentials': {}}, {'connector_credentials': {'connector/toss_place/r_9': KEYS}}):
             with self.subTest(settings=settings), self.assertRaises(ValueError) as caught:
                 self.sources(settings).of('conn-1')
             self.assertEqual(str(caught.exception), 'connector_credentials_missing')
@@ -448,19 +448,19 @@ class SourcesTest(unittest.TestCase):
                  dict(SUMMARY, credential_ref='vault:somewhere'), dict(SUMMARY, credential_ref=None))
         for summary in cases:
             with self.subTest(summary=summary), self.assertRaises(ValueError) as caught:
-                self.sources({'connector_credentials': {'connector/toss_place_420000000001': KEYS}}, **{'conn-1': summary}).of('conn-1')
+                self.sources({'connector_credentials': {'connector/toss_place/r_420000000001': KEYS}}, **{'conn-1': summary}).of('conn-1')
             self.assertIn(str(caught.exception), ('connector_credentials_missing', 'credential_ref_unsupported'))
             self.assertEqual(self.built, [])
 
     def test_a_real_store_is_never_given_the_address_of_a_mock(self):
-        settings = {'connector_credentials': {'connector/toss_place_420000000001': KEYS}, 'mock_providers': {'toss_place': {'port': 18999}}}
+        settings = {'connector_credentials': {'connector/toss_place/r_420000000001': KEYS}, 'mock_providers': {'toss_place': {'port': 18999}}}
         self.sources(settings, **{'conn-1': dict(SUMMARY, source_mode='live_readonly')}).of('conn-1')
         self.assertEqual((self.built[0][1]['mode'], self.built[0][1]['mock']), ('live_readonly', None))
 
     def test_each_connection_gets_one_adapter_for_the_pass_and_all_are_closed_at_its_end(self):
         second = dict(SUMMARY, connection_ref='conn-2', provider='sample_pos', merchant_ref='SHOP-77',
-                      credential_ref='control:connector/sample_pos_shop')
-        settings = {'connector_credentials': {'connector/toss_place_420000000001': KEYS, 'connector/sample_pos_shop': {'token': 'TOKEN-VALUE'}},
+                      credential_ref='control:connector/sample_pos/h_c42c2110e26665d0')
+        settings = {'connector_credentials': {'connector/toss_place/r_420000000001': KEYS, 'connector/sample_pos/h_c42c2110e26665d0': {'token': 'TOKEN-VALUE'}},
                     'mock_providers': {'sample_pos': {'fixture': 'feed.json'}}}
         sources = self.sources(settings, **{'conn-1': SUMMARY, 'conn-2': second})
         first = sources.of('conn-1')

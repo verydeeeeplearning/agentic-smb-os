@@ -151,14 +151,14 @@ class AssignedModeTest(unittest.TestCase):
         w = World()
         collect = ServiceRole('operations_worker', ('agentic_smb.group_smb_operations_worker',), 'smb_operations')
         provision_tenant(w, roles=ROLES + (collect,)).execute(ProvisionTenantRequest('req-1', 'cafe1', 'starter'))
-        w.secrets.put('cafe1', 'connector/toss_place_420000000001', Secret(json.dumps({'access_key': 'ACCESS-VALUE', 'secret_key': 'SECRET-VALUE'})))
+        w.secrets.put('cafe1', 'connector/toss_place/r_420000000001', Secret(json.dumps({'access_key': 'ACCESS-VALUE', 'secret_key': 'SECRET-VALUE'})))
         self.w, self.plane = w, plane_for(w)
 
     def test_a_worker_that_collects_gets_the_provider_credentials_of_its_tenant_by_name(self):
         self.collecting_world()
         with self.serve(roles=('control_worker', 'operations_worker')) as served:
             self.assertEqual(served.settings['connector_credentials'],
-                             {'connector/toss_place_420000000001': {'access_key': 'ACCESS-VALUE', 'secret_key': 'SECRET-VALUE'}})
+                             {'connector/toss_place/r_420000000001': {'access_key': 'ACCESS-VALUE', 'secret_key': 'SECRET-VALUE'}})
             self.assertEqual(served.settings['operations_worker_key'], self.w.secrets.get('cafe1', 'service/operations_worker').reveal())
 
     def test_a_worker_that_does_not_collect_gets_no_provider_credentials(self):
@@ -168,7 +168,7 @@ class AssignedModeTest(unittest.TestCase):
 
     def test_a_settings_file_cannot_hand_in_provider_credentials_of_its_own(self):
         self.collecting_world()
-        settings = dict(ASSIGNED, connector_credentials={'connector/toss_place_420000000001': {'access_key': 'FROM-THE-FILE', 'secret_key': 'X'}})
+        settings = dict(ASSIGNED, connector_credentials={'connector/toss_place/r_420000000001': {'access_key': 'FROM-THE-FILE', 'secret_key': 'X'}})
         with self.serve(roles=('control_worker',), settings=settings) as served:
             self.assertEqual(served.settings['connector_credentials'], {})
 

@@ -87,7 +87,7 @@ class TestProviderRegistry(OperationsCommon):
         self.assertEqual(code_of(self, lambda: self.new(provider='hook_pos', merchant_ref='H001')), 'provider_not_usable')
 
     def test_the_credential_reference_is_the_mock_one_or_a_name_in_the_control_plane(self):
-        for index, credential_ref in enumerate(('control:connector/toss_place_420000000001', 'control:a', 'control:' + 'a' * 64)):
+        for index, credential_ref in enumerate(('control:connector/toss_place/r_420000000001', 'control:a', 'control:' + 'a' * 64)):
             with self.subTest(credential_ref=credential_ref):
                 self.assertEqual(self.new(merchant_ref=str(420000000100 + index), credential_ref=credential_ref).credential_ref, credential_ref)
         for credential_ref in ('control:', 'control:Connector/x', 'control:connector/../x', 'control:' + 'a' * 65, 'vault:x', 'local:other',

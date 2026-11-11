@@ -34,28 +34,29 @@
     "none of them is in any table of the runtime database": true
   },
   "timings_seconds": {
-    "init-control": 2.4,
-    "provision the package": 97.0,
-    "acceptance with a connection the manager made": 4.3,
-    "acceptance after the registration": 5.3,
-    "wait for the Odoo server": 0.5,
-    "day collection with refused keys": 1.5,
-    "day collection before the products are mapped": 2.1,
-    "day collection with the right keys": 2.6,
-    "acceptance after the first collection": 5.4,
-    "pass: a page of the provider fails": 3.0,
-    "pass: the same slot again": 2.4,
-    "pass: the provider refuses the keys": 2.9,
-    "pass: the provider answers too late": 13.3,
-    "install the module of the second provider": 7.7,
-    "wait for the next 5-minute slot (recovery)": 232.1,
-    "pass: the provider answers again": 5.5,
-    "wait for the next 5-minute slot (what is new)": 292.9,
+    "init-control": 1.3,
+    "provision the package": 68.1,
+    "acceptance with a connection the manager made": 4.1,
+    "acceptance after the registration": 3.9,
+    "wait for the Odoo server": 0.4,
+    "day collection with refused keys": 1.4,
+    "day collection before the products are mapped": 1.5,
+    "day collection with the right keys": 1.9,
+    "acceptance after the first collection": 4.1,
+    "wait for the next 5-minute slot (room for two passes in one slot)": 133.7,
+    "pass: a page of the provider fails": 2.4,
+    "pass: the same slot again": 2.0,
+    "pass: the provider refuses the keys": 2.1,
+    "pass: the provider answers too late": 12.1,
+    "install the module of the second provider": 5.8,
+    "wait for the next 5-minute slot (recovery)": 258.5,
+    "pass: the provider answers again": 3.9,
+    "wait for the next 5-minute slot (what is new)": 295.0,
     "pass: one new order": 2.8,
-    "scan the customer database": 1.8,
+    "scan the customer database": 1.3,
     "scan the control database": 0.0,
-    "scan the runtime database": 0.0,
-    "whole run": 757.1
+    "scan the runtime database": 0.1,
+    "whole run": 871.1
   },
   "numbers": {
     "business days": {
@@ -73,18 +74,18 @@
         "status": "failed",
         "window": {
           "from": "2026-11-10T15:00:00Z",
-          "to": "2026-11-11T02:10:28.580659Z"
+          "to": "2026-11-11T02:55:09.061500Z"
         },
         "provider_error": {
           "code": "provider_unavailable",
           "http_status": 503,
           "retry_after_seconds": null,
-          "raw_ref": ".local/smb-os/schedules/raw/wf3b9b80/dfdd910e254337c384266646747cfcff0cd439a1333253d8f51ca24b3ad8af21.json",
+          "raw_ref": ".local/smb-os/schedules/raw/wf9f423b/dfdd910e254337c384266646747cfcff0cd439a1333253d8f51ca24b3ad8af21.json",
           "completed_pages": [
             {
-              "raw_ref": ".local/smb-os/schedules/raw/wf3b9b80/9abc06d568c151260ad69c3c51a7335f930c60b0389f4ae8f1b142288b4d1a56.json",
-              "raw_hash": "9abc06d568c151260ad69c3c51a7335f930c60b0389f4ae8f1b142288b4d1a56",
-              "received_at": "2026-11-11T02:10:28.684364Z",
+              "raw_ref": ".local/smb-os/schedules/raw/wf9f423b/e899ee92a35b8a179027130ed5a2ac67c2199f3faa934fba8fb377ff618745cc.json",
+              "raw_hash": "e899ee92a35b8a179027130ed5a2ac67c2199f3faa934fba8fb377ff618745cc",
+              "received_at": "2026-11-11T02:55:09.147742Z",
               "page_index": 1,
               "item_count": 2,
               "terminal": false
@@ -96,14 +97,14 @@
         "pass": "refused keys",
         "status": "failed",
         "window": {
-          "to": "2026-11-11T02:10:28.580659Z",
+          "to": "2026-11-11T02:55:09.061500Z",
           "from": "2026-11-10T15:00:00Z"
         },
         "provider_error": {
           "code": "auth_error",
           "http_status": 401,
           "retry_after_seconds": null,
-          "raw_ref": ".local/smb-os/schedules/raw/wf3b9b80/e2c8c371d9a7ca603ddafd3d2a3d33f8f35ec72b0c18af9ef0ec1e3f58ef0802.json",
+          "raw_ref": ".local/smb-os/schedules/raw/wf9f423b/e2c8c371d9a7ca603ddafd3d2a3d33f8f35ec72b0c18af9ef0ec1e3f58ef0802.json",
           "completed_pages": []
         }
       },
@@ -111,7 +112,7 @@
         "pass": "late answer",
         "status": "failed",
         "window": {
-          "to": "2026-11-11T02:10:28.580659Z",
+          "to": "2026-11-11T02:55:09.061500Z",
           "from": "2026-11-10T15:00:00Z"
         },
         "provider_error": {
@@ -127,7 +128,7 @@
         "status": "collected",
         "window": {
           "from": "2026-11-10T15:00:00Z",
-          "to": "2026-11-11T02:15:07.046743Z"
+          "to": "2026-11-11T03:00:06.360531Z"
         },
         "provider_error": null
       },
@@ -135,8 +136,8 @@
         "pass": "new order",
         "status": "collected",
         "window": {
-          "from": "2026-11-11T02:15:07.046743Z",
-          "to": "2026-11-11T02:20:05.957110Z"
+          "from": "2026-11-11T03:00:06.360531Z",
+          "to": "2026-11-11T03:05:06.094131Z"
         },
         "provider_error": null
       }
@@ -145,47 +146,47 @@
       {
         "command": "connector-register",
         "exit": 2,
-        "seconds": 1.0
+        "seconds": 0.6
       },
       {
         "command": "secret-key-new",
         "exit": 0,
-        "seconds": 1.0
+        "seconds": 0.6
       },
       {
         "command": "secret-key-new",
         "exit": 1,
-        "seconds": 0.9
+        "seconds": 0.7
       },
       {
         "command": "init-control",
         "exit": 0,
-        "seconds": 2.4
+        "seconds": 1.3
       },
       {
         "command": "package-draft",
         "exit": 0,
-        "seconds": 1.0
+        "seconds": 0.7
       },
       {
         "command": "provision",
         "exit": 0,
-        "seconds": 97.0
+        "seconds": 68.1
       },
       {
         "command": "acceptance",
         "exit": 4,
-        "seconds": 4.3
+        "seconds": 4.1
       },
       {
         "command": "connector-register",
         "exit": 2,
-        "seconds": 3.8
+        "seconds": 3.9
       },
       {
         "command": "connectors",
         "exit": 0,
-        "seconds": 0.9
+        "seconds": 0.7
       },
       {
         "command": "connector-register",
@@ -195,75 +196,75 @@
       {
         "command": "connector-register",
         "exit": 2,
-        "seconds": 0.8
+        "seconds": 0.7
       },
       {
         "command": "connector-register",
         "exit": 2,
-        "seconds": 0.8
+        "seconds": 0.7
       },
       {
         "command": "connector-register",
         "exit": 2,
-        "seconds": 0.8
+        "seconds": 0.7
       },
       {
         "command": "connector-register",
         "exit": 2,
+        "seconds": 3.9
+      },
+      {
+        "command": "connectors",
+        "exit": 0,
+        "seconds": 0.7
+      },
+      {
+        "command": "connector-register",
+        "exit": 0,
         "seconds": 4.0
       },
       {
         "command": "connectors",
         "exit": 0,
-        "seconds": 0.8
-      },
-      {
-        "command": "connector-register",
-        "exit": 0,
-        "seconds": 3.8
-      },
-      {
-        "command": "connectors",
-        "exit": 0,
-        "seconds": 0.9
+        "seconds": 0.7
       },
       {
         "command": "acceptance",
         "exit": 4,
-        "seconds": 5.3
+        "seconds": 3.9
       },
       {
         "command": "connector-register",
         "exit": 0,
-        "seconds": 4.9
+        "seconds": 3.9
       },
       {
         "command": "acceptance",
         "exit": 4,
-        "seconds": 5.4
+        "seconds": 4.1
       },
       {
         "command": "connectors",
         "exit": 0,
-        "seconds": 0.8
+        "seconds": 0.7
       },
       {
         "command": "connector-register",
         "exit": 2,
-        "seconds": 3.8
+        "seconds": 3.5
       }
     ],
     "connections": {
       "toss_place": {
-        "credential_ref": "control:connector/toss_place_420000000001",
+        "credential_ref": "control:connector/toss_place/r_420000000001",
         "fulfilment": "immediate"
       },
       "sample_pos": {
-        "credential_ref": "control:connector/sample_pos_c42c2110e26665d0",
+        "credential_ref": "control:connector/sample_pos/h_c42c2110e26665d0",
         "fulfilment": "deferred"
       },
-      "made by the manager, not counted": "f1a3b8b2-89c1-47d5-a285-5caf977f9b82"
+      "made by the manager, not counted": "545d6010-ed55-46a8-9252-9b56dd3a2c70"
     }
   },
-  "tenant": "wf3b9b80"
+  "tenant": "wf9f423b"
 }

@@ -68,7 +68,7 @@ OUT = HERE / 'result-e2e-connector.json'
 CONF = WORK / 'odoo-e2e.conf'  # the development configuration plus the folder of the test-only provider module
 KEY_FILE = WORK / 'keys' / 'secret-store.key'
 MERCHANT = s2.mock_toss_place.MERCHANT_REF
-TOSS_NAME = f'connector/toss_place_{MERCHANT}'
+TOSS_NAME = f'connector/toss_place/r_{MERCHANT}'
 SLOT_MINUTES = 5
 REGISTERED = 'pos.toss_sales:connection_registered'
 COLLECTED = ['pos.toss_sales:catalog_collected', 'pos.toss_sales:orders_collected', 'pos.toss_sales:day_reconciled']
@@ -430,7 +430,7 @@ def main():
         sample = plane4.register_connector.execute(asked)
         sample_row = connection_row(sample.connection_ref)
         check('once the module is installed the operator registers the second provider with its own key and the "goods leave later" policy',
-              sample.created and sample.credential_ref.startswith('control:connector/sample_pos_')
+              sample.created and sample.credential_ref.startswith('control:connector/sample_pos/')
               and (sample_row['provider'], sample_row['credential_ref'], sample_row['fulfilment'])
               == ('sample_pos', sample.credential_ref, 'deferred')
               and sample_token not in repr(sample) + repr(asked)

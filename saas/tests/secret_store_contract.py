@@ -20,9 +20,9 @@ class SecretStoreContract:
     def test_the_names_of_a_tenant_are_listed_in_order_and_without_values(self):
         self.assertEqual(tuple(self.store.names('cafe1')), ())
         self.store.put('cafe1', 'service/control_worker', Secret('VALUE-ONE'))
-        self.store.put('cafe1', 'connector/toss_place_42', Secret('VALUE-TWO'))
+        self.store.put('cafe1', 'connector/toss_place/r_42', Secret('VALUE-TWO'))
         self.store.put('cafe2', 'admin_password', Secret('VALUE-THREE'))
-        self.assertEqual(tuple(self.store.names('cafe1')), ('connector/toss_place_42', 'service/control_worker'))
+        self.assertEqual(tuple(self.store.names('cafe1')), ('connector/toss_place/r_42', 'service/control_worker'))
         self.assertNotIn('VALUE', repr(self.store.names('cafe1')))
 
     def test_delete_all_removes_only_that_tenant_and_can_be_repeated(self):

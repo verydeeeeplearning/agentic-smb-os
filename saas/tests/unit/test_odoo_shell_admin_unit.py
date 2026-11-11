@@ -265,7 +265,7 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
 
 class RegisterConnectionUnitTest(unittest.TestCase):
     WANTED = dict(store_ref='store-0001', provider='toss_place', merchant_ref='420000000001', name='성수 본점 토스', mode='mock_contract',
-                  credential_ref='control:connector/toss_place_420000000001', fulfilment='deferred', owner_login=None)
+                  credential_ref='control:connector/toss_place/r_420000000001', fulfilment='deferred', owner_login=None)
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

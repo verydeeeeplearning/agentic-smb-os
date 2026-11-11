@@ -622,7 +622,7 @@ class CliConnectorTest(CliCase):
     """Provider credentials enter through standard input only and leave through no command."""
 
     KEYS = json.dumps({'access_key': 'ACCESS-VALUE-1', 'secret_key': 'SECRET-VALUE-1'})
-    NAME = 'connector/toss_place_420000000001'
+    NAME = 'connector/toss_place/r_420000000001'
 
     def setUp(self):
         super().setUp()

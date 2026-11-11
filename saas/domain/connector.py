@@ -20,7 +20,9 @@ MODES = ('mock_contract', 'live_readonly')
 FULFILMENT = ('immediate', 'deferred')
 _PROVIDER_ID = re.compile(r'[a-z][a-z0-9_]{1,31}')
 _FIELD = re.compile(r'[a-z][a-z0-9_]{0,31}')
-_NAME = re.compile(r'connector/[a-z][a-z0-9_]{0,53}')  # a secret name is at most 64 characters
+# connector/<provider>/r_<reference> or connector/<provider>/h_<digest>; the part after ``r_`` or ``h_`` is never empty
+_NAME = re.compile(re.escape(CREDENTIAL_PREFIX) + _PROVIDER_ID.pattern + r'/[rh]_[a-z0-9_]+')
+_MAX_NAME = 64  # the longest secret name a secret store keeps (a letter and at most 63 more in both stores)
 _MAX_VALUE = 4096
 
 
@@ -33,6 +35,10 @@ def _storable(value: str) -> bool:
     return True
 
 
+def _is_name(name: str) -> bool:
+    return len(name) <= _MAX_NAME and _NAME.fullmatch(name) is not None
+
+
 class InvalidConnectorError(DomainError):
     """A provider, a store reference, a set of credentials or a connection the rules refuse. The message never holds a credential."""
 
@@ -40,21 +46,27 @@ class InvalidConnectorError(DomainError):
 def credential_name(provider_id: str, merchant_ref: str) -> str:
     """The name under which the credentials of one store of one provider are kept.
 
-    A store reference made of lower-case letters, digits and underscores is used as it is. Any other reference is
-    replaced by a digest of its exact text, so two references that differ only in case or punctuation get two names."""
+    The name is ``connector/<provider>/r_<reference>`` when the store reference is made of lower-case letters, digits
+    and underscores and the whole name is at most 64 characters, and ``connector/<provider>/h_<digest>`` for any other
+    reference, with a digest of its exact text. A provider id has no ``/``, so a provider and a reference never run into
+    each other (``toss`` with ``place_42`` and ``toss_place`` with ``42``). The letter after the last ``/`` (``r`` or
+    ``h``) tells a reference from a digest, so a reference that looks like a digest does not get the name of another
+    reference."""
+    if not isinstance(merchant_ref, str):
+        raise InvalidConnectorError('a store reference is text')
     if not _storable(merchant_ref):
         raise InvalidConnectorError('a store reference that cannot be written as UTF-8 has no credential name')
-    name = f'{CREDENTIAL_PREFIX}{provider_id}_{merchant_ref}'
-    if not re.fullmatch(r'[a-z0-9_]+', merchant_ref) or not _NAME.fullmatch(name):
-        name = f'{CREDENTIAL_PREFIX}{provider_id}_{hashlib.sha256(merchant_ref.encode()).hexdigest()[:16]}'
-    if not _NAME.fullmatch(name):
+    name = f'{CREDENTIAL_PREFIX}{provider_id}/r_{merchant_ref}'
+    if not _is_name(name):                       # a character a name does not allow, or a name that is too long
+        name = f'{CREDENTIAL_PREFIX}{provider_id}/h_{hashlib.sha256(merchant_ref.encode()).hexdigest()[:16]}'
+    if not _is_name(name):                       # a digest name has at most 61 characters: the provider id is not one
         raise InvalidConnectorError(f'no credential name can be made for provider {provider_id!r}')
     return name
 
 
 def credential_ref(name: str) -> str:
     """What the customer database keeps instead of the credentials."""
-    if not isinstance(name, str) or not _NAME.fullmatch(name):
+    if not isinstance(name, str) or not _is_name(name):
         raise InvalidConnectorError('a credential reference names a connector secret')
     return REFERENCE_PREFIX + name
 

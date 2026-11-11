@@ -52,7 +52,7 @@ class RegisterConnectorTest(unittest.TestCase):
         with self.assertRaises(ConnectorRefusedError) as caught:
             register(w).execute(request(store_ref='store-0002', credentials=other))
         self.assertEqual(caught.exception.code, 'credential_reference_in_use')
-        self.assertEqual(json.loads(w.secrets.get('cafe1', 'connector/toss_place_420000000001').reveal())['access_key'], ACCESS)
+        self.assertEqual(json.loads(w.secrets.get('cafe1', 'connector/toss_place/r_420000000001').reveal())['access_key'], ACCESS)
         self.assertEqual(len(w.admin.connections['smb_os_t_cafe1']), 1)
 
     def test_the_credentials_are_stored_in_the_control_plane_and_the_customer_database_gets_only_their_name(self):
@@ -60,12 +60,12 @@ class RegisterConnectorTest(unittest.TestCase):
         result = register(w).execute(request())
         self.assertEqual((result.tenant_id, result.provider, result.merchant_ref, result.store_ref, result.created),
                          ('cafe1', 'toss_place', '420000000001', STORE, True))
-        self.assertEqual(result.credential_ref, 'control:connector/toss_place_420000000001')
-        self.assertEqual(json.loads(w.secrets.get('cafe1', 'connector/toss_place_420000000001').reveal()),
+        self.assertEqual(result.credential_ref, 'control:connector/toss_place/r_420000000001')
+        self.assertEqual(json.loads(w.secrets.get('cafe1', 'connector/toss_place/r_420000000001').reveal()),
                          {'access_key': ACCESS, 'secret_key': SECRET})
         connection = w.admin.connections['smb_os_t_cafe1'][result.connection_ref]
         self.assertEqual(connection, {'store_ref': STORE, 'provider': 'toss_place', 'merchant_ref': '420000000001', 'name': '성수 본점 토스',
-                                      'mode': 'mock_contract', 'credential_ref': 'control:connector/toss_place_420000000001',
+                                      'mode': 'mock_contract', 'credential_ref': 'control:connector/toss_place/r_420000000001',
                                       'fulfilment': 'immediate', 'owner_login': 'owner@cafe1'})
 
     def test_no_credential_value_appears_in_the_request_the_result_or_the_journal(self):
@@ -82,7 +82,7 @@ class RegisterConnectorTest(unittest.TestCase):
         second = register(w).execute(request(credentials={'access_key': Secret('NEW-ACCESS'), 'secret_key': Secret('NEW-SECRET')}))
         self.assertEqual((second.connection_ref, second.created, second.credential_ref), (first.connection_ref, False, first.credential_ref))
         self.assertEqual(len(w.admin.connections['smb_os_t_cafe1']), 1)
-        self.assertEqual(json.loads(w.secrets.get('cafe1', 'connector/toss_place_420000000001').reveal())['access_key'], 'NEW-ACCESS')
+        self.assertEqual(json.loads(w.secrets.get('cafe1', 'connector/toss_place/r_420000000001').reveal())['access_key'], 'NEW-ACCESS')
 
     def test_the_fulfilment_policy_the_mode_and_the_owner_are_passed_on(self):
         w = world()
@@ -142,7 +142,7 @@ class RegisterConnectorTest(unittest.TestCase):
                                              credentials={'access_key': Secret('OTHER-ACCESS'), 'secret_key': Secret('OTHER-SECRET')}))
         self.assertNotEqual(first.credential_ref, second.credential_ref)
         self.assertEqual(ListConnectors(w.registry, w.secrets).execute(TenantRequest('cafe1')),
-                         ('connector/toss_place_420000000001', 'connector/toss_place_420000000002'))
+                         ('connector/toss_place/r_420000000001', 'connector/toss_place/r_420000000002'))
 
 
 class WorkerCredentialsTest(unittest.TestCase):
@@ -155,8 +155,8 @@ class WorkerCredentialsTest(unittest.TestCase):
         w = world()
         register(w).execute(request())
         got = self.assign(w, ('control_worker', 'operations_worker'))
-        self.assertEqual(sorted(got.connector_credentials), ['connector/toss_place_420000000001'])
-        self.assertEqual(json.loads(got.connector_credentials['connector/toss_place_420000000001'].reveal())['secret_key'], SECRET)
+        self.assertEqual(sorted(got.connector_credentials), ['connector/toss_place/r_420000000001'])
+        self.assertEqual(json.loads(got.connector_credentials['connector/toss_place/r_420000000001'].reveal())['secret_key'], SECRET)
         self.assertNotIn(SECRET, repr(got))
 
     def test_a_worker_that_does_not_collect_receives_none(self):
