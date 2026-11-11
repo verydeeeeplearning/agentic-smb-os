@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from saas.domain.backup import BackupRecord
-from saas.domain.errors import InvalidServiceRoleError, InvalidTenantIdError, InvalidTenantStateError
+from saas.domain.errors import InvalidCellError, InvalidServiceRoleError, InvalidTenantIdError, InvalidTenantStateError
 from saas.domain.service_role import ServiceRole
 from saas.domain.tenant import Tenant, TenantStatus
 
@@ -44,6 +44,24 @@ class TenantIdentityTest(unittest.TestCase):
         self.assertEqual((tenant.status, tenant.plan_name, tenant.created_at), (TenantStatus.PROVISIONING, 'starter', T0))
         self.assertEqual((tenant.locked_modules, tenant.service_roles, tenant.keys_expire_at, tenant.suspended_at, tenant.failure),
                          (frozenset(), (), None, None, None))
+
+
+class TenantCellTest(unittest.TestCase):
+    def test_a_tenant_is_in_the_shared_cell_unless_it_is_made_in_another(self):
+        self.assertEqual(provisioning().cell, 'shared')
+        self.assertEqual(Tenant.request('cafe1', 'starter', T0, cell='cafe1cell').cell, 'cafe1cell')
+        self.assertEqual(Tenant.request_package('cafe1', 1, T0, cell='cafe1cell').cell, 'cafe1cell')
+        self.assertEqual(Tenant.request_package('cafe1', 1, T0).cell, 'shared')
+
+    def test_a_cell_that_is_no_cell_name_is_refused(self):
+        for cell in ('Cafe1', 'c', '', 'cell_1', None):
+            with self.subTest(cell=cell), self.assertRaises(InvalidCellError):
+                Tenant.request('cafe1', 'starter', T0, cell=cell)
+
+    def test_the_cell_stays_with_the_tenant_through_every_change(self):
+        tenant = Tenant.request('cafe1', 'starter', T0, cell='cafe1cell').activate(('control_worker',), EXPIRY)
+        for changed in (tenant.suspend(LATER), tenant.with_keys(EXPIRY + timedelta(days=1)), tenant.with_plan('growth', frozenset({'crm'}))):
+            self.assertEqual(changed.cell, 'cafe1cell')
 
 
 class TenantLifecycleTest(unittest.TestCase):

@@ -83,7 +83,7 @@
 
 ## 3. 의존성
 
-- 시작 전 필요: 커밋 `4356a533`(SaaS Agent 플랫폼), 시험 DB `smb_os_test`, `.venv-smb-agent`.
+- 시작 전 필요: 커밋 `3135410e`(SaaS Agent 플랫폼), 시험 DB `smb_os_test`, `.venv-smb-agent`.
 - 외부 의존성: 새 Python 패키지 없음. Odoo 모듈 `sale_stock`(Community).
 
 ## 4. 시험 전략

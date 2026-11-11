@@ -15,8 +15,10 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from saas.domain.cell import check_cell_name
+from saas.domain.custom_module import custom_prefix, is_custom_name
 from saas.domain.errors import (BundleRequirementCycleError, BundleRequirementNotIncludedError, DomainError, DuplicateBundleError,
-                                EmptyCatalogError, InvalidBundleError, InvalidCustomModuleError, InvalidPackageSpecError,
+                                EmptyCatalogError, InvalidBundleError, InvalidCellError, InvalidCustomModuleError, InvalidPackageSpecError,
                                 RequiredBundleMissingError, RequiredBundleNotIncludedError, UndeclaredConnectorError,
                                 UndeclaredWorkflowError, UnknownBundleError)
 from saas.domain.tenant import check_tenant_id
@@ -24,7 +26,6 @@ from saas.domain.tool_pack import MODULE_NAME, PACK_ID
 
 DOTTED_ID = PACK_ID  # bundles and workflows are named like tool packs: <group>.<name> in lower case
 CONNECTOR_ID = re.compile(r'[a-z][a-z0-9_]{1,31}')
-CUSTOM_NAME = re.compile(r'[a-z][a-z0-9_]{0,31}')
 SETUP_STEPS = ('company_currency_krw', 'warehouse')  # every step the control plane can run, in the order it runs them
 # Every acceptance check a bundle may declare, in the order they are reported (saas.domain.acceptance judges them). The checks
 # that follow from the modules, tool packs, setup steps and workflows of a bundle are not declared: every bundle gets them.
@@ -33,7 +34,7 @@ ACCEPTANCE_CHECKS = ('store_ready', 'run_account_joined', 'collect_account_joine
 MAX_TITLE = 100
 MAX_BUDGET_MICRO_USD = 2 ** 63 - 1  # the limit is kept in a bigint
 _LISTS = {'modules': MODULE_NAME, 'tool_packs': PACK_ID, 'connectors': CONNECTOR_ID, 'workflows': DOTTED_ID, 'requires': DOTTED_ID}
-_SPEC_KEYS = {'tenant_id', 'revision', 'bundles', 'custom_modules', 'workflows', 'connectors', 'limits'}
+_SPEC_KEYS = {'tenant_id', 'revision', 'bundles', 'custom_modules', 'workflows', 'connectors', 'limits', 'cell'}
 _LIMIT_KEYS = {'model_budget_micro_usd'}
 _TEMPLATE_OWNER = 'template'  # stands in for a customer when bundles are resolved for a template database
 
@@ -94,10 +95,16 @@ class PackageSpec:
     workflows: tuple[str, ...] = ()
     connectors: tuple[str, ...] = ()
     model_budget_micro_usd: int | None = None  # None: the default budget of the deployment
+    cell: str | None = None  # the cell the customer environment is made in; None: the cell it is applied in
 
     def __post_init__(self):
         check_tenant_id(self.tenant_id)
         owner = f'package of {self.tenant_id}'
+        if self.cell is not None:
+            try:
+                check_cell_name(self.cell)
+            except InvalidCellError as error:
+                raise InvalidPackageSpecError(f'{owner}: {error}') from error
         if type(self.revision) is not int or self.revision < 1:
             raise InvalidPackageSpecError(f'{owner}: the revision is a whole number from 1')
         _names(owner, 'bundles', self.bundles, DOTTED_ID, InvalidPackageSpecError)
@@ -107,10 +114,9 @@ class PackageSpec:
         _names(owner, 'connectors', self.connectors, CONNECTOR_ID, InvalidPackageSpecError)
         if not isinstance(self.custom_modules, tuple):
             raise InvalidPackageSpecError(f'{owner}: custom_modules must be a tuple of names')
-        prefix = f'customer_{self.tenant_id}_'
         for module in self.custom_modules:  # each entry is checked before the set below, which needs entries that can be hashed
-            if not isinstance(module, str) or not module.startswith(prefix) or not CUSTOM_NAME.fullmatch(module[len(prefix):]):
-                raise InvalidCustomModuleError(f'{owner}: {module!r} is not named {prefix}<name>')
+            if not is_custom_name(self.tenant_id, module):
+                raise InvalidCustomModuleError(f'{owner}: {module!r} is not named {custom_prefix(self.tenant_id)}<name>')
         if len(set(self.custom_modules)) != len(self.custom_modules):
             raise InvalidPackageSpecError(f'{owner}: a name is listed twice in custom_modules')
         budget = self.model_budget_micro_usd
@@ -125,6 +131,8 @@ class PackageSpec:
                 record[name] = list(getattr(self, name))
         if self.model_budget_micro_usd is not None:
             record['limits'] = {'model_budget_micro_usd': self.model_budget_micro_usd}
+        if self.cell is not None:
+            record['cell'] = self.cell
         return record
 
     @classmethod
@@ -145,7 +153,7 @@ class PackageSpec:
                 raise InvalidPackageSpecError(f'{name} of a package is a list')
             lists[name] = tuple(value)
         return cls(tenant_id=record['tenant_id'], revision=record['revision'], model_budget_micro_usd=limits.get('model_budget_micro_usd'),
-                   **lists)
+                   cell=record.get('cell'), **lists)
 
     def digest(self) -> str:
         """A name for exactly this content. Two specs with the same digest are the same revision of the same package."""

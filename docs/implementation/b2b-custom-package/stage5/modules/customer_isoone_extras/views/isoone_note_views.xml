@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="isoone_note_view_list" model="ir.ui.view">
+        <field name="name">customer.isoone.note.list</field>
+        <field name="model">customer.isoone.note</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="partner_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="isoone_note_view_form" model="ir.ui.view">
+        <field name="name">customer.isoone.note.form</field>
+        <field name="model">customer.isoone.note</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="partner_id"/>
+                        <field name="body"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="isoone_note_action" model="ir.actions.act_window">
+        <field name="name">Isoone notes</field>
+        <field name="res_model">customer.isoone.note</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="isoone_note_menu" name="Isoone notes" action="isoone_note_action" sequence="900"/>
+</odoo>

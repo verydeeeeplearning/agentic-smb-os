@@ -105,6 +105,10 @@ class ControlPlaneChoiceTest(unittest.TestCase):
         self.assertEqual((settings.control_database, settings.gateway_url, settings.odoo_url_template),
                          ('smb_os_ctl_x', 'http://127.0.0.1:8191', 'http://{tenant_id}.localhost:8071'))
 
+    def test_the_assignment_may_name_the_cell_the_tenant_is_in(self):
+        settings = tenant_runtime.control_plane_settings({'tenant_id': 'cafe1', 'control_plane': {'cell': 'cafe1cell'}})
+        self.assertEqual((settings.cell, settings.odoo_url_template), ('cafe1cell', None))  # the address then comes from the cell
+
     def test_without_a_choice_the_defaults_apply(self):
         from saas.infrastructure.composition import ControlPlaneSettings
         self.assertEqual(tenant_runtime.control_plane_settings({'tenant_id': 'cafe1'}), ControlPlaneSettings())

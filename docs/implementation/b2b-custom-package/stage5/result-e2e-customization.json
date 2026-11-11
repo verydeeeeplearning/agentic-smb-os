@@ -1,0 +1,217 @@
+{
+  "checks": {
+    "two cells are listed and neither has a customer yet": true,
+    "the module follows the rules of the folder in the dedicated cell": true,
+    "the same module is refused for another customer by its name": true,
+    "the shared cell refuses a package that names the dedicated cell": true,
+    "the shared cell refuses a package with modules of its own": true,
+    "nothing was registered and no database was made": true,
+    "the customer without modules is active in the shared cell": true,
+    "the customer with modules is active in the dedicated cell": true,
+    "its database holds the module, and the other database does not": true,
+    "the field of the module is a column in its database only": true,
+    "a cell lists its own customers only": true,
+    "a customer of another cell is refused with the cell to run the command in": true,
+    "the cells command shows every cell with its customers": true,
+    "a module that needs another module of the same customer follows the rules": true,
+    "revision 2 installs the second module behind a dump": true,
+    "both modules are installed and the other customer has neither": true,
+    "the tests of both modules ran and passed on the copy": true,
+    "the dedicated cell refuses to upgrade the templates, before anything is changed": true,
+    "the rehearsal passes on a copy and changes nothing": true,
+    "the upgrade of the shared cell reaches its customer only": true,
+    "the customer with modules still has the old versions and no new column": true,
+    "the upgrade of the dedicated cell upgrades its customer": true,
+    "the customer got the new fields through the modules its package lists": true,
+    "the other customer has no module of its own and its data is the same as before the upgrade of the dedicated cell": true,
+    "code that cannot be imported stops the upgrade at the first step: nothing was changed and the customer stays in service": true,
+    "a failing update restores the customer from the dump taken a moment before and the rollout reports it": true,
+    "the database is what it was before the upgrade and the customer is out of service": true,
+    "the other customer is untouched and still in service": true,
+    "the repaired module upgrades, and the customer is back in service": true,
+    "with the new field in the code, the first Odoo step cannot start and the upgrade stops with nothing changed": true,
+    "the suspend command cannot start Odoo either": true,
+    "a customer that is suspended first is upgraded: the update makes the column, and the customer stays suspended": true,
+    "the operator resumes it and it is in service": true,
+    "after all of it the other customer is still the same": true
+  },
+  "numbers": {
+    "tests of the modules": 2
+  },
+  "timings_seconds": {
+    "provision the customer without modules": 22.2,
+    "provision the customer with modules": 19.8,
+    "package revision 2": 19.9,
+    "Odoo tests of the modules on a copy": 7.2,
+    "rehearsal in the dedicated cell": 19.8,
+    "upgrade of the shared cell": 16.7,
+    "upgrade of the dedicated cell": 21.2,
+    "upgrade with a data file that fails": 19.2,
+    "upgrade with the repaired module": 18.2,
+    "upgrade of a customer suspended on purpose": 11.1
+  },
+  "commands": [
+    {
+      "command": "init-control",
+      "cell": "shared",
+      "exit": 0,
+      "seconds": 1.8
+    },
+    {
+      "command": "cells",
+      "cell": "shared",
+      "exit": 0,
+      "seconds": 0.9
+    },
+    {
+      "command": "custom-module-check",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 1.0
+    },
+    {
+      "command": "custom-module-check",
+      "cell": "czad823d",
+      "exit": 4,
+      "seconds": 1.3
+    },
+    {
+      "command": "provision",
+      "cell": "shared",
+      "exit": 2,
+      "seconds": 1.5
+    },
+    {
+      "command": "provision",
+      "cell": "shared",
+      "exit": 2,
+      "seconds": 1.1
+    },
+    {
+      "command": "provision",
+      "cell": "shared",
+      "exit": 0,
+      "seconds": 22.2
+    },
+    {
+      "command": "provision",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 19.8
+    },
+    {
+      "command": "list",
+      "cell": "shared",
+      "exit": 0,
+      "seconds": 0.9
+    },
+    {
+      "command": "list",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 1.0
+    },
+    {
+      "command": "show",
+      "cell": "shared",
+      "exit": 2,
+      "seconds": 1.1
+    },
+    {
+      "command": "cells",
+      "cell": "shared",
+      "exit": 0,
+      "seconds": 0.9
+    },
+    {
+      "command": "custom-module-check",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 1.0
+    },
+    {
+      "command": "package-apply",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 19.9
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 2,
+      "seconds": 1.0
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 19.8
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "shared",
+      "exit": 0,
+      "seconds": 16.7
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 21.2
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 4,
+      "seconds": 3.5
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 4,
+      "seconds": 19.2
+    },
+    {
+      "command": "resume",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 3.8
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 18.2
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 4,
+      "seconds": 4.5
+    },
+    {
+      "command": "suspend",
+      "cell": "czad823d",
+      "exit": 1,
+      "seconds": 3.6
+    },
+    {
+      "command": "suspend",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 3.8
+    },
+    {
+      "command": "upgrade-cell",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 11.1
+    },
+    {
+      "command": "resume",
+      "cell": "czad823d",
+      "exit": 0,
+      "seconds": 3.7
+    }
+  ]
+}

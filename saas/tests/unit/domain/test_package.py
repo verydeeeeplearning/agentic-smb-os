@@ -164,6 +164,18 @@ class PackageSpecTest(unittest.TestCase):
         self.assertEqual(PackageSpec.from_record(record), full)
         self.assertEqual(PackageSpec.from_record({'tenant_id': 'cafe001', 'revision': 1, 'bundles': ['platform.core']}), spec())
 
+    def test_a_spec_may_name_the_cell_of_the_customer_and_a_spec_that_names_none_is_unchanged(self):
+        named = spec('platform.core', cell='cafe001cell')
+        self.assertEqual(named.cell, 'cafe001cell')
+        self.assertEqual(named.as_record()['cell'], 'cafe001cell')
+        self.assertEqual(PackageSpec.from_record(named.as_record()), named)
+        self.assertNotIn('cell', spec().as_record())                    # an item that says nothing is left out
+        self.assertEqual(spec().digest(), PackageSpec.from_record({'tenant_id': 'cafe001', 'revision': 1, 'bundles': ['platform.core']}).digest())
+        self.assertNotEqual(named.digest(), spec().digest())            # another cell is another content
+        for bad in ('Cafe', 'ab', '', 'cell_1', 5):
+            with self.subTest(cell=bad), self.assertRaises(InvalidPackageSpecError):
+                spec(cell=bad)
+
     def test_data_with_an_unknown_or_a_missing_item_is_refused(self):
         base = {'tenant_id': 'cafe001', 'revision': 1, 'bundles': ['platform.core']}
         for bad in (dict(base, plan='starter'), dict(base, limits={'agents': 3}), dict(base, limits=5), dict(base, bundles='platform.core'),

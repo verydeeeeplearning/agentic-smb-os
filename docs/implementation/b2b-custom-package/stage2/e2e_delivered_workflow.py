@@ -59,8 +59,11 @@ import mock_toss_place  # noqa: E402
 import pack_worker  # noqa: E402
 import schedule_rules  # noqa: E402  (the pure rule the server uses, to pick the business day that is over)
 import tenant_runtime  # noqa: E402
-from saas.application.dtos import ChangePackageRequest, ModelUsageRequest, PackageClosureRequest, ProvisionPackageRequest  # noqa: E402
+from saas.application.dtos import (ChangePackageRequest, ModelUsageRequest, PackageClosureRequest, ProvisionPackageRequest,  # noqa: E402
+                                   RequestTrialRunRequest)
+from saas.application.errors import TrialRunRefusedError  # noqa: E402
 from saas.domain.package import PackageSpec  # noqa: E402
+from saas.domain.trial_run import InvalidTrialRunError  # noqa: E402
 from saas.infrastructure.composition import ControlPlane, ControlPlaneSettings  # noqa: E402
 from sync_pos_sales import MOCK_PORT, PosSalesClient, sync_day  # noqa: E402
 from toss_place import TossPlaceClient  # noqa: E402
@@ -415,7 +418,28 @@ def main():
               and first_sync['projection']['projected'] == [FIRST_IDS + '001', FIRST_IDS + '002']
               and orders(FIRST_IDS) == {'001': 'ready', '002': 'ready', '003': 'cancelled', '004': 'code_missing'} and orders(SECOND_IDS) == {},
               (first_sync['outcome'], orders(FIRST_IDS)))
-        trial = shell('trial', {'definition_ref': definition, 'connection_ref': connection, 'business_date': days['first']})
+        # The operator asks for the trial run with the command of the control plane (no Odoo shell): refusals first, none makes a run.
+        asked = dict(tenant_id=TENANT, store_ref=setup['store_ref'], workflow='pos.daily_close', connection_ref=connection,
+                     business_date=days['first'])
+        runs_before = sql(DATABASE, 'SELECT count(*) FROM smb_pack_run')[0][0]
+        refusals = {}
+        for label, changes in (('workflow not in the package', dict(workflow='pos.other')), ('unknown store', dict(store_ref='store-9999')),
+                               ('login that is no manager', dict(owner_login='nobody@nowhere')), ('unknown connection', dict(connection_ref='nope')),
+                               ('day that is no day', dict(business_date='2026-02-30'))):
+            try:
+                plane.request_trial_run.execute(RequestTrialRunRequest(**{**asked, **changes}))
+            except (TrialRunRefusedError, InvalidTrialRunError) as error:
+                refusals[label] = getattr(error, 'code', 'invalid_business_date')
+        check('the command of the control plane refuses what the control plane or the customer database cannot accept, and makes no run',
+              refusals == {'workflow not in the package': 'workflow_not_in_package', 'unknown store': 'store_not_found',
+                           'login that is no manager': 'owner_not_manager', 'unknown connection': 'connection_not_found',
+                           'day that is no day': 'invalid_business_date'}
+              and sql(DATABASE, 'SELECT count(*) FROM smb_pack_run')[0][0] == runs_before, (refusals, runs_before))
+        requested = plane.request_trial_run.execute(RequestTrialRunRequest(**asked))
+        trial = {'run_ref': requested.run_ref, 'version_ref': requested.version_ref}
+        check('the command made one run of the candidate of the delivered workflow in the name of the manager of the store',
+              sql(DATABASE, 'SELECT count(*) FROM smb_pack_run')[0][0] == runs_before + 1 and requested.owner_login == 'e2e_store_manager'
+              and requested.remaining_micro_usd == requested.monthly_limit_micro_usd, requested)
         traces.append(trial['run_ref'])
 
         def acceptance_run():

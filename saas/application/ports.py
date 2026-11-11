@@ -6,10 +6,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-from saas.application.dtos import AssetWarmup, ConnectionRegistered, ConsistentCopy, ProviderReply
+from saas.application.dtos import AssetWarmup, ConnectionRegistered, ConsistentCopy, ProviderReply, TrialRunRequested
 from saas.domain.acceptance import AcceptanceFacts, AcceptanceRecord
 from saas.domain.backup import BackupRecord, RestoreCheck
+from saas.domain.cell import CellCatalog
 from saas.domain.connector import ConnectorProvider
+from saas.domain.custom_module import CustomModuleFacts
 from saas.domain.fingerprint import DataFingerprint
 from saas.domain.gateway_account import GatewayAccount
 from saas.domain.lease import Lease
@@ -50,6 +52,11 @@ class PackageSpecPort(Protocol):
 
     def list_package_specs(self, tenant_id: str) -> Sequence[PackageSpec]:
         """Every revision of the tenant, oldest first."""
+
+
+class CellCatalogPort(Protocol):
+    def load(self) -> CellCatalog:
+        """The cells of the deployment. Raises a DomainError when the catalog breaks its own rules."""
 
 
 class ToolPackCatalogPort(Protocol):
@@ -220,6 +227,25 @@ class ConnectorAdminPort(Protocol):
         Raises ConnectorRefusedError when the database refuses (unknown store, no manager, provider not usable, a
         connection of the same store reference under another credential reference); nothing was changed then. Raises
         OdooCommandError when the database could not be asked."""
+
+
+class CustomModuleReaderPort(Protocol):
+    def read(self, folder: Path) -> CustomModuleFacts:
+        """What the folder of a customer module says of itself. Nothing in the folder is imported or run.
+
+        Raises CustomModuleUnreadableError when the folder is not a module whose manifest can be read."""
+
+
+class TrialRunAdminPort(Protocol):
+    def request_trial_run(self, database: str, *, store_ref: str, workflow: str, connection_ref: str, business_date: str,
+                          owner_login: str | None) -> TrialRunRequested:
+        """Make one run of the candidate version of a delivered workflow in the customer database, in the name of a manager
+        of the store, so the rules of the database decide as they do on the screen. The run is only requested: a worker
+        executes it.
+
+        Raises TrialRunRefusedError when the database refuses (unknown store, no such manager, a workflow that is not
+        installed in the store, an unknown connection); nothing was changed then. Raises OdooCommandError when the
+        database could not be asked."""
 
 
 class SecretStorePort(Protocol):

@@ -29,6 +29,7 @@ from saas.application.provision_tenant import COUNTRY
 from saas.application.restore_backup import RestoreBackup, error_text
 from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
 from saas.application.tenant_support import apply_module_locks, load_tenant, roles_for_modules, store_service_keys, to_view
+from saas.domain.cell import Cell, check_placement
 from saas.domain.package import PackageSpec
 from saas.domain.service_role import ServiceRole
 from saas.domain.tenant import Tenant, TenantStatus
@@ -41,7 +42,8 @@ class ChangePackage:
                  secrets: SecretStorePort, manifests: ManifestReaderPort, bundles: BundleCatalogPort, tool_packs: ToolPackCatalogPort,
                  packages: PackageSpecPort, gateway: GatewayAccountPort, clock: ClockPort, roles: Sequence[ServiceRole],
                  backup: BackupTenant, restore: RestoreBackup, suspend: SuspendTenant, resume: ResumeTenant, *,
-                 model_budget_micro_usd: int):
+                 cell: Cell, model_budget_micro_usd: int):
+        self._cell = cell
         self._registry, self._databases, self._runner, self._admin, self._secrets = registry, databases, runner, admin, secrets
         self._closure, self._tool_packs, self._packages = ComputePackageClosure(manifests, bundles), tool_packs, packages
         self._gateway, self._clock, self._roles = gateway, clock, tuple(roles)
@@ -53,6 +55,7 @@ class ChangePackage:
         tenant = load_tenant(self._registry, spec.tenant_id)
         tenant.require(TenantStatus.ACTIVE, 'a package change')
         tenant.require_package('a package change')
+        check_placement(self._cell, spec.cell, spec.custom_modules)
         self._check_revision(spec)
         closure = self._closure.execute(PackageClosureRequest(spec, frozenset({COUNTRY})))
         wanted = frozenset(closure.modules)

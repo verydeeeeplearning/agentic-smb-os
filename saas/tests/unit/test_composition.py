@@ -1,6 +1,8 @@
 """The composition root builds every use case without touching a database, and the gateway only with a readable key."""
 
+import json
 import os
+import shutil
 import tempfile
 import unittest
 from dataclasses import replace
@@ -8,7 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 from saas.application.errors import MissingSecretError, SecretStoreError
+from saas.domain.errors import InvalidCellError, UnknownCellError
 from saas.domain.secret import Secret
+from saas.infrastructure.cell_registry import CellRegistry
 from saas.infrastructure.composition import KEY_FILE_VARIABLE, ControlPlane, ControlPlaneSettings
 from saas.infrastructure.encrypted_secret_store import EncryptedFileSecretStore
 from saas.infrastructure.file_secret_store import FileSecretStore
@@ -21,7 +25,8 @@ class CompositionTest(unittest.TestCase):
                      'delete_tenant', 'acquire_lease', 'renew_lease', 'release_lease', 'assign_worker', 'change_model_budget',
                      'report_model_usage', 'show_plan_tool_packs', 'backup_dump', 'restore_backup', 'scheduled_backups', 'prune_backups',
                      'upgrade_cell', 'cell_health', 'export_usage', 'change_package', 'compute_package_closure',
-                     'build_plan_template', 'run_acceptance', 'draft_package', 'list_bundles', 'register_connector', 'list_connectors'):
+                     'build_plan_template', 'run_acceptance', 'draft_package', 'list_bundles', 'register_connector', 'list_connectors',
+                     'list_cells', 'request_trial_run', 'check_custom_module'):
             with self.subTest(use_case=name):
                 self.assertTrue(hasattr(getattr(plane, name), 'execute'))
 
@@ -64,6 +69,77 @@ class CompositionTest(unittest.TestCase):
 
     def test_the_default_budget_is_the_documented_development_value(self):
         self.assertEqual(ControlPlaneSettings().model_budget_micro_usd, 2_000_000)
+
+
+class CellWiringTest(unittest.TestCase):
+    """Which cell a process works in decides its customers, its module folders, its Odoo configuration and its address."""
+
+    CELLS = {'cells': [
+        {'name': 'shared', 'title': 'Shared', 'odoo_config': 'shared.conf', 'odoo_url_template': 'http://{tenant_id}.localhost:8069',
+         'code_version': 'main', 'custom_modules_allowed': False},
+        {'name': 'cafe1cell', 'title': 'Cafe 1', 'odoo_config': 'cells/cafe1cell.conf',
+         'odoo_url_template': 'http://{tenant_id}.localhost:8079', 'code_version': 'main+cafe1', 'custom_modules_allowed': True}]}
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        shutil.copytree(ControlPlaneSettings().root / 'saas' / 'config', self.root / 'saas' / 'config')  # the other catalogs, as they are
+        (self.root / 'saas' / 'config' / 'cells.json').write_text(json.dumps(self.CELLS), encoding='utf-8')
+
+    def module(self, folder, name):
+        (self.root / folder / name).mkdir(parents=True)
+        (self.root / folder / name / '__manifest__.py').write_text("{'name': 'x', 'depends': ['base']}", encoding='utf-8')
+
+    def plane(self, **changes):
+        return ControlPlane(ControlPlaneSettings(root=self.root, pg_port=1, **changes))
+
+    def test_the_default_is_the_shared_cell_and_its_registry_is_scoped_to_it(self):
+        plane = ControlPlane(ControlPlaneSettings(pg_port=1))
+        self.assertEqual((plane.cell.name, plane.cell.custom_modules_allowed), ('shared', False))
+        self.assertIsInstance(plane.registry, CellRegistry)
+        self.assertIsNot(plane.registry, plane.all_tenants)                       # the whole deployment is a different object
+
+    def test_a_cells_file_named_in_the_settings_replaces_the_one_of_the_deployment(self):
+        other = self.root / 'other-cells.json'
+        other.write_text(json.dumps({'cells': [self.CELLS['cells'][0], dict(self.CELLS['cells'][1], name='extra1')]}), encoding='utf-8')
+        self.assertEqual(self.plane(cells_file=other).cells.names(), ('shared', 'extra1'))
+
+    def test_a_cell_that_is_not_in_the_catalog_is_refused_when_it_is_needed(self):
+        with self.assertRaises(UnknownCellError):
+            _ = self.plane(cell='nocell').cell
+
+    def test_a_dedicated_cell_has_its_own_configuration_and_address(self):
+        plane = self.plane(cell='cafe1cell')
+        self.assertEqual((plane.cell.name, plane._odoo_config, plane._odoo_url_template),
+                         ('cafe1cell', self.root / 'cells/cafe1cell.conf', 'http://{tenant_id}.localhost:8079'))
+
+    def test_what_the_settings_choose_is_stronger_than_what_the_cell_says(self):
+        plane = self.plane(cell='cafe1cell', odoo_config=self.root / 'other.conf', odoo_url_template='http://{tenant_id}.test:1')
+        self.assertEqual((plane._odoo_config, plane._odoo_url_template), (self.root / 'other.conf', 'http://{tenant_id}.test:1'))
+
+    def test_the_modules_of_a_cell_are_the_folders_of_its_addons_path(self):
+        self.module('cells/addons', 'customer_cafe1_loyalty')
+        self.module('elsewhere', 'not_in_the_cell')
+        (self.root / 'cells' / 'cafe1cell.conf').write_text('\n'.join(['[options]', f'addons_path = {self.root / "cells" / "addons"}', '']),
+                                                            encoding='utf-8')
+        self.assertEqual(sorted(self.plane(cell='cafe1cell')._manifests.read_all()), ['customer_cafe1_loyalty'])
+
+    def test_a_dedicated_cell_without_its_configuration_does_not_fall_back_to_the_folders_of_the_repository(self):
+        with self.assertRaises(InvalidCellError):
+            self.plane(cell='cafe1cell')._manifests
+
+    def test_the_shared_cell_without_a_configuration_yet_reads_the_folders_of_the_repository(self):
+        self.module('custom_addons', 'agentic_demo')
+        self.assertEqual(sorted(self.plane()._manifests.read_all()), ['agentic_demo'])
+
+    def test_the_use_cases_that_depend_on_the_cell_are_built(self):
+        (self.root / 'cells').mkdir()
+        (self.root / 'cells' / 'cafe1cell.conf').write_text('\n'.join(['[options]', 'addons_path = cells/addons', '']), encoding='utf-8')
+        plane = self.plane(cell='cafe1cell')
+        for name in ('provision_tenant', 'change_package', 'list_cells'):
+            with self.subTest(use_case=name):
+                self.assertTrue(hasattr(getattr(plane, name), 'execute'))
 
 
 class SecretStoreChoiceTest(unittest.TestCase):

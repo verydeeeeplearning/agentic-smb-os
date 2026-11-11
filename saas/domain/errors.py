@@ -143,3 +143,23 @@ class InvalidRetentionPolicyError(DomainError, ValueError):
 
 class InvalidMonitorThresholdError(DomainError, ValueError):
     """A monitor threshold is outside the range in which an alert can mean anything."""
+
+
+class InvalidCellError(DomainError):
+    """A cell has a name or a setting no cell may have."""
+
+
+class UnknownCellError(DomainError):
+    """No cell of this name is in the catalog."""
+
+
+class CellMismatchError(DomainError):
+    """A package names a cell other than the one the customer environment is being made in."""
+
+
+class CellRefusesCustomModulesError(DomainError):
+    """A package has modules made for the customer, and the cell was not set up to carry them."""
+
+
+class CellDoesNotOwnTemplatesError(DomainError):
+    """The templates are copied by every cell, so only the shared cell updates them. Nothing was changed."""

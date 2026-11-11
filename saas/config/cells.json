@@ -1,0 +1,12 @@
+{
+  "cells": [
+    {
+      "name": "shared",
+      "title": "공유 셀",
+      "odoo_config": ".local/smb-os/odoo.conf",
+      "odoo_url_template": "http://{tenant_id}.localhost:8069",
+      "code_version": "main",
+      "custom_modules_allowed": false
+    }
+  ]
+}

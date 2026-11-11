@@ -24,7 +24,8 @@ def to_view(tenant: Tenant) -> TenantView:
     return TenantView(tenant_id=tenant.tenant_id, plan_name=tenant.plan_name, status=tenant.status.value,
                       database_name=tenant.database_name, service_roles=tenant.service_roles,
                       locked_modules=tuple(sorted(tenant.locked_modules)), keys_expire_at=tenant.keys_expire_at,
-                      suspended_at=tenant.suspended_at, failure=tenant.failure, package_revision=tenant.package_revision)
+                      suspended_at=tenant.suspended_at, failure=tenant.failure, package_revision=tenant.package_revision,
+                      cell=tenant.cell)
 
 
 def backup_view(record: BackupRecord) -> BackupView:

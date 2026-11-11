@@ -23,6 +23,7 @@ from saas.application.ports import (BundleCatalogPort, ClockPort, GatewayAccount
                                     PackageSpecPort, PlanCatalogPort, RuntimeStorePort, SecretGeneratorPort, SecretStorePort,
                                     TenantAdminPort, TenantDatabasePort, TenantRegistryPort, ToolPackCatalogPort)
 from saas.application.tenant_support import redact, roles_for_modules, store_service_keys, to_view
+from saas.domain.cell import Cell, check_placement
 from saas.domain.package import PackageSpec, choose_template
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
@@ -66,9 +67,10 @@ class ProvisionTenant:
     def __init__(self, registry: TenantRegistryPort, databases: TenantDatabasePort, admin: TenantAdminPort,
                  secrets: SecretStorePort, generator: SecretGeneratorPort, clock: ClockPort,
                  manifests: ManifestReaderPort, catalog: PlanCatalogPort, roles: Sequence[ServiceRole], *,
-                 template_prefix: str, key_lifetime: timedelta, runtime: RuntimeStorePort, gateway: GatewayAccountPort,
+                 cell: Cell, template_prefix: str, key_lifetime: timedelta, runtime: RuntimeStorePort, gateway: GatewayAccountPort,
                  model_budget_micro_usd: int, tool_packs: ToolPackCatalogPort, runner: OdooRunnerPort,
                  bundles: BundleCatalogPort, packages: PackageSpecPort, package_templates: Sequence[str]):
+        self._cell = cell  # the cell this command runs in: every customer made here belongs to it
         self._registry, self._databases, self._admin = registry, databases, admin
         self._secrets, self._generator, self._clock = secrets, generator, clock
         self._catalog, self._closure = catalog, ComputePlanClosure(manifests, catalog)
@@ -79,14 +81,15 @@ class ProvisionTenant:
 
     def execute(self, request: ProvisionTenantRequest) -> ProvisionTenantResult:
         now = self._clock.now()
-        tenant = Tenant.request(request.tenant_id, request.plan_name, now)  # checks the id
+        tenant = Tenant.request(request.tenant_id, request.plan_name, now, self._cell.name)  # checks the id
         self._catalog.load().selected_apps(request.plan_name)  # checks the plan
         return self._provision(request.request_key, fingerprint(request), tenant, now, lambda: self._plan_blueprint(request.plan_name))
 
     def execute_package(self, request: ProvisionPackageRequest) -> ProvisionTenantResult:
         """Create the tenant a package names. Whatever the package gets wrong is refused before anything is registered."""
         now, spec = self._clock.now(), request.spec
-        tenant = Tenant.request_package(spec.tenant_id, spec.revision, now)
+        check_placement(self._cell, spec.cell, spec.custom_modules)
+        tenant = Tenant.request_package(spec.tenant_id, spec.revision, now, self._cell.name)
         blueprint = self._package_blueprint(spec)
         return self._provision(request.request_key, package_fingerprint(spec), tenant, now, lambda: blueprint)
 

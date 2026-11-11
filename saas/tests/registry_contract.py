@@ -67,6 +67,17 @@ class RegistryContract:
         self.assertEqual(self.registry.get('cafe1'), changed)
         self.assertEqual([item.package_revision for item in self.registry.list_all()], [2, None])
 
+    def test_the_cell_of_a_tenant_survives_a_round_trip_and_a_tenant_without_one_is_in_the_shared_cell(self):
+        dedicated = Tenant.request_package('cafe1', 1, T0, cell='cafe1cell')
+        self.registry.register('k1', PRINT_A, dedicated)
+        self.registry.register('k2', PRINT_B, new_tenant('cafe2'))
+        self.assertEqual(self.registry.get('cafe1').cell, 'cafe1cell')
+        self.assertEqual(self.registry.get('cafe2').cell, 'shared')
+        changed = dedicated.activate(('control_worker',), T0 + timedelta(days=90))
+        self.registry.save(changed)
+        self.assertEqual(self.registry.get('cafe1'), changed)
+        self.assertEqual([(item.tenant_id, item.cell) for item in self.registry.list_all()], [('cafe1', 'cafe1cell'), ('cafe2', 'shared')])
+
     def test_times_come_back_in_utc_so_a_stored_tenant_prints_like_a_new_one(self):
         self.registry.register('k1', PRINT_A, new_tenant())
         self.registry.save(new_tenant().activate(('control_worker',), T0 + timedelta(days=90)).suspend(T0 + timedelta(hours=1)))

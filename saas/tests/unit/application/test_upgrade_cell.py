@@ -3,13 +3,19 @@ rehearsal on copies that never touches a real tenant."""
 
 import unittest
 
-from saas.application.dtos import UpgradeCellRequest
-from saas.application.errors import BackupRestoreError, DatabaseOperationError, OdooCommandError, TenantNotFoundError
+from dataclasses import replace
+
+from saas.application.dtos import ProvisionTenantRequest, UpgradeCellRequest
+from saas.application.errors import (BackupRestoreError, DatabaseOperationError, OdooCommandError, TenantInOtherCellError,
+                                     TenantNotFoundError)
 from saas.application.upgrade_cell import UpgradeCell
 from saas.domain.backup import PG_DUMP
+from saas.domain.errors import CellDoesNotOwnTemplatesError
+from saas.domain.package import PackageSpec
 from saas.domain.upgrade import UpgradeOutcome as O
+from saas.tests.fakes import DEDICATED_CELL, SHARED_CELL
 from saas.tests.ops_case import ROWS, OpsCase
-from saas.tests.wiring import backup_dump, restore_backup, resume_tenant, suspend_tenant, upgrade_cell
+from saas.tests.wiring import backup_dump, provision_tenant, restore_backup, resume_tenant, suspend_tenant, upgrade_cell
 
 MODULES = ('agentic_smb', 'agentic_smb_replenishment')
 STAMP = '20261108090000'  # the fake clock stands still, so scratch names are predictable
@@ -84,6 +90,91 @@ class ApplyTest(UpgradeCase):
                 self.run_upgrade(**options)
 
 
+LOYALTY, BOOKING = 'customer_cafe1_loyalty', 'customer_cafe1_booking'
+
+
+class CustomModuleTest(UpgradeCase):
+    """The modules made for a customer are updated with that customer's database and nowhere else."""
+
+    def give_package(self, tenant_id, *custom_modules_by_revision, applied=None):
+        """Store a package revision per list of custom modules, and mark the tenant as holding `applied` (the last by default)."""
+        for revision, custom_modules in enumerate(custom_modules_by_revision, start=1):
+            self.w.registry.add_package_spec(PackageSpec(tenant_id, revision, ('platform.core',), custom_modules=custom_modules),
+                                             self.w.clock.now())
+        tenant = self.w.registry.get(tenant_id)
+        self.w.registry.save(replace(tenant, package_revision=applied or len(custom_modules_by_revision)))
+
+    def upgraded_with(self, database):
+        return [entry[2] for entry in self.w.journal if entry[0] == 'upgrade' and entry[1] == database]
+
+    def test_a_customer_with_modules_of_its_own_gets_them_updated_together_with_the_product_modules(self):
+        self.give_package('cafe1', (LOYALTY, BOOKING))
+        self.run_upgrade()
+        self.assertEqual(self.upgraded_with(self.d1), [(*MODULES, LOYALTY, BOOKING)])
+        self.assertEqual(self.upgraded_with(self.d2), [MODULES])                       # another customer is not given them
+
+    def test_a_module_the_request_already_names_is_updated_once(self):
+        self.give_package('cafe1', (LOYALTY,))
+        self.run_upgrade(modules=(LOYALTY, 'agentic_smb'))
+        self.assertEqual(self.upgraded_with(self.d1), [(LOYALTY, 'agentic_smb')])
+
+    def test_the_modules_of_the_revision_the_database_holds_count_and_not_those_of_a_later_stored_one(self):
+        self.give_package('cafe1', (LOYALTY,), (BOOKING,), applied=1)
+        self.run_upgrade()
+        self.assertEqual(self.upgraded_with(self.d1), [(*MODULES, LOYALTY)])
+
+    def test_a_tenant_whose_applied_revision_is_not_stored_is_given_the_product_modules_only(self):
+        self.give_package('cafe1', (LOYALTY,))
+        self.w.registry.save(replace(self.w.registry.get('cafe1'), package_revision=2))
+        self.run_upgrade()
+        self.assertEqual(self.upgraded_with(self.d1), [MODULES])
+
+    def test_a_rehearsal_updates_the_same_modules_on_the_copy(self):
+        self.give_package('cafe1', (LOYALTY,))
+        self.run_upgrade(rehearse=True, tenants=('cafe1',))
+        self.assertEqual(self.upgraded_with(f'smb_os_bk_rh_cafe1_{STAMP}'), [(*MODULES, LOYALTY)])
+        self.assertEqual(self.upgraded_with(self.d1), [])                                # the real database is not touched
+
+    def test_the_templates_get_the_product_modules_only(self):
+        self.give_package('cafe1', (LOYALTY,))
+        self.run_upgrade()
+        self.assertEqual(self.upgraded_with('smb_os_tpl_starter'), [MODULES])
+
+
+class CellTest(UpgradeCase):
+    """A cell upgrades its own customers. The templates every cell copies from belong to the shared cell."""
+
+    def add_dedicated(self, tenant_id='cafe9'):
+        provision_tenant(self.w, cell=DEDICATED_CELL).execute(ProvisionTenantRequest(f'key-{tenant_id}', tenant_id, 'starter'))
+        return f'smb_os_t_{tenant_id}'
+
+    def test_the_upgrade_of_one_cell_leaves_the_customers_of_another_cell_alone(self):
+        other = self.add_dedicated()
+        report = self.run_upgrade()
+        self.assertEqual(sorted(self.outcomes(report)), ['cafe1', 'cafe2', 'cafe3'])
+        self.assertTrue(self.untouched(other))
+        self.mark = len(self.w.journal)
+        report = upgrade_cell(self.w, DEDICATED_CELL).execute(UpgradeCellRequest(modules=MODULES, include_templates=False))
+        self.assertEqual(sorted(self.outcomes(report)), ['cafe9'])
+        self.assertTrue(all(self.untouched(database) for database in (self.d1, self.d2, self.d3)))
+
+    def test_a_tenant_of_another_cell_cannot_be_named(self):
+        self.add_dedicated()
+        with self.assertRaises(TenantInOtherCellError):
+            self.run_upgrade(tenants=('cafe9',))
+
+    def test_a_dedicated_cell_refuses_to_upgrade_the_templates_before_anything_is_changed(self):
+        self.add_dedicated()
+        mark = len(self.w.journal)
+        with self.assertRaises(CellDoesNotOwnTemplatesError):
+            upgrade_cell(self.w, DEDICATED_CELL).execute(UpgradeCellRequest(modules=MODULES))
+        self.assertEqual(len(self.w.journal), mark)
+
+    def test_the_shared_cell_upgrades_the_templates_as_before(self):
+        report = self.run_upgrade()
+        self.assertEqual([item.outcome for item in report.templates if item.database == 'smb_os_tpl_starter'], [O.UPGRADED.value])
+
+
 class FailureTest(UpgradeCase):
     def test_a_tenant_whose_upgrade_fails_is_restored_from_its_dump_and_the_others_are_not_affected(self):
         self.w.runner.fail_upgrade[self.d2] = OdooCommandError('odoo update exited with 1')
@@ -143,7 +234,7 @@ class FailureTest(UpgradeCase):
 
         w = self.w
         cell = UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w), BrokenResume(),
-                           w.catalog, w.clock, template_prefix='smb_os_tpl_')
+                           w.catalog, w.clock, cell=SHARED_CELL, packages=w.registry, template_prefix='smb_os_tpl_')
         report = cell.execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1',)))
         self.assertEqual(report.tenants[0].outcome, O.UPGRADED_NOT_RESUMED.value)
         self.assertEqual(self.status('cafe1'), 'suspended')
@@ -160,7 +251,7 @@ class StepFailureTest(UpgradeCase):
     def cell(self, *, suspend=None, resume=None):
         w = self.w
         return UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend or suspend_tenant(w),
-                           resume or BrokenStep(), w.catalog, w.clock, template_prefix='smb_os_tpl_')
+                           resume or BrokenStep(), w.catalog, w.clock, cell=SHARED_CELL, packages=w.registry, template_prefix='smb_os_tpl_')
 
     def test_a_tenant_that_cannot_be_suspended_is_not_touched(self):
         mark = len(self.w.journal)
@@ -218,7 +309,8 @@ class TemplateTest(UpgradeCase):
     def test_the_template_packages_are_copied_from_is_upgraded_with_the_plan_templates(self):
         w = self.w
         cell = UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w), resume_tenant(w),
-                           w.catalog, w.clock, template_prefix='smb_os_tpl_', extra_templates=('smb_os_tpl_core', 'smb_os_tpl_gone'))
+                           w.catalog, w.clock, cell=SHARED_CELL, packages=w.registry, template_prefix='smb_os_tpl_',
+                           extra_templates=('smb_os_tpl_core', 'smb_os_tpl_gone'))
         report = cell.execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1',)))
         self.assertEqual({item.database: item.outcome for item in report.templates},
                          {'smb_os_tpl_starter': O.UPGRADED.value, 'smb_os_tpl_growth': O.UPGRADED.value,
@@ -246,6 +338,12 @@ class TemplateTest(UpgradeCase):
         report = self.run_upgrade(include_templates=False)
         self.assertEqual(report.templates, ())
         self.assertNotIn(('upgrade', 'smb_os_tpl_starter', MODULES), list(self.w.journal))
+
+    def test_a_template_that_fails_stops_the_templates_after_it_and_they_are_neither_copied_nor_upgraded(self):
+        self.w.runner.fail_upgrade[f'smb_os_bk_tpl_starter_{STAMP}'] = OdooCommandError('template update failed')
+        report = self.run_upgrade()
+        self.assertEqual([(item.database, item.outcome) for item in report.templates], [('smb_os_tpl_starter', O.REHEARSAL_FAILED.value)])
+        self.assertTrue(self.untouched('smb_os_tpl_growth'))
 
 
 class RehearsalTest(UpgradeCase):

@@ -12,17 +12,20 @@ from saas.application.build_plan_template import BuildPlanTemplate
 from saas.application.cell_health import ReportCellHealth
 from saas.application.change_package import ChangePackage
 from saas.application.change_plan import ChangePlan
+from saas.application.check_custom_module import CheckCustomModule
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.compute_plan_closure import ComputePlanClosure
 from saas.application.delete_tenant import DeleteTenant
 from saas.application.draft_package import DraftPackage, ListBundles
 from saas.application.errors import SecretStoreError
+from saas.application.list_cells import ListCells
 from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
 from saas.application.plan_tool_packs import ShowPlanToolPacks
 from saas.application.provision_tenant import ProvisionTenant
 from saas.application.prune_backups import PruneBackups
 from saas.application.register_connector import ListConnectors, RegisterConnector
 from saas.application.relay_model_call import RelayModelCall
+from saas.application.request_trial_run import RequestTrialRun
 from saas.application.restore_backup import RestoreBackup
 from saas.application.rotate_service_keys import RotateServiceKeys
 from saas.application.run_acceptance import RunAcceptance
@@ -33,18 +36,24 @@ from saas.application.tenant_lease import AcquireTenantLease, AssignWorker, Rele
 from saas.application.upgrade_cell import UpgradeCell
 from saas.application.usage_export import ExportUsage
 from saas.domain.backup import PG_DUMP, SNAPSHOT
+from saas.domain.cell import DEFAULT_CELL, Cell, CellCatalog
+from saas.domain.errors import InvalidCellError
 from saas.domain.monitoring import MonitorThresholds
 from saas.domain.package import PackageSpec
 from saas.domain.retention import RetentionPolicy
 from saas.domain.tenant import TenantStatus
 from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec, write_package_spec
+from saas.infrastructure.cell_catalog_json import JsonCellCatalogReader
+from saas.infrastructure.cell_registry import CellRegistry
 from saas.infrastructure.cluster_snapshot_backup import ClusterSnapshotBackup
+from saas.infrastructure.custom_module_check import CustomModuleFolderReader
 from saas.infrastructure.encrypted_secret_store import SUFFIX as ENCRYPTED_SUFFIX
 from saas.infrastructure.encrypted_secret_store import EncryptedFileSecretStore, new_key_file, read_key_file
 from saas.infrastructure.file_secret_store import FileSecretStore
 from saas.infrastructure.manifest_reader import OdooManifestReader
 from saas.infrastructure.model_gateway_server import ModelGatewayServer
 from saas.infrastructure.model_prices_json import load_model_prices
+from saas.infrastructure.odoo_config import addons_path_of
 from saas.infrastructure.odoo_runner import SubprocessOdooRunner
 from saas.infrastructure.odoo_shell_admin import OdooShellTenantAdmin
 from saas.infrastructure.openai_responses_provider import OpenAiResponsesProvider, read_api_key
@@ -86,7 +95,9 @@ class ControlPlaneSettings:
     secret_key_file: Path | None = field(default_factory=_key_file_from_environment)  # None: the plain development store
     provider_addon_dirs: tuple[Path, ...] = (ROOT / 'custom_addons',)  # where the Odoo modules that register providers are
     odoo_python: Path = ROOT / '.venv-smb' / 'Scripts' / 'python.exe'
-    odoo_config: Path = ROOT / '.local' / 'smb-os' / 'odoo.conf'
+    cell: str = DEFAULT_CELL  # the cell this process works in: the cells file says what it is
+    cells_file: Path | None = None  # None: saas/config/cells.json of the deployment
+    odoo_config: Path | None = None  # None: the configuration file of the cell
     log_dir: Path = ROOT / '.local' / 'smb-os' / 'tenants'
     http_port: int = 8070
     template_prefix: str = 'smb_os_tpl_'
@@ -96,7 +107,7 @@ class ControlPlaneSettings:
     runtime_database: str = 'smb_os_runtime_dev'
     # Temporary development default (2 USD per month). The real platform limits are undecided: plan document, section 4.2.
     model_budget_micro_usd: int = 2_000_000
-    odoo_url_template: str = 'http://{tenant_id}.localhost:8069'
+    odoo_url_template: str | None = None  # None: the address of the cell
     gateway_url: str = 'http://127.0.0.1:8090'
     model_provider_url: str = 'https://api.openai.com/v1'
     model_key_file: Path = ROOT / '.local' / 'smb-os' / 'i3' / 'model.env'
@@ -115,9 +126,39 @@ class ControlPlane:
         self.settings = settings
 
     @cached_property
-    def registry(self) -> PostgresTenantRegistry:
+    def _cell_catalog(self) -> JsonCellCatalogReader:
+        return JsonCellCatalogReader(self.settings.cells_file or self.settings.root / 'saas' / 'config' / 'cells.json')
+
+    @cached_property
+    def cells(self) -> CellCatalog:
+        return self._cell_catalog.load()
+
+    @cached_property
+    def cell(self) -> Cell:
+        return self.cells.get(self.settings.cell)
+
+    @property
+    def _odoo_config(self) -> Path:
+        return self.settings.odoo_config or self.settings.root / self.cell.odoo_config
+
+    @property
+    def _odoo_url_template(self) -> str:
+        return self.settings.odoo_url_template or self.cell.odoo_url_template
+
+    @cached_property
+    def all_tenants(self) -> PostgresTenantRegistry:
+        """The registry of the whole deployment. Only a command that has to see every cell uses it; the others use `registry`."""
         s = self.settings
         return PostgresTenantRegistry(database=s.control_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def registry(self) -> CellRegistry:
+        """The registry as the cell of this process sees it: its own customers, and a refusal naming the cell for any other."""
+        return CellRegistry(self.all_tenants, self.cell.name)
+
+    @cached_property
+    def list_cells(self) -> ListCells:
+        return ListCells(self._cell_catalog, self.all_tenants)
 
     @cached_property
     def databases(self) -> PostgresTenantDatabase:
@@ -177,7 +218,13 @@ class ControlPlane:
 
     @cached_property
     def _manifests(self) -> OdooManifestReader:
-        root = self.settings.root
+        """The modules of the cell: the folders of the addons_path of its Odoo configuration. A deployment that has not written the
+        configuration of the shared cell yet reads the folders of the repository; a dedicated cell never does."""
+        root, config = self.settings.root, self._odoo_config
+        if config.is_file():
+            return OdooManifestReader(addons_path_of(config, root))
+        if self.cell.name != DEFAULT_CELL:
+            raise InvalidCellError(f'cell {self.cell.name}: its Odoo configuration {config} does not exist')
         return OdooManifestReader([root / 'odoo' / 'addons', root / 'addons', root / 'custom_addons'])
 
     @cached_property
@@ -204,12 +251,12 @@ class ControlPlane:
     @cached_property
     def _admin(self) -> OdooShellTenantAdmin:
         s = self.settings
-        return OdooShellTenantAdmin(root=s.root, python=s.odoo_python, config=s.odoo_config, log_dir=s.log_dir)
+        return OdooShellTenantAdmin(root=s.root, python=s.odoo_python, config=self._odoo_config, log_dir=s.log_dir)
 
     @cached_property
     def _runner(self) -> SubprocessOdooRunner:
         s = self.settings
-        return SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=s.odoo_config, log_dir=s.log_dir, port=s.http_port)
+        return SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=self._odoo_config, log_dir=s.log_dir, port=s.http_port)
 
     @cached_property
     def compute_plan_closure(self) -> ComputePlanClosure:
@@ -244,7 +291,8 @@ class ControlPlane:
     @cached_property
     def build_plan_template(self) -> BuildPlanTemplate:
         s = self.settings
-        runner = SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=s.odoo_config, log_dir=s.template_log_dir, port=s.http_port)
+        runner = SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=self._odoo_config, log_dir=s.template_log_dir,
+                                      port=s.http_port)
         admin = PostgresDatabaseAdmin(host=s.pg_host, port=s.pg_port, user=s.pg_user)
         return BuildPlanTemplate(self._manifests, self._catalog, admin, runner, allowed_prefix=s.template_prefix, bundles=self._bundles)
 
@@ -276,7 +324,7 @@ class ControlPlane:
     def provision_tenant(self) -> ProvisionTenant:
         return ProvisionTenant(self.registry, self.databases, self._admin, self.secrets, RandomSecretGenerator(), self._clock,
                                self._manifests, self._catalog, self._roles, template_prefix=self.settings.template_prefix,
-                               key_lifetime=self.settings.key_lifetime, runtime=self.runtime_store,
+                               cell=self.cell, key_lifetime=self.settings.key_lifetime, runtime=self.runtime_store,
                                gateway=self.gateway_accounts, model_budget_micro_usd=self.settings.model_budget_micro_usd,
                                tool_packs=self._tool_pack_catalog, runner=self._runner, bundles=self._bundles,
                                packages=self.registry, package_templates=self._package_templates)
@@ -290,11 +338,19 @@ class ControlPlane:
         return ChangePackage(self.registry, self.databases, self._runner, self._admin, self.secrets, self._manifests, self._bundles,
                              self._tool_pack_catalog, self.registry, self.gateway_accounts, self._clock, self._roles, self.backup_dump,
                              self.restore_backup, self.suspend_tenant, self.resume_tenant,
-                             model_budget_micro_usd=self.settings.model_budget_micro_usd)
+                             cell=self.cell, model_budget_micro_usd=self.settings.model_budget_micro_usd)
 
     @cached_property
     def run_acceptance(self) -> RunAcceptance:
         return RunAcceptance(self.registry, self.registry, self._bundles, self.databases, self._admin, self.registry, self._clock, self._roles)
+
+    @cached_property
+    def check_custom_module(self) -> CheckCustomModule:
+        return CheckCustomModule(CustomModuleFolderReader(), self._manifests)
+
+    @cached_property
+    def request_trial_run(self) -> RequestTrialRun:
+        return RequestTrialRun(self.registry, self.registry, self._bundles, self._admin, self.report_model_usage)
 
     @cached_property
     def register_connector(self) -> RegisterConnector:
@@ -363,8 +419,8 @@ class ControlPlane:
     @cached_property
     def upgrade_cell(self) -> UpgradeCell:
         return UpgradeCell(self.registry, self.databases, self._runner, self.backup_dump, self.restore_backup, self.suspend_tenant,
-                           self.resume_tenant, self._catalog, self._clock, template_prefix=self.settings.template_prefix,
-                           extra_templates=(self.settings.core_template,))
+                           self.resume_tenant, self._catalog, self._clock, cell=self.cell, packages=self.registry,
+                           template_prefix=self.settings.template_prefix, extra_templates=(self.settings.core_template,))
 
     @cached_property
     def cell_health(self) -> ReportCellHealth:
@@ -399,7 +455,7 @@ class ControlPlane:
     def assign_worker(self) -> AssignWorker:
         s = self.settings
         return AssignWorker(self.acquire_lease, self.release_lease, self.registry, self.secrets,
-                            odoo_url_template=s.odoo_url_template, gateway_url=s.gateway_url)
+                            odoo_url_template=self._odoo_url_template, gateway_url=s.gateway_url)
 
     @cached_property
     def change_model_budget(self) -> ChangeModelBudget:

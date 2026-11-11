@@ -6,10 +6,11 @@ import unittest
 from saas.application.dtos import ProvisionPackageRequest, ProvisionTenantRequest
 from saas.application.errors import (IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
                                      TemplateNotFoundError, TemplateVerificationError, TenantAlreadyExistsError)
-from saas.domain.errors import RequiredBundleNotIncludedError, UnknownBundleError, UnknownModuleError, UnknownPlanError
+from saas.domain.errors import (CellMismatchError, CellRefusesCustomModulesError, RequiredBundleNotIncludedError, UnknownBundleError,
+                                UnknownModuleError, UnknownPlanError)
 from saas.domain.package import PackageSpec
 from saas.domain.tenant import TenantStatus
-from saas.tests.fakes import GROWTH, STARTER, World
+from saas.tests.fakes import DEDICATED_CELL, GROWTH, SHARED_CELL, STARTER, World
 from saas.tests.wiring import BUDGET, provision_tenant
 
 CORE, SALES, CRM = 'platform.core', 'shop.sales', 'crm.pipeline'
@@ -121,7 +122,6 @@ class ProvisionPackageTest(unittest.TestCase):
 
     def test_a_package_the_catalog_refuses_registers_nothing(self):
         refused = ((package(SALES), RequiredBundleNotIncludedError), (package(CORE, 'shop.unknown'), UnknownBundleError),
-                   (package(custom_modules=('customer_cafe1_loyalty',)), UnknownModuleError),  # the deployment has no such module
                    (package(revision=2), PackageRevisionOrderError))  # a new customer starts at revision 1
         for spec, error in refused:
             with self.subTest(error=error.__name__):
@@ -176,6 +176,44 @@ class ProvisionPackageTest(unittest.TestCase):
         result = self.use_case.execute_package(request(key='req-3'))
         self.assertEqual((result.tenant.status, result.tenant.package_revision), ('active', 1))
         self.assertEqual(len(self.world.registry.list_package_specs('cafe1')), 1)
+
+
+class CellPlacementTest(unittest.TestCase):
+    """A customer belongs to the cell it is made in, and only a cell that carries them takes the modules made for the customer."""
+
+    def setUp(self):
+        self.world = World(effects=INSTALLS)
+
+    def provision(self, cell, spec):
+        return provision_tenant(self.world, cell=cell).execute_package(request(spec))
+
+    def test_the_tenant_belongs_to_the_cell_it_is_made_in(self):
+        self.assertEqual(self.provision(SHARED_CELL, package()).tenant.cell, 'shared')
+        self.assertEqual(self.world.registry.get('cafe1').cell, 'shared')
+        other = World(effects=INSTALLS)
+        provision_tenant(other, cell=DEDICATED_CELL).execute_package(request(package()))
+        self.assertEqual(other.registry.get('cafe1').cell, 'cafe1cell')
+
+    def test_a_tenant_made_for_a_plan_belongs_to_the_cell_it_is_made_in_as_well(self):
+        provision_tenant(self.world, cell=DEDICATED_CELL).execute(ProvisionTenantRequest('req-plan', 'cafe1', 'starter'))
+        self.assertEqual(self.world.registry.get('cafe1').cell, 'cafe1cell')
+
+    def test_a_package_that_names_another_cell_is_refused_before_anything_is_registered_or_cloned(self):
+        with self.assertRaises(CellMismatchError):
+            self.provision(SHARED_CELL, package(cell='cafe1cell'))
+        self.assertEqual((self.world.registry.list_all(), list(self.world.journal)), ((), []))
+        self.provision(DEDICATED_CELL, package(cell='cafe1cell'))                         # in the cell it names it is made
+
+    def test_modules_made_for_the_customer_are_refused_in_a_cell_that_does_not_carry_them(self):
+        spec = package(custom_modules=('customer_cafe1_loyalty',))
+        with self.assertRaises(CellRefusesCustomModulesError):
+            self.provision(SHARED_CELL, spec)
+        self.assertEqual((self.world.registry.list_all(), list(self.world.journal)), ((), []))
+
+    def test_a_cell_that_carries_them_still_needs_the_modules_to_exist_in_its_module_folders(self):
+        with self.assertRaises(UnknownModuleError):                                          # the fake deployment has no such module
+            self.provision(DEDICATED_CELL, package(custom_modules=('customer_cafe1_loyalty',)))
+        self.assertEqual((self.world.registry.list_all(), list(self.world.journal)), ((), []))
 
 
 class PlanRequestsStayAsTheyWereTest(unittest.TestCase):

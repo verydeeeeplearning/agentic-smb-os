@@ -86,6 +86,18 @@ class ConnectorRefusedError(DomainError):
         self.code = code
 
 
+class CustomModuleUnreadableError(DomainError):
+    """The folder given as a customer module is not one the rules can be applied to: no folder, no readable manifest."""
+
+
+class TrialRunRefusedError(DomainError):
+    """A trial run was refused, by the control plane or by the customer database. `code` is the reason; no run was made."""
+
+    def __init__(self, code: str):
+        super().__init__(f'the trial run was refused: {code}')
+        self.code = code
+
+
 class GatewayAccountExistsError(DomainError):
     pass
 
@@ -165,3 +177,11 @@ class PackageRevisionConflictError(DomainError):
 
 class PackageRevisionOrderError(DomainError):
     """A package revision must be the one after the latest stored revision; the first one is 1."""
+
+
+class TenantInOtherCellError(DomainError):
+    """The customer exists, in a cell other than the one this command runs in. Nothing was changed."""
+
+    def __init__(self, tenant_id: str, cell: str, this_cell: str):
+        super().__init__(f'tenant {tenant_id} is in cell {cell}, and this command runs in cell {this_cell}: run it with --cell {cell}')
+        self.tenant_id, self.cell, self.this_cell = tenant_id, cell, this_cell

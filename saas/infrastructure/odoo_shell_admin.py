@@ -12,8 +12,8 @@ from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
-from saas.application.dtos import ConnectionRegistered
-from saas.application.errors import ConnectorRefusedError, OdooCommandError
+from saas.application.dtos import ConnectionRegistered, TrialRunRequested
+from saas.application.errors import ConnectorRefusedError, OdooCommandError, TrialRunRefusedError
 from saas.domain.acceptance import AcceptanceFacts, StoreFacts, WorkflowFacts
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
@@ -147,6 +147,22 @@ class OdooShellTenantAdmin:
             except (KeyError, TypeError, ValueError):
                 pass
         raise OdooCommandError('the tenant database did not answer the registration of the connection as agreed')
+
+    def request_trial_run(self, database: str, *, store_ref: str, workflow: str, connection_ref: str, business_date: str,
+                          owner_login: str | None) -> TrialRunRequested:
+        """Implements TrialRunAdminPort. The run is only made here; a worker executes it."""
+        result = self._run(database, 'trial_run', {
+            'store_ref': store_ref, 'workflow': workflow, 'connection_ref': connection_ref, 'business_date': business_date,
+            'owner_login': owner_login})
+        refused = result.get('refused') if isinstance(result, dict) else None
+        if isinstance(refused, str) and _REFUSAL.fullmatch(refused):
+            raise TrialRunRefusedError(refused)
+        if refused is None:
+            try:
+                return TrialRunRequested(_text(result['run_ref']), _text(result['version_ref']), _text(result['owner_login']))
+            except (KeyError, TypeError, ValueError):
+                pass
+        raise OdooCommandError('the tenant database did not answer the request of the trial run as agreed')
 
     def inspect(self, database: str, roles: Sequence[ServiceRole] = (), keys: Mapping[str, Secret] | None = None,
                 admin_password: Secret | None = None) -> dict:

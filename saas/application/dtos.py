@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from saas.domain.cell import DEFAULT_CELL
 from saas.domain.fingerprint import DataFingerprint
 from saas.domain.package import PackageSpec
 from saas.domain.secret import Secret
@@ -108,6 +109,7 @@ class TenantView:
     suspended_at: datetime | None
     failure: str | None
     package_revision: int | None = None  # the package revision the database holds; None for a tenant on a plan
+    cell: str = DEFAULT_CELL  # the cell the tenant belongs to for as long as it exists
 
 
 @dataclass(frozen=True)
@@ -444,6 +446,72 @@ class ConnectionRegistered:
     connection_ref: str
     created: bool  # False when the connection was there already
     owner_login: str
+
+
+@dataclass(frozen=True)
+class CheckCustomModuleRequest:
+    tenant_id: str
+    path: str  # the folder of the module; its name is the name of the module
+
+
+@dataclass(frozen=True)
+class ViolationView:
+    rule: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class CustomModuleReport:
+    tenant_id: str
+    module: str
+    passed: bool
+    violations: tuple[ViolationView, ...]
+    shared_cell_ready: bool = False  # the rules are met and the code shows no effect on the process it runs in
+    shared_cell_findings: tuple[ViolationView, ...] = ()  # the effects on the process; a module with one belongs in a cell of its own
+
+
+@dataclass(frozen=True)
+class RequestTrialRunRequest:
+    """One trial run of a workflow the package delivers, for one business day of one connection of one store."""
+    tenant_id: str
+    store_ref: str  # the public id of the store in the customer database
+    workflow: str  # the id of the delivered workflow
+    connection_ref: str  # the public id of the connection whose data the run reads
+    business_date: str  # YYYY-MM-DD
+    owner_login: str | None = None  # the manager in whose name the run is requested; the first manager of the store when missing
+
+
+@dataclass(frozen=True)
+class TrialRunRequested:
+    """What the customer database answers to a request: the run it made and the candidate version the run executes."""
+    run_ref: str
+    version_ref: str
+    owner_login: str
+
+
+@dataclass(frozen=True)
+class TrialRunView:
+    tenant_id: str
+    store_ref: str
+    workflow: str
+    connection_ref: str
+    business_date: str
+    run_ref: str
+    version_ref: str
+    owner_login: str
+    monthly_limit_micro_usd: int
+    remaining_micro_usd: int  # what the month still allows, before this run
+
+
+@dataclass(frozen=True)
+class CellView:
+    name: str
+    title: str
+    code_version: str
+    odoo_url_template: str
+    custom_modules_allowed: bool
+    listed: bool  # False: customers are in this cell but the catalog no longer names it
+    tenants: tuple[str, ...]  # the customers of the cell, in order of their ids
 
 
 @dataclass(frozen=True)

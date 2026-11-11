@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shutil
 import tempfile
 import types
 import unittest
@@ -13,22 +14,26 @@ from unittest import mock
 from saas.application.backup_tenant import BackupTenant
 from saas.application.errors import DatabaseOperationError
 from saas.application.change_plan import ChangePlan
+from saas.application.check_custom_module import CheckCustomModule
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.draft_package import DraftPackage, ListBundles
+from saas.application.list_cells import ListCells
 from saas.application.register_connector import ListConnectors, RegisterConnector
 from saas.application.rotate_service_keys import RotateServiceKeys
 from saas.application.schedule_assignments import ListScheduleAssignments
 from saas.infrastructure.bundle_catalog_json import read_package_spec, write_package_spec
+from saas.infrastructure.custom_module_check import CustomModuleFolderReader
 from saas.infrastructure.cli import main
 from saas.infrastructure.composition import ControlPlaneSettings
-from saas.tests.fakes import ROLES, World
+from saas.domain.cell import CellCatalog
+from saas.tests.fakes import DEDICATED_CELL, ROLES, SHARED_CELL, World
 from saas.application.dtos import AcquireLeaseRequest, BuildTemplateResult
 from saas.application.plan_tool_packs import ShowPlanToolPacks
 from saas.application.errors import BackupRestoreError, OdooCommandError
 from saas.domain.acceptance import StoreFacts, WorkflowFacts
 from saas.tests.wiring import (acquire_lease, backup_dump, cell_health, change_model_budget, change_package, delete_tenant, export_usage, provision_tenant,
-                               prune_backups, report_model_usage, restore_backup, resume_tenant, run_acceptance, scheduled_backups, suspend_tenant,
-                               upgrade_cell)
+                               prune_backups, report_model_usage, request_trial_run, restore_backup, resume_tenant, run_acceptance, scheduled_backups,
+                               suspend_tenant, upgrade_cell)
 
 LIFETIME = timedelta(days=90)
 
@@ -58,6 +63,9 @@ class FakePlane:
         self.change_package = change_package(w)
         self.schedule_assignments = ListScheduleAssignments(w.registry, w.registry)
         self.run_acceptance = run_acceptance(w)
+        self.request_trial_run = request_trial_run(w)
+        self.check_custom_module = CheckCustomModule(CustomModuleFolderReader(), w.manifests)
+        self.list_cells = ListCells(types.SimpleNamespace(load=lambda: CellCatalog((SHARED_CELL, DEDICATED_CELL))), w.registry)
         self.read_package = read_package_spec
         self.write_package = write_package_spec
         self.draft_package = DraftPackage(w.bundles)
@@ -734,6 +742,136 @@ class CliConnectorTest(CliCase):
         self.run_cli('--provider-addons', 'dev/smb_os/addons', 'connectors', '--tenant', 'cafe1')
         self.assertEqual(self.plane.settings.provider_addon_dirs,
                          (ControlPlaneSettings().provider_addon_dirs[0], Path('dev/smb_os/addons')))
+
+
+class CliTrialRunTest(CliCase):
+    """An operator requests one trial run of a delivered workflow; nothing but the run is created."""
+
+    CLOSE = 'shop.daily_close'
+
+    def setUp(self):
+        super().setUp()
+        spec = Path(tempfile.mkdtemp()) / 'cafe1.json'
+        self.addCleanup(shutil.rmtree, spec.parent, True)
+        spec.write_text(json.dumps({'tenant_id': 'cafe1', 'revision': 1, 'bundles': ['platform.core', 'shop.sales'], 'workflows': [self.CLOSE]}),
+                        encoding='utf-8')
+        self.run_cli('provision', '--package', str(spec), '--request-key', 'k1')
+        self.plane.world.admin.connector_stores['smb_os_t_cafe1'] = {'store-0001': 'owner@cafe1'}
+        self.plane.world.admin.trial_workflows['smb_os_t_cafe1'] = {'store-0001': {self.CLOSE}}
+        self.plane.world.admin.connections['smb_os_t_cafe1'] = {'connection-0001': {}}
+
+    def trial(self, **changes):
+        options = {'--tenant': 'cafe1', '--store': 'store-0001', '--workflow': self.CLOSE, '--connection': 'connection-0001', '--date': '2026-11-10'}
+        options.update({'--' + name.replace('_', '-'): value for name, value in changes.items()})
+        return self.run_cli('trial-run', *[part for item in options.items() if item[1] is not None for part in item])
+
+    def test_the_run_is_requested_and_the_command_prints_which_run_it_is(self):
+        code, out, err = self.trial(owner_login='owner@cafe1')
+        view = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((view['tenant_id'], view['workflow'], view['business_date'], view['run_ref'], view['owner_login']),
+                         ('cafe1', self.CLOSE, '2026-11-10', 'run-0001', 'owner@cafe1'))
+        self.assertEqual(self.plane.world.admin.trial_runs['smb_os_t_cafe1'], [('store-0001', self.CLOSE, 'connection-0001', '2026-11-10')])
+
+    def test_a_refusal_exits_2_and_an_odoo_that_fails_exits_1_and_neither_makes_a_run(self):
+        cases = ((dict(store='store-9999'), 'TrialRunRefusedError'), (dict(workflow='shop.other'), 'TrialRunRefusedError'),
+                 (dict(connection='nope'), 'TrialRunRefusedError'), (dict(date='2026-02-30'), 'InvalidTrialRunError'),
+                 (dict(tenant='ghost'), 'TenantNotFoundError'))
+        for changes, error in cases:
+            with self.subTest(changes=changes):
+                code, out, err = self.trial(**changes)
+                self.assertEqual((code, out, json.loads(err)['error']), (2, '', error))
+        self.plane.world.admin.fail_trial_run = OdooCommandError('odoo shell trial_run failed (exit 1); see the log')
+        code, out, err = self.trial()
+        self.assertEqual((code, out, json.loads(err)['error']), (1, '', 'OdooCommandError'))
+        self.assertEqual(self.plane.world.admin.trial_runs.get('smb_os_t_cafe1', []), [])
+
+    def test_the_workflow_and_the_day_must_be_given(self):
+        for option in ('workflow', 'date', 'connection', 'store'):
+            with self.subTest(option=option), self.assertRaises(SystemExit):
+                self.trial(**{option: None})
+
+    def test_a_named_manager_who_is_not_a_manager_of_the_store_is_refused_and_makes_no_run(self):
+        code, out, err = self.trial(owner_login='someone@else')
+        self.assertEqual((code, out, json.loads(err)['error']), (2, '', 'TrialRunRefusedError'))
+        self.assertIn('owner_not_manager', json.loads(err)['message'])
+        self.assertEqual(self.plane.world.admin.trial_runs.get('smb_os_t_cafe1', []), [])
+
+
+class CliCustomModuleTest(CliCase):
+    """The rules for a module made for one customer, applied to a folder on this computer."""
+
+    def module(self, name='customer_cafe1_loyalty', depends='["sale"]', tests=True, code=None):
+        folder = Path(tempfile.mkdtemp()) / name
+        self.addCleanup(shutil.rmtree, folder.parent, True)
+        (folder / 'tests').mkdir(parents=True)
+        (folder / '__manifest__.py').write_text('{"name": "Loyalty", "depends": %s}' % depends, encoding='utf-8')
+        if tests:
+            (folder / 'tests' / '__init__.py').write_text('from . import test_loyalty\n', encoding='utf-8')
+            (folder / 'tests' / 'test_loyalty.py').write_text('class T(Base):\n    def test_a(self): pass\n', encoding='utf-8')
+        if code is not None:
+            (folder / 'patch.py').write_text(code, encoding='utf-8')
+        return folder
+
+    def test_a_module_that_follows_the_rules_exits_0_and_a_module_that_breaks_them_exits_4_with_every_broken_rule(self):
+        code, out, err = self.run_cli('custom-module-check', '--tenant', 'cafe1', '--path', str(self.module()))
+        self.assertEqual((code, err, json.loads(out)['passed'], json.loads(out)['violations']), (0, '', True, []))
+        code, out, err = self.run_cli('custom-module-check', '--tenant', 'cafe1', '--path',
+                                      str(self.module(depends='["customer_other1_loyalty", "nowhere"]', tests=False)))
+        report = json.loads(out)
+        self.assertEqual((code, err, report['passed']), (4, '', False))
+        self.assertEqual([item['rule'] for item in report['violations']], ['depends_on_other_customer', 'depends_on_unknown_module', 'no_tests'])
+
+    def test_a_module_that_changes_the_process_passes_the_rules_and_says_it_is_not_ready_for_a_shared_cell(self):
+        folder = self.module(code='import odoo.tools\nodoo.tools.float_round = None\n')
+        code, out, err = self.run_cli('custom-module-check', '--tenant', 'cafe1', '--path', str(folder))
+        report = json.loads(out)
+        self.assertEqual((code, err, report['passed'], report['shared_cell_ready']), (0, '', True, False))
+        self.assertEqual(report['shared_cell_findings'], [{'rule': 'patch_assign', 'detail': 'patch.py:2 odoo.tools.float_round'}])
+        ready = json.loads(self.run_cli('custom-module-check', '--tenant', 'cafe1', '--path', str(self.module()))[1])
+        self.assertEqual((ready['shared_cell_ready'], ready['shared_cell_findings']), (True, []))
+
+    def test_a_module_of_another_customer_is_a_broken_rule_not_an_error(self):
+        code, out, _err = self.run_cli('custom-module-check', '--tenant', 'cafe2', '--path', str(self.module()))
+        self.assertEqual((code, [item['rule'] for item in json.loads(out)['violations']]), (4, ['name']))
+
+    def test_a_folder_that_is_not_a_module_and_a_bad_tenant_id_exit_2(self):
+        empty = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, empty, True)
+        for argv in (('--tenant', 'cafe1', '--path', str(empty)), ('--tenant', 'cafe1', '--path', str(empty / 'nothing')),
+                     ('--tenant', 'Bad Id', '--path', str(self.module()))):
+            with self.subTest(argv=argv):
+                code, out, err = self.run_cli('custom-module-check', *argv)
+                self.assertEqual((code, out), (2, ''))
+                self.assertIn('error', json.loads(err))
+
+
+class CliCellTest(CliCase):
+    """A command runs in one cell: the shared one unless --cell names another."""
+
+    def test_a_command_runs_in_the_shared_cell_unless_another_is_named(self):
+        self.run_cli('list')
+        self.assertEqual(self.plane.settings.cell, 'shared')
+        self.run_cli('--cell', 'cafe1cell', 'list')
+        self.assertEqual(self.plane.settings.cell, 'cafe1cell')
+
+    def test_a_cells_file_is_passed_on_to_the_settings(self):
+        self.run_cli('--cells-file', 'my-cells.json', 'list')
+        self.assertEqual(self.plane.settings.cells_file, Path('my-cells.json'))
+        self.run_cli('list')
+        self.assertIsNone(self.plane.settings.cells_file)
+
+    def test_the_cells_command_lists_every_cell_with_its_customers(self):
+        self.provision()
+        code, out, err = self.run_cli('cells')
+        cells = json.loads(out)
+        self.assertEqual((code, err, [cell['name'] for cell in cells]), (0, '', ['shared', 'cafe1cell']))
+        self.assertEqual((cells[0]['tenants'], cells[1]['tenants']), (['cafe1'], []))
+        self.assertEqual((cells[0]['custom_modules_allowed'], cells[1]['custom_modules_allowed']), (False, True))
+
+    def test_the_tenant_view_names_its_cell(self):
+        self.provision()
+        self.assertEqual(json.loads(self.run_cli('show', '--tenant', 'cafe1')[1])['cell'], 'shared')
 
 
 if __name__ == '__main__':

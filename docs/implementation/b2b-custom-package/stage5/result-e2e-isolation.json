@@ -1,0 +1,524 @@
+{
+  "checks": {
+    "custom-module-check passes for customer_isoone_extras (exit 0, no violation)": true,
+    "custom-module-check passes for customer_isoone_patch (exit 0, no violation)": true,
+    "customer isoone is active in its own database smb_os_t_isoone": true,
+    "customer isotwo is active in its own database smb_os_t_isotwo": true,
+    "both databases start with the same installed modules and neither has a module of a customer": true,
+    "customer_isoone_extras installs in isoone and its own tests ran and passed": true,
+    "installing the module in isoone left the data fingerprint of isotwo exactly as it was (no process had touched it)": true,
+    "the fingerprint of isoone shows the module (positive control)": true,
+    "the log of the one shared server shows the registry of both customer databases loaded": true,
+    "positive control: isoone sees the model, the field, the menu, the records and the module, and the route answers": true,
+    "a note written in isoone through the model is counted by the route of isoone": true,
+    "the call of the model in isotwo is rejected by the server, not answered": true,
+    "baseline: before the patch both customers get the plain Odoo result from res.currency.round": true,
+    "a read-only visit of isotwo left nothing in its database except the sign-in log": true,
+    "customer_isoone_patch installs in isoone and its own tests ran and passed": true,
+    "installing the patch module in isoone left the data fingerprint of isotwo exactly as it was": true,
+    "the shared server loaded both registries again": true,
+    "positive control: isoone, where the patch module is installed, now rounds 1.0 higher than before": true,
+    "the change seen in isotwo is exactly the offset of the patch": true,
+    "isotwo still shows none of the clean module while the patch is active": true,
+    "the visit of isotwo in the patched shared process again left nothing except the sign-in log": true,
+    "the separate server loaded the registry of isotwo only": true,
+    "in the process of its own, isotwo gets the plain result: the change came from sharing the process": true,
+    "this process had loaded the registry of isotwo only until the first call that names isoone": true,
+    "the effect began at that moment, in a registry that was loaded before the patch module was imported": true,
+    "after every server run, isotwo holds nothing new except sign-in logs; no table of business data, no module": true,
+    "no administrator password is in a log or a result file of this run": true,
+    "everything the run made is gone: databases, file stores, the port": true
+  },
+  "findings": [
+    {
+      "finding": "clean module: the model exists in the other customer database",
+      "visible_to_other_customer": false,
+      "meaning": "ir.model has customer.isoone.note",
+      "detail": false
+    },
+    {
+      "finding": "clean module: the new field of res.partner exists in the other customer database",
+      "visible_to_other_customer": false,
+      "meaning": "res.partner.fields_get names it",
+      "detail": []
+    },
+    {
+      "finding": "clean module: the menu exists in the other customer database",
+      "visible_to_other_customer": false,
+      "meaning": "ir.ui.menu has the menu",
+      "detail": false
+    },
+    {
+      "finding": "clean module: data records of the module exist in the other customer database",
+      "visible_to_other_customer": false,
+      "meaning": "ir.model.data rows of the module",
+      "detail": 0
+    },
+    {
+      "finding": "clean module: the module is installed in the other customer database",
+      "visible_to_other_customer": false,
+      "meaning": "ir.module.module state",
+      "detail": {}
+    },
+    {
+      "finding": "clean module: the route answers for the other customer database",
+      "visible_to_other_customer": false,
+      "meaning": "GET /isoone/ping with X-Odoo-Database",
+      "detail": {
+        "status": 404,
+        "body": null
+      }
+    },
+    {
+      "finding": "clean module: the other customer database accepts a call of the model",
+      "visible_to_other_customer": false,
+      "meaning": "execute_kw customer.isoone.note.search_count",
+      "detail": {
+        "accepted": false,
+        "rejected_with": {
+          "name": "odoo.exceptions.UserError",
+          "message": "Object customer.isoone.note doesn't exist"
+        }
+      }
+    },
+    {
+      "finding": "clean module: a static file of the module is served in the request context of the other customer database",
+      "visible_to_other_customer": true,
+      "meaning": "GET /customer_isoone_extras/static/src/isoone_banner.txt with X-Odoo-Database of the other customer",
+      "detail": {
+        "status": 200,
+        "text": "isoone static file: kept inside the module folder"
+      }
+    },
+    {
+      "finding": "clean module: a static file of the module is served to a request that names no database at all",
+      "visible_to_other_customer": true,
+      "meaning": "the same GET without any database header",
+      "detail": {
+        "status": 200,
+        "text": "isoone static file: kept inside the module folder"
+      }
+    },
+    {
+      "finding": "clean module: the route answers to a request that names no database",
+      "visible_to_other_customer": false,
+      "meaning": "GET /isoone/ping without header",
+      "detail": {
+        "status": 404,
+        "body": null
+      }
+    },
+    {
+      "finding": "clean module: the note written in the first customer reaches the other customer",
+      "visible_to_other_customer": false,
+      "meaning": "GET /isoone/ping after the write",
+      "detail": {
+        "status": 404,
+        "body": null
+      }
+    },
+    {
+      "finding": "patch module: res.currency.round of the other customer changed in the shared process",
+      "visible_to_other_customer": true,
+      "meaning": "the value read in isotwo before and after customer_isoone_patch was installed in isoone",
+      "detail": {
+        "before": {
+          "USD": {
+            "rounding": 0.01,
+            "values": [
+              1.23,
+              2.68,
+              1234.57
+            ]
+          },
+          "KRW": {
+            "rounding": 1.0,
+            "values": [
+              1235.0
+            ]
+          }
+        },
+        "after": {
+          "USD": {
+            "rounding": 0.01,
+            "values": [
+              2.23,
+              3.68,
+              1235.57
+            ]
+          },
+          "KRW": {
+            "rounding": 1.0,
+            "values": [
+              1236.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "finding": "patch module: res.currency.round of the other customer changed in a process of its own",
+      "visible_to_other_customer": false,
+      "meaning": "the value read in isotwo from a server that serves only isotwo",
+      "detail": {
+        "before": {
+          "USD": {
+            "rounding": 0.01,
+            "values": [
+              1.23,
+              2.68,
+              1234.57
+            ]
+          },
+          "KRW": {
+            "rounding": 1.0,
+            "values": [
+              1235.0
+            ]
+          }
+        },
+        "after": {
+          "USD": {
+            "rounding": 0.01,
+            "values": [
+              1.23,
+              2.68,
+              1234.57
+            ]
+          },
+          "KRW": {
+            "rounding": 1.0,
+            "values": [
+              1235.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "finding": "patch module: isotwo is changed before the process has loaded the registry of the customer that has the module",
+      "visible_to_other_customer": false,
+      "meaning": "value read in isotwo while only its registry is loaded",
+      "detail": {
+        "USD": {
+          "rounding": 0.01,
+          "values": [
+            1.23,
+            2.68,
+            1234.57
+          ]
+        },
+        "KRW": {
+          "rounding": 1.0,
+          "values": [
+            1235.0
+          ]
+        }
+      }
+    },
+    {
+      "finding": "patch module: isotwo is changed once the process has loaded the registry of the customer that has the module",
+      "visible_to_other_customer": true,
+      "meaning": "value read in isotwo after the first call to isoone, with isotwo loaded earlier",
+      "detail": {
+        "before": {
+          "USD": {
+            "rounding": 0.01,
+            "values": [
+              1.23,
+              2.68,
+              1234.57
+            ]
+          },
+          "KRW": {
+            "rounding": 1.0,
+            "values": [
+              1235.0
+            ]
+          }
+        },
+        "after": {
+          "USD": {
+            "rounding": 0.01,
+            "values": [
+              2.23,
+              3.68,
+              1235.57
+            ]
+          },
+          "KRW": {
+            "rounding": 1.0,
+            "values": [
+              1236.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "finding": "data fingerprint of the other customer changed by anything but sign-ins",
+      "visible_to_other_customer": false,
+      "meaning": "the fingerprint of isotwo at the start and at the end, apart from the sign-in log",
+      "detail": {
+        "res_users_log": "1 -> 5 rows"
+      }
+    }
+  ],
+  "numbers": {
+    "custom_module_check": {
+      "customer_isoone_extras": {
+        "tenant_id": "isoone",
+        "module": "customer_isoone_extras",
+        "passed": true,
+        "violations": [],
+        "shared_cell_ready": true,
+        "shared_cell_findings": []
+      },
+      "customer_isoone_patch": {
+        "tenant_id": "isoone",
+        "module": "customer_isoone_patch",
+        "passed": true,
+        "violations": [],
+        "shared_cell_ready": false,
+        "shared_cell_findings": [
+          {
+            "rule": "patch_assign",
+            "detail": "patch.py:16 odoo.tools.float_round"
+          }
+        ]
+      }
+    },
+    "modules_before": {
+      "count": 17,
+      "mail_installed": false
+    },
+    "install_extras": {
+      "exit": 0,
+      "tests": {
+        "failed": 0,
+        "errors": 0,
+        "ran": 2
+      },
+      "error_lines": 0
+    },
+    "clean_module": {
+      "isoone": {
+        "model_in_ir_model": true,
+        "partner_field": [
+          "isoone_loyalty_code"
+        ],
+        "menu": true,
+        "xml_ids_of_the_module": 31,
+        "module_rows": {
+          "customer_isoone_extras": "installed",
+          "customer_isoone_patch": "uninstalled"
+        },
+        "model_call": {
+          "accepted": true,
+          "result": 0
+        },
+        "http_ping": {
+          "status": 200,
+          "body": {
+            "module": "customer_isoone_extras",
+            "database": "smb_os_t_isoone",
+            "notes": 0
+          }
+        },
+        "static_file": {
+          "status": 200,
+          "text": "isoone static file: kept inside the module folder"
+        }
+      },
+      "isotwo": {
+        "model_in_ir_model": false,
+        "partner_field": [],
+        "menu": false,
+        "xml_ids_of_the_module": 0,
+        "module_rows": {},
+        "model_call": {
+          "accepted": false,
+          "rejected_with": {
+            "name": "odoo.exceptions.UserError",
+            "message": "Object customer.isoone.note doesn't exist"
+          }
+        },
+        "http_ping": {
+          "status": 404,
+          "body": null
+        },
+        "static_file": {
+          "status": 200,
+          "text": "isoone static file: kept inside the module folder"
+        }
+      }
+    },
+    "clean_module_without_database_header": {
+      "ping_without_database": {
+        "status": 404,
+        "body": null
+      },
+      "static_file_without_database": {
+        "status": 200,
+        "text": "isoone static file: kept inside the module folder"
+      }
+    },
+    "round_before_patch": {
+      "isoone": {
+        "USD": {
+          "rounding": 0.01,
+          "values": [
+            1.23,
+            2.68,
+            1234.57
+          ]
+        },
+        "KRW": {
+          "rounding": 1.0,
+          "values": [
+            1235.0
+          ]
+        }
+      },
+      "isotwo": {
+        "USD": {
+          "rounding": 0.01,
+          "values": [
+            1.23,
+            2.68,
+            1234.57
+          ]
+        },
+        "KRW": {
+          "rounding": 1.0,
+          "values": [
+            1235.0
+          ]
+        }
+      }
+    },
+    "fingerprint_two_after_first_server": {
+      "res_users_log": "1 -> 2 rows"
+    },
+    "install_patch": {
+      "exit": 0,
+      "tests": {
+        "failed": 0,
+        "errors": 0,
+        "ran": 2
+      },
+      "error_lines": 0
+    },
+    "round_after_patch_shared_process": {
+      "isoone": {
+        "USD": {
+          "rounding": 0.01,
+          "values": [
+            2.23,
+            3.68,
+            1235.57
+          ]
+        },
+        "KRW": {
+          "rounding": 1.0,
+          "values": [
+            1236.0
+          ]
+        }
+      },
+      "isotwo": {
+        "USD": {
+          "rounding": 0.01,
+          "values": [
+            2.23,
+            3.68,
+            1235.57
+          ]
+        },
+        "KRW": {
+          "rounding": 1.0,
+          "values": [
+            1236.0
+          ]
+        }
+      }
+    },
+    "round_after_patch_separate_process": {
+      "USD": {
+        "rounding": 0.01,
+        "values": [
+          1.23,
+          2.68,
+          1234.57
+        ]
+      },
+      "KRW": {
+        "rounding": 1.0,
+        "values": [
+          1235.0
+        ]
+      }
+    },
+    "lazy_load": {
+      "registries_loaded_before_touching_isoone": [
+        "smb_os_t_isotwo"
+      ],
+      "registries_loaded_after": [
+        "smb_os_t_isoone",
+        "smb_os_t_isotwo"
+      ],
+      "round_in_isotwo_before_touching_isoone": {
+        "USD": {
+          "rounding": 0.01,
+          "values": [
+            1.23,
+            2.68,
+            1234.57
+          ]
+        },
+        "KRW": {
+          "rounding": 1.0,
+          "values": [
+            1235.0
+          ]
+        }
+      },
+      "round_in_isotwo_after": {
+        "USD": {
+          "rounding": 0.01,
+          "values": [
+            2.23,
+            3.68,
+            1235.57
+          ]
+        },
+        "KRW": {
+          "rounding": 1.0,
+          "values": [
+            1236.0
+          ]
+        }
+      }
+    },
+    "fingerprint_two_after_all_servers": {
+      "res_users_log": "2 -> 5 rows"
+    },
+    "after_clean_up": {
+      "databases": [],
+      "filestores": [],
+      "port_8073_open": false
+    }
+  },
+  "timings_seconds": {
+    "provision isoone": 10.3,
+    "provision isotwo": 10.1,
+    "install customer_isoone_extras in isoone": 14.3,
+    "install customer_isoone_patch in isoone": 8.4,
+    "whole run": 88.7
+  },
+  "tenants": [
+    "isoone",
+    "isotwo"
+  ],
+  "offset_of_the_patch": 1.0
+}

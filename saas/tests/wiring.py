@@ -10,6 +10,7 @@ from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
 from saas.application.prune_backups import PruneBackups
 from saas.application.provision_tenant import ProvisionTenant
 from saas.application.relay_model_call import RelayModelCall
+from saas.application.request_trial_run import RequestTrialRun
 from saas.application.restore_backup import RestoreBackup
 from saas.application.run_acceptance import RunAcceptance
 from saas.application.scheduled_backups import RunScheduledBackups
@@ -23,7 +24,8 @@ from saas.domain.monitoring import MonitorThresholds
 from saas.domain.retention import RetentionPolicy
 from saas.domain.secret import Secret
 from saas.domain.tenant import TenantStatus
-from saas.tests.fakes import ROLES
+from saas.infrastructure.cell_registry import CellRegistry
+from saas.tests.fakes import ROLES, SHARED_CELL
 
 LIFETIME = timedelta(days=90)
 BUDGET = 2_000_000  # micro USD per month, the development default
@@ -34,7 +36,7 @@ TEMPLATES = ('smb_os_tpl_core', 'smb_os_tpl_starter', 'smb_os_tpl_growth')  # wh
 
 
 def provision_tenant(w, *, catalog=None, roles=ROLES, **overrides):
-    options = dict(template_prefix='smb_os_tpl_', key_lifetime=LIFETIME, runtime=w.runtime, gateway=w.gateway,
+    options = dict(cell=SHARED_CELL, template_prefix='smb_os_tpl_', key_lifetime=LIFETIME, runtime=w.runtime, gateway=w.gateway,
                    model_budget_micro_usd=BUDGET, tool_packs=w.tool_pack_catalog, runner=w.runner, bundles=w.bundles,
                    packages=w.registry, package_templates=TEMPLATES)
     options.update(overrides)
@@ -42,10 +44,14 @@ def provision_tenant(w, *, catalog=None, roles=ROLES, **overrides):
                            **options)
 
 
-def change_package(w):
+def change_package(w, cell=SHARED_CELL):
     return ChangePackage(w.registry, w.databases, w.runner, w.admin, w.secrets, w.manifests, w.bundles, w.tool_pack_catalog, w.registry,
                          w.gateway, w.clock, ROLES, backup_dump(w), restore_backup(w), suspend_tenant(w), resume_tenant(w),
-                         model_budget_micro_usd=BUDGET)
+                         cell=cell, model_budget_micro_usd=BUDGET)
+
+
+def request_trial_run(w):
+    return RequestTrialRun(w.registry, w.registry, w.bundles, w.admin, ReportModelUsage(w.registry, w.gateway, w.ledger, w.clock))
 
 
 def run_acceptance(w):
@@ -122,9 +128,9 @@ def prune_backups(w, policy=RetentionPolicy()):
     return PruneBackups(w.registry, backup_ports(w), w.clock, policy)
 
 
-def upgrade_cell(w):
-    return UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w), resume_tenant(w),
-                       w.catalog, w.clock, template_prefix='smb_os_tpl_')
+def upgrade_cell(w, cell=SHARED_CELL):
+    return UpgradeCell(CellRegistry(w.registry, cell.name), w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w),
+                       resume_tenant(w), w.catalog, w.clock, cell=cell, packages=w.registry, template_prefix='smb_os_tpl_')
 
 
 def cell_health(w, thresholds=MonitorThresholds()):

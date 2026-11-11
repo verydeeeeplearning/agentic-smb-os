@@ -9,6 +9,7 @@ from datetime import datetime
 from enum import Enum
 
 from saas.domain.backup import BackupRecord
+from saas.domain.cell import DEFAULT_CELL, check_cell_name
 from saas.domain.errors import InvalidTenantIdError, InvalidTenantStateError
 from saas.domain.plan import PACKAGE_PLAN
 
@@ -56,17 +57,18 @@ class Tenant:
     failure: str | None = None
     deleted_at: datetime | None = None
     package_revision: int | None = None  # the package revision the database holds; None for a tenant on a plan
+    cell: str = DEFAULT_CELL  # the cell the customer belongs to, for as long as it exists
 
     @classmethod
-    def request(cls, tenant_id: str, plan_name: str, now: datetime) -> 'Tenant':
+    def request(cls, tenant_id: str, plan_name: str, now: datetime, cell: str = DEFAULT_CELL) -> 'Tenant':
         check_tenant_id(tenant_id)
         return cls(tenant_id=tenant_id, plan_name=plan_name, status=S.PROVISIONING,
-                   database_name=DATABASE_PREFIX + tenant_id, created_at=now)
+                   database_name=DATABASE_PREFIX + tenant_id, created_at=now, cell=check_cell_name(cell))
 
     @classmethod
-    def request_package(cls, tenant_id: str, revision: int, now: datetime) -> 'Tenant':
+    def request_package(cls, tenant_id: str, revision: int, now: datetime, cell: str = DEFAULT_CELL) -> 'Tenant':
         """A tenant whose contents come from a package instead of a plan."""
-        return replace(cls.request(tenant_id, PACKAGE_PLAN, now), package_revision=revision)
+        return replace(cls.request(tenant_id, PACKAGE_PLAN, now, cell), package_revision=revision)
 
     def _move(self, target: TenantStatus, **changes) -> 'Tenant':
         if target not in TRANSITIONS[self.status]:

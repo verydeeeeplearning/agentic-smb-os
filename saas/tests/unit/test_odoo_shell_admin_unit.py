@@ -9,8 +9,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from saas.application.dtos import ConnectionRegistered
-from saas.application.errors import ConnectorRefusedError, OdooCommandError
+from saas.application.dtos import ConnectionRegistered, TrialRunRequested
+from saas.application.errors import ConnectorRefusedError, OdooCommandError, TrialRunRefusedError
 from saas.domain.acceptance import StoreFacts, WorkflowFacts
 from saas.domain.package import SETUP_STEPS
 from saas.domain.secret import Secret
@@ -317,6 +317,52 @@ class RegisterConnectionUnitTest(unittest.TestCase):
         script = (SCRIPTS / 'register_connection.py').read_text(encoding='utf-8')
         self.assertIn("('credential_ref', '=', DATA['credential_ref'])", script)
         self.assertLess(script.index("refuse('credential_reference_in_use')"), script.index('connections._new('))
+
+
+class RequestTrialRunUnitTest(unittest.TestCase):
+    WANTED = dict(store_ref='store-0001', workflow='pos.daily_close', connection_ref='conn-1', business_date='2026-11-10', owner_login=None)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.admin = OdooShellTenantAdmin(root=Path('C:/odoo'), python=Path('C:/py/python.exe'), config=Path('C:/odoo.conf'),
+                                          log_dir=Path(folder.name), timeout=5)
+
+    def request(self, reply, **changes):
+        with mock.patch('subprocess.run', return_value=completed(MARKER + json.dumps(reply) + '\n')) as run:
+            result = self.admin.request_trial_run('smb_os_t_cafe1', **dict(self.WANTED, **changes))
+        return result, run
+
+    def test_the_request_is_described_to_the_script_and_the_reply_is_the_run(self):
+        result, run = self.request({'run_ref': 'run-1', 'version_ref': 'version-1', 'owner_login': 'owner@cafe1'})
+        source = run.call_args.kwargs['input']
+        compile(source, '<test>', 'exec')
+        payload = json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
+        self.assertEqual(payload, self.WANTED)
+        self.assertEqual(result, TrialRunRequested('run-1', 'version-1', 'owner@cafe1'))
+        self.assertIn('--no-http', run.call_args.args[0])
+
+    def test_a_refusal_of_the_database_carries_its_code(self):
+        for code in ('store_not_found', 'store_has_no_manager', 'owner_not_manager', 'workflow_not_installed', 'workflow_not_compiled',
+                     'connection_not_found', 'invalid_pack_subject'):
+            with self.subTest(code=code), self.assertRaises(TrialRunRefusedError) as caught:
+                self.request({'refused': code})
+            self.assertEqual(caught.exception.code, code)
+
+    def test_a_reply_that_is_not_shaped_as_agreed_is_an_error(self):
+        for reply in ({}, {'run_ref': 'run-1'}, {'run_ref': '', 'version_ref': 'v', 'owner_login': 'o'},
+                      {'run_ref': 'run-1', 'version_ref': 'v', 'owner_login': 5}, {'refused': 5}, {'refused': 'has blanks in it'}, []):
+            with self.subTest(reply=reply), self.assertRaises(OdooCommandError):
+                self.request(reply)
+
+    def test_the_script_saves_only_after_every_check_and_acts_in_the_name_of_a_manager(self):
+        script = (SCRIPTS / 'trial_run.py').read_text(encoding='utf-8')
+        self.assertEqual(script.count('env.cr.commit()'), 1)
+        self.assertLess(script.rindex('refuse('), script.index('env.cr.commit()'))  # no refusal is decided after the commit
+        self.assertLess(script.index("refuse('workflow_not_installed')"), script.index('._new('))
+        self.assertLess(script.index("refuse('connection_not_found')"), script.index('._new('))
+        self.assertIn('with_user(manager)', script)                                  # the rules of the models decide, not sudo
+        self.assertNotIn('sudo()._new', script)
 
 
 if __name__ == '__main__':

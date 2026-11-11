@@ -8,11 +8,12 @@ import hashlib
 import threading
 from datetime import datetime, timedelta, timezone
 
-from saas.application.dtos import ConnectionRegistered, ConsistentCopy, ProviderReply
+from saas.application.dtos import ConnectionRegistered, ConsistentCopy, ProviderReply, TrialRunRequested
 from saas.application.errors import (CallNotFoundError, ConnectorRefusedError, GatewayAccountExistsError, GatewayAccountNotFoundError,
                                      IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
-                                     RuntimeStoreExistsError, TenantAlreadyExistsError, TenantNotFoundError)
+                                     RuntimeStoreExistsError, TenantAlreadyExistsError, TenantNotFoundError, TrialRunRefusedError)
 from saas.domain.acceptance import AcceptanceFacts
+from saas.domain.cell import Cell
 from saas.domain.connector import ConnectorProvider
 from saas.domain.backup import PG_DUMP, SNAPSHOT, BackupRecord, RestoreCheck  # noqa: F401
 from saas.domain.fingerprint import DataFingerprint
@@ -94,6 +95,11 @@ class Journal(list):
 
     def names(self):
         return [entry[0] for entry in self]
+
+
+SHARED_CELL = Cell('shared', 'Shared cell', 'odoo.conf', 'http://{tenant_id}.localhost:8069', 'main', custom_modules_allowed=False)
+DEDICATED_CELL = Cell('cafe1cell', 'Cell of cafe1', 'odoo-cafe1cell.conf', 'http://{tenant_id}.localhost:8079', 'main+cafe1',
+                      custom_modules_allowed=True)
 
 
 class FakeClock:
@@ -280,6 +286,9 @@ class FakeAdmin:
         self.connector_stores = {}  # database -> {store public id: login of its manager}; a test sets them
         self.connections = {}  # database -> {connection public id: what was registered}
         self.fail_register = None  # exception raised by every registration
+        self.trial_workflows = {}  # database -> {store public id: the workflows installed there}; a test sets them
+        self.trial_runs = {}  # database -> the trial runs requested there
+        self.fail_trial_run = None  # exception raised by every request of a trial run
 
     def _keys(self, roles):
         keys = {}
@@ -348,6 +357,25 @@ class FakeAdmin:
         reference = f'connection-{len(found) + 1:04d}'
         found[reference] = values
         return ConnectionRegistered(reference, True, manager)
+
+    def request_trial_run(self, database, *, store_ref, workflow, connection_ref, business_date, owner_login):
+        """Like the real database: in the name of a manager of the store, for a workflow installed in that store and a
+        connection of it. A refusal leaves no run."""
+        self.j.step('request_trial_run', database, store_ref, workflow, connection_ref, business_date)
+        if self.fail_trial_run is not None:
+            raise self.fail_trial_run
+        manager = self.connector_stores.get(database, {}).get(store_ref)
+        if manager is None:
+            raise TrialRunRefusedError('store_not_found')
+        if owner_login not in (None, manager):
+            raise TrialRunRefusedError('owner_not_manager')
+        if workflow not in self.trial_workflows.get(database, {}).get(store_ref, ()):
+            raise TrialRunRefusedError('workflow_not_installed')
+        if connection_ref not in self.connections.get(database, {}):
+            raise TrialRunRefusedError('connection_not_found')
+        runs = self.trial_runs.setdefault(database, [])
+        runs.append((store_ref, workflow, connection_ref, business_date))
+        return TrialRunRequested(f'run-{len(runs):04d}', f'version-{workflow}-1', manager)
 
 
 class FakeRunner:

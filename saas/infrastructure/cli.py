@@ -9,7 +9,9 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli package-draft --tenant cafe1 --bundles pos.toss_sales --out customers/cafe1.json
                                                                                      (a package file from the bundles a customer asked for)
   python -m saas.infrastructure.cli package-validate --file customers/cafe1.json     (what the package installs; changes nothing)
-  python -m saas.infrastructure.cli init-control
+  python -m saas.infrastructure.cli init-control                                     (once more after an update: the tenants table gets its cell column)
+  python -m saas.infrastructure.cli cells                                            (the cells of the deployment and the customers of each)
+  python -m saas.infrastructure.cli --cell cafe1cell <command> ...                   (run a command in a dedicated cell; the shared cell is the default)
   python -m saas.infrastructure.cli provision --tenant cafe1 --plan starter --request-key <unique text>
   python -m saas.infrastructure.cli provision --package customers/cafe1.json --request-key <unique text>   (revision 1 of a package)
   python -m saas.infrastructure.cli package-apply --file customers/cafe1.json        (the next revision of the package of a tenant)
@@ -22,6 +24,10 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli connector-register --tenant cafe1 --store <store id> --provider toss_place --merchant-ref <id> --name <text>
         [--fulfilment immediate|deferred] [--owner-login <manager>] < keys.json      (the provider keys are read from standard input, never from an option)
   python -m saas.infrastructure.cli connectors --tenant cafe1                        (the names under which provider keys are kept; never a value)
+  python -m saas.infrastructure.cli custom-module-check --tenant cafe1 --path custom_addons/customer_cafe1_loyalty
+                                                                                     (the rules for a module made for one customer; reads only; exit code 4 when one is broken)
+  python -m saas.infrastructure.cli trial-run --tenant cafe1 --store <store id> --workflow pos.daily_close --connection <connection id> --date 2026-11-10
+        [--owner-login <manager>]                                                  (request one trial run of a delivered workflow; a worker executes it)
   python -m saas.infrastructure.cli change-plan --tenant cafe1 --plan growth
   python -m saas.infrastructure.cli suspend|resume|rotate-keys|backup|show --tenant cafe1
   python -m saas.infrastructure.cli backup --tenant cafe1 --kind dump          (pg_dump of a tenant in service; the default is a snapshot of a suspended one)
@@ -43,7 +49,7 @@ Usage (repo root, .venv-smb-agent):
 
 Exit codes: 0 done, 1 a database or Odoo process failed, 2 a rule refused the request, 3 secret not found,
 4 the command ran and printed its result, but something in it needs an operator (a failed backup, an upgrade that had to
-roll a tenant back, a critical alert, an acceptance that is not accepted), so a scheduler can raise an alarm on it.
+roll a tenant back, a critical alert, an acceptance that is not accepted, a custom module that breaks a rule), so a scheduler can raise an alarm on it.
 Tenant commands print the tenant as JSON. They never print a secret; only reveal-secret does, and only the one asked for.
 connector-register reads one JSON object from standard input, for example {"access_key": "...", "secret_key": "..."}: the
 credential fields of the provider. It is refused while the secret store is not encrypted (SMB_OS_SECRET_KEY_FILE is not set).
@@ -59,16 +65,17 @@ from typing import TextIO
 
 from saas.application.cell_health import prometheus_text
 from saas.application.dtos import (AcceptanceRequest, BuildTemplateRequest, CellHealthRequest, ChangeModelBudgetRequest, ChangePackageRequest,
-                                   ChangeTenantPlanRequest, DeleteTenantRequest, DraftPackageRequest, ExportUsageRequest, ModelUsageRequest,
+                                   ChangeTenantPlanRequest, CheckCustomModuleRequest, DeleteTenantRequest, DraftPackageRequest, ExportUsageRequest, ModelUsageRequest,
                                    PackageClosureRequest, PlanClosureRequest, PlanToolPacksRequest, ProvisionPackageRequest,
                                    ProvisionTenantRequest, ProvisionTenantResult, PruneBackupsRequest, RegisterConnectorRequest,
-                                   RestoreBackupRequest, ScheduledBackupRequest, TenantRequest, UpgradeCellRequest)
+                                   RequestTrialRunRequest, RestoreBackupRequest, ScheduledBackupRequest, TenantRequest, UpgradeCellRequest)
 from saas.application.errors import ExternalSystemError
 from saas.application.run_acceptance import report_of
 from saas.application.tenant_support import backup_view, load_tenant, to_view
 from saas.application.usage_export import usage_csv
 from saas.domain.acceptance import ACCEPTED
 from saas.domain.backup import PG_DUMP, SNAPSHOT
+from saas.domain.cell import DEFAULT_CELL
 from saas.domain.errors import DomainError
 from saas.domain.monitoring import MonitorThresholds
 from saas.domain.retention import RetentionPolicy
@@ -89,9 +96,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument('--control-database', default='smb_os_control')
     parser.add_argument('--pg-port', type=int, default=54329)
     parser.add_argument('--runtime-database', default='smb_os_runtime_dev')
+    parser.add_argument('--cell', default=DEFAULT_CELL, help='the cell the command runs in (see the cells command); '
+                        'it sees the customers of that cell only')
     parser.add_argument('--backup-dir', type=Path, default=ControlPlaneSettings().backup_dir, help='where pg_dump backups are written and read')
     parser.add_argument('--provider-addons', type=Path, action='append', default=[],
                         help='one more folder of Odoo addons whose providers may be registered (a test provider), repeatable')
+    parser.add_argument('--cells-file', type=Path, help='the file that lists the cells; saas/config/cells.json when missing')
     commands = parser.add_subparsers(dest='command', required=True)
     closure = commands.add_parser('plan-closure', help='print the modules a plan installs')
     closure.add_argument('--plan', required=True)
@@ -108,6 +118,7 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument('--http-port', type=int, default=8070)
     build.add_argument('--odoo-python', type=Path, default=ROOT / '.venv-smb' / 'Scripts' / 'python.exe')
     commands.add_parser('init-control', help='create the control-plane database and its tables if missing')
+    commands.add_parser('cells', help='list the cells of the deployment with the customers of each; sees every cell')
     provision = commands.add_parser('provision', help='create a tenant from a plan or from a package file (safe to repeat with the same key)')
     provision.add_argument('--tenant', help='needed with --plan; with --package it may be left out and must otherwise match the file')
     provision.add_argument('--plan')
@@ -148,6 +159,17 @@ def _parser() -> argparse.ArgumentParser:
     connector.add_argument('--owner-login', help='the manager who receives the alerts; the first manager of the store when missing')
     connectors = commands.add_parser('connectors', help='the names under which the provider keys of a tenant are kept')
     connectors.add_argument('--tenant', required=True)
+    custom = commands.add_parser('custom-module-check', help='check the folder of a module made for one customer against the rules; '
+                                                              'exit code 4 when a rule is broken')
+    custom.add_argument('--tenant', required=True)
+    custom.add_argument('--path', required=True, help='the folder of the module, named like the module (customer_<tenant>_<name>)')
+    trial = commands.add_parser('trial-run', help='request one trial run of a workflow the package delivers; a worker executes the run')
+    trial.add_argument('--tenant', required=True)
+    trial.add_argument('--store', required=True, help='the public id of the store in the customer database')
+    trial.add_argument('--workflow', required=True, help='the id of the delivered workflow')
+    trial.add_argument('--connection', required=True, help='the public id of the connection whose data the run reads')
+    trial.add_argument('--date', required=True, help='the business day, YYYY-MM-DD')
+    trial.add_argument('--owner-login', help='the manager in whose name the run is requested; the first manager of the store when missing')
     for name in TENANT_COMMANDS:
         sub = commands.add_parser(name, help=f'{name} a tenant')
         sub.add_argument('--tenant', required=True)
@@ -175,12 +197,14 @@ def _parser() -> argparse.ArgumentParser:
     prune.add_argument('--keep-last', type=int)
     prune.add_argument('--keep-days', type=int)
     prune.add_argument('--deleted-days', type=int, help='days the backups of a deleted tenant are kept')
-    upgrade = commands.add_parser('upgrade-cell', help='update the Odoo modules of the templates and of every tenant of the cell')
+    upgrade = commands.add_parser('upgrade-cell', help='update the Odoo modules of the templates and of every tenant of the cell; a tenant of a '
+                                  'package also gets the modules made for it that its package lists')
     upgrade.add_argument('--module', action='append', default=[], help='an Odoo module to update, repeatable; the product modules when missing')
     upgrade.add_argument('--tenants', type=_comma_separated, default=(), help='comma separated tenant ids; every tenant when missing')
     upgrade.add_argument('--rehearse', action='store_true', help='update restored copies only; nothing real is changed')
     upgrade.add_argument('--max-failures', type=int, default=1, help='stop the rollout when this many tenants failed')
-    upgrade.add_argument('--no-templates', action='store_true')
+    upgrade.add_argument('--no-templates', action='store_true',
+                         help='leave the templates alone; a dedicated cell must say so, because every cell copies the templates')
     monitor = commands.add_parser('monitor', help='the state of the cell and its alerts; exit code 4 when one is critical')
     monitor.add_argument('--gateway-url', help='check that the model gateway accepts connections at this address')
     monitor.add_argument('--period', help='YYYY-MM, the month whose model budget is read')
@@ -214,7 +238,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _settings(args) -> ControlPlaneSettings:
     options = dict(control_database=args.control_database, pg_port=args.pg_port, runtime_database=args.runtime_database,
-                   backup_dir=args.backup_dir)
+                   backup_dir=args.backup_dir, cell=args.cell, cells_file=args.cells_file)
     if args.provider_addons:
         options.update(provider_addon_dirs=(*ControlPlaneSettings().provider_addon_dirs, *args.provider_addons))
     if args.command == 'gateway':
@@ -263,6 +287,14 @@ def _run(args, plane):
         return _register_connector(args, plane)
     if args.command == 'connectors':
         return {'tenant_id': args.tenant, 'credentials': list(plane.list_connectors.execute(TenantRequest(args.tenant)))}
+    if args.command == 'custom-module-check':
+        return plane.check_custom_module.execute(CheckCustomModuleRequest(tenant_id=args.tenant, path=args.path))
+    if args.command == 'trial-run':
+        return plane.request_trial_run.execute(RequestTrialRunRequest(
+            tenant_id=args.tenant, store_ref=args.store, workflow=args.workflow, connection_ref=args.connection, business_date=args.date,
+            owner_login=args.owner_login))
+    if args.command == 'cells':
+        return list(plane.list_cells.execute())
     if args.command == 'plan-closure':
         return plane.compute_plan_closure.execute(PlanClosureRequest(args.plan, frozenset(args.country)))
     if args.command == 'plan-tool-packs':
@@ -372,6 +404,8 @@ def _needs_attention(command: str, result) -> bool:
         return any(alert.severity == 'critical' for alert in result.alerts)
     if command == 'acceptance':
         return result.outcome != ACCEPTED
+    if command == 'custom-module-check':
+        return not result.passed
     return False
 
 

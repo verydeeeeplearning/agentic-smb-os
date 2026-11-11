@@ -165,7 +165,7 @@ def resolve_localhost_names() -> None:
 
 
 # What a settings file may choose about the control plane. Anything that could point secrets or data somewhere else is not on it.
-_CONTROL_PLANE_CHOICES = ('control_database', 'pg_host', 'pg_port', 'pg_user', 'gateway_url', 'odoo_url_template')
+_CONTROL_PLANE_CHOICES = ('control_database', 'pg_host', 'pg_port', 'pg_user', 'gateway_url', 'odoo_url_template', 'cell')
 
 
 def control_plane_settings(assignment):

@@ -7,7 +7,8 @@ from saas.application.change_plan import ChangePlan
 from saas.application.dtos import ChangePackageRequest, ChangeTenantPlanRequest, ProvisionPackageRequest, ProvisionTenantRequest, TenantRequest
 from saas.application.errors import (OdooCommandError, PackageChangeFailedError, PackageRevisionConflictError, PackageRevisionOrderError,
                                      TenantNotFoundError)
-from saas.domain.errors import InvalidTenantStateError, RequiredBundleNotIncludedError, UnknownBundleError
+from saas.domain.errors import (CellMismatchError, CellRefusesCustomModulesError, InvalidTenantStateError, RequiredBundleNotIncludedError,
+                                UnknownBundleError)
 from saas.domain.package import PackageSpec
 from saas.domain.tenant import TenantStatus
 from saas.tests.fakes import GROWTH, STARTER, World
@@ -73,6 +74,30 @@ class AddBundleTest(ChangePackageCase):
         self.assertEqual(self.world.gateway.find_by_tenant('cafe1').monthly_limit_micro_usd, 7_000_000)
         self.change(package(3, CORE, SALES))
         self.assertEqual(self.world.gateway.find_by_tenant('cafe1').monthly_limit_micro_usd, BUDGET)
+
+
+class CellPlacementTest(ChangePackageCase):
+    def test_a_revision_that_names_another_cell_changes_nothing(self):
+        with self.assertRaises(CellMismatchError):
+            self.change(package(2, CORE, SALES, CRM, cell='cafe1cell'))
+        self.assertEqual((self.revisions(), list(self.world.journal)), ([1], []))
+
+    def test_a_revision_with_modules_made_for_the_customer_changes_nothing_in_a_cell_that_does_not_carry_them(self):
+        with self.assertRaises(CellRefusesCustomModulesError):
+            self.change(package(2, CORE, SALES, custom_modules=('customer_cafe1_loyalty',)))
+        self.assertEqual((self.revisions(), list(self.world.journal)), ([1], []))
+
+    def test_the_cell_is_judged_before_the_revision_number(self):
+        with self.assertRaises(CellMismatchError):
+            self.change(package(3, CORE, SALES, cell='cafe1cell'))  # revision 3 is also out of order, since 2 comes first
+        self.assertEqual((self.revisions(), list(self.world.journal)), ([1], []))
+
+    def test_a_customer_that_is_out_of_service_is_refused_for_that_before_the_cell_is_looked_at(self):
+        suspend_tenant(self.world).execute(TenantRequest('cafe1'))
+        self.world.journal.clear()
+        with self.assertRaises(InvalidTenantStateError):
+            self.change(package(2, CORE, SALES, cell='cafe1cell'))
+        self.assertEqual((self.revisions(), list(self.world.journal)), ([1], []))
 
 
 class WorkflowTest(ChangePackageCase):

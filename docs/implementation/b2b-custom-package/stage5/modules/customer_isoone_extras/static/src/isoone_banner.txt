@@ -1,0 +1,1 @@
+isoone static file: kept inside the module folder

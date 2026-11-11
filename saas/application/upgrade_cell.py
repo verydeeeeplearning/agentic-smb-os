@@ -8,6 +8,11 @@ with its state before the update and put back in service. If the update fails or
 dropped and restored from the dump taken a moment before, and the tenant stays suspended: all tenants of a cell run the same
 code, so only an operator can say when a tenant whose update failed is safe to resume.
 
+Modules made for one customer. A tenant of a package is updated with the modules the applied revision of its package lists as
+custom modules, besides the modules of the request. The templates and the other tenants are not.
+
+Cells. A cell updates its own tenants only. The templates are copied by every cell, so only the shared cell updates them.
+
 Isolation. Every tenant is handled inside its own try block, so nothing that happens to one tenant touches another. The
 rollout stops once `max_failures` tenants failed, and the tenants after them are not started.
 
@@ -21,9 +26,12 @@ from saas.application.backup_tenant import BackupTenant
 from saas.application.dtos import (RestoreBackupRequest, TemplateUpgrade, TenantRequest, TenantUpgrade, UpgradeCellRequest,
                                    UpgradeReport)
 from saas.application.errors import TenantNotFoundError
-from saas.application.ports import ClockPort, OdooRunnerPort, PlanCatalogPort, TenantDatabasePort, TenantRegistryPort
+from saas.application.ports import (ClockPort, OdooRunnerPort, PackageSpecPort, PlanCatalogPort, TenantDatabasePort,
+                                    TenantRegistryPort)
 from saas.application.restore_backup import RestoreBackup, error_text
 from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
+from saas.domain.cell import DEFAULT_CELL, Cell
+from saas.domain.errors import CellDoesNotOwnTemplatesError
 from saas.domain.fingerprint import loss_differences
 from saas.domain.tenant import Tenant, TenantStatus
 from saas.domain.upgrade import FAILURES, UpgradeOutcome, must_stop, select_for_rollout
@@ -41,13 +49,17 @@ class _DataLost(Exception):
 class UpgradeCell:
     def __init__(self, registry: TenantRegistryPort, databases: TenantDatabasePort, runner: OdooRunnerPort, backup: BackupTenant,
                  restore: RestoreBackup, suspend: SuspendTenant, resume: ResumeTenant, catalog: PlanCatalogPort, clock: ClockPort,
-                 *, template_prefix: str, extra_templates: Sequence[str] = ()):
+                 *, cell: Cell, packages: PackageSpecPort, template_prefix: str, extra_templates: Sequence[str] = ()):
+        self._cell, self._packages = cell, packages
         self._registry, self._databases, self._runner = registry, databases, runner
         self._backup, self._restore, self._suspend, self._resume = backup, restore, suspend, resume
         self._catalog, self._clock, self._template_prefix = catalog, clock, template_prefix
         self._extra_templates = tuple(extra_templates)  # templates that belong to no plan, such as the one packages are copied from
 
     def execute(self, request: UpgradeCellRequest) -> UpgradeReport:
+        if request.include_templates and self._cell.name != DEFAULT_CELL:
+            raise CellDoesNotOwnTemplatesError(f'cell {self._cell.name} does not update the templates: every cell copies them, so the shared '
+                                               'cell updates them. Run this with --no-templates, or in the shared cell.')
         selected, skipped = self._select(request)
         templates = self._templates(request) if request.include_templates else ()
         template_failed = any(O(item.outcome) in FAILURES for item in templates)
@@ -57,7 +69,8 @@ class UpgradeCell:
                 results.append(self._result(tenant.tenant_id, O.NOT_STARTED, detail='the rollout stopped before this tenant'))
                 stopped = True
                 continue
-            item = self._rehearse(tenant, request.modules) if request.rehearse else self._upgrade(tenant, request.modules)
+            modules = self._modules_of(tenant, request.modules)
+            item = self._rehearse(tenant, modules) if request.rehearse else self._upgrade(tenant, modules)
             results.append(item)
             if O(item.outcome) in FAILURES:
                 failures += 1
@@ -70,6 +83,16 @@ class UpgradeCell:
             if self._registry.get(tenant_id) is None:
                 raise TenantNotFoundError(tenant_id)
         return select_for_rollout(self._registry.list_all(), request.tenants)
+
+    def _modules_of(self, tenant: Tenant, requested: Sequence[str]) -> tuple[str, ...]:
+        """What Odoo is asked to update in the database of this tenant: the modules of the request, and the modules made for the
+        customer that the applied package revision lists. A tenant on a plan, or whose applied revision is not stored, has none."""
+        revision = tenant.package_revision
+        if revision is None:
+            return tuple(requested)
+        specs = self._packages.list_package_specs(tenant.tenant_id)
+        own = specs[revision - 1].custom_modules if len(specs) >= revision else ()
+        return tuple(dict.fromkeys([*requested, *own]))
 
     @staticmethod
     def _result(tenant_id: str, outcome: UpgradeOutcome, backup: str | None = None, differences: Sequence[str] = (), detail: str = '',
