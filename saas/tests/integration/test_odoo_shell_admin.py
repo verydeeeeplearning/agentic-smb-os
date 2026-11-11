@@ -198,5 +198,60 @@ class RunSetupTest(unittest.TestCase):
             self.admin._run(database, 'add_company', {'name': 'Second shop'})
 
 
+@unittest.skipUnless(os.environ.get('SAAS_RUN_ODOO') == '1', 'set SAAS_RUN_ODOO=1 to run the slow Odoo integration test')
+class AcceptanceFactsTest(unittest.TestCase):
+    """Reading the acceptance facts of a real clone of the smallest template: what comes back, and that nothing was written."""
+
+    def test_reading_the_facts_of_a_database_without_a_store_changes_nothing(self):
+        databases = PostgresTenantDatabase(filestore_root=FILESTORE)
+        if not databases.exists('smb_os_tpl_core'):
+            self.skipTest('smb_os_tpl_core does not exist')
+        database = 'smb_os_t_ut' + uuid4().hex[:8]
+        self.addCleanup(databases.drop, database)
+        databases.clone('smb_os_tpl_core', database)
+        admin = OdooShellTenantAdmin(root=ROOT, python=ROOT / '.venv-smb' / 'Scripts' / 'python.exe',
+                                     config=ROOT / '.local' / 'smb-os' / 'odoo.conf', log_dir=ROOT / '.local' / 'smb-os' / 'tenants-test')
+        before = databases.fingerprint(database)
+        facts = admin.read_acceptance_facts(database, ('company_currency_krw', 'warehouse'), ('pos.daily_close',))
+        after = databases.fingerprint(database)
+        with self.subTest('nothing was written: every table has the same rows and the checked tables the same content'):
+            self.assertEqual(after.to_dict(), before.to_dict())
+        with self.subTest('the packs that are on were read'):
+            self.assertIn('core.synthetic', facts.tool_packs)
+        with self.subTest('a database nobody opened yet has no store'):
+            self.assertEqual(facts.stores, ())
+        with self.subTest('the currency step was read, and the warehouse step was not because the stock module is absent'):
+            self.assertIn(facts.setup.get('company_currency_krw'), (True, False))
+            self.assertNotIn('warehouse', facts.setup)
+        with self.subTest('the installed modules are not the business of this reader'):
+            self.assertIsNone(facts.installed_modules)
+
+    def test_a_write_slipped_into_the_fact_script_is_refused_by_the_database(self):
+        """The script is copied with one extra line that writes a setting and commits. Without the read-only statement at
+        its top that line would succeed and the setting would stay."""
+        databases = PostgresTenantDatabase(filestore_root=FILESTORE)
+        if not databases.exists('smb_os_tpl_core'):
+            self.skipTest('smb_os_tpl_core does not exist')
+        database = 'smb_os_t_ut' + uuid4().hex[:8]
+        self.addCleanup(databases.drop, database)
+        databases.clone('smb_os_tpl_core', database)
+        admin = OdooShellTenantAdmin(root=ROOT, python=ROOT / '.venv-smb' / 'Scripts' / 'python.exe',
+                                     config=ROOT / '.local' / 'smb-os' / 'odoo.conf', log_dir=ROOT / '.local' / 'smb-os' / 'tenants-test')
+        lines = (SCRIPTS / 'acceptance_facts.py').read_text(encoding='utf-8').splitlines()
+        self.assertIn('READ ONLY', lines[0])
+        write = "env['ir.config_parameter'].sudo().set_str('acceptance.write_probe', '1'); env.cr.commit()"
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / '_prelude.py').write_text((SCRIPTS / '_prelude.py').read_text(encoding='utf-8'), encoding='utf-8')
+            (Path(folder) / 'acceptance_facts.py').write_text('\n'.join([lines[0], write, *lines[1:]]) + '\n', encoding='utf-8')
+            with mock.patch('saas.infrastructure.odoo_shell_admin.SCRIPTS', Path(folder)):
+                with self.assertRaises(OdooCommandError):
+                    admin.read_acceptance_facts(database, (), ())
+            with self.subTest('the same copy without the read-only statement does write, so the refusal came from that statement'):
+                (Path(folder) / 'acceptance_facts.py').write_text('\n'.join([write, *lines[1:]]) + '\n', encoding='utf-8')
+                with mock.patch('saas.infrastructure.odoo_shell_admin.SCRIPTS', Path(folder)):
+                    admin.read_acceptance_facts(database, (), ())
+                self.assertEqual(count(database, "ir_config_parameter WHERE key = 'acceptance.write_probe'"), 1)
+
+
 if __name__ == '__main__':
     unittest.main()

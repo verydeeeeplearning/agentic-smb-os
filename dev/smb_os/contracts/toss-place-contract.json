@@ -16,8 +16,9 @@
   "partial_refund_policy": "No independent refund event or partial-refund identifier is invented from payment snapshots.",
   "raw_storage": "Original response bytes remain only in ignored local provider-raw files. The normalized envelope omits customer and card details.",
   "payment_raw_hash_semantics": "SHA-256 of canonical original payment JSON object; page raw_hash is SHA-256 of exact HTTP response bytes.",
+  "common_contracts": "Orders and catalog items leave the adapter in the common contracts pos-orders@1 and pos-catalog@1 (pos-sales-contract.json), in an envelope whose provider is toss_place. The entries below say how Toss Place data is mapped into them. Until 2026-11-10 the two contracts were named toss-place-orders@1 and toss-place-catalog@1.",
   "additional_contracts": {
-    "toss-place-orders@1": {
+    "pos-orders@1": {
       "added": "2026-11-10",
       "resources": ["merchant", "orders_with_line_items_charge_and_payment_states"],
       "kept_fields": "Order id, state, source and times; per line the item code, title, category title, quantity, price type, unit price, option amount and codes, line discount, tax-free flag and dining option; the charge amounts; payment id, state and amount.",
@@ -26,7 +27,7 @@
       "option_amount_assumption": "options_minor is the sum of choice priceValue x choice quantity for one unit of the item. lines_total_minor is the sum of (unit price + options) x quantity. A consumer must compare it with charge.list_minor before trusting it.",
       "unknown_value_policy": "An order with an UNDEFINED enum, a non-integer amount or a payment of another order is quarantined and the window stays incomplete."
     },
-    "toss-place-catalog@1": {
+    "pos-catalog@1": {
       "added": "2026-11-10",
       "resources": ["merchant", "catalog_items"],
       "semantics": "The current item list, not a window of changes. Options, combos, rules, schedules and price variations are not collected.",

@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from saas.application.errors import (IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
                                      TenantAlreadyExistsError, TenantNotFoundError)
+from saas.domain.acceptance import ACCEPTED, FAILED, PASSED, REJECTED, UNKNOWN, AcceptanceRecord, CheckResult
 from saas.domain.backup import PG_DUMP, BackupRecord, RestoreCheck
 from saas.domain.package import PackageSpec
 from saas.domain.tenant import Tenant, TenantStatus
@@ -19,6 +20,13 @@ def new_tenant(tenant_id='cafe1', plan='starter'):
 
 def package(*bundles, revision=1, **options):
     return PackageSpec('cafe1', revision, tuple(bundles), **options)
+
+
+def acceptance(outcome=REJECTED, tenant_id='cafe1', revision=1, at=T0):
+    results = (CheckResult('platform.core', 'modules_installed', '', PASSED, '1 of 1'),
+               CheckResult('platform.core', 'store_ready', '', FAILED if outcome == REJECTED else PASSED, 'the customer has no active store'),
+               CheckResult('pos.toss_sales', 'workflow_published', 'pos.daily_close', UNKNOWN if outcome == REJECTED else PASSED, '성수 1호점 é'))
+    return AcceptanceRecord(tenant_id, revision, 'd' * 64, at, outcome, results)
 
 
 class RegistryContract:
@@ -185,6 +193,35 @@ class RegistryContract:
     def test_a_restore_check_for_an_unknown_tenant_is_refused(self):
         with self.assertRaises(TenantNotFoundError):
             self.registry.add_restore_check('ghost', RestoreCheck('x', T0, True, (), 1.0))
+
+    def test_an_acceptance_check_survives_a_round_trip_and_all_of_them_are_listed_oldest_first(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        self.assertIsNone(self.registry.latest_acceptance_check('cafe1'))
+        self.assertEqual(self.registry.list_acceptance_checks('cafe1'), ())
+        first, second = acceptance(), acceptance(ACCEPTED, revision=2, at=T0 + timedelta(hours=2))
+        self.registry.add_acceptance_check(second)
+        self.registry.add_acceptance_check(first)
+        self.assertEqual(self.registry.list_acceptance_checks('cafe1'), (first, second))
+        latest = self.registry.latest_acceptance_check('cafe1')
+        self.assertEqual(latest, second)
+        self.assertEqual(latest.checked_at.utcoffset(), timedelta(0))
+
+    def test_of_two_acceptance_checks_at_the_same_moment_the_one_added_last_is_the_latest(self):
+        self.registry.register('k1', PRINT_A, new_tenant())
+        self.registry.add_acceptance_check(acceptance(ACCEPTED))
+        self.registry.add_acceptance_check(acceptance(REJECTED))
+        self.assertEqual(self.registry.latest_acceptance_check('cafe1').outcome, REJECTED)
+        self.assertEqual([record.outcome for record in self.registry.list_acceptance_checks('cafe1')], [ACCEPTED, REJECTED])
+
+    def test_an_acceptance_check_for_an_unknown_tenant_is_refused_and_two_tenants_do_not_mix(self):
+        with self.assertRaises(TenantNotFoundError):
+            self.registry.add_acceptance_check(acceptance(tenant_id='ghost'))
+        self.registry.register('k1', PRINT_A, new_tenant())
+        self.registry.register('k2', PRINT_B, new_tenant('cafe2'))
+        self.registry.add_acceptance_check(acceptance())
+        self.registry.add_acceptance_check(acceptance(ACCEPTED, tenant_id='cafe2'))
+        self.assertEqual([record.outcome for record in self.registry.list_acceptance_checks('cafe1')], [REJECTED])
+        self.assertEqual(self.registry.latest_acceptance_check('cafe2').outcome, ACCEPTED)
 
     def test_package_revisions_are_stored_in_order_and_come_back_equal(self):
         self.registry.register('k1', PRINT_A, new_tenant())

@@ -11,6 +11,7 @@ from saas.application.prune_backups import PruneBackups
 from saas.application.provision_tenant import ProvisionTenant
 from saas.application.relay_model_call import RelayModelCall
 from saas.application.restore_backup import RestoreBackup
+from saas.application.run_acceptance import RunAcceptance
 from saas.application.scheduled_backups import RunScheduledBackups
 from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
 from saas.application.tenant_lease import AcquireTenantLease, AssignWorker, ReleaseTenantLease, RenewTenantLease
@@ -45,6 +46,10 @@ def change_package(w):
     return ChangePackage(w.registry, w.databases, w.runner, w.admin, w.secrets, w.manifests, w.bundles, w.tool_pack_catalog, w.registry,
                          w.gateway, w.clock, ROLES, backup_dump(w), restore_backup(w), suspend_tenant(w), resume_tenant(w),
                          model_budget_micro_usd=BUDGET)
+
+
+def run_acceptance(w):
+    return RunAcceptance(w.registry, w.registry, w.bundles, w.databases, w.admin, w.registry, w.clock, ROLES)
 
 
 def suspend_tenant(w):

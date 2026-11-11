@@ -187,8 +187,8 @@ class TestProjection(ProjectionCommon):
         self.prepare()
         real = rules.sale_plan
 
-        def wrong(order_snapshot, products):
-            plan = real(order_snapshot, products)
+        def wrong(order_snapshot, products, fulfilment):
+            plan = real(order_snapshot, products, fulfilment)
             plan['lines'][0]['unit_minor'] += 1
             return plan
         with patch.object(rules, 'sale_plan', wrong):
@@ -231,8 +231,8 @@ class TestProjectionBatch(ProjectionCommon):
         self.prepare()
         real = rules.sale_plan
 
-        def wrong_for_first(order_snapshot, products):
-            plan = real(order_snapshot, products)
+        def wrong_for_first(order_snapshot, products, fulfilment):
+            plan = real(order_snapshot, products, fulfilment)
             if order_snapshot['order_id'] == 'MOCK-RETAIL-001':
                 plan['lines'][0]['unit_minor'] += 1
             return plan

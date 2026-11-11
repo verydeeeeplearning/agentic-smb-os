@@ -1,0 +1,243 @@
+"""Acceptance checks: what a package asks to be checked, and how the facts of a customer environment are judged. Pure Python."""
+
+import unittest
+from dataclasses import replace
+from datetime import datetime, timezone
+
+from saas.domain.acceptance import (ACCEPTED, CUSTOM_OWNER, FAILED, INCOMPLETE, PASSED, REJECTED, UNKNOWN, AcceptanceFacts, AcceptanceItem,
+                                    AcceptanceRecord, CheckResult, StoreFacts, WorkflowFacts, acceptance_items, judge, outcome_of)
+from saas.domain.errors import RequiredBundleNotIncludedError
+from saas.domain.package import BundleCatalog, BundleSpec, PackageSpec
+
+CORE = BundleSpec('platform.core', 'Agent platform', modules=('agentic_smb',), required=True, checks=('run_account_joined', 'store_ready'))
+SALES = BundleSpec('sales.orders', 'Sales orders', modules=('sale_management', 'contacts'))
+STOCK = BundleSpec('inventory.stock', 'Stock', modules=('stock',), setup=('warehouse',))
+POS = BundleSpec('pos.toss_sales', 'Toss POS sales', modules=('agentic_smb_pos_sales',), tool_packs=('pos.sales',),
+                 workflows=('pos.daily_close',), requires=('sales.orders', 'inventory.stock'), setup=('warehouse', 'company_currency_krw'),
+                 checks=('day_reconciled', 'orders_collected', 'catalog_collected', 'connection_registered', 'collect_account_joined'))
+CATALOG = BundleCatalog((CORE, SALES, STOCK, POS))
+ALL = ('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales')
+CLOSE = 'pos.daily_close'
+LOGINS = {'control_worker': 'svc_control_worker', 'operations_worker': 'svc_operations_worker'}
+MEMBERS = frozenset({'owner', 'svc_control_worker', 'svc_operations_worker'})
+DELIVERED = WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=1)
+
+
+def spec(*bundles, **options):
+    return PackageSpec('cafe001', 1, tuple(bundles or ALL), **options)
+
+
+def store(name='Seongsu 1', **changes):
+    good = StoreFacts(store_ref='store-' + name, name=name, managers=1, members=MEMBERS, connections=1, catalog_collections=1,
+                      order_collections=1, reconciled_days=1, workflows={CLOSE: DELIVERED})
+    return replace(good, **changes)
+
+
+def facts(**changes):
+    """A customer environment in which every check of the POS package passes."""
+    good = AcceptanceFacts(
+        installed_modules=frozenset({'base', 'agentic_smb', 'sale_management', 'contacts', 'stock', 'agentic_smb_pos_sales'}),
+        tool_packs=frozenset({'core.synthetic', 'pos.sales'}), setup={'company_currency_krw': True, 'warehouse': True}, stores=(store(),))
+    return replace(good, **changes)
+
+
+def keys(items):
+    return [item.key for item in items]
+
+
+class ItemsTest(unittest.TestCase):
+    def test_every_bundle_gives_the_checks_that_follow_from_what_it_installs_and_the_checks_it_declares(self):
+        items = acceptance_items(CATALOG, spec('platform.core', 'sales.orders', 'inventory.stock'))
+        self.assertEqual(keys(items), [
+            'platform.core:modules_installed', 'platform.core:store_ready', 'platform.core:run_account_joined',
+            'sales.orders:modules_installed', 'inventory.stock:modules_installed', 'inventory.stock:setup_done'])
+
+    def test_declared_checks_come_in_one_fixed_order_and_each_delivered_workflow_adds_three_checks(self):
+        items = acceptance_items(CATALOG, spec(workflows=(CLOSE,)))
+        self.assertEqual(keys(items)[6:], [
+            'pos.toss_sales:modules_installed', 'pos.toss_sales:tool_packs_enabled', 'pos.toss_sales:setup_done',
+            'pos.toss_sales:collect_account_joined', 'pos.toss_sales:connection_registered', 'pos.toss_sales:catalog_collected',
+            'pos.toss_sales:orders_collected', 'pos.toss_sales:day_reconciled',
+            f'pos.toss_sales:workflow_installed:{CLOSE}', f'pos.toss_sales:workflow_published:{CLOSE}',
+            f'pos.toss_sales:schedule_enabled:{CLOSE}'])
+
+    def test_a_workflow_the_package_leaves_out_is_not_checked(self):
+        self.assertFalse([key for key in keys(acceptance_items(CATALOG, spec())) if 'workflow' in key or 'schedule' in key])
+
+    def test_an_item_says_what_it_expects(self):
+        by_key = {item.key: item for item in acceptance_items(CATALOG, spec(workflows=(CLOSE,)))}
+        self.assertEqual(by_key['sales.orders:modules_installed'].expects, ('sale_management', 'contacts'))
+        self.assertEqual(by_key['pos.toss_sales:tool_packs_enabled'].expects, ('pos.sales',))
+        self.assertEqual(by_key['pos.toss_sales:setup_done'].expects, ('company_currency_krw', 'warehouse'))  # the order the steps run in
+        self.assertEqual(by_key['platform.core:run_account_joined'].expects, ('control_worker',))
+        self.assertEqual(by_key['pos.toss_sales:collect_account_joined'].expects, ('operations_worker',))
+        workflow = by_key[f'pos.toss_sales:workflow_published:{CLOSE}']
+        self.assertEqual((workflow.owner, workflow.check, workflow.subject), ('pos.toss_sales', 'workflow_published', CLOSE))
+
+    def test_the_modules_of_the_customer_are_one_item_of_their_own(self):
+        items = acceptance_items(CATALOG, spec('platform.core', custom_modules=('customer_cafe001_loyalty',)))
+        self.assertEqual(keys(items)[-1], f'{CUSTOM_OWNER}:modules_installed')
+        self.assertEqual(items[-1].expects, ('customer_cafe001_loyalty',))
+
+    def test_a_bundle_that_installs_nothing_has_no_module_check(self):
+        advice = BundleSpec('sales.advice', 'Advice only', checks=('store_ready',))
+        items = acceptance_items(BundleCatalog((CORE, advice)), spec('platform.core', 'sales.advice'))
+        self.assertEqual(keys(items)[3:], ['sales.advice:store_ready'])
+
+    def test_the_order_in_which_the_package_is_written_does_not_change_the_items(self):
+        self.assertEqual(acceptance_items(CATALOG, spec(*reversed(ALL))), acceptance_items(CATALOG, spec()))
+
+    def test_a_package_the_catalog_refuses_has_no_items(self):
+        with self.assertRaises(RequiredBundleNotIncludedError):
+            acceptance_items(CATALOG, spec('sales.orders'))
+
+
+class JudgeCase(unittest.TestCase):
+    def judged(self, given, package=None, logins=LOGINS):
+        results = judge(acceptance_items(CATALOG, package or spec(workflows=(CLOSE,))), given, logins)
+        return {f'{result.owner}:{result.check}' + (f':{result.subject}' if result.subject else ''): result for result in results}
+
+    def verdicts(self, given, **options):
+        return {key: result.verdict for key, result in self.judged(given, **options).items()}
+
+
+class JudgeTest(JudgeCase):
+    def test_an_environment_that_has_everything_is_accepted(self):
+        results = judge(acceptance_items(CATALOG, spec(workflows=(CLOSE,))), facts(), LOGINS)
+        self.assertEqual({result.verdict for result in results}, {PASSED})
+        self.assertEqual(len(results), 17)
+        self.assertEqual(outcome_of(results), ACCEPTED)
+
+    def test_a_module_that_is_not_installed_fails_the_bundle_that_names_it(self):
+        judged = self.judged(facts(installed_modules=frozenset({'agentic_smb', 'sale_management', 'stock', 'agentic_smb_pos_sales'})))
+        self.assertEqual(judged['sales.orders:modules_installed'].verdict, FAILED)
+        self.assertIn('contacts', judged['sales.orders:modules_installed'].detail)
+        self.assertEqual(judged['platform.core:modules_installed'].verdict, PASSED)
+
+    def test_modules_that_could_not_be_read_are_unknown_and_not_passed(self):
+        verdicts = self.verdicts(facts(installed_modules=None))
+        self.assertEqual({verdicts[key] for key in verdicts if key.endswith(':modules_installed')}, {UNKNOWN})
+        self.assertEqual(verdicts['pos.toss_sales:tool_packs_enabled'], PASSED)
+
+    def test_a_tool_pack_that_is_off_fails_and_packs_that_could_not_be_read_are_unknown(self):
+        off = self.judged(facts(tool_packs=frozenset({'core.synthetic'})))['pos.toss_sales:tool_packs_enabled']
+        self.assertEqual(off.verdict, FAILED)
+        self.assertIn('pos.sales', off.detail)
+        self.assertEqual(self.verdicts(facts(tool_packs=None))['pos.toss_sales:tool_packs_enabled'], UNKNOWN)
+
+    def test_a_setup_step_that_does_not_hold_fails_and_one_that_could_not_be_read_is_unknown(self):
+        for setup, expected in (({'company_currency_krw': False, 'warehouse': True}, FAILED), ({'warehouse': True}, UNKNOWN), (None, UNKNOWN),
+                                ({'company_currency_krw': False}, FAILED)):  # a known failure outweighs a step nobody could read
+            with self.subTest(setup=setup):
+                judged = self.judged(facts(setup=setup))
+                self.assertEqual(judged['pos.toss_sales:setup_done'].verdict, expected)
+                self.assertIn('company_currency_krw', judged['pos.toss_sales:setup_done'].detail)
+        self.assertEqual(self.verdicts(facts(setup={'warehouse': True}))['inventory.stock:setup_done'], PASSED)
+
+
+class StoreChecksTest(JudgeCase):
+    STORE_CHECKS = ('platform.core:store_ready', 'platform.core:run_account_joined', 'pos.toss_sales:collect_account_joined',
+                    'pos.toss_sales:connection_registered', 'pos.toss_sales:catalog_collected', 'pos.toss_sales:orders_collected',
+                    'pos.toss_sales:day_reconciled', f'pos.toss_sales:workflow_installed:{CLOSE}',
+                    f'pos.toss_sales:workflow_published:{CLOSE}', f'pos.toss_sales:schedule_enabled:{CLOSE}')
+
+    def test_stores_that_could_not_be_read_make_every_store_check_unknown(self):
+        verdicts = self.verdicts(facts(stores=None))
+        self.assertEqual({verdicts[key] for key in self.STORE_CHECKS}, {UNKNOWN})
+        self.assertEqual(verdicts['platform.core:modules_installed'], PASSED)
+
+    def test_a_customer_without_a_store_fails_every_store_check(self):
+        judged = self.judged(facts(stores=()))
+        self.assertEqual({judged[key].verdict for key in self.STORE_CHECKS}, {FAILED})
+        self.assertIn('no active store', judged['platform.core:store_ready'].detail)
+
+    def test_a_store_needs_a_manager_among_its_members(self):
+        result = self.judged(facts(stores=(store(), store('Seongsu 2', managers=0))))['platform.core:store_ready']
+        self.assertEqual(result.verdict, FAILED)
+        self.assertIn('Seongsu 2', result.detail)
+        self.assertNotIn('Seongsu 1', result.detail)
+
+    def test_the_service_account_of_a_role_must_be_a_member_of_every_store(self):
+        left_out = store('Seongsu 2', members=frozenset({'owner', 'svc_control_worker'}))
+        judged = self.judged(facts(stores=(store(), left_out)))
+        self.assertEqual(judged['platform.core:run_account_joined'].verdict, PASSED)
+        collect = judged['pos.toss_sales:collect_account_joined']
+        self.assertEqual(collect.verdict, FAILED)
+        self.assertIn('svc_operations_worker', collect.detail)
+        self.assertIn('Seongsu 2', collect.detail)
+
+    def test_a_customer_environment_without_the_role_fails_the_check_of_that_role(self):
+        collect = self.judged(facts(), logins={'control_worker': 'svc_control_worker'})['pos.toss_sales:collect_account_joined']
+        self.assertEqual(collect.verdict, FAILED)
+        self.assertIn('operations_worker', collect.detail)
+
+    def test_each_store_needs_a_connection_its_collections_and_a_reconciled_day(self):
+        for field, key in (('connections', 'connection_registered'), ('catalog_collections', 'catalog_collected'),
+                           ('order_collections', 'orders_collected'), ('reconciled_days', 'day_reconciled')):
+            with self.subTest(field=field):
+                verdicts = self.verdicts(facts(stores=(store(**{field: 0}),)))
+                self.assertEqual(verdicts['pos.toss_sales:' + key], FAILED)
+                self.assertEqual(sorted(value for name, value in verdicts.items() if name != 'pos.toss_sales:' + key), [PASSED] * 16)
+                self.assertEqual(self.verdicts(facts(stores=(store(**{field: None}),)))['pos.toss_sales:' + key], UNKNOWN)
+
+    def test_a_store_that_fails_outweighs_a_store_nobody_could_read(self):
+        result = self.judged(facts(stores=(store(connections=None), store('Seongsu 2', connections=0))))['pos.toss_sales:connection_registered']
+        self.assertEqual(result.verdict, FAILED)
+        self.assertIn('Seongsu 2', result.detail)
+        self.assertIn('registered by the operator', result.detail)  # a connection a customer made with mock keys does not count
+
+    def test_a_delivered_workflow_is_installed_published_with_its_evidence_and_scheduled(self):
+        installed, published, scheduled = (f'pos.toss_sales:{check}:{CLOSE}' for check in ('workflow_installed', 'workflow_published', 'schedule_enabled'))
+        cases = (
+            ({}, (FAILED, FAILED, FAILED)),  # the store has no definition of the workflow
+            ({CLOSE: WorkflowFacts(installed=True, published=False, evidence_verified=False, enabled_schedules=0)}, (PASSED, FAILED, FAILED)),
+            ({CLOSE: WorkflowFacts(installed=True, published=True, evidence_verified=False, enabled_schedules=1)}, (PASSED, FAILED, PASSED)),
+            ({CLOSE: WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=0)}, (PASSED, PASSED, FAILED)),
+            (None, (UNKNOWN, UNKNOWN, UNKNOWN)))
+        for workflows, expected in cases:
+            with self.subTest(workflows=workflows):
+                verdicts = self.verdicts(facts(stores=(store(workflows=workflows),)))
+                self.assertEqual((verdicts[installed], verdicts[published], verdicts[scheduled]), expected)
+
+    def test_a_check_this_version_does_not_know_is_unknown_and_never_passed(self):
+        result, = judge((AcceptanceItem('platform.core', 'invoices_sent'),), facts(), LOGINS)
+        self.assertEqual(result.verdict, UNKNOWN)
+        self.assertIn('invoices_sent', result.detail)
+
+    def test_nothing_passes_when_nothing_could_be_read(self):
+        results = judge(acceptance_items(CATALOG, spec(workflows=(CLOSE,))), AcceptanceFacts(), LOGINS)
+        self.assertEqual({result.verdict for result in results}, {UNKNOWN})
+        self.assertTrue(all(result.detail for result in results))
+
+
+class OutcomeTest(unittest.TestCase):
+    @staticmethod
+    def results(*verdicts):
+        return tuple(CheckResult('platform.core', 'store_ready', '', verdict, 'detail') for verdict in verdicts)
+
+    def test_only_checks_that_all_passed_are_accepted(self):
+        self.assertEqual(outcome_of(self.results(PASSED, PASSED)), ACCEPTED)
+
+    def test_one_failed_check_rejects_whatever_else_is_unknown(self):
+        self.assertEqual(outcome_of(self.results(PASSED, UNKNOWN, FAILED)), REJECTED)
+
+    def test_a_check_nobody_could_read_leaves_the_acceptance_incomplete(self):
+        self.assertEqual(outcome_of(self.results(PASSED, UNKNOWN)), INCOMPLETE)
+
+    def test_no_check_at_all_is_not_an_acceptance(self):
+        self.assertEqual(outcome_of(()), INCOMPLETE)
+
+
+class RecordTest(unittest.TestCase):
+    def test_a_record_becomes_plain_data_and_comes_back_equal(self):
+        results = judge(acceptance_items(CATALOG, spec(workflows=(CLOSE,))), facts(stores=(store(connections=0),)), LOGINS)
+        record = AcceptanceRecord('cafe001', 1, 'a' * 64, datetime(2026, 11, 10, 9, 0, tzinfo=timezone.utc), outcome_of(results), results)
+        self.assertEqual((record.outcome, record.count(PASSED), record.count(FAILED), record.count(UNKNOWN)), (REJECTED, 16, 1, 0))
+        data = record.to_dict()
+        self.assertEqual(data['results'][0], {'owner': 'platform.core', 'check': 'modules_installed', 'subject': '', 'verdict': PASSED,
+                                              'detail': results[0].detail})
+        self.assertEqual(AcceptanceRecord.from_dict(data), record)
+
+
+if __name__ == '__main__':
+    unittest.main()

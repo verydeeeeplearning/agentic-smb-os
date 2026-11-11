@@ -2,17 +2,27 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from odoo import fields, models
+from odoo import api, fields, models
 
+from ..provider_registry import REGISTRY, ProviderError, register_module_providers
 from .agent_profile import I4_PROFILE
 from .control_record import ControlError, atomic, canonical, digest, identifier, iso, lookup, money, now, remember, role
 
+register_module_providers(__file__)
+
 CONTRACT = 'toss-place-payments@1'
+# Where the credentials of a connection are. The mock reference belongs to a controlled copy of a provider. Any other
+# connection names a secret of the control plane; the customer database never holds the credentials themselves.
+MOCK_CREDENTIAL_REF = 'local:mock-contract'
+CREDENTIAL_REF = re.compile(r'control:[a-z][a-z0-9_/]{0,63}')
 PROFILE = dict(I4_PROFILE, version='i7-readonly-luna-1', prompt_version='provider-window-diagnosis@1',
                tool_registry_version='provider-readonly@1')
 HASH = re.compile(r'[a-f0-9]{64}')
 BOUNDARY = {'source_mode': 'mock_contract', 'real_store_verified': False, 'financial_effects': False,
             'supplier_writes': False, 'external_alert_delivery': False}
+# What a worker reports when the provider refused the keys or did not answer (`_failure` of the connection). An alert with
+# one of these details is about reaching the provider, not about the content of a collection.
+REPORTED_FAILURES = ('authentication_failed', 'transport_failed', 'incomplete_window')
 
 
 def timestamp(value):
@@ -26,8 +36,16 @@ def timestamp(value):
         if parsed.tzinfo is None:
             raise ValueError()
         return parsed.astimezone(timezone.utc).replace(tzinfo=None)
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:  # the second: the instant is outside the calendar once it is written in UTC
         raise ControlError('invalid_provider_time', 422) from exc
+
+
+def known_provider(provider_id, status=422):
+    """The registry entry of a provider, or the refusal the routes report."""
+    try:
+        return REGISTRY.require(provider_id)
+    except ProviderError as error:
+        raise ControlError(error.code, status) from error
 
 
 class ProviderConnection(models.Model):
@@ -37,7 +55,8 @@ class ProviderConnection(models.Model):
     _rec_name = 'name'
 
     name = fields.Char(required=True, readonly=True, string='연결 이름')
-    provider = fields.Selection([('toss_place', '토스플레이스 공개 규격')], required=True, readonly=True)
+    provider = fields.Selection(selection='_provider_choices', required=True, readonly=True, string='공급자')
+    capability_text = fields.Text(compute='_compute_capability_text', string='공급자 기능 상태')
     merchant_ref = fields.Char(required=True, readonly=True, string='공급자 매장 참조')
     mode = fields.Selection([('mock_contract', '공개 규격 가상 매장'), ('live_readonly', '실제 매장 읽기 전용')], required=True, readonly=True, string='자료 구분')
     credential_ref = fields.Char(required=True, readonly=True, string='인증 설정 참조')
@@ -52,22 +71,48 @@ class ProviderConnection(models.Model):
     incident_ids = fields.One2many('smb.operations.incident', 'connection_id', readonly=True)
     run_ids = fields.One2many('smb.operations.run', 'connection_id', readonly=True)
 
+    @api.model
+    def _provider_choices(self):
+        """The providers this database knows: the registry entries of the installed modules."""
+        return [(provider.provider_id, provider.title) for provider in REGISTRY.providers()]
+
+    @api.depends('provider')
+    def _compute_capability_text(self):
+        for record in self:
+            entry = REGISTRY.get(record.provider)
+            record.capability_text = ('\n'.join('%s: %s' % row for row in entry.describe()) if entry
+                                      else '등록되지 않은 공급자입니다. 이 연결은 사용할 수 없습니다.')
+
+    def _capability(self, name):
+        """Refuse to take data of a capability the provider may not use in the mode of this connection."""
+        try:
+            known_provider(self.provider).require(name, self.mode)
+        except ProviderError as error:
+            raise ControlError(error.code, 403) from error
+
     @atomic
-    def _new(self, store, name, merchant_ref, mode, credential_ref, key):
+    def _new(self, store, name, merchant_ref, mode, credential_ref, key, provider='toss_place'):
         role(self.env, 'manager')
         store = store.with_user(self.env.user)
         store.check_access('read')
         if not store.active or self.env.user not in store.sudo().member_ids or store.company_id not in self.env.companies:
             raise ControlError('store_unavailable', 403)
-        if mode != 'mock_contract':
-            raise ControlError('actual_store_authorization_not_configured', 403)
-        money(merchant_ref)
-        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100 or credential_ref != 'local:mock-contract':
+        entry = known_provider(provider)
+        if not entry.allows(mode):
+            # A real store is opened per provider, when one of its capabilities was verified with a real account.
+            raise ControlError('provider_not_usable' if mode == 'mock_contract' else 'actual_store_authorization_not_configured', 403)
+        try:
+            entry.check_merchant_ref(merchant_ref)
+        except ProviderError as error:
+            raise ControlError(error.code, 422) from error
+        referenced = (credential_ref == MOCK_CREDENTIAL_REF and mode == 'mock_contract'
+                      or isinstance(credential_ref, str) and CREDENTIAL_REF.fullmatch(credential_ref))
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100 or not referenced:
             raise ControlError('invalid_provider_setup', 422)
-        cached, kh, rh = lookup(self.env, 'operations.new', key, [store.public_id, name, merchant_ref, mode, credential_ref])
+        cached, kh, rh = lookup(self.env, 'operations.new', key, [store.public_id, name, merchant_ref, mode, credential_ref, provider])
         if cached:
             return self.search([('public_id', '=', cached.response_payload['connection_ref'])], limit=1)._scope()
-        record = self._make(store, {'name': name.strip(), 'provider': 'toss_place', 'merchant_ref': merchant_ref,
+        record = self._make(store, {'name': name.strip(), 'provider': provider, 'merchant_ref': merchant_ref,
             'mode': mode, 'credential_ref': credential_ref, 'owner_id': self.env.uid, 'status': 'pending', 'stale_after_seconds': 300})
         remember(self.env, store, 'operations.new', kh, rh, {'connection_ref': record.public_id})
         return record
@@ -78,7 +123,7 @@ class ProviderConnection(models.Model):
         if (not owner.active or owner not in record.store_id.sudo().member_ids or record.company_id not in owner.company_ids
                 or not owner.with_user(owner).has_group('agentic_smb.group_smb_manager')):
             raise ControlError('operations_authorization_revoked', 403)
-        if record.mode != 'mock_contract':
+        if not known_provider(record.provider).allows(record.mode):
             raise ControlError('actual_store_authorization_not_configured', 403)
         return record
 
@@ -97,7 +142,7 @@ class ProviderConnection(models.Model):
     def _failure(self, code, key):
         role(self.env, 'operations_worker')
         record = self._enabled()
-        if code not in ('authentication_failed', 'transport_failed', 'incomplete_window'):
+        if code not in REPORTED_FAILURES:
             raise ControlError('invalid_provider_failure', 422)
         record._lock()
         cached, kh, rh = lookup(self.env, 'operations.failure:' + record.public_id, key, [code])
@@ -163,6 +208,7 @@ class ProviderConnection(models.Model):
         role(self.env, 'operations_worker')
         record = self._enabled()
         record._lock()
+        record._capability('payments')
         start, end, completed, complete = record._validate_envelope(envelope)
         cached, kh, rh = lookup(self.env, 'operations.ingest:' + record.public_id, key, envelope)
         if cached:
@@ -231,7 +277,7 @@ class ProviderConnection(models.Model):
 
     def _as_payload(self):
         record = self._check_freshness()
-        return {'connection_ref': record.public_id, 'name': record.name, 'merchant_ref': record.merchant_ref,
+        return {'connection_ref': record.public_id, 'name': record.name, 'provider': record.provider, 'merchant_ref': record.merchant_ref,
             'state': record.status, 'source_mode': record.mode, 'window': record.latest_sync_id._as_payload() if record.latest_sync_id else None,
             'cursor_at': iso(record.cursor_at), 'alerts': [i._as_payload() for i in record.incident_ids if i.status == 'open'], 'boundary': dict(BOUNDARY)}
 
@@ -440,11 +486,14 @@ class OperationsIntake(models.TransientModel):
 
     store_id = fields.Many2one('smb.store', required=True, string='우리 매장')
     name = fields.Char(required=True, string='연결 이름')
+    provider = fields.Selection(selection=lambda self: self.env['smb.provider.connection']._provider_choices(), default='toss_place',
+                                required=True, string='공급자')
     merchant_ref = fields.Char(required=True, string='가상 매장 참조')
     mode = fields.Selection([('mock_contract', '공개 규격 가상 매장'), ('live_readonly', '실제 매장 읽기 전용')], default='mock_contract', required=True, string='자료 구분')
     request_key = fields.Char(required=True, default=lambda self: str(uuid4()), readonly=True)
 
     def action_register(self):
         self.ensure_one()
-        record = self.env['smb.provider.connection']._new(self.store_id, self.name, self.merchant_ref, self.mode, 'local:mock-contract', self.request_key)
+        record = self.env['smb.provider.connection']._new(self.store_id, self.name, self.merchant_ref, self.mode, MOCK_CREDENTIAL_REF,
+                                                          self.request_key, self.provider)
         return {'type': 'ir.actions.act_window', 'name': '공급자 자료·복구', 'res_model': record._name, 'res_id': record.id, 'view_mode': 'form'}

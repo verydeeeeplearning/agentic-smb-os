@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_pack_schedule_view_list" model="ir.ui.view">
+        <field name="name">smb.pack.schedule.view.list</field>
+        <field name="model">smb.pack.schedule</field>
+        <field name="arch" type="xml">
+            <list string="Agent 실행 예약" create="0" edit="0" delete="0" decoration-success="enabled" decoration-muted="not enabled">
+                <field name="name" string="Workflow"/>
+                <field name="store_id" string="매장"/>
+                <field name="subject_text" string="대상"/>
+                <field name="rule_text" string="실행 시점"/>
+                <field name="enabled" string="예약 켜짐" widget="boolean"/>
+                <field name="next_due_at" string="다음 실행 예정"/>
+            </list>
+        </field>
+    </record>
+    <record id="smb_pack_schedule_view_form" model="ir.ui.view">
+        <field name="name">smb.pack.schedule.view.form</field>
+        <field name="model">smb.pack.schedule</field>
+        <field name="arch" type="xml">
+            <form string="Agent 실행 예약" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_enable" type="object" string="예약 실행 시작" class="btn-primary" groups="agentic_smb.group_smb_manager"
+                            invisible="enabled" confirm="이 workflow가 아래 실행 시점마다 사람의 실행 없이 실행됩니다. 시작한 시점 이전의 영업일은 실행하지 않습니다. 시작하시겠습니까?"/>
+                    <button name="action_disable" type="object" string="예약 실행 중지" groups="agentic_smb.group_smb_manager"
+                            invisible="not enabled" confirm="새 실행을 시작하지 않습니다. 이미 시작한 실행은 끝까지 진행됩니다. 중지하시겠습니까?"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="status" invisible="enabled">
+                        이 예약은 꺼져 있어 아무것도 실행하지 않습니다. 매장 관리자가 '예약 실행 시작'을 누른 뒤부터 실행됩니다.
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="not enabled">
+                        이 예약은 켜져 있습니다. 실행 시점이 되면 사람의 실행 없이 실행되며, 결과는 아래 목록과 'Agent 실행 기록'에서 확인할 수 있습니다.
+                    </div>
+                    <group>
+                        <group string="예약">
+                            <field name="name" string="Workflow"/>
+                            <field name="store_id" string="매장"/>
+                            <field name="version_id" string="게시 버전 식별자"/>
+                            <field name="subject_text" string="대상"/>
+                        </group>
+                        <group string="실행 시점">
+                            <field name="rule_text" string="실행 시점"/>
+                            <field name="prepare_text" string="실행 전 준비" invisible="not prepare"/>
+                            <field name="prepare" invisible="1"/>
+                            <field name="enabled" string="예약 켜짐"/>
+                            <field name="enabled_at" string="예약을 켠 시각" invisible="not enabled"/>
+                            <field name="enabled_by_id" string="예약을 켠 사람" invisible="not enabled"/>
+                            <field name="next_due_at" string="다음 실행 예정" invisible="not enabled"/>
+                        </group>
+                    </group>
+                    <separator string="이 예약이 만든 실행"/>
+                    <field name="run_ids" nolabel="1">
+                        <list create="0" edit="0" delete="0" decoration-success="status == 'verified'" decoration-danger="status == 'failed'">
+                            <field name="status" column_invisible="1"/>
+                            <field name="schedule_target" string="대상 영업일 또는 구간"/>
+                            <field name="schedule_attempt" string="시도"/>
+                            <field name="status_text" string="상태"/>
+                            <field name="headline" string="초안 요약"/>
+                            <field name="finished_at" string="종료 시각"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="smb_pack_schedule_view_search" model="ir.ui.view">
+        <field name="name">smb.pack.schedule.view.search</field>
+        <field name="model">smb.pack.schedule</field>
+        <field name="arch" type="xml">
+            <search string="Agent 실행 예약">
+                <field name="name" string="Workflow"/>
+                <field name="store_id" string="매장"/>
+                <filter name="enabled" string="켜짐" domain="[('enabled', '=', True)]"/>
+                <filter name="disabled" string="꺼짐" domain="[('enabled', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="smb_pack_schedule_action" model="ir.actions.act_window">
+        <field name="name">Agent 실행 예약</field>
+        <field name="res_model">smb.pack.schedule</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">실행 예약이 없습니다.</p>
+            <p>제공 workflow를 게시하면 실행 예약이 꺼진 상태로 만들어집니다. 매장 관리자가 예약을 시작해야 실행됩니다.</p>
+        </field>
+    </record>
+    <menuitem id="smb_pack_schedule_menu" name="Agent 실행 예약" parent="agentic_smb_menu_root" action="smb_pack_schedule_action" sequence="18"/>
+</odoo>

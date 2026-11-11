@@ -171,6 +171,9 @@ smb_operations_intake_manager,smb.operations.intake manager,smb.operations.intak
 smb_pack_run_read,Pack run read,smb.pack.run,agentic_smb.group_smb_user,r,
 smb_pack_run_company,Pack run company,smb.pack.run,,crud,"[('company_id','in',company_ids)]"
 smb_pack_run_store,Pack run store,smb.pack.run,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_pack_schedule_read,Pack schedule read,smb.pack.schedule,agentic_smb.group_smb_user,r,
+smb_pack_schedule_company,Pack schedule company,smb.pack.schedule,,crud,"[('company_id','in',company_ids)]"
+smb_pack_schedule_store,Pack schedule store,smb.pack.schedule,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_pack_call_read,Pack model call read,smb.pack.call,agentic_smb.group_smb_user,r,
 smb_pack_call_company,Pack model call company,smb.pack.call,,crud,"[('company_id','in',company_ids)]"
 smb_pack_call_store,Pack model call store,smb.pack.call,,crud,"[('store_id.member_ids','in',[user.id])]"

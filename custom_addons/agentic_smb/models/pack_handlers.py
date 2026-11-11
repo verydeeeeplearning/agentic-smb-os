@@ -4,6 +4,7 @@ A pack declares its tools and evaluator by name in ``tool_packs/<pack id>.json``
 in five tables: the subject check of a run, the read tools, the draft tool, the evaluator and the send tool. The runtime
 never runs a name that is not both declared by the pack and present in these tables. The send tool is not run by the Agent:
 its handler only says what an approved draft would send and to whom, and the approval layer sends nothing without the owner.
+A sixth, optional table gives the names a screen shows for the records a subject refers to; it decides nothing.
 
 This file also holds the handlers of the sales and settlement pack. They read only what the synthetic POS reconciliation
 already stored, and the draft they produce is a record: no journal entry, payment or message is created.
@@ -38,6 +39,19 @@ def evaluator(key):
 
 def subject_check(pack_id):
     return _register(SUBJECT_CHECKS, pack_id)
+
+
+SUBJECT_NAMES = {}  # optional, per pack: (env, store, subject) -> {subject field: the name of the record it refers to}
+
+
+def subject_names(pack_id):
+    return _register(SUBJECT_NAMES, pack_id)
+
+
+def names_of_subject(env, pack_id, store, subject):
+    """The names a screen shows instead of the references of a subject. A pack that registered nothing names nothing."""
+    describe = SUBJECT_NAMES.get(pack_id)
+    return describe(env, store, subject) if describe and isinstance(subject, dict) else {}
 
 
 def send_handler(key):

@@ -11,6 +11,7 @@ from odoo.exceptions import AccessError
 from odoo.tests import new_test_user
 
 from ..models.control_record import ControlError, digest, now
+from ..models.operations import timestamp
 
 
 def envelope(*, sync_ref=None):
@@ -66,6 +67,12 @@ class OperationsCommon(BaseCommon):
 
 
 class TestOperations(OperationsCommon):
+    def test_a_provider_time_with_no_utc_time_is_an_invalid_time_and_not_a_server_error(self):
+        for value in ('9999-12-31T23:59:59-01:00', '0001-01-01T00:00:00+01:00'):
+            with self.subTest(value=value), self.assertRaises(ControlError) as caught:
+                timestamp(value)
+            self.assertEqual((caught.exception.code, caught.exception.status), ('invalid_provider_time', 422))
+
     def test_connection_creation_is_scoped_idempotent_and_explicitly_not_live(self):
         model = self.ops_env()['smb.provider.connection']
         key = str(uuid4())

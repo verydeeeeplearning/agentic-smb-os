@@ -7,26 +7,23 @@ and which sales order an order became. A projection creates a sales order and mo
 invoice or an accounting entry, and nothing is reversed automatically when the provider later cancels or changes the order.
 """
 
-import re
 from datetime import datetime, time, timedelta
 from uuid import uuid4
 
 import pytz
 from odoo import Command, api, fields, models
+from odoo.addons.agentic_smb import schedule_rules
 from odoo.addons.agentic_smb.models.control_record import (ControlError, atomic, canonical, digest, identifier, iso, lookup, now,
                                                             remember, role)
-from odoo.addons.agentic_smb.models.operations import HASH, timestamp
-from odoo.exceptions import UserError
+from odoo.addons.agentic_smb.models.operations import REPORTED_FAILURES, timestamp
+from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare
 
 from .. import pos_sales_rules as rules
 
 ITEM, ORDER, MAPPING, SYNC = 'smb.pos.sales.item', 'smb.pos.sales.order', 'smb.pos.sales.mapping', 'smb.pos.sales.sync'
 RECEIPT, RECONCILE = 'smb.pos.sales.receipt', 'smb.pos.sales.reconcile'
-ORDER_ENVELOPE = frozenset({'sync_ref', 'merchant_ref', 'mode', 'contract_version', 'window', 'pages', 'orders', 'completed_at',
-                            'complete_window', 'quarantines', 'observations'})
-CATALOG_ENVELOPE = frozenset({'catalog_ref', 'merchant_ref', 'mode', 'contract_version', 'pages', 'items', 'completed_at',
-                              'complete', 'quarantines', 'observations'})
+FULFILMENT = [('immediate', '즉시 출고'), ('deferred', '출고 대기')]
 READINESS = [('ready', '반영 가능'), ('mapping_required', '상품 대응 필요'), ('code_missing', '상품 코드 없음'),
              ('amount_review', '금액 확인 필요'), ('payment_review', '결제 확인 필요'), ('unsupported_price', '지원하지 않는 가격 종류'),
              ('no_lines', '품목 없음'), ('open', '진행 중인 주문'), ('cancelled', '취소된 주문')]
@@ -44,6 +41,8 @@ MESSAGES = {
     'projection_refused': 'Odoo가 판매 주문 또는 출고 처리를 거절해서 반영을 취소했습니다.',
     'invalid_business_date': '영업일이 올바르지 않습니다. 아직 시작하지 않은 날짜는 대조할 수 없습니다.',
     'order_sync_required': '이 연결에는 완료된 주문 수집이 없습니다. 주문을 먼저 수집해야 대조할 수 있습니다.',
+    'invalid_fulfilment': '반영 정책은 즉시 출고 또는 출고 대기 중 하나여야 합니다.',
+    'invalid_collect_interval': '당일 주기 수집의 간격은 5분에서 1,440분 사이여야 합니다.',
 }
 DIFFERENCES = {
     'not_projected': '완료된 주문이 판매 주문으로 반영되지 않았습니다',
@@ -82,10 +81,6 @@ def checked(function, *args):
         raise ControlError(error.code, 422) from error
 
 
-def optional_time(value):
-    return timestamp(value) if value is not None else None
-
-
 class ProviderConnection(models.Model):
     _inherit = 'smb.provider.connection'
 
@@ -93,32 +88,126 @@ class ProviderConnection(models.Model):
     pos_item_ids = fields.One2many(ITEM, 'connection_id', readonly=True)
     pos_mapping_ids = fields.One2many(MAPPING, 'connection_id', readonly=True, domain=[('status', '=', 'active')])
     pos_partner_id = fields.Many2one('res.partner', readonly=True, ondelete='restrict', check_company=True, string='POS 매장 고객')
+    pos_fulfilment = fields.Selection(FULFILMENT, required=True, readonly=True, default='immediate', string='반영 정책')
+    pos_collect_minutes = fields.Integer(readonly=True, string='당일 주기 수집 간격(분)')  # 0: the running day is not collected
+    pos_collect_enabled_at = fields.Datetime(readonly=True, string='당일 주기 수집을 시작한 시각')
+    pos_collect_slot = fields.Char(readonly=True)  # the slot of the last attempt
+    pos_collect_text = fields.Char(compute='_compute_pos_collect_text', string='당일 주기 수집')
 
-    def _pos_envelope(self, envelope, keys, contract, reference, flag):
-        """The checks every pos sales envelope shares. Returns (completed time, whether the source says it is complete)."""
-        if (not isinstance(envelope, dict) or set(envelope) != keys or len(canonical(envelope).encode()) > 4_000_000
-                or envelope['merchant_ref'] != self.merchant_ref or envelope['mode'] != self.mode
-                or envelope['contract_version'] != contract):
+    @api.depends('pos_collect_minutes')
+    def _compute_pos_collect_text(self):
+        for record in self:
+            minutes = record.pos_collect_minutes
+            record.pos_collect_text = schedule_rules.describe_rule(schedule_rules.INTERVAL, minutes) if minutes else '꺼짐'
+
+    @atomic
+    def _set_pos_fulfilment(self, policy, key):
+        """A manager says when the goods of the orders of this connection leave the stock. Orders that were projected
+        before keep the policy they were projected with."""
+        role(self.env, 'manager')
+        record = self._scope(active=True)
+        identifier(key)
+        record._lock()
+        if not isinstance(policy, str) or policy not in rules.FULFILMENT:
+            raise ControlError('invalid_fulfilment', 422)
+        if record.pos_fulfilment != policy:
+            record._set({'pos_fulfilment': policy})
+            record._event('pos_sales.fulfilment_changed', {'connection_ref': record.public_id, 'fulfilment': policy})
+        return record
+
+    def action_pos_defer(self):
+        carried_out(self._set_pos_fulfilment, 'deferred', str(uuid4()))
+        return True
+
+    def action_pos_deliver_at_once(self):
+        carried_out(self._set_pos_fulfilment, 'immediate', str(uuid4()))
+        return True
+
+    # --- the collection of the running business day ----------------------------------------------------------------------
+
+    @atomic
+    def _set_pos_collection(self, minutes, key):
+        """A manager starts the collection of the running business day every ``minutes``, or stops it with 0."""
+        role(self.env, 'manager')
+        record = self._scope(active=True)
+        identifier(key)
+        record._lock()
+        if type(minutes) is not int or minutes != 0:
+            checked(rules.check_collect_minutes, minutes)
+        if record.pos_collect_minutes != minutes:
+            record._set({'pos_collect_minutes': minutes, 'pos_collect_enabled_at': now(self.env) if minutes else False,
+                         'pos_collect_slot': False})
+            record._event('pos_sales.collection_scheduled', {'connection_ref': record.public_id, 'every_minutes': minutes})
+        return record
+
+    def action_pos_collect_stop(self):
+        carried_out(self._set_pos_collection, 0, str(uuid4()))
+        return True
+
+    def _pos_collect_slot_due(self, current):
+        return rules.collection_due(current, self.pos_collect_minutes, self.pos_collect_enabled_at, self.pos_collect_slot or None)
+
+    @api.model
+    def _pos_collections_due(self):
+        """The connections whose running business day a worker should collect now, for the stores it works for."""
+        role(self.env, 'operations_worker')
+        current, items = now(self.env), []
+        for connection in self.search([('pos_collect_minutes', '>', 0)], order='id'):
+            store = connection.store_id
+            if not store.active or self.env.user not in store.sudo().member_ids:
+                continue
+            try:
+                connection._enabled()
+            except (ControlError, AccessError):
+                continue  # an owner who left, a provider that is no longer registered: nothing of it is offered
+            slot = connection._pos_collect_slot_due(current)
+            if slot:
+                items.append({'connection_ref': connection.public_id, 'store_ref': store.public_id, 'provider': connection.provider,
+                              'slot': slot, 'every_minutes': connection.pos_collect_minutes, 'timezone': store.sudo().timezone})
+        return items
+
+    def _pos_complete_windows(self, start, end):
+        """The windows of the complete order collections that touch a period. A collection says nothing about the time
+        after it finished, even when its window ends later."""
+        syncs = self.env[SYNC].sudo().search([('connection_id', '=', self.id), ('kind', '=', 'orders'), ('status', '=', 'complete'),
+                                              ('window_from', '<', end), ('window_to', '>', start)])
+        return [(sync.window_from, min(sync.window_to, sync.completed_at)) for sync in syncs]
+
+    @atomic
+    def _begin_pos_collection(self, slot, key):
+        """Claim the collection of the slot that is due and say what to read. A slot is attempted once, whatever comes
+        of it. The window starts where the complete collections of the business day end, so a slot that failed or was
+        incomplete is read again by the next one."""
+        role(self.env, 'operations_worker')
+        record = self._enabled()
+        record._lock()
+        record._capability('orders')
+        route = 'pos_sales.collect:' + record.public_id
+        cached, key_hash, request_hash = lookup(self.env, route, key, [slot])
+        if cached:
+            return cached.response_payload
+        current = now(self.env)
+        due = record._pos_collect_slot_due(current)
+        if due is None or slot != due:
+            raise ControlError('collection_not_due', 409)
+        zone = pytz.timezone(record.store_id.sudo().timezone)
+        start = record._pos_day_bounds(pytz.utc.localize(current).astimezone(zone).date())[0]
+        window = rules.collection_window(current, start, record._pos_complete_windows(start, current))
+        catalog = self.env[SYNC].sudo().search_count([('connection_id', '=', record.id), ('kind', '=', 'catalog'), ('status', '=', 'complete'),
+                                                      ('completed_at', '>=', start)], limit=1)
+        record._set({'pos_collect_slot': slot})
+        payload = {'connection_ref': record.public_id, 'slot': slot,
+                   'window': {'from': iso(window[0]), 'to': iso(window[1])} if window else None, 'collect_catalog': not catalog}
+        remember(self.env, record.store_id, route, key_hash, request_hash, payload)
+        return payload
+
+    def _pos_envelope(self, check, envelope):
+        """Accept an envelope of the common contract that belongs to this connection: its provider, its store reference
+        and its mode. Returns (completed time, whether the collection is complete)."""
+        if not isinstance(envelope, dict) or len(canonical(envelope).encode()) > 4_000_000:
             raise ControlError('provider_envelope_mismatch', 422)
-        identifier(envelope[reference])
-        completed, pages = timestamp(envelope['completed_at']), envelope['pages']
-        if not isinstance(pages, list) or not 1 <= len(pages) <= 100:
-            raise ControlError('provider_window_bound', 422)
-        for ordinal, page in enumerate(pages, 1):
-            if (not isinstance(page, dict) or set(page) != {'page_index', 'total_pages', 'raw_hash', 'raw_ref', 'received_at', 'item_count', 'terminal'}
-                    or type(page['page_index']) is not int or page['page_index'] != ordinal
-                    or type(page['total_pages']) is not int or page['total_pages'] != len(pages)
-                    or not isinstance(page['raw_hash'], str) or not HASH.fullmatch(page['raw_hash'])
-                    or not isinstance(page['raw_ref'], str) or not re.fullmatch(r'[A-Za-z0-9_./-]{1,240}', page['raw_ref'])
-                    or '..' in page['raw_ref'].split('/') or page['raw_ref'].startswith('/')
-                    or type(page['item_count']) is not int or not 0 <= page['item_count'] <= 10000
-                    or type(page['terminal']) is not bool):
-                raise ControlError('invalid_provider_page', 422)
-            timestamp(page['received_at'])
-        if type(envelope[flag]) is not bool or not isinstance(envelope['quarantines'], list) or not isinstance(envelope['observations'], list):
-            raise ControlError('invalid_provider_completeness', 422)
-        terminal = pages[-1]['terminal'] and pages[-1]['item_count'] == 0 and not any(page['terminal'] for page in pages[:-1])
-        return completed, bool(envelope[flag] and terminal and not envelope['quarantines'])
+        complete = checked(check, envelope, {'provider': self.provider, 'merchant_ref': self.merchant_ref, 'mode': self.mode})
+        return timestamp(envelope['completed_at']), complete
 
     def _pos_known_sync(self, kind, reference, envelope, key):
         """The sync this request or this reference already produced, plus the idempotency hashes for a new one."""
@@ -144,29 +233,29 @@ class ProviderConnection(models.Model):
         for incident in self.incident_ids.filtered(lambda i: i.status == 'open' and i.kind == kind):
             incident._set({'status': 'resolved', 'active_key': False, 'resolved_at': now(self.env)})
 
+    def _pos_recovered(self):
+        """A complete order collection shows that the provider accepts the keys of this connection and answers again, so
+        a failure a worker reported for it is over: its alerts are closed and the connection leaves the failed state.
+        An alert the payment collection raised about its own data is not touched; that collection closes it."""
+        reaching = ('auth_failure', 'data_gap')
+        reported = self.incident_ids.filtered(lambda i: i.status == 'open' and i.kind in reaching and i.detail in REPORTED_FAILURES)
+        if not reported:
+            return
+        for incident in reported:
+            incident._set({'status': 'resolved', 'active_key': False, 'resolved_at': now(self.env)})
+        if (self.status in ('auth_failed', 'recovering')
+                and not self.incident_ids.filtered(lambda i: i.status == 'open' and i.kind in (*reaching, 'data_stale'))):
+            self._set({'status': 'ready' if self.latest_sync_id else 'pending'})
+
     @atomic
     def _ingest_orders(self, envelope, key):
         role(self.env, 'operations_worker')
         record = self._enabled()
         record._lock()
-        completed, complete = record._pos_envelope(envelope, ORDER_ENVELOPE, rules.ORDERS_CONTRACT, 'sync_ref', 'complete_window')
-        window, orders = envelope['window'], envelope['orders']
-        if not isinstance(window, dict) or set(window) != {'from', 'to'}:
-            raise ControlError('invalid_provider_window', 422)
-        start, end = timestamp(window['from']), timestamp(window['to'])
-        if start >= end or end - start > timedelta(days=31):
-            raise ControlError('invalid_provider_window', 422)
-        if not isinstance(orders, list) or len(orders) > 5000:
-            raise ControlError('provider_window_bound', 422)
-        seen = set()
-        for order in orders:
-            checked(rules.check_order, order)
-            created, updated = timestamp(order['created_at']), timestamp(order['updated_at'])
-            optional_time(order['completed_at'])
-            optional_time(order['cancelled_at'])
-            if order['order_id'] in seen or updated < created:
-                raise ControlError('provider_order_scope', 422)
-            seen.add(order['order_id'])
+        record._capability('orders')
+        completed, complete = record._pos_envelope(rules.check_orders_envelope, envelope)
+        orders = envelope['orders']
+        start, end = timestamp(envelope['window']['from']), timestamp(envelope['window']['to'])
         sync, route, key_hash, request_hash = record._pos_known_sync('orders', envelope['sync_ref'], envelope, key)
         if sync:
             return sync
@@ -200,6 +289,7 @@ class ProviderConnection(models.Model):
                                                                 readiness='open', projection_state='pending'))
             record._refresh_pos_readiness()
             record._pos_resolve('order_gap')
+            record._pos_recovered()
             record._event('pos_sales.orders_ingested', {'connection_ref': record.public_id, 'sync_ref': sync.public_id,
                                                         'applied': len(updates), 'ignored': ignored})
         remember(self.env, record.store_id, route, key_hash, request_hash, {'sync_ref': sync.public_id})
@@ -210,17 +300,10 @@ class ProviderConnection(models.Model):
         role(self.env, 'operations_worker')
         record = self._enabled()
         record._lock()
-        completed, complete = record._pos_envelope(envelope, CATALOG_ENVELOPE, rules.CATALOG_CONTRACT, 'catalog_ref', 'complete')
+        record._capability('catalog')
+        completed, complete = record._pos_envelope(rules.check_catalog_envelope, envelope)
         items = envelope['items']
-        if not isinstance(items, list) or len(items) > 10000:
-            raise ControlError('provider_window_bound', 422)
-        seen = set()
-        for item in items:
-            checked(rules.check_item, item)
-            timestamp(item['updated_at'])
-            if item['item_id'] in seen:
-                raise ControlError('provider_item_scope', 422)
-            seen.add(item['item_id'])
+        seen = {item['item_id'] for item in items}
         sync, route, key_hash, request_hash = record._pos_known_sync('catalog', envelope['catalog_ref'], envelope, key)
         if sync:
             return sync
@@ -377,17 +460,13 @@ class ProviderConnection(models.Model):
                 goods = sale.order_line.filtered(lambda line: line.product_id.type == 'consu')
                 total = sale.amount_total
                 whole = sale.currency_id.name == 'KRW' and total >= 0 and total == int(total)
-                info = {'receipt_ref': receipt.public_id, 'status': receipt.status, 'sale_state': sale.state,
+                info = {'receipt_ref': receipt.public_id, 'status': receipt.status, 'sale_state': sale.state, 'fulfilment': receipt.fulfilment,
                         'sale_total_minor': str(int(total)) if whole else None,
                         'delivery_done': bool(goods) and all(
                             float_compare(line.qty_delivered, line.product_uom_qty, precision_digits=6) == 0 for line in goods)}
             entries.append({'order_id': order.order_ref, 'state': order.state, 'total_minor': order.total_minor,
                             'readiness': order.readiness, 'source_hash': order.source_hash, 'receipt': info})
-        syncs = self.env[SYNC].sudo().search([('connection_id', '=', record.id), ('kind', '=', 'orders'), ('status', '=', 'complete'),
-                                              ('window_from', '<', end), ('window_to', '>', start)])
-        # A collection says nothing about the time after it finished, even when its window ends later.
-        windows = [(sync.window_from, min(sync.window_to, sync.completed_at)) for sync in syncs]
-        complete = (rules.covered(windows, start, end)
+        complete = (rules.covered(record._pos_complete_windows(start, end), start, end)
                     and not any(incident.status == 'open' and incident.kind == 'order_gap' for incident in record.incident_ids))
         manifest = {'connection_ref': record.public_id, 'business_date': day.isoformat(), 'timezone': record.store_id.timezone,
                     'window': [iso(start), iso(end)], 'source_complete': complete, 'entries': entries}
@@ -437,8 +516,9 @@ class ProviderConnection(models.Model):
             if order.readiness == 'mapping_required':
                 unmapped.update(line['item_code'] for line in order.snapshot['lines'] if line['item_code'] not in mapped)
         latest = self.env[SYNC].sudo().search([('connection_id', '=', record.id), ('kind', '=', 'orders')], limit=1)
-        return {'connection_ref': record.public_id, 'source_mode': record.mode, 'timezone': record.store_id.sudo().timezone,
-                'orders': counts, 'unmapped_codes': sorted(unmapped), 'active_mappings': len(mapped),
+        return {'connection_ref': record.public_id, 'provider': record.provider, 'merchant_ref': record.merchant_ref,
+                'credential_ref': record.credential_ref, 'source_mode': record.mode, 'fulfilment': record.pos_fulfilment,
+                'timezone': record.store_id.sudo().timezone, 'orders': counts, 'unmapped_codes': sorted(unmapped), 'active_mappings': len(mapped),
                 'projected_orders': sum(1 for order in orders if order.projection_state != 'pending'),
                 'review_orders': sum(1 for order in orders if order.projection_state == 'review'),
                 'listed_items': self.env[ITEM].sudo().search_count([('connection_id', '=', record.id), ('listed', '=', True)]),
@@ -619,7 +699,7 @@ class PosSalesOrder(models.Model):
             [('connection_id', '=', connection.id), ('status', '=', 'active')])}
         snapshot = record.snapshot
         try:
-            plan = rules.sale_plan(snapshot, {code: mapping.product_id.id for code, mapping in mappings.items()})
+            plan = rules.sale_plan(snapshot, {code: mapping.product_id.id for code, mapping in mappings.items()}, connection.pos_fulfilment)
         except rules.RuleError as error:
             raise ControlError(error.code, 409) from error
         lines = [Command.create({'product_id': line['product'], 'product_uom_qty': line['quantity'], 'price_unit': line['unit_minor'],
@@ -637,17 +717,21 @@ class PosSalesOrder(models.Model):
         if (sale.state != 'sale' or sale.currency_id.name != 'KRW' or sale.amount_tax
                 or sale.currency_id.compare_amounts(sale.amount_total, plan['total_minor']) != 0):
             raise ControlError('projection_amount_mismatch', 500)
-        for picking in sale.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel')):
-            for move in picking.move_ids:
-                move.quantity = move.product_uom_qty
-            picking.move_ids.picked = True
-            picking.button_validate()
-        if not sale.picking_ids or any(picking.state != 'done' for picking in sale.picking_ids):
+        if plan['deliver_now']:
+            for picking in sale.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel')):
+                for move in picking.move_ids:
+                    move.quantity = move.product_uom_qty
+                picking.move_ids.picked = True
+                picking.button_validate()
+            if not sale.picking_ids or any(picking.state != 'done' for picking in sale.picking_ids):
+                raise ControlError('projection_delivery_failed', 500)
+        elif not sale.picking_ids or any(picking.state in ('done', 'cancel') for picking in sale.picking_ids):
+            # A deferred order must leave a delivery that waits; one that is already finished or cancelled is not that.
             raise ControlError('projection_delivery_failed', 500)
         used = sorted({line['code'] for line in plan['lines']})
         receipt = self.env[RECEIPT]._make(record.store_id, {
             'connection_id': connection.id, 'order_id': record.id, 'sale_order_id': sale.id, 'sale_order_name': sale.name,
-            'picking_names': ', '.join(sale.picking_ids.mapped('name')), 'status': 'projected',
+            'picking_names': ', '.join(sale.picking_ids.mapped('name')), 'status': 'projected', 'fulfilment': connection.pos_fulfilment,
             'total_minor': str(plan['total_minor']), 'tax_minor': str(plan['tax_minor']), 'supply_minor': str(plan['supply_minor']),
             'discount_minor': str(plan['discount_minor']), 'source_hash': record.source_hash,
             'mapping_refs': {code: {'mapping_ref': mappings[code].public_id, 'revision': mappings[code].revision} for code in used},
@@ -702,6 +786,7 @@ class PosSalesReceipt(models.Model):
     sale_order_id = fields.Many2one('sale.order', required=True, readonly=True, check_company=True, ondelete='restrict', string='판매 주문 문서')
     sale_order_name = fields.Char(required=True, readonly=True, string='판매 주문')
     picking_names = fields.Char(readonly=True, string='출고')
+    fulfilment = fields.Selection(FULFILMENT, required=True, readonly=True, default='immediate', string='반영할 때의 정책')
     status = fields.Selection([('projected', '반영 완료'), ('review', '변경 확인 필요'), ('reviewed', '변경 확인 완료')],
                               required=True, readonly=True, index=True, string='상태')
     review_reason = fields.Selection([('cancelled_after_projection', '반영 뒤에 공급자 주문이 취소됨'),
@@ -827,6 +912,20 @@ class PosSalesReconcileIntake(models.TransientModel):
         job = carried_out(self.connection_id._reconcile_pos_sales, self.business_date.isoformat(), self.request_key)
         return {'type': 'ir.actions.act_window', 'name': '일 매출 대조', 'res_model': RECONCILE, 'res_id': job.id,
                 'view_mode': 'form', 'target': 'current'}
+
+
+class PosSalesCollectionIntake(models.TransientModel):
+    _name = 'smb.pos.sales.collection.intake'
+    _description = 'Choose how often the running business day of a connection is collected'
+
+    connection_id = fields.Many2one('smb.provider.connection', required=True, readonly=True, string='연결')
+    minutes = fields.Integer(required=True, default=10, string='수집 간격(분)')
+    request_key = fields.Char(required=True, default=lambda self: str(uuid4()), readonly=True)
+
+    def action_apply(self):
+        self.ensure_one()
+        carried_out(self.connection_id._set_pos_collection, self.minutes, self.request_key)
+        return {'type': 'ir.actions.act_window_close'}
 
 
 class PosSalesMappingIntake(models.TransientModel):

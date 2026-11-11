@@ -26,6 +26,10 @@ DOTTED_ID = PACK_ID  # bundles and workflows are named like tool packs: <group>.
 CONNECTOR_ID = re.compile(r'[a-z][a-z0-9_]{1,31}')
 CUSTOM_NAME = re.compile(r'[a-z][a-z0-9_]{0,31}')
 SETUP_STEPS = ('company_currency_krw', 'warehouse')  # every step the control plane can run, in the order it runs them
+# Every acceptance check a bundle may declare, in the order they are reported (saas.domain.acceptance judges them). The checks
+# that follow from the modules, tool packs, setup steps and workflows of a bundle are not declared: every bundle gets them.
+ACCEPTANCE_CHECKS = ('store_ready', 'run_account_joined', 'collect_account_joined', 'connection_registered', 'catalog_collected',
+                     'orders_collected', 'day_reconciled')
 MAX_TITLE = 100
 MAX_BUDGET_MICRO_USD = 2 ** 63 - 1  # the limit is kept in a bigint
 _LISTS = {'modules': MODULE_NAME, 'tool_packs': PACK_ID, 'connectors': CONNECTOR_ID, 'workflows': DOTTED_ID, 'requires': DOTTED_ID}
@@ -55,6 +59,7 @@ class BundleSpec:
     requires: tuple[str, ...] = ()
     setup: tuple[str, ...] = ()
     required: bool = False  # True: every package carries this bundle
+    checks: tuple[str, ...] = ()  # the acceptance checks this bundle asks for, out of ACCEPTANCE_CHECKS
 
     def __post_init__(self):
         if not isinstance(self.bundle_id, str) or not DOTTED_ID.fullmatch(self.bundle_id):
@@ -72,6 +77,10 @@ class BundleSpec:
             raise InvalidBundleError(f'{owner} requires itself')
         if not isinstance(self.required, bool):
             raise InvalidBundleError(f'{owner}: required must be true or false')
+        _names(owner, 'checks', self.checks, MODULE_NAME, InvalidBundleError)
+        unknown = [check for check in self.checks if check not in ACCEPTANCE_CHECKS]
+        if unknown:
+            raise InvalidBundleError(f'{owner}: unknown acceptance check {unknown[0]!r}')
 
 
 @dataclass(frozen=True)
@@ -201,6 +210,25 @@ class BundleCatalog:
     def modules_of(self, bundle_ids: Iterable[str]) -> tuple[str, ...]:
         """The modules a set of bundles names. The set is checked like a package: required bundles and requirements included."""
         return self.resolve(PackageSpec(_TEMPLATE_OWNER, 1, tuple(bundle_ids))).modules
+
+    def draft(self, tenant_id: str, bundle_ids: Iterable[str], *, revision: int = 1,
+              model_budget_micro_usd: int | None = None) -> PackageSpec:
+        """A package for a customer who asked for these bundles. The bundles every package carries and everything the asked
+        bundles require are added, and every workflow and connector the bundles offer is taken. `resolve` accepts the result."""
+        wanted: set[str] = set()
+        pending = [*self.required(), *bundle_ids]
+        while pending:
+            bundle_id = pending.pop()
+            if bundle_id not in wanted:
+                pending.extend(self.get(bundle_id).requires)  # an unknown bundle is refused here
+                wanted.add(bundle_id)
+        included = [bundle for bundle in self.bundles if bundle.bundle_id in wanted]
+        spec = PackageSpec(tenant_id, revision, tuple(bundle.bundle_id for bundle in included),
+                           workflows=tuple(sorted({name for bundle in included for name in bundle.workflows})),
+                           connectors=tuple(sorted({name for bundle in included for name in bundle.connectors})),
+                           model_budget_micro_usd=model_budget_micro_usd)
+        self.resolve(spec)
+        return spec
 
     def resolve(self, spec: PackageSpec) -> PackageContents:
         """Check a package against the catalog and say what it contains."""

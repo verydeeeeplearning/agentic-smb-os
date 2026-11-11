@@ -1,5 +1,6 @@
 """Composition root of the control plane: the one place that picks adapters and hands them to the use cases."""
 
+import os
 import shutil
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -14,13 +15,18 @@ from saas.application.change_plan import ChangePlan
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.compute_plan_closure import ComputePlanClosure
 from saas.application.delete_tenant import DeleteTenant
+from saas.application.draft_package import DraftPackage, ListBundles
+from saas.application.errors import SecretStoreError
 from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
 from saas.application.plan_tool_packs import ShowPlanToolPacks
 from saas.application.provision_tenant import ProvisionTenant
 from saas.application.prune_backups import PruneBackups
+from saas.application.register_connector import ListConnectors, RegisterConnector
 from saas.application.relay_model_call import RelayModelCall
 from saas.application.restore_backup import RestoreBackup
 from saas.application.rotate_service_keys import RotateServiceKeys
+from saas.application.run_acceptance import RunAcceptance
+from saas.application.schedule_assignments import ListScheduleAssignments
 from saas.application.scheduled_backups import RunScheduledBackups
 from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
 from saas.application.tenant_lease import AcquireTenantLease, AssignWorker, ReleaseTenantLease, RenewTenantLease
@@ -31,8 +37,10 @@ from saas.domain.monitoring import MonitorThresholds
 from saas.domain.package import PackageSpec
 from saas.domain.retention import RetentionPolicy
 from saas.domain.tenant import TenantStatus
-from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec
+from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec, write_package_spec
 from saas.infrastructure.cluster_snapshot_backup import ClusterSnapshotBackup
+from saas.infrastructure.encrypted_secret_store import SUFFIX as ENCRYPTED_SUFFIX
+from saas.infrastructure.encrypted_secret_store import EncryptedFileSecretStore, new_key_file, read_key_file
 from saas.infrastructure.file_secret_store import FileSecretStore
 from saas.infrastructure.manifest_reader import OdooManifestReader
 from saas.infrastructure.model_gateway_server import ModelGatewayServer
@@ -48,12 +56,22 @@ from saas.infrastructure.postgres_registry import PostgresTenantRegistry
 from saas.infrastructure.postgres_runtime_store import PostgresRuntimeStore
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase
 from saas.infrastructure.postgres_tenant_leases import PostgresTenantLeases
+from saas.infrastructure.provider_catalog_json import AddonProviderCatalogReader
 from saas.infrastructure.service_probe import TcpServiceProbe
 from saas.infrastructure.service_roles_json import load_service_roles
 from saas.infrastructure.system_services import RandomSecretGenerator, SystemClock, UuidGenerator
 from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader
 
 ROOT = Path(__file__).resolve().parents[2]
+# The environment variable that names the key file of the encrypted secret store. A deployment that sets it keeps every
+# secret encrypted. It is read from the environment of the process and from nowhere else: no settings file and no
+# command line option can point a process at another key.
+KEY_FILE_VARIABLE = 'SMB_OS_SECRET_KEY_FILE'
+
+
+def _key_file_from_environment() -> Path | None:
+    value = os.environ.get(KEY_FILE_VARIABLE, '').strip()
+    return Path(value) if value else None
 
 
 @dataclass(frozen=True)
@@ -65,6 +83,8 @@ class ControlPlaneSettings:
     control_database: str = 'smb_os_control'
     data_dir: Path = ROOT / '.local' / 'smb-os' / 'odoo-data'
     secrets_dir: Path = ROOT / '.local' / 'smb-os' / 'secrets'
+    secret_key_file: Path | None = field(default_factory=_key_file_from_environment)  # None: the plain development store
+    provider_addon_dirs: tuple[Path, ...] = (ROOT / 'custom_addons',)  # where the Odoo modules that register providers are
     odoo_python: Path = ROOT / '.venv-smb' / 'Scripts' / 'python.exe'
     odoo_config: Path = ROOT / '.local' / 'smb-os' / 'odoo.conf'
     log_dir: Path = ROOT / '.local' / 'smb-os' / 'tenants'
@@ -105,8 +125,55 @@ class ControlPlane:
         return PostgresTenantDatabase(filestore_root=s.data_dir / 'filestore', host=s.pg_host, port=s.pg_port, user=s.pg_user)
 
     @cached_property
-    def secrets(self) -> FileSecretStore:
-        return FileSecretStore(self.settings.secrets_dir)
+    def secrets(self) -> FileSecretStore | EncryptedFileSecretStore:
+        """The encrypted store when a key file is set, otherwise the plain development store. The two use different
+        files of the same folder and never read each other's; `encrypt_secrets` moves a deployment from one to the other.
+        A folder that holds encrypted secrets is never served by the plain store: a command started without the key
+        would write new secrets in plain text beside them, where the processes that have the key do not look."""
+        s = self.settings
+        if s.secret_key_file is None:
+            if any(Path(s.secrets_dir).glob(f'*{ENCRYPTED_SUFFIX}')):
+                raise SecretStoreError(f'the secrets folder holds encrypted secrets: name their key file in {KEY_FILE_VARIABLE}')
+            return FileSecretStore(s.secrets_dir)
+        key_file = Path(s.secret_key_file).resolve()
+        if key_file.is_relative_to(Path(s.secrets_dir).resolve()):
+            raise SecretStoreError(f'the key file {key_file} must be kept outside the secrets folder: a copy of that folder would hold the key')
+        return EncryptedFileSecretStore(s.secrets_dir, read_key_file(key_file))
+
+    @property
+    def secrets_encrypted(self) -> bool:
+        return self.settings.secret_key_file is not None
+
+    @staticmethod
+    def new_secret_key(path: Path) -> None:
+        """Write a new key file for the encrypted store. An existing file is never replaced."""
+        new_key_file(path)
+
+    def encrypt_secrets(self) -> dict[str, dict[str, int]]:
+        """Move the secrets of every tenant from the development store into the encrypted store, and remove the plain
+        file of each tenant once all its values are encrypted and read back. A value that is already encrypted is kept:
+        it is the newer one. Returns, by tenant, how many values were moved and how many were already there."""
+        if not self.secrets_encrypted:
+            raise SecretStoreError(f'no key file is set: create one with secret-key-new and name it in {KEY_FILE_VARIABLE}')
+        plain, sealed, report = FileSecretStore(self.settings.secrets_dir), self.secrets, {}
+        for tenant_id in plain.tenant_ids():
+            known, counts = set(sealed.names(tenant_id)), {'moved': 0, 'already_encrypted': 0}
+            for name in plain.names(tenant_id):
+                value = plain.get(tenant_id, name)
+                if name in known:
+                    counts['already_encrypted'] += 1
+                elif value is not None:
+                    sealed.put(tenant_id, name, value)
+                    if sealed.get(tenant_id, name) != value:
+                        raise SecretStoreError(f'the secret {name} of tenant {tenant_id} did not read back; its plain file was kept')
+                    counts['moved'] += 1
+            plain.delete_all(tenant_id)
+            report[tenant_id] = counts
+        return report
+
+    @cached_property
+    def providers(self) -> AddonProviderCatalogReader:
+        return AddonProviderCatalogReader(self.settings.provider_addon_dirs)
 
     @cached_property
     def _manifests(self) -> OdooManifestReader:
@@ -152,6 +219,19 @@ class ControlPlane:
     def read_package(path: Path) -> PackageSpec:
         """One customer package from the JSON file an operator wrote."""
         return read_package_spec(path)
+
+    @staticmethod
+    def write_package(path: Path, spec: PackageSpec) -> None:
+        """A drafted package as a new JSON file; an existing file is never replaced."""
+        write_package_spec(path, spec)
+
+    @cached_property
+    def draft_package(self) -> DraftPackage:
+        return DraftPackage(self._bundles)
+
+    @cached_property
+    def list_bundles(self) -> ListBundles:
+        return ListBundles(self._bundles)
 
     @cached_property
     def compute_package_closure(self) -> ComputePackageClosure:
@@ -211,6 +291,18 @@ class ControlPlane:
                              self._tool_pack_catalog, self.registry, self.gateway_accounts, self._clock, self._roles, self.backup_dump,
                              self.restore_backup, self.suspend_tenant, self.resume_tenant,
                              model_budget_micro_usd=self.settings.model_budget_micro_usd)
+
+    @cached_property
+    def run_acceptance(self) -> RunAcceptance:
+        return RunAcceptance(self.registry, self.registry, self._bundles, self.databases, self._admin, self.registry, self._clock, self._roles)
+
+    @cached_property
+    def register_connector(self) -> RegisterConnector:
+        return RegisterConnector(self.registry, self.providers, self.secrets, self._admin)
+
+    @cached_property
+    def list_connectors(self) -> ListConnectors:
+        return ListConnectors(self.registry, self.secrets)
 
     @cached_property
     def suspend_tenant(self) -> SuspendTenant:
@@ -278,6 +370,10 @@ class ControlPlane:
     def cell_health(self) -> ReportCellHealth:
         return ReportCellHealth(self.registry, self.databases, self.leases, self.gateway_accounts, self.usage_ledger, TcpServiceProbe(),
                                 self._clock, self.settings.thresholds)
+
+    @cached_property
+    def schedule_assignments(self) -> ListScheduleAssignments:
+        return ListScheduleAssignments(self.registry, self.registry)
 
     @cached_property
     def export_usage(self) -> ExportUsage:

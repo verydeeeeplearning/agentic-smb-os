@@ -15,9 +15,14 @@ from . import test_release_target
 from . import test_release_target_http
 from . import test_operations
 from . import test_operations_http
+from . import test_provider_registry
 from . import test_inference_concurrency
 from . import test_tool_packs
 from . import test_pack_runtime
+from . import test_pack_publish
+from . import test_pack_run_ui
+from . import test_workflow_install
+from . import test_pack_schedule
 from . import test_pack_effects
 from . import test_pack_effect_expiry
 from . import test_pack_effect_ui

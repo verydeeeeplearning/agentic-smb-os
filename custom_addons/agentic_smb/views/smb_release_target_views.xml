@@ -34,5 +34,5 @@
         <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group><field name="request_id"/><field name="action"/><field name="snapshot_id"/><field name="previous_snapshot_id"/><field name="release_ref"/><field name="operation_ref"/><field name="lease_epoch"/><field name="executor_id"/><field name="received_at"/><field name="request_hash"/></group></sheet></form></field>
     </record>
     <record id="smb_release_target_request_action" model="ir.actions.act_window"><field name="name">환경 적용·복귀</field><field name="res_model">smb.release.target.request</field><field name="view_mode">list,form</field></record>
-    <menuitem id="smb_release_target_menu" name="환경 적용·복귀" parent="smb_agent_builder_menu" action="smb_release_target_request_action" sequence="50" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="smb_release_target_menu" name="환경 적용·복귀" parent="smb_agent_builder_menu" action="smb_release_target_request_action" sequence="50" groups="agentic_smb.group_smb_lab,-agentic_smb.group_smb_manager"/>
 </odoo>

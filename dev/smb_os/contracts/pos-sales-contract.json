@@ -1,0 +1,45 @@
+{
+  "name": "Common POS collection contract",
+  "added": "2026-11-10",
+  "replaces": {
+    "toss-place-orders@1": "pos-orders@1",
+    "toss-place-catalog@1": "pos-catalog@1"
+  },
+  "rules_module": "custom_addons/agentic_smb_pos_sales/pos_sales_rules.py",
+  "adapter_tests": "dev/smb_os/test_pos_contract.py",
+  "principle": "A provider adapter turns the provider's own data into the snapshots below and puts them in an envelope that names the provider. The server checks every envelope and snapshot again with the rules module and accepts nothing else. The sales module of Odoo reads only these snapshots, so it does not change when a provider is added.",
+  "contracts": {
+    "pos-orders@1": {
+      "envelope_fields": ["provider", "sync_ref", "merchant_ref", "mode", "contract_version", "window", "pages", "orders", "completed_at", "complete_window", "quarantines", "observations"],
+      "order_fields": ["order_id", "state", "source", "created_at", "updated_at", "completed_at", "cancelled_at", "lines", "lines_total_minor", "charge", "payments", "raw_hash"],
+      "line_fields": ["ordinal", "item_code", "item_title", "category_title", "quantity", "price_type", "unit_price_minor", "options_minor", "option_codes", "line_discount_minor", "tax_free", "dining_option"],
+      "charge_fields": ["list_minor", "discount_minor", "tip_minor", "service_minor", "tax_minor", "supply_minor", "tax_exempt_minor", "total_minor"],
+      "payment_fields": ["payment_id", "status", "amount_minor"],
+      "order_states": ["REQUESTED", "OPENED", "COMPLETED", "CANCELLED"],
+      "payment_states": ["APPROVED", "CANCELLED"],
+      "amounts": "Whole won as decimal texts without a sign or leading zeros.",
+      "times": "ISO 8601 with an offset. The window may span at most 31 days.",
+      "item_identity": "The only key of a line is item_code. A missing or blank code is null; a title is never used as a key.",
+      "lines_total": "lines_total_minor is the sum of (unit_price_minor + options_minor) x quantity over the lines. The server recomputes it.",
+      "left_out": "The orderer, memos, card details and every other personal or free-text field of the provider.",
+      "unknown_value_policy": "An order with a value the contract does not name is quarantined by the adapter and the window stays incomplete."
+    },
+    "pos-catalog@1": {
+      "envelope_fields": ["provider", "catalog_ref", "merchant_ref", "mode", "contract_version", "pages", "items", "completed_at", "complete", "quarantines", "observations"],
+      "item_fields": ["item_id", "code", "title", "category_title", "state", "enabled", "price_type", "price_minor", "barcode", "updated_at", "raw_hash"],
+      "item_states": ["ON_SALE", "SOLD_OUT"],
+      "semantics": "The items the provider lists now, not a window of changes."
+    }
+  },
+  "envelope": {
+    "provider": "The registry id of the provider, for example toss_place. It must be the provider of the connection the envelope is posted to.",
+    "merchant_ref": "The provider's reference of the store. It must be the one of the connection.",
+    "mode": "mock_contract or live_readonly. It must be the mode of the connection.",
+    "pages": "One receipt per page that was read: page_index, total_pages, raw_hash, raw_ref, received_at, item_count, terminal. A collection is complete only when the last page is empty and terminal and no earlier page is terminal.",
+    "completeness": "complete_window (orders) or complete (catalog) is true only when the pages reached the end and nothing was quarantined. An incomplete collection is recorded and alerts the owner; none of its orders is applied."
+  },
+  "adapters": {
+    "toss_place": "dev/smb_os/toss_place.py",
+    "sample_pos": "dev/smb_os/sample_pos.py (a made-up second provider over a fixture; test data only)"
+  }
+}

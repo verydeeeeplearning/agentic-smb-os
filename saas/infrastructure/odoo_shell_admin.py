@@ -6,17 +6,21 @@ through the command line. Standard error goes to a log file, and no error messag
 printed, because that output can contain API keys."""
 
 import json
+import re
 import subprocess
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
-from saas.application.errors import OdooCommandError
+from saas.application.dtos import ConnectionRegistered
+from saas.application.errors import ConnectorRefusedError, OdooCommandError
+from saas.domain.acceptance import AcceptanceFacts, StoreFacts, WorkflowFacts
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
 
 SCRIPTS = Path(__file__).with_name('odoo_scripts')
 MARKER = 'SAAS_RESULT:'
+_REFUSAL = re.compile(r'[a-z][a-z0-9_]{0,63}')
 
 
 def _utc_text(moment: datetime) -> str:
@@ -25,6 +29,64 @@ def _utc_text(moment: datetime) -> str:
 
 def _role(role: ServiceRole) -> dict:
     return {'name': role.name, 'login': role.login, 'groups': list(role.groups), 'scope': role.scope}
+
+
+def _whole(value: object) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError('not a count')
+    return value
+
+
+def _truth(value: object) -> bool:
+    if type(value) is not bool:
+        raise ValueError('not true or false')
+    return value
+
+
+def _text(value: object) -> str:
+    if not isinstance(value, str) or not value:
+        raise ValueError('not a text')
+    return value
+
+
+def _store_facts(item: dict) -> StoreFacts:
+    """One store as the fact script reports it. Anything that is not shaped as agreed raises."""
+    workflows = item['workflows']
+    if workflows is not None:
+        workflows = {_text(name): WorkflowFacts(installed=_truth(found['installed']), published=_truth(found['published']),
+                                                evidence_verified=_truth(found['evidence_verified']),
+                                                enabled_schedules=_whole(found['enabled_schedules']))
+                     for name, found in workflows.items()}
+    if not isinstance(item['members'], list):
+        raise ValueError('members is not a list')
+    counts = {name: None if item[name] is None else _whole(item[name])
+              for name in ('connections', 'catalog_collections', 'order_collections', 'reconciled_days')}
+    return StoreFacts(store_ref=_text(item['store_ref']), name=_text(item['name']), managers=_whole(item['managers']),
+                      members=frozenset(_text(login) for login in item['members']), workflows=workflows, **counts)
+
+
+def _packs_of(value: object) -> frozenset[str] | None:
+    if not isinstance(value, list) or any(not isinstance(pack, str) for pack in value):
+        return None
+    return frozenset(value)
+
+
+def _stores_of(value: object) -> tuple[StoreFacts, ...] | None:
+    if not isinstance(value, list):
+        return None
+    try:
+        return tuple(_store_facts(item) for item in value)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+
+
+def _acceptance_facts(result: dict) -> AcceptanceFacts:
+    """The reply of the fact script as facts. A part that is null, or not shaped as agreed, stays unread: it is never guessed."""
+    setup = result.get('setup')
+    return AcceptanceFacts(
+        tool_packs=_packs_of(result.get('tool_packs')),
+        setup={step: held for step, held in setup.items() if type(held) is bool} if isinstance(setup, dict) else None,
+        stores=_stores_of(result.get('stores')))
 
 
 class OdooShellTenantAdmin:
@@ -60,6 +122,32 @@ class OdooShellTenantAdmin:
         if silent:
             raise OdooCommandError(f'the tenant database did not report the setup steps {silent}')
 
+    def install_workflows(self, database: str, workflows: Sequence[str]) -> None:
+        wanted = sorted(set(workflows))  # an empty list must run: it tells the database that no workflow is delivered
+        written = self._run(database, 'install_workflows', {'workflows': wanted}).get('workflows')
+        if written != wanted:
+            raise OdooCommandError(f'the tenant database holds the workflows {written}, not {wanted}')
+
+    def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str]) -> AcceptanceFacts:
+        """Implements AcceptanceFactsPort. The script it runs makes its transaction read-only before it reads anything."""
+        return _acceptance_facts(self._run(database, 'acceptance_facts', {'steps': list(steps), 'workflows': list(workflows)}))
+
+    def register_connection(self, database: str, *, store_ref: str, provider: str, merchant_ref: str, name: str, mode: str,
+                            credential_ref: str, fulfilment: str, owner_login: str | None) -> ConnectionRegistered:
+        """Implements ConnectorAdminPort. The payload names where the credentials are kept and never holds them."""
+        result = self._run(database, 'register_connection', {
+            'store_ref': store_ref, 'provider': provider, 'merchant_ref': merchant_ref, 'name': name, 'mode': mode,
+            'credential_ref': credential_ref, 'fulfilment': fulfilment, 'owner_login': owner_login})
+        refused = result.get('refused') if isinstance(result, dict) else None
+        if isinstance(refused, str) and _REFUSAL.fullmatch(refused):
+            raise ConnectorRefusedError(refused)
+        if refused is None:
+            try:
+                return ConnectionRegistered(_text(result['connection_ref']), _truth(result['created']), _text(result['owner_login']))
+            except (KeyError, TypeError, ValueError):
+                pass
+        raise OdooCommandError('the tenant database did not answer the registration of the connection as agreed')
+
     def inspect(self, database: str, roles: Sequence[ServiceRole] = (), keys: Mapping[str, Secret] | None = None,
                 admin_password: Secret | None = None) -> dict:
         """Read-only report on the access of a tenant: which keys authenticate, the groups and state of the service
@@ -90,6 +178,8 @@ class OdooShellTenantAdmin:
                                            stderr=stderr, cwd=self._root, timeout=self._timeout)
             except subprocess.TimeoutExpired:
                 raise OdooCommandError(f'odoo shell {script} timed out after {self._timeout} s; see {self._log_dir / stem}.log') from None
+            except OSError as error:  # the interpreter or the working folder is missing: nothing ran
+                raise OdooCommandError(f'odoo shell {script} could not be started: {error.strerror or type(error).__name__}') from error
         lines = [line for line in completed.stdout.splitlines() if line.startswith(MARKER)]
         if completed.returncode or not lines:
             raise OdooCommandError(f'odoo shell {script} failed (exit {completed.returncode}); see {self._log_dir / stem}.stderr.log')

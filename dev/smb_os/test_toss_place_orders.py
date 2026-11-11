@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -80,6 +81,39 @@ class TestOrderSnapshot(unittest.TestCase):
                 order_snapshot(changed(mutate))
 
 
+class TestSlowProvider(unittest.TestCase):
+    """A provider that answers late must end the collection as a transport failure. It must never hold the worker."""
+
+    def client(self, *, slow_seconds, timeout):
+        directory = tempfile.TemporaryDirectory(prefix='smb-pos-sales-slow-')
+        server = MockTossServer(('127.0.0.1', 0), scenario='slow', slow_seconds=slow_seconds)
+        thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True)
+        thread.start()
+        client = TossPlaceClient(ACCESS_KEY, SECRET_KEY, MERCHANT_REF, mode='mock_contract', base_url='http://127.0.0.1:%d' % server.server_port,
+                                 raw_directory=Path(directory.name), allowed_mock_ports=(server.server_port,), timeout=timeout)
+        for cleanup in (directory.cleanup, lambda: thread.join(timeout=3), server.server_close, server.shutdown, client.close):
+            self.addCleanup(cleanup)
+        return client
+
+    def test_an_answer_that_comes_after_the_time_limit_is_a_transport_failure(self):
+        client = self.client(slow_seconds=1.5, timeout=(1, 0.3))
+        started = time.monotonic()
+        with self.assertRaises(TossPlaceError) as caught:
+            client.collect_orders(WINDOW_FROM, WINDOW_TO, page_size=2)
+        self.assertEqual((caught.exception.code, caught.exception.status), ('transport_unavailable', None))
+        self.assertLess(time.monotonic() - started, 1.4)
+
+    def test_an_answer_that_comes_within_the_time_limit_is_collected(self):
+        result = self.client(slow_seconds=0.05, timeout=(1, 5)).collect_orders(WINDOW_FROM, WINDOW_TO, page_size=100)
+        self.assertTrue(result['complete_window'])
+
+    def test_the_time_limit_is_two_positive_numbers_of_at_most_a_minute(self):
+        for timeout in ((0, 10), (3, 61), (3,), [3, 10], ('3', 10), None):
+            with self.subTest(timeout=timeout), self.assertRaises(ValueError):
+                TossPlaceClient(ACCESS_KEY, SECRET_KEY, MERCHANT_REF, mode='mock_contract', base_url='http://127.0.0.1:8877',
+                                raw_directory=Path('unused'), timeout=timeout)
+
+
 class TestOrderAndCatalogCollection(unittest.TestCase):
     """Collection over real local HTTP against the controlled contract server."""
 
@@ -104,8 +138,8 @@ class TestOrderAndCatalogCollection(unittest.TestCase):
 
     def test_orders_are_collected_through_the_terminal_empty_page(self):
         result = self.orders()
-        self.assertEqual(result['contract_version'], ORDERS_CONTRACT_VERSION)
-        self.assertEqual(set(result), {'sync_ref', 'merchant_ref', 'mode', 'contract_version', 'window', 'pages', 'orders',
+        self.assertEqual((result['contract_version'], ORDERS_CONTRACT_VERSION, result['provider']), ('pos-orders@1', 'pos-orders@1', 'toss_place'))
+        self.assertEqual(set(result), {'provider', 'sync_ref', 'merchant_ref', 'mode', 'contract_version', 'window', 'pages', 'orders',
                                        'completed_at', 'complete_window', 'quarantines', 'observations'})
         self.assertTrue(result['complete_window'])
         self.assertEqual([page['item_count'] for page in result['pages']], [2, 2, 0])
@@ -121,6 +155,8 @@ class TestOrderAndCatalogCollection(unittest.TestCase):
         self.assertEqual(set(result), {'sync_ref', 'merchant_ref', 'mode', 'contract_version', 'window', 'pages', 'payments',
                                        'completed_at', 'complete_window', 'quarantines', 'observations'})
         self.assertEqual(len(result['payments']), 4)
+        self.assertEqual(set(result['payments'][0]), {'payment_id', 'order_id', 'status', 'amount_minor', 'updated_at', 'created_at',
+                                                      'approved_at', 'cancelled_at', 'raw_hash'})
 
     def test_a_repeated_order_is_one_order_and_an_observation(self):
         rows = rows_for('retail')
@@ -173,8 +209,8 @@ class TestOrderAndCatalogCollection(unittest.TestCase):
 
     def test_catalog_items_are_collected_with_code_price_and_state(self):
         result = self.client.collect_catalog(page_size=3)
-        self.assertEqual(result['contract_version'], CATALOG_CONTRACT_VERSION)
-        self.assertEqual(set(result), {'catalog_ref', 'merchant_ref', 'mode', 'contract_version', 'pages', 'items',
+        self.assertEqual((result['contract_version'], CATALOG_CONTRACT_VERSION, result['provider']), ('pos-catalog@1', 'pos-catalog@1', 'toss_place'))
+        self.assertEqual(set(result), {'provider', 'catalog_ref', 'merchant_ref', 'mode', 'contract_version', 'pages', 'items',
                                        'completed_at', 'complete', 'quarantines', 'observations'})
         self.assertTrue(result['complete'])
         self.assertEqual([page['item_count'] for page in result['pages']], [3, 1, 0])

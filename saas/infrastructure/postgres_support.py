@@ -86,6 +86,15 @@ CREATE TABLE IF NOT EXISTS package_specs (
     recorded_at timestamptz NOT NULL,
     PRIMARY KEY (tenant_id, revision)
 );
+CREATE TABLE IF NOT EXISTS acceptance_checks (
+    id bigserial PRIMARY KEY,
+    tenant_id text NOT NULL REFERENCES tenants (tenant_id),
+    revision integer NOT NULL CHECK (revision >= 1),
+    digest text NOT NULL,
+    checked_at timestamptz NOT NULL,
+    outcome text NOT NULL CHECK (outcome IN ('accepted', 'rejected', 'incomplete')),
+    results jsonb NOT NULL
+);
 """
 
 

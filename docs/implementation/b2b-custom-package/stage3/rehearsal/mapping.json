@@ -1,0 +1,13 @@
+{
+  "customer": "성수 편의점 (예행 실행용 예시 고객)",
+  "received_on": "2026-11-10",
+  "requests": [
+    {"id": "Q1", "request": "토스 POS에서 결제한 주문이 Odoo의 판매 주문으로 자동 반영되어야 합니다.", "bundles": ["pos.toss_sales"]},
+    {"id": "Q2", "request": "판매한 수량만큼 재고가 줄어야 합니다.", "bundles": ["inventory.stock", "pos.toss_sales"]},
+    {"id": "Q3", "request": "영업일이 끝나면 그날의 매출과 POS 주문이 일치하는지 확인한 요약을 받아야 합니다.", "bundles": ["pos.toss_sales"]},
+    {"id": "Q4", "request": "직원이 판매 주문과 거래처를 Odoo 화면에서 조회할 수 있어야 합니다.", "bundles": ["sales.orders"]},
+    {"id": "Q5", "request": "네이버 예약 주문도 함께 반영되어야 합니다.", "bundles": [],
+     "decision": "대응하는 기능 묶음이 없습니다. 네이버 연결은 7단계의 범위이므로 이번 납품에서 제외하고, 고객과 합의한 범위에 '제외'로 기록합니다."}
+  ],
+  "limits": {"model_budget_micro_usd": 3000000}
+}

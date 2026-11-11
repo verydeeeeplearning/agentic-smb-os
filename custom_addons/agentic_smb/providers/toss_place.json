@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "provider_id": "toss_place",
+  "title": "토스플레이스",
+  "merchant_ref_pattern": "[1-9][0-9]{0,17}",
+  "credential_fields": ["access_key", "secret_key"],
+  "capabilities": {
+    "orders": {"state": "unverified", "contract": "pos-orders@1"},
+    "catalog": {"state": "unverified", "contract": "pos-catalog@1"},
+    "payments": {"state": "unverified", "contract": "toss-place-payments@1"},
+    "webhook": {"state": "unsupported"}
+  }
+}

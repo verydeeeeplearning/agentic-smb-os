@@ -6,15 +6,16 @@ draft; the server validates the draft against the frozen facts, evaluates it, an
 The only effect a run can have is a draft record.
 """
 
-from odoo import fields, models
+from odoo import api, fields, models
 
+from .. import pack_run_view as display
 from .. import tool_pack_contract as contract
 from .agent_profile import cost_micro
 from .agent_runtime import validate_trace
 from .control_record import ControlError, atomic, digest, identifier, lookup, now, remember, role
 from .pack_compiler import COMPILER_VERSION, EXECUTION_MODE
 from .pack_effect import live_effects_on
-from .pack_handlers import DRAFT_HANDLERS, EVALUATORS, READ_HANDLERS, SUBJECT_CHECKS, handler
+from .pack_handlers import DRAFT_HANDLERS, EVALUATORS, READ_HANDLERS, SUBJECT_CHECKS, handler, names_of_subject
 from .tool_pack import require_pack
 
 END_STATES = ('verified', 'stopped', 'failed')
@@ -29,6 +30,8 @@ class PackAgentVersion(models.Model):
     _inherit = 'smb.agent.version'
 
     execution_mode = fields.Selection(selection_add=[(EXECUTION_MODE, '도구 팩 초안 실행')], ondelete={EXECUTION_MODE: forbid_pack_uninstall})
+    # The verified real-model run a published pack asset rests on. `evaluation_run_id` names a spend-goal run and stays empty.
+    pack_evaluation_run_id = fields.Many2one('smb.pack.run', readonly=True, check_company=True, ondelete='restrict', string='실제 모델 실행 근거')
 
     def _validate_asset(self):
         # A pack asset never starts a spend goal or a deployment.
@@ -70,6 +73,42 @@ class PackRun(models.Model):
     finished_at = fields.Datetime(readonly=True)
     result = fields.Json(readonly=True)
     call_ids = fields.One2many('smb.pack.call', 'run_id', readonly=True)
+    # Text for the run record screen. It is computed from what the run stored, so the screen adds no rule of its own.
+    workflow_name = fields.Char(compute='_compute_display')
+    pack_title = fields.Char(compute='_compute_display')
+    status_text = fields.Char(compute='_compute_display')
+    kind_text = fields.Char(compute='_compute_display')
+    subject_text = fields.Text(compute='_compute_display')
+    subject_line = fields.Char(compute='_compute_display')
+    facts_text = fields.Text(compute='_compute_display')
+    draft_text = fields.Text(compute='_compute_display')
+    evaluation_text = fields.Text(compute='_compute_display')
+    headline = fields.Char(compute='_compute_display')
+    cost_text = fields.Char(compute='_compute_display')
+
+    @api.depends('pack_ref', 'version_id', 'status', 'execution_kind', 'subject', 'facts', 'draft_id', 'result', 'call_ids.status',
+                 'call_ids.actual_micro_usd')
+    def _compute_display(self):
+        for run in self:
+            pack = run._pack()
+            draft = run.draft_id.payload if run.draft_id else None
+            run.workflow_name = run.version_id.sudo().name  # the name only; the version record keeps its own access rules
+            run.pack_title = pack.title if pack else run.pack_ref
+            run.status_text = display.status_label(run.status)
+            run.kind_text = display.kind_label(run.execution_kind)
+            run.subject_text = display.describe_subject(run.subject, names_of_subject(self.env, run.pack_ref, run.store_id, run.subject))
+            run.subject_line = ' · '.join(run.subject_text.splitlines())
+            run.facts_text = display.describe_facts(run.facts, {tool.key: tool.summary for tool in pack.tools} if pack else {})
+            run.draft_text = display.describe_draft(draft)
+            run.evaluation_text = display.describe_evaluation(run.result)
+            run.headline = display.headline(draft)
+            run.cost_text = display.format_cost(sum(run.call_ids.filtered(lambda call: call.status == 'settled').mapped('actual_micro_usd')))
+
+    @api.depends('version_id.name', 'subject')
+    def _compute_display_name(self):
+        """A title a person can read: the workflow and what it ran for. The reference stays the name records are searched by."""
+        for run in self:
+            run.display_name = display.record_title(run.version_id.sudo().name, run.subject) or run.public_id
 
     def _pack(self):
         return contract.REGISTRY.get(self.pack_ref)
@@ -95,6 +134,16 @@ class PackRun(models.Model):
     def _new(self, version, subject, key):
         role(self.env, 'manager')
         version = version.with_env(self.env)._validate_pack_asset()
+        pack, store = self._checked_subject(version, subject)
+        cached, kh, rh = lookup(self.env, 'pack.new', key, [version.public_id, subject])
+        if cached:
+            return self.search([('public_id', '=', cached.response_payload['run_ref'])], limit=1)._scope()
+        run = self._open(store, version, pack, subject)
+        remember(self.env, store, 'pack.new', kh, rh, {'run_ref': run.public_id})
+        return run
+
+    def _checked_subject(self, version, subject):
+        """The pack and the store of a run of this asset, once the pack is on and accepts the subject."""
         pack = require_pack(self.env, version.definition['pack_id'])
         if (not isinstance(subject, dict) or set(subject) != set(pack.subject_fields)
                 or any(not isinstance(value, str) for value in subject.values())):
@@ -103,13 +152,12 @@ class PackRun(models.Model):
             identifier(value)
         store = version.store_id
         handler(SUBJECT_CHECKS, pack.pack_id)(self.env, store, subject)
-        cached, kh, rh = lookup(self.env, 'pack.new', key, [version.public_id, subject])
-        if cached:
-            return self.search([('public_id', '=', cached.response_payload['run_ref'])], limit=1)._scope()
-        profile = version.definition['model_profile']
-        run = self._make(store, {'version_id': version.id, 'pack_ref': pack.pack_id, 'subject': subject, 'status': 'pending',
-                                 'profile': profile, 'max_calls': pack.agent['max_calls'], 'facts_hash': digest({})})
-        remember(self.env, store, 'pack.new', kh, rh, {'run_ref': run.public_id})
+        return pack, store
+
+    def _open(self, store, version, pack, subject, origin=None):
+        """Create the pending run. ``origin`` holds what a schedule adds to it."""
+        run = self._make(store, dict(origin or {}, version_id=version.id, pack_ref=pack.pack_id, subject=subject, status='pending',
+                                     profile=version.definition['model_profile'], max_calls=pack.agent['max_calls'], facts_hash=digest({})))
         run._event('pack.created', {'run_ref': run.public_id, 'pack_id': pack.pack_id, 'version_ref': version.public_id})
         return run
 

@@ -1,0 +1,131 @@
+"""A provider connection as the control plane sees it: which provider, and where its credentials are kept.
+
+The credentials of a connection never enter the customer database. They are one secret of the control plane, named
+after the provider and the store reference; the customer database holds the name behind the prefix ``control:``. A
+worker receives them with its assignment and nowhere else."""
+
+import hashlib
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from saas.domain.errors import DomainError
+from saas.domain.secret import Secret
+
+CREDENTIAL_PREFIX = 'connector/'
+REFERENCE_PREFIX = 'control:'
+COLLECTING_ROLE = 'operations_worker'  # the service role that reads providers; only its workers receive credentials
+MODES = ('mock_contract', 'live_readonly')
+FULFILMENT = ('immediate', 'deferred')
+_PROVIDER_ID = re.compile(r'[a-z][a-z0-9_]{1,31}')
+_FIELD = re.compile(r'[a-z][a-z0-9_]{0,31}')
+_NAME = re.compile(r'connector/[a-z][a-z0-9_]{0,53}')  # a secret name is at most 64 characters
+_MAX_VALUE = 4096
+
+
+def _storable(value: str) -> bool:
+    """Whether the text can be written as UTF-8. A half surrogate pair, which JSON input may carry, cannot."""
+    try:
+        value.encode('utf-8')
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+class InvalidConnectorError(DomainError):
+    """A provider, a store reference, a set of credentials or a connection the rules refuse. The message never holds a credential."""
+
+
+def credential_name(provider_id: str, merchant_ref: str) -> str:
+    """The name under which the credentials of one store of one provider are kept.
+
+    A store reference made of lower-case letters, digits and underscores is used as it is. Any other reference is
+    replaced by a digest of its exact text, so two references that differ only in case or punctuation get two names."""
+    if not _storable(merchant_ref):
+        raise InvalidConnectorError('a store reference that cannot be written as UTF-8 has no credential name')
+    name = f'{CREDENTIAL_PREFIX}{provider_id}_{merchant_ref}'
+    if not re.fullmatch(r'[a-z0-9_]+', merchant_ref) or not _NAME.fullmatch(name):
+        name = f'{CREDENTIAL_PREFIX}{provider_id}_{hashlib.sha256(merchant_ref.encode()).hexdigest()[:16]}'
+    if not _NAME.fullmatch(name):
+        raise InvalidConnectorError(f'no credential name can be made for provider {provider_id!r}')
+    return name
+
+
+def credential_ref(name: str) -> str:
+    """What the customer database keeps instead of the credentials."""
+    if not isinstance(name, str) or not _NAME.fullmatch(name):
+        raise InvalidConnectorError('a credential reference names a connector secret')
+    return REFERENCE_PREFIX + name
+
+
+def unpack(secret: Secret) -> dict[str, str]:
+    """The credential fields a stored secret holds."""
+    try:
+        values = json.loads(secret.reveal())
+    except ValueError:
+        values = None
+    if not isinstance(values, dict) or not values or any(not isinstance(value, str) for value in values.values()):
+        raise InvalidConnectorError('the stored connector secret is not a set of credential fields')
+    return values
+
+
+def check_connection(*, name: object, mode: object, fulfilment: object) -> None:
+    if not isinstance(name, str) or name != name.strip() or not 1 <= len(name) <= 100:
+        raise InvalidConnectorError('a connection needs a name of 1 to 100 characters without surrounding blanks')
+    if mode not in MODES:
+        raise InvalidConnectorError(f'the mode of a connection is one of {MODES}')
+    if fulfilment not in FULFILMENT:
+        raise InvalidConnectorError(f'the fulfilment policy of a connection is one of {FULFILMENT}')
+
+
+@dataclass(frozen=True)
+class ConnectorProvider:
+    """What the control plane needs to know of a registered provider."""
+    provider_id: str
+    title: str
+    merchant_ref_pattern: str
+    credential_fields: tuple[str, ...]
+
+    def __post_init__(self):
+        fields = self.credential_fields
+        if (not isinstance(self.provider_id, str) or not _PROVIDER_ID.fullmatch(self.provider_id) or not isinstance(self.title, str)
+                or not self.title.strip() or not isinstance(self.merchant_ref_pattern, str) or not isinstance(fields, tuple) or not fields
+                or len(set(fields)) != len(fields) or any(not isinstance(name, str) or not _FIELD.fullmatch(name) for name in fields)):
+            raise InvalidConnectorError('a provider needs an id, a title, a store reference pattern and credential fields')
+        try:
+            re.compile(self.merchant_ref_pattern)
+        except re.error as error:
+            raise InvalidConnectorError(f'the store reference pattern of {self.provider_id} does not compile') from error
+
+    @classmethod
+    def from_entry(cls, entry: object) -> 'ConnectorProvider':
+        """From the registry entry an Odoo module ships (``providers/<id>.json``). The capability states stay with Odoo."""
+        if not isinstance(entry, dict) or not isinstance(entry.get('credential_fields'), list):
+            raise InvalidConnectorError('a provider entry is an object with a list of credential fields')
+        try:
+            return cls(entry['provider_id'], entry['title'], entry['merchant_ref_pattern'], tuple(entry['credential_fields']))
+        except (KeyError, TypeError) as error:
+            raise InvalidConnectorError('a provider entry needs provider_id, title, merchant_ref_pattern and credential_fields') from error
+
+    def check_merchant_ref(self, value: object) -> str:
+        if not isinstance(value, str) or not re.fullmatch(self.merchant_ref_pattern, value):
+            raise InvalidConnectorError(f'this is not a store reference of {self.provider_id}')
+        return value
+
+    def pack(self, credentials: Mapping[str, Secret]) -> Secret:
+        """The credentials of one connection as one secret. Exactly the fields of the provider, each a usable text."""
+        if not isinstance(credentials, Mapping) or set(credentials) != set(self.credential_fields):
+            raise InvalidConnectorError(f'{self.provider_id} needs exactly the credential fields {list(self.credential_fields)}')
+        values = {}
+        for name in self.credential_fields:
+            secret = credentials[name]
+            if not isinstance(secret, Secret):
+                raise InvalidConnectorError(f'the credential field {name} must be given as a secret')
+            value = secret.reveal()
+            if (value != value.strip() or len(value) > _MAX_VALUE or any(ord(character) < 32 for character in value)
+                    or not _storable(value)):
+                raise InvalidConnectorError(f'the credential field {name} is too long, has blanks around it or holds characters '
+                                            f'that cannot be kept')
+            values[name] = value
+        return Secret(json.dumps(values, ensure_ascii=False))

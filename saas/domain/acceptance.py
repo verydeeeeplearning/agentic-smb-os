@@ -1,0 +1,245 @@
+"""Acceptance checks: whether a customer environment is ready to be handed over.
+
+A package says what has to be checked. Part of it follows from what each bundle installs (its modules, its tool packs, its
+setup steps, the workflows the package delivers); the rest a bundle declares by name (`package.ACCEPTANCE_CHECKS`), because
+only the bundle knows that it needs a store, a provider connection or a first collection.
+
+The checks are judged against facts read from the customer environment. A fact that could not be read never passes: its
+check is `unknown`. The environment is accepted only when every check passed.
+
+Nothing here talks to a database, Odoo or a file.
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime
+
+from saas.domain.connector import COLLECTING_ROLE
+from saas.domain.package import ACCEPTANCE_CHECKS, BundleCatalog, PackageSpec
+
+PASSED, FAILED, UNKNOWN = 'passed', 'failed', 'unknown'
+ACCEPTED, REJECTED, INCOMPLETE = 'accepted', 'rejected', 'incomplete'
+MODULES, TOOL_PACKS, SETUP = 'modules_installed', 'tool_packs_enabled', 'setup_done'  # follow from what a bundle installs
+WORKFLOW_CHECKS = ('workflow_installed', 'workflow_published', 'schedule_enabled')  # one of each per delivered workflow
+ROLE_OF_CHECK = {'run_account_joined': 'control_worker', 'collect_account_joined': COLLECTING_ROLE}
+CUSTOM_OWNER = 'custom_modules'  # stands in for a bundle: the modules made for this customer alone
+NO_STORE = 'the customer has no active store'
+
+
+@dataclass(frozen=True)
+class AcceptanceItem:
+    """One thing to check. `owner` is the bundle that asks for it."""
+
+    owner: str
+    check: str
+    subject: str = ''  # the workflow, for the checks of a delivered workflow
+    expects: tuple[str, ...] = ()  # the modules, tool packs, setup steps or the service role the check is about
+
+    @property
+    def key(self) -> str:
+        return f'{self.owner}:{self.check}' + (f':{self.subject}' if self.subject else '')
+
+
+@dataclass(frozen=True)
+class WorkflowFacts:
+    installed: bool  # the store has the definition of the workflow
+    published: bool
+    evidence_verified: bool  # the published asset names a verified run with the real model
+    enabled_schedules: int  # schedules of the published asset that are switched on
+
+
+@dataclass(frozen=True)
+class StoreFacts:
+    """One active store. A value of None was not read, for example because its module is not installed."""
+
+    store_ref: str
+    name: str
+    managers: int  # active members who are store managers
+    members: frozenset[str]  # the logins of the active members
+    connections: int | None = None
+    catalog_collections: int | None = None  # complete ones
+    order_collections: int | None = None  # complete ones
+    reconciled_days: int | None = None  # reconciliations of a day whose orders were collected completely
+    workflows: Mapping[str, WorkflowFacts] | None = None  # by workflow id; a workflow the store lacks is absent
+
+
+@dataclass(frozen=True)
+class AcceptanceFacts:
+    """What was read from a customer environment. A value of None was not read."""
+
+    installed_modules: frozenset[str] | None = None
+    tool_packs: frozenset[str] | None = None  # the packs that are on
+    setup: Mapping[str, bool] | None = None  # by setup step: whether the database is as the step leaves it; an unread step is absent
+    stores: tuple[StoreFacts, ...] | None = None  # the active stores
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    owner: str
+    check: str
+    subject: str
+    verdict: str
+    detail: str
+
+    def as_record(self) -> dict[str, str]:
+        return asdict(self)
+
+    @classmethod
+    def from_record(cls, item: Mapping[str, str]) -> 'CheckResult':
+        return cls(item['owner'], item['check'], item['subject'], item['verdict'], item['detail'])
+
+
+@dataclass(frozen=True)
+class AcceptanceRecord:
+    """One run of the acceptance checks against one revision of a package."""
+
+    tenant_id: str
+    revision: int
+    digest: str  # of the package revision that was checked
+    checked_at: datetime
+    outcome: str
+    results: tuple[CheckResult, ...]
+
+    def count(self, verdict: str) -> int:
+        return sum(1 for result in self.results if result.verdict == verdict)
+
+    def to_dict(self) -> dict:
+        return {'tenant_id': self.tenant_id, 'revision': self.revision, 'digest': self.digest, 'checked_at': self.checked_at.isoformat(),
+                'outcome': self.outcome,
+                'results': [result.as_record() for result in self.results]}
+
+    @classmethod
+    def from_dict(cls, data: Mapping) -> 'AcceptanceRecord':
+        return cls(tenant_id=data['tenant_id'], revision=int(data['revision']), digest=data['digest'],
+                   checked_at=datetime.fromisoformat(data['checked_at']), outcome=data['outcome'],
+                   results=tuple(CheckResult.from_record(item) for item in data['results']))
+
+
+def acceptance_items(catalog: BundleCatalog, spec: PackageSpec) -> tuple[AcceptanceItem, ...]:
+    """Everything to check for a package, in an order that does not depend on how the package was written."""
+    contents = catalog.resolve(spec)  # a package the catalog refuses is not checked
+    chosen = set(spec.bundles)
+    items: list[AcceptanceItem] = []
+    for bundle in catalog.bundles:
+        if bundle.bundle_id not in chosen:
+            continue
+        owner = bundle.bundle_id
+        if bundle.modules:
+            items.append(AcceptanceItem(owner, MODULES, expects=bundle.modules))
+        if bundle.tool_packs:
+            items.append(AcceptanceItem(owner, TOOL_PACKS, expects=bundle.tool_packs))
+        if bundle.setup:
+            items.append(AcceptanceItem(owner, SETUP, expects=tuple(step for step in contents.setup if step in bundle.setup)))
+        for check in ACCEPTANCE_CHECKS:
+            if check in bundle.checks:
+                items.append(AcceptanceItem(owner, check, expects=(ROLE_OF_CHECK[check],) if check in ROLE_OF_CHECK else ()))
+        for workflow in contents.workflows:
+            if workflow in bundle.workflows:
+                items.extend(AcceptanceItem(owner, check, subject=workflow) for check in WORKFLOW_CHECKS)
+    if spec.custom_modules:
+        items.append(AcceptanceItem(CUSTOM_OWNER, MODULES, expects=spec.custom_modules))
+    return tuple(items)
+
+
+def _lacking(expected: Sequence[str], present: frozenset[str] | None, unread: str, lacking: str) -> tuple[str, str]:
+    if present is None:
+        return UNKNOWN, unread
+    missing = [name for name in expected if name not in present]
+    if missing:
+        return FAILED, f'{lacking}: {", ".join(missing)}'
+    return PASSED, f'{len(expected)} of {len(expected)}'
+
+
+def _setup(expected: Sequence[str], setup: Mapping[str, bool] | None) -> tuple[str, str]:
+    if setup is None:
+        return UNKNOWN, f'the setup steps could not be read: {", ".join(expected)}'
+    undone = [step for step in expected if setup.get(step) is False]
+    if undone:
+        return FAILED, f'not as the setup step leaves it: {", ".join(undone)}'
+    unread = [step for step in expected if step not in setup]
+    if unread:
+        return UNKNOWN, f'the setup steps could not be read: {", ".join(unread)}'
+    return PASSED, f'{len(expected)} of {len(expected)}'
+
+
+def _across(stores: tuple[StoreFacts, ...] | None, holds: Callable[[StoreFacts], bool | None], lacking: str) -> tuple[str, str]:
+    """A check that every active store has to pass. `holds` answers None for a store whose fact was not read."""
+    if stores is None:
+        return UNKNOWN, 'the stores could not be read'
+    if not stores:
+        return FAILED, NO_STORE
+    answers = [(store.name, holds(store)) for store in stores]
+    failing = [name for name, answer in answers if answer is False]
+    if failing:
+        return FAILED, f'{lacking}: {", ".join(failing)}'
+    unread = [name for name, answer in answers if answer is None]
+    if unread:
+        return UNKNOWN, f'could not be read for: {", ".join(unread)}'
+    return PASSED, f'{len(stores)} of {len(stores)} stores'
+
+
+def _counted(field: str) -> Callable[[StoreFacts], bool | None]:
+    def holds(store: StoreFacts) -> bool | None:
+        value = getattr(store, field)
+        return None if value is None else value > 0
+    return holds
+
+
+def _workflow(workflow: str, holds: Callable[[WorkflowFacts], bool]) -> Callable[[StoreFacts], bool | None]:
+    def answer(store: StoreFacts) -> bool | None:
+        if store.workflows is None:
+            return None
+        found = store.workflows.get(workflow)
+        return found is not None and found.installed and holds(found)
+    return answer
+
+
+_STORE_CHECKS: dict[str, tuple[Callable[[StoreFacts], bool | None], str]] = {
+    'store_ready': (lambda store: store.managers > 0, 'no active store manager among the members of'),
+    'connection_registered': (_counted('connections'), 'no provider connection registered by the operator in'),
+    'catalog_collected': (_counted('catalog_collections'), 'no complete catalog collection in'),
+    'orders_collected': (_counted('order_collections'), 'no complete order collection in'),
+    'day_reconciled': (_counted('reconciled_days'), 'no reconciliation of a completely collected day in'),
+}
+_WORKFLOW_CHECKS: dict[str, tuple[Callable[[WorkflowFacts], bool], str]] = {
+    'workflow_installed': (lambda found: True, 'the workflow has no definition in'),
+    'workflow_published': (lambda found: found.published and found.evidence_verified,
+                           'the workflow is not published with a verified real-model run in'),
+    'schedule_enabled': (lambda found: found.enabled_schedules > 0, 'no schedule of the published workflow is switched on in'),
+}
+
+
+def _judge(item: AcceptanceItem, facts: AcceptanceFacts, role_logins: Mapping[str, str]) -> tuple[str, str]:
+    if item.check == MODULES:
+        return _lacking(item.expects, facts.installed_modules, 'the installed modules could not be read', 'not installed')
+    if item.check == TOOL_PACKS:
+        return _lacking(item.expects, facts.tool_packs, 'the tool packs could not be read', 'switched off')
+    if item.check == SETUP:
+        return _setup(item.expects, facts.setup)
+    if item.check in ROLE_OF_CHECK:
+        role = ROLE_OF_CHECK[item.check]
+        login = role_logins.get(role)
+        if login is None:
+            return FAILED, f'the customer environment has no service role {role}'
+        return _across(facts.stores, lambda store: login in store.members, f'{login} is not a member of')
+    if item.check in _STORE_CHECKS:
+        holds, lacking = _STORE_CHECKS[item.check]
+        return _across(facts.stores, holds, lacking)
+    if item.check in _WORKFLOW_CHECKS:
+        holds, lacking = _WORKFLOW_CHECKS[item.check]
+        return _across(facts.stores, _workflow(item.subject, holds), lacking)
+    return UNKNOWN, f'this version cannot judge the check {item.check}'
+
+
+def judge(items: Sequence[AcceptanceItem], facts: AcceptanceFacts, role_logins: Mapping[str, str]) -> tuple[CheckResult, ...]:
+    """One result per item. `role_logins` maps each service role the customer environment has to the login of its account."""
+    return tuple(CheckResult(item.owner, item.check, item.subject, *_judge(item, facts, role_logins)) for item in items)
+
+
+def outcome_of(results: Sequence[CheckResult]) -> str:
+    """Accepted only when there is at least one check and every check passed. A failed check rejects; otherwise a check that
+    could not be judged leaves the acceptance incomplete."""
+    verdicts = {result.verdict for result in results}
+    if FAILED in verdicts:
+        return REJECTED
+    return ACCEPTED if verdicts == {PASSED} else INCOMPLETE

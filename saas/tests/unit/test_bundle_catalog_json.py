@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 
 from saas.domain.errors import DuplicateBundleError, InvalidBundleError, InvalidPackageSpecError, RequiredBundleMissingError
-from saas.domain.package import PackageSpec
-from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec
+from saas.domain.acceptance import ROLE_OF_CHECK
+from saas.domain.package import ACCEPTANCE_CHECKS, PackageSpec
+from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec, write_package_spec
+from saas.infrastructure.service_roles_json import load_service_roles
 from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,19 +32,21 @@ class BundleCatalogReaderTest(FileCase):
         path = self.write('bundles.json', {'bundles': [CORE, {
             'id': 'pos.toss_sales', 'title': 'Toss POS sales', 'modules': ['agentic_smb_pos_sales'], 'tool_packs': ['pos.sales'],
             'connectors': ['toss_place'], 'workflows': ['pos.daily_close'], 'requires': ['platform.core'],
-            'setup': ['warehouse']}]})
+            'setup': ['warehouse'], 'checks': ['orders_collected', 'connection_registered']}]})
         catalog = JsonBundleCatalogReader(path).load()
         self.assertEqual(catalog.ids(), ('platform.core', 'pos.toss_sales'))
         self.assertEqual(catalog.required(), ('platform.core',))
         core, pos = catalog.get('platform.core'), catalog.get('pos.toss_sales')
-        self.assertEqual((core.modules, core.tool_packs, core.connectors, core.workflows, core.requires, core.setup),
-                         (('agentic_smb',), (), (), (), (), ()))
+        self.assertEqual((core.modules, core.tool_packs, core.connectors, core.workflows, core.requires, core.setup, core.checks),
+                         (('agentic_smb',), (), (), (), (), (), ()))
+        self.assertEqual(pos.checks, ('orders_collected', 'connection_registered'))
         self.assertEqual((pos.title, pos.modules, pos.tool_packs, pos.connectors, pos.workflows, pos.requires, pos.setup, pos.required),
                          ('Toss POS sales', ('agentic_smb_pos_sales',), ('pos.sales',), ('toss_place',), ('pos.daily_close',),
                           ('platform.core',), ('warehouse',), False))
 
     def test_an_item_the_reader_does_not_know_is_refused(self):
-        for bad in (dict(CORE, price=100), dict(CORE, apps=['sale']), {'title': 'No id'}, {'id': 'sales.orders'}, 'platform.core'):
+        for bad in (dict(CORE, price=100), dict(CORE, apps=['sale']), {'title': 'No id'}, {'id': 'sales.orders'}, 'platform.core',
+                    dict(CORE, checks=['store_opened']), dict(CORE, checks='store_ready')):
             with self.subTest(bundle=bad), self.assertRaises(InvalidBundleError):
                 JsonBundleCatalogReader(self.write('bundles.json', {'bundles': [bad]})).load()
 
@@ -87,6 +91,34 @@ class PackageSpecFileTest(FileCase):
             read_package_spec(self.write('cafe001.json', '[' * 200_000))
 
 
+class PackageSpecWriterTest(unittest.TestCase):
+    SPEC = PackageSpec('cafe001', 2, ('platform.core', 'pos.toss_sales'), workflows=('pos.daily_close',), model_budget_micro_usd=100)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def test_a_written_package_is_read_back_equal_and_is_text_a_person_can_edit(self):
+        path = self.folder / 'cafe001-r2.json'
+        write_package_spec(path, self.SPEC)
+        self.assertEqual(read_package_spec(path), self.SPEC)
+        text = path.read_text(encoding='utf-8')
+        self.assertTrue(text.endswith('}\n'))
+        self.assertGreater(len(text.splitlines()), 5)  # one item per line, not one long line
+
+    def test_a_file_that_exists_is_never_replaced(self):
+        path = self.folder / 'cafe001-r2.json'
+        path.write_text('the agreed package', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'cafe001-r2.json'):
+            write_package_spec(path, self.SPEC)
+        self.assertEqual(path.read_text(encoding='utf-8'), 'the agreed package')
+
+    def test_a_folder_that_does_not_exist_is_refused_by_name(self):
+        with self.assertRaisesRegex(ValueError, 'cafe001-r2.json'):
+            write_package_spec(self.folder / 'no-such-folder' / 'cafe001-r2.json', self.SPEC)
+
+
 class MissingPackageFileTest(unittest.TestCase):
     def test_a_package_file_that_cannot_be_read_is_refused_like_a_bad_package(self):
         with self.assertRaisesRegex(InvalidPackageSpecError, 'nothing-here.json'):
@@ -96,9 +128,36 @@ class MissingPackageFileTest(unittest.TestCase):
 class ShippedCatalogTest(unittest.TestCase):
     """saas/config/bundles.json, as it is committed."""
 
+    def test_every_workflow_of_a_bundle_is_shipped_by_a_module_of_that_bundle_for_one_of_its_tool_packs(self):
+        offered = {name for bundle in self.catalog.bundles for name in bundle.workflows}
+        self.assertIn('pos.daily_close', offered)
+        for bundle in self.catalog.bundles:
+            for workflow_id in bundle.workflows:
+                with self.subTest(bundle=bundle.bundle_id, workflow=workflow_id):
+                    files = [path / module / 'workflows' / f'{workflow_id}.json' for path in ADDON_PATHS for module in bundle.modules]
+                    found = [file for file in files if file.is_file()]
+                    self.assertEqual(len(found), 1, files)
+                    self.assertIn(json.loads(found[0].read_text(encoding='utf-8'))['pack_id'], bundle.tool_packs)
+
     @classmethod
     def setUpClass(cls):
         cls.catalog = JsonBundleCatalogReader(CONFIG / 'bundles.json').load()
+
+    def test_the_agent_platform_checks_the_store_and_the_account_that_runs_workflows(self):
+        self.assertEqual(self.catalog.get('platform.core').checks, ('store_ready', 'run_account_joined'))
+
+    def test_the_toss_bundle_checks_the_connection_the_first_collections_and_the_first_reconciled_day(self):
+        self.assertEqual(set(self.catalog.get('pos.toss_sales').checks),
+                         {'collect_account_joined', 'connection_registered', 'catalog_collected', 'orders_collected', 'day_reconciled'})
+
+    def test_every_role_an_acceptance_check_asks_for_is_a_service_role_of_this_deployment(self):
+        roles = {role.name for role in load_service_roles(CONFIG / 'service_roles.json')}
+        declared = {check for bundle in self.catalog.bundles for check in bundle.checks}
+        for check, role in ROLE_OF_CHECK.items():
+            with self.subTest(check=check):
+                self.assertIn(check, ACCEPTANCE_CHECKS)
+                self.assertIn(role, roles)
+        self.assertLessEqual(set(ROLE_OF_CHECK), declared)  # each of them is used by a shipped bundle
 
     def test_the_agent_platform_is_the_bundle_every_package_carries(self):
         self.assertEqual(self.catalog.required(), ('platform.core',))

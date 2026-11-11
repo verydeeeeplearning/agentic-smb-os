@@ -1,8 +1,8 @@
 # 구현 계획: B2B 맞춤 패키지 사업구조
 
-**상태**: 진행 중. 1단계 완료(2026-11-10), 2단계는 사용자의 진행 지시를 기다립니다.
+**상태**: 진행 중. 1단계, 2단계, 3단계 완료(2026-11-10), 4단계 완료(2026-11-11). 2단계, 3단계, 4단계는 하나의 커밋으로 커밋했고 푸시하지 않았습니다(1단계는 `c24fcc64`). 5단계는 사용자의 진행 지시를 기다립니다.
 **시작일**: 2026-11-10
-**최종 수정일**: 2026-11-10
+**최종 수정일**: 2026-11-11
 **설계 문서**: [B2B 맞춤 패키지 사업의 요구사항과 설계](../design/b2b-custom-package/README.md)
 
 **중요 지침**: 각 작업을 마칠 때마다 아래 순서를 지킵니다.
@@ -60,9 +60,9 @@
 ### 1.5 성공 기준
 
 - [x] 패키지 명세 1개로 고객 환경이 만들어지고, Agent 개발 플랫폼 묶음이 없는 명세는 거절됩니다. (1단계)
-- [ ] 고객 환경에서 영업일 마감 뒤 수집, 판매 주문 반영, 대조, 마감 메모 작성이 사람의 실행 없이 진행되고, 고객이 화면에서 결과를 확인합니다. (2단계)
-- [ ] 점검 명령 1회로 기능 묶음별 인수 점검 결과가 기록됩니다. (3단계)
-- [ ] 두 번째 공급자를 어댑터와 등록 항목만 추가해 연결할 수 있고, Odoo 반영 모듈은 변경하지 않습니다. (4단계)
+- [x] 고객 환경에서 영업일 마감 뒤 수집, 판매 주문 반영, 대조, 마감 메모 작성이 사람의 실행 없이 진행되고, 고객이 화면에서 결과를 확인합니다. (2단계. 가상 매장으로 확인했고, 예약 시각은 기다리지 않고 예약을 켠 시각을 옮겨 확인했습니다.)
+- [x] 점검 명령 1회로 기능 묶음별 인수 점검 결과가 기록됩니다. (3단계)
+- [x] 두 번째 공급자를 어댑터와 등록 항목만 추가해 연결할 수 있고, Odoo 반영 모듈은 변경하지 않습니다. (4단계. 시험용 두 번째 공급자로 확인했고, 실제 두 번째 공급자는 연결하지 않았습니다.)
 - [ ] 고객 전용 모듈이 있는 고객만 포함한 업그레이드가 성공하고, 다른 고객의 DB는 변경되지 않습니다. (5단계)
 - [ ] 실제 토스 매장의 하루 주문이 판매 주문에 반영되고 대조 결과가 일치합니다. (6단계, 외부 조건 필요)
 - [ ] 네이버 대상 서비스 1개의 주문이 판매 주문에 반영됩니다. (7단계, 외부 조건 필요)
@@ -129,7 +129,7 @@
 
 ### 3.2 외부 의존성
 
-- 새 Python 패키지: 4단계의 암호화 파일 저장소에 암호화 라이브러리 1개가 필요합니다. 패키지는 작업 4.4에서 정하고, 추가 전에 사용자에게 확인합니다.
+- 새 Python 패키지: `cryptography` 42.0.8. 4단계의 암호화 비밀 저장소(작업 4.4)에 추가했고, 추가 전에 사용자의 확인을 받았습니다.
 - 토스 개발자 계정, 시험 매장, 키(6단계). 키는 사용자가 직접 등록합니다.
 - 네이버 대상 서비스의 계정과 권한(7단계)
 - 실제 모델 호출 비용. 지금까지의 전체 실행에서는 1회에 150 마이크로달러 안팎이었습니다. 단계마다 전체 실행에서 몇 회 호출합니다.
@@ -237,142 +237,142 @@
 
 **목표**: 첫 제공 workflow(POS 일 매출 마감)가 고객 환경에서 사람의 실행 없이 실행되고, 고객이 화면에서 결과를 확인합니다.
 **요구사항**: R09, R12, R14, R15, R16, R17
-**상태**: 대기
+**상태**: 완료(2026-11-10). 계획과 다르게 구현한 점은 9절에 있습니다.
 
 #### 작업 2.1: 도구 묶음 workflow의 게시
 
-- [ ] RED: `custom_addons/agentic_smb/tests/test_pack_publish.py`
+- [x] RED: `custom_addons/agentic_smb/tests/test_pack_publish.py`
   - 검증된 실제 모델 실행이 없으면 게시를 거절합니다(`exact_candidate_real_evaluation_required`).
   - 모델 대역으로 실행한 기록과 다른 컴파일 결과의 실행 기록은 인정하지 않습니다.
   - 게시하면 변경할 수 없는 게시 버전이 만들어지고, 다시 게시하면 같은 버전을 반환합니다.
   - 컴파일 뒤에 초안이 변경되었으면 거절합니다.
   - 게시 버전으로 실행을 만들 수 있습니다.
-- [ ] GREEN: `custom_addons/agentic_smb/models/pack_builder.py`의 `_publish`. 게시 거절(`pack_publication_not_open`)을 기대하는 기존 시험은 새 규칙에 맞게 변경합니다.
-- [ ] 추가 게이트: 기존 `agentic_smb` 시험 전체 통과
+- [x] GREEN: `custom_addons/agentic_smb/models/pack_builder.py`의 `_publish`. 게시 거절(`pack_publication_not_open`)을 기대하는 기존 시험은 새 규칙에 맞게 변경합니다.
+- [x] 추가 게이트: 기존 `agentic_smb` 시험 전체 통과
 
 #### 작업 2.2: 실행 기록 화면과 고객용 메뉴
 
-- [ ] RED: `dev/smb_os/test_pack_run_view.py`(읽은 사실, 초안, 평가 결과를 문장으로 변환하는 순수 모듈)
-- [ ] RED: `custom_addons/agentic_smb/tests/test_pack_run_ui.py`
+- [x] RED: `dev/smb_os/test_pack_run_view.py`(읽은 사실, 초안, 평가 결과를 문장으로 변환하는 순수 모듈)
+- [x] RED: `custom_addons/agentic_smb/tests/test_pack_run_ui.py`
   - 관리자와 매장 사용자가 목록과 상세를 열 수 있고, 변경 버튼이 없습니다.
   - 다른 매장의 실행 기록은 보이지 않습니다.
   - 시험용 메뉴는 시험용 권한 그룹이 있는 계정에만 보입니다.
-- [ ] GREEN: `custom_addons/agentic_smb/pack_run_view.py`, `views/smb_pack_run_views.xml`, 권한 그룹 `group_smb_lab`, 시험용 메뉴의 그룹 지정
-- [ ] 추가 게이트: 앱 안 브라우저에서 목록, 상세, 메뉴를 확인하고 찾은 문제를 수정
+- [x] GREEN: `custom_addons/agentic_smb/pack_run_view.py`, `views/smb_pack_run_views.xml`, 권한 그룹 `group_smb_lab`, 시험용 메뉴의 그룹 지정
+- [x] 추가 게이트: 앱 안 브라우저에서 목록, 상세, 메뉴를 확인하고 찾은 문제를 수정
 
 #### 작업 2.3: 제공 workflow의 템플릿과 설치
 
-- [ ] RED: `dev/smb_os/test_workflow_contract.py`(템플릿 선언의 형식 검사: 식별자, 도구 묶음, 버전, 지시문, 기본 실행 시점)
-- [ ] RED: `custom_addons/agentic_smb/tests/test_workflow_install.py`
+- [x] RED: `dev/smb_os/test_workflow_contract.py`(템플릿 선언의 형식 검사: 식별자, 도구 묶음, 버전, 지시문, 기본 실행 시점)
+- [x] RED: `custom_addons/agentic_smb/tests/test_workflow_install.py`
   - 템플릿으로 정의를 만들고 컴파일해 시험 후보를 만듭니다. 같은 요청을 다시 보내도 정의는 1개입니다.
   - 도구 묶음이 꺼진 고객 환경에서는 설치를 거절합니다.
   - 고객이 정의를 수정하면 '고객 수정본'으로 표시됩니다.
   - 템플릿의 새 버전은 새 개정으로 적용하고, 고객 수정본은 덮어쓰지 않습니다.
-- [ ] RED: `saas/tests/unit/application/test_provision_package.py`에 workflow 설치 단계 추가
-- [ ] GREEN: `custom_addons/agentic_smb/workflow_contract.py`, 모델 메서드, `custom_addons/agentic_smb_pos_sales/workflows/pos.daily_close.json`, `TenantAdminPort.install_workflows`, `saas/infrastructure/odoo_scripts/install_workflows.py`
+- [x] RED: `saas/tests/unit/application/test_provision_package.py`에 workflow 설치 단계 추가
+- [x] GREEN: `custom_addons/agentic_smb/workflow_contract.py`, 모델 메서드, `custom_addons/agentic_smb_pos_sales/workflows/pos.daily_close.json`, `TenantAdminPort.install_workflows`, `saas/infrastructure/odoo_scripts/install_workflows.py`
 
 #### 작업 2.4: 예약 기록과 실행 생성
 
-- [ ] RED: `dev/smb_os/test_schedule_rules.py`(순수 규칙: 매장 시간대의 영업일 마감 시각과 지연 시간으로 다음 실행 시점 계산, 간격 실행, 대상 계산)
-- [ ] RED: `custom_addons/agentic_smb/tests/test_pack_schedule.py`
+- [x] RED: `dev/smb_os/test_schedule_rules.py`(순수 규칙: 매장 시간대의 영업일 마감 시각과 지연 시간으로 다음 실행 시점 계산, 간격 실행, 대상 계산)
+- [x] RED: `custom_addons/agentic_smb/tests/test_pack_schedule.py`
   - 게시 버전에만 예약을 만들 수 있습니다.
   - 관리자가 활성화하지 않은 예약은 실행 대상이 아닙니다.
   - 같은 예약과 같은 대상으로 두 번 요청해도 실행 기록은 1개입니다.
   - worker 역할만 실행 대상을 조회하고 시작할 수 있습니다.
   - 다른 매장의 예약은 조회되지 않습니다.
-- [ ] GREEN: `custom_addons/agentic_smb/schedule_rules.py`, 모델 `smb.pack.schedule`, 경로 `/smb/v1/schedules/...`, 화면(목록, 상세, 활성화 버튼)
+- [x] GREEN: `custom_addons/agentic_smb/schedule_rules.py`, 모델 `smb.pack.schedule`, 경로 `/smb/v1/schedules/...`, 화면(목록, 상세, 활성화 버튼)
 
 #### 작업 2.5: 예약 실행 서비스
 
-- [ ] RED: `dev/smb_os/test_schedule_service.py`. 대역은 서버 규칙(중복 시작 거절, 미해결 모델 호출이 있으면 새 호출 거절)을 강제합니다.
+- [x] RED: `dev/smb_os/test_schedule_service.py`. 대역은 서버 규칙(중복 시작 거절, 미해결 모델 호출이 있으면 새 호출 거절)을 강제합니다.
   - 실행 대상이 수집 작업이면 수집, 반영, 대조를 실행하고, 도구 묶음 실행이면 Agent를 실행합니다.
   - 수집이 불완전하면 그 영업일의 마감 실행을 시작하지 않습니다.
   - 임대를 잃으면 새 작업을 시작하지 않습니다.
-- [ ] RED: `saas/tests/unit/application/test_schedule_assignments.py`(예약이 있는 활성 고객만 배정 대상이고, 정지된 고객은 제외)
-- [ ] GREEN: `dev/smb_os/schedule_service.py`, `saas/application/schedule_assignments.py`, 제어면 명령
+- [x] RED: `saas/tests/unit/application/test_schedule_assignments.py`(예약이 있는 활성 고객만 배정 대상이고, 정지된 고객은 제외)
+- [x] GREEN: `dev/smb_os/schedule_service.py`, `saas/application/schedule_assignments.py`, 제어면 명령
 
 #### 작업 2.6: 전체 실행과 화면 확인
 
-- [ ] 전체 실행 스크립트 `docs/implementation/b2b-custom-package/stage2/e2e_delivered_workflow.py`
+- [x] 전체 실행 스크립트 `docs/implementation/b2b-custom-package/stage2/e2e_delivered_workflow.py`
   - 1단계의 패키지로 고객 환경을 만들고 가상 매장을 연결합니다.
   - 인수 실행(실제 모델 1회)으로 workflow를 게시하고, 관리자가 예약을 활성화합니다.
   - 서비스가 수집, 반영, 대조, 마감 메모 실행을 사람의 실행 없이 진행합니다.
   - 서비스를 한 번 더 실행해도 문서와 실행 기록이 늘어나지 않습니다.
-- [ ] 앱 안 브라우저에서 예약 화면, 실행 기록 화면 확인
-- [ ] 구현 기록 `docs/implementation/b2b-custom-package/02-delivered-workflow.md`
-- [ ] 단계 마지막 작업의 공통 품질 게이트
+- [x] 앱 안 브라우저에서 예약 화면, 실행 기록 화면 확인
+- [x] 구현 기록 `docs/implementation/b2b-custom-package/02-delivered-workflow.md`
+- [x] 단계 마지막 작업의 공통 품질 게이트
 
 ### 3단계: 인수 점검과 납품 절차
 
 **목표**: 새 고객 환경에서 점검 명령 1회로 납품 가능 여부를 확인합니다.
 **요구사항**: R01, R08
-**상태**: 대기
+**상태**: 완료(2026-11-10). 계획과 다르게 구현한 점은 9절에 있습니다.
 
 #### 작업 3.1: 점검 항목과 판정 규칙
 
-- [ ] RED: `saas/tests/unit/domain/test_acceptance.py`
+- [x] RED: `saas/tests/unit/domain/test_acceptance.py`
   - 묶음이 선언한 점검 항목을 명세에서 모읍니다.
   - 고객 환경의 사실(설치된 모듈, 켜진 도구 묶음, 준비 단계, 연결 상태, 첫 수집, 게시된 workflow, 활성화된 예약)로 항목별 통과 여부를 판정합니다.
   - 사실을 읽지 못한 항목은 통과가 아니라 '확인 불가'로 판정합니다.
-- [ ] GREEN: `saas/domain/acceptance.py`, `saas/config/bundles.json`의 `checks`
+- [x] GREEN: `saas/domain/acceptance.py`, `saas/config/bundles.json`의 `checks`
 
 #### 작업 3.2: 점검 실행과 기록
 
-- [ ] RED: `saas/tests/unit/application/test_run_acceptance.py`, `saas/tests/integration/test_odoo_shell_admin.py`에 사실 읽기 시험
-- [ ] GREEN: `saas/application/run_acceptance.py`, `saas/infrastructure/odoo_scripts/acceptance_facts.py`(읽기 전용), 기록 테이블 `acceptance_checks`, 제어면 명령 `acceptance`
-- [ ] 추가 게이트: 사실 읽기 스크립트가 고객 DB를 변경하지 않음을 실행 전후의 DB 지문으로 확인
+- [x] RED: `saas/tests/unit/application/test_run_acceptance.py`, `saas/tests/integration/test_odoo_shell_admin.py`에 사실 읽기 시험
+- [x] GREEN: `saas/application/run_acceptance.py`, `saas/infrastructure/odoo_scripts/acceptance_facts.py`(읽기 전용), 기록 테이블 `acceptance_checks`, 제어면 명령 `acceptance`
+- [x] 추가 게이트: 사실 읽기 스크립트가 고객 DB를 변경하지 않음을 실행 전후의 DB 지문으로 확인
 
 #### 작업 3.3: 납품 절차서와 예행 실행
 
-- [ ] 요청 목록과 대응표 양식, 납품 절차서 `docs/implementation/b2b-custom-package/delivery-runbook.md`
-- [ ] 제어면 명령 `package draft`(묶음 목록으로 명세 초안 파일 생성). 시험은 `saas/tests/unit/test_cli.py`에 먼저 추가합니다.
-- [ ] 예시 고객 1곳으로 요청 접수부터 인수 점검까지 예행 실행하고 결과를 기록
-- [ ] 단계 마지막 작업의 공통 품질 게이트
+- [x] 요청 목록과 대응표 양식, 납품 절차서 `docs/implementation/b2b-custom-package/delivery-runbook.md`
+- [x] 제어면 명령 `package-draft`(묶음 목록으로 명세 초안 파일 생성). 시험은 `saas/tests/unit/test_cli.py`에 먼저 추가합니다.
+- [x] 예시 고객 1곳으로 요청 접수부터 인수 점검까지 예행 실행하고 결과를 기록
+- [x] 단계 마지막 작업의 공통 품질 게이트
 
 ### 4단계: Connector 공통 규격, 반영 정책, 운영자 연결 등록, 주기 수집
 
 **목표**: 새 공급자를 어댑터와 등록 항목만으로 추가할 수 있게 하고, 실제 인증 정보를 안전하게 등록할 경로를 만듭니다.
 **요구사항**: R21, R24, R25
-**상태**: 대기
+**상태**: 완료(2026-11-11). 계획과 다르게 구현한 점은 9절에 있습니다.
 
 #### 작업 4.1: 공통 수집 규격
 
-- [ ] RED: `dev/smb_os/test_pos_contract.py`. 어댑터가 통과해야 하는 규격 시험 묶음이며, 토스 어댑터와 시험용 두 번째 어댑터에 같은 시험을 적용합니다.
-- [ ] RED: `custom_addons/agentic_smb_pos_sales/tests/`의 수집 시험을 새 규격 이름(`pos-orders@1`, `pos-catalog@1`)과 공급자 항목으로 변경
-- [ ] GREEN: `dev/smb_os/pos_contract.py`, `dev/smb_os/contracts/pos-sales-contract.json`, `dev/smb_os/toss_place.py`, `custom_addons/agentic_smb_pos_sales/models/pos_sales.py`의 봉투 검사
-- [ ] 추가 게이트: 기존 결제 수집 규격(`toss-place-payments@1`)의 결과가 변경되지 않음
+- [x] RED: `dev/smb_os/test_pos_contract.py`. 어댑터가 통과해야 하는 규격 시험 묶음이며, 토스 어댑터와 시험용 두 번째 어댑터에 같은 시험을 적용합니다.
+- [x] RED: `custom_addons/agentic_smb_pos_sales/tests/`의 수집 시험을 새 규격 이름(`pos-orders@1`, `pos-catalog@1`)과 공급자 항목으로 변경
+- [x] GREEN: `dev/smb_os/pos_contract.py`, `dev/smb_os/contracts/pos-sales-contract.json`, `dev/smb_os/toss_place.py`, `custom_addons/agentic_smb_pos_sales/models/pos_sales.py`의 봉투 검사
+- [x] 추가 게이트: 기존 결제 수집 규격(`toss-place-payments@1`)의 결과가 변경되지 않음
 
 #### 작업 4.2: 공급자 등록과 기능 상태
 
-- [ ] RED: `dev/smb_os/test_provider_registry.py`(공급자 식별자, 지원 규격, 기능별 상태 4가지), Odoo 시험(등록되지 않은 공급자의 연결과 봉투 거절, 시험용 두 번째 공급자의 주문이 반영 모듈을 변경하지 않고 판매 주문이 됨)
-- [ ] GREEN: 순수 모듈 `provider_registry.py`, 연결 모델의 공급자 선택지 확장, 기능 상태 표시
+- [x] RED: `dev/smb_os/test_provider_registry_rules.py`(공급자 식별자, 지원 규격, 기능별 상태 4가지), Odoo 시험(등록되지 않은 공급자의 연결과 봉투 거절, 시험용 두 번째 공급자의 주문이 반영 모듈을 변경하지 않고 판매 주문이 됨)
+- [x] GREEN: 순수 모듈 `provider_registry.py`, 연결 모델의 공급자 선택지 확장, 기능 상태 표시
 
 #### 작업 4.3: 판매 경로별 반영 정책
 
-- [ ] RED: `dev/smb_os/test_pos_sales_rules.py`, `custom_addons/agentic_smb_pos_sales/tests/test_projection.py`, `test_reconcile.py`
+- [x] RED: `dev/smb_os/test_pos_sales_rules.py`, `custom_addons/agentic_smb_pos_sales/tests/test_projection.py`, `test_reconcile.py`
   - '즉시 출고' 연결은 현재와 같이 동작합니다.
   - '출고 대기' 연결은 판매 주문을 확정하고 출고를 완료하지 않습니다.
   - '출고 대기' 연결의 대조는 출고 전 상태를 차이로 판정하지 않습니다.
-- [ ] GREEN: 연결의 반영 정책 항목, `pos_sales_rules.py`, `_project`
+- [x] GREEN: 연결의 반영 정책 항목, `pos_sales_rules.py`, `_project`
 
 #### 작업 4.4: 운영용 비밀 저장소와 운영자 연결 등록
 
-- [ ] RED: `saas/tests/unit/test_encrypted_secret_store.py`(저장 파일에 원문이 없음, 잘못된 키로 읽기 실패, 기존 저장소 계약 시험 통과)
-- [ ] RED: `saas/tests/unit/application/test_register_connector.py`
+- [x] RED: `saas/tests/unit/test_encrypted_secret_store.py`(저장 파일에 원문이 없음, 잘못된 키로 읽기 실패, 기존 저장소 계약 시험 통과)
+- [x] RED: `saas/tests/unit/application/test_register_connector.py`
   - 인증 정보는 표준 입력으로만 받고, 명령 인자와 로그에 남지 않습니다.
   - 고객 DB의 연결에는 참조(`control:<이름>`)만 저장합니다.
   - worker는 배정을 통해서만 인증 정보를 받습니다.
-- [ ] RED: Odoo 시험. 서버가 `control:` 형식의 참조를 허용하고, 실제 매장 모드는 계속 거절합니다.
-- [ ] GREEN: `saas/infrastructure/encrypted_secret_store.py`, `saas/application/register_connector.py`, 제어면 명령 `connector register`, `custom_addons/agentic_smb/models/operations.py`의 참조 검사
-- [ ] 추가 게이트: 암호화 라이브러리 추가 전에 사용자 확인
+- [x] RED: Odoo 시험. 서버가 `control:` 형식의 참조를 허용하고, 실제 매장 모드는 계속 거절합니다.
+- [x] GREEN: `saas/infrastructure/encrypted_secret_store.py`, `saas/application/register_connector.py`, 제어면 명령 `connector-register`, `custom_addons/agentic_smb/models/operations.py`의 참조 검사
+- [x] 추가 게이트: 암호화 라이브러리 추가 전에 사용자 확인(`cryptography` 42.0.8)
 
 #### 작업 4.5: 당일 주기 수집, 누락 복구, 전체 실행
 
-- [ ] RED: `dev/smb_os/test_schedule_service.py`에 주기 수집과 누락 구간 재수집 추가
-- [ ] GREEN: 예약의 작업 종류 추가, `dev/smb_os/schedule_service.py`
-- [ ] 전체 실행 스크립트 `docs/implementation/b2b-custom-package/stage4/e2e_connector.py`(가상 매장의 장애 주입: 페이지 누락, 인증 실패, 응답 지연. 복구 뒤 대조 일치)
-- [ ] 구현 기록 `docs/implementation/b2b-custom-package/04-connector-framework.md`
-- [ ] 단계 마지막 작업의 공통 품질 게이트
+- [x] RED: `dev/smb_os/test_schedule_service.py`에 주기 수집과 누락 구간 재수집 추가
+- [x] GREEN: 연결의 수집 간격 항목(예약의 작업 종류가 아닙니다), `dev/smb_os/schedule_service.py`
+- [x] 전체 실행 스크립트 `docs/implementation/b2b-custom-package/stage4/e2e_connector.py`(가상 매장의 장애 주입: 페이지 누락, 인증 실패, 응답 지연. 복구 뒤 대조 일치)
+- [x] 구현 기록 `docs/implementation/b2b-custom-package/04-connector-framework.md`
+- [x] 단계 마지막 작업의 공통 품질 게이트
 
 ### 5단계: 커스터마이징 규칙과 전용 셀
 
@@ -488,23 +488,23 @@
 - **1단계**: 새 파일(`saas/domain/package.py`, 묶음 목록, 명세 테이블)을 제거합니다. 요금제 경로를 유지하므로 기존 고객 환경은 영향이 없습니다. 템플릿 DB는 갱신 전 백업으로 복원합니다.
 - **2단계**: 게시 규칙의 변경을 되돌리면 이전처럼 게시를 거절합니다. 새 모델(`smb.pack.schedule`)과 화면은 모듈 갱신으로 추가되므로, 되돌릴 때는 코드와 함께 해당 테이블을 삭제합니다. 시험용 메뉴의 그룹 지정을 되돌리면 메뉴가 다시 모두에게 보입니다.
 - **3단계**: 점검은 읽기 전용이므로 명령과 기록 테이블을 제거하면 됩니다.
-- **4단계**: 작업마다 따로 되돌릴 수 있습니다. 규격 이름 변경(4.1)은 어댑터와 서버를 함께 되돌려야 합니다. 비밀 저장소(4.4)는 등록한 인증 정보를 삭제한 뒤 되돌립니다.
+- **4단계**: 작업마다 따로 되돌릴 수 있습니다. 구현 결과의 파일은 [구현 기록](../implementation/b2b-custom-package/04-connector-framework.md)의 8절에 있습니다. 규격 이름 변경(4.1)은 어댑터와 서버를 함께 되돌려야 합니다. 비밀 저장소(4.4)는 등록한 인증 정보를 삭제한 뒤 되돌립니다.
 - **5단계**: 셀 기록과 검사 명령을 제거합니다. 전용 모듈은 설치한 고객 DB에서 잠급니다.
 - **6~9단계**: 착수할 때 정합니다.
 
 ## 8. 진행 상황
 
 - 1단계: 100% (작업 6개 완료)
-- 2단계: 0%
-- 3단계: 0%
-- 4단계: 0%
+- 2단계: 100% (작업 6개 완료)
+- 3단계: 100% (작업 3개 완료)
+- 4단계: 100% (작업 5개 완료)
 - 5단계: 0%
 - 6단계: 착수 조건 대기
 - 7단계: 착수 조건 대기
 - 8단계: 0%
 - 9단계: 착수 조건 대기
 
-전체: 상세 작업을 정한 1~5단계의 작업 24개 중 6개 완료(25%). 6~9단계는 작업을 아직 정하지 않았습니다.
+전체: 상세 작업을 정한 1~5단계의 작업 24개 중 20개 완료(83%). 6~9단계는 작업을 아직 정하지 않았습니다.
 
 ## 9. 메모와 배운 점
 
@@ -517,3 +517,18 @@
 - 1단계에서 실제 Odoo로 발견한 것: (1) 의존 모듈을 적지 않은 자동 설치 모듈(`base_report_wkhtmltox`)이 설치 목록 계산에서 빠져 있었습니다. Odoo의 규칙대로 `base` 의존을 추가하도록 manifest 읽기를 수정했습니다. 요금제 3개의 계산 결과는 변하지 않았습니다. (2) 요금제 템플릿 3개에는 2026-11-09의 승인 요청 테이블이 실제로 없었습니다. `website`가 설치된 DB에서 `-u agentic_smb`는 `ir_ui_view.visibility` 필수 열 때문에 실패하므로, `upgrade-cell --module base`로 템플릿 4개를 갱신했습니다(982초). 갱신 전 덤프와 파일 저장소 사본은 `.local/smb-os/backups/templates/20261110T150553/`에 있습니다. (3) 개발 DB `smb_os_dev`도 같은 테이블이 없는 상태이며 변경하지 않았습니다. 갱신하려면 사용자의 지시가 필요하고, 같은 이유로 `-u base`가 필요합니다.
 - 1단계 뒤에 결정이 필요한 것: 패키지 변경의 설치가 실패해 백업에서 복원한 뒤 고객 환경을 정지 상태로 두는 규칙은 계획대로 구현했습니다. 복원한 DB를 백업과 비교하므로, 비교가 통과하면 자동으로 재개하도록 바꿀 수 있습니다. 현재 구현은 변경하지 않았습니다.
 - 1단계에서 확인하지 못한 것: 실제 Odoo에서 실행한 묶음 조합은 3개입니다. 고객 전용 모듈의 실제 설치, 같은 고객에 대한 동시 변경, 제어면 명령의 Linux 실행, 갱신한 Growth 템플릿 복사본의 모듈 시험은 실행하지 않았습니다. `website`가 설치된 고객 환경을 `--module base` 없이 갱신하면 실패하는 문제는 수정하지 않았고, 5단계의 패키지 기준 업그레이드(작업 5.4)에서 다룰 대상입니다.
+- 2026-11-10, 2단계 완료. 결과와 수치는 [구현 기록](../implementation/b2b-custom-package/02-delivered-workflow.md)에 있습니다. 전체 실행의 확인 항목 36개가 통과했습니다. 패키지 변경으로 설치한 'POS 일 매출 마감'이 실제 모델의 인수 실행을 거쳐 게시되었고, 예약 실행 서비스가 영업일 1개의 수집, 판매 주문 반영, 대조, 마감 메모 실행을 사람의 실행 없이 진행했으며, 서비스를 다시 실행해도 문서와 실행 기록이 늘어나지 않았습니다. Odoo 회귀는 Windows와 Linux Docker에서 855개(780개에서 75개 추가)가 통과했고, `saas`는 877개(건너뜀 3개, 단위 716개), `dev/smb_os`는 551개가 통과했습니다.
+- 2단계에서 계획과 다르게 구현한 점: (1) 제어면은 정의를 직접 만들지 않고 workflow 목록을 고객 DB에 기록합니다. 정의는 매장에 속하므로, 이미 있는 매장은 목록을 기록할 때 설치하고 새 매장은 만들어질 때 고객 DB가 설치합니다. (2) 템플릿 버전은 패키지 명세가 아니라 고객 DB의 정의에 기록합니다. (3) 서비스 대상은 '예약이 있는 고객'이 아니라 '적용된 패키지에 workflow가 있는 활성 고객'입니다. 제어면은 고객 DB의 예약을 읽지 않기 때문입니다. (4) 수집, 반영, 대조는 별도의 수집 예약이 아니라 영업일 마감 예약의 준비 작업으로 실행합니다. 수집만 실행하는 간격 예약은 4단계에서 구현합니다. (5) 실행 대상 조회 경로는 `/smb/v1/schedules/due/list`입니다. (6) 서비스 시험의 대역은 예약 경로의 규칙만 강제하고, 모델 호출 규칙은 기존 worker 시험에 둡니다. (7) 작업 2.2의 화면 확인은 작업 2.6에서 함께 실행했습니다. (8) 전체 실행은 실제 모델을 실행마다 2회(인수 실행 1회, 예약 실행 1회) 호출합니다. 계획은 인수 실행 1회만 적었지만, 예약 실행도 Agent를 실행해야 하기 때문입니다.
+- 2단계에서 실제 실행과 화면 확인으로 발견한 것: (1) 실행 기록 화면이 workflow와 연결을 식별자로 표시했고, 초안의 차이 코드가 코드 값 그대로 표시되었습니다. 이름과 화면의 표현으로 표시하도록 수정했습니다. (2) 예약 화면의 '실행 중' 표시를 '예약 켜짐'으로 변경했습니다. (3) 모델이 요약에 화면에 없는 말('미투영')을 썼습니다. 템플릿의 지시문에 화면의 표현으로 적으라는 문장을 추가했고, 이후 요약 6건에는 그 말이 없었습니다. (4) 화면이나 테이블을 변경한 뒤에는 템플릿 DB를 갱신해야 새 고객 환경에 반영됩니다. 템플릿 4개를 `upgrade-cell --module base`로 2회 갱신했습니다(944초, 1,227초). 갱신 전 덤프는 `.local/smb-os/backups/templates/20261110T174014/`와 `20261110T181217/`에 있습니다. (5) 모델 게이트웨이를 통한 실제 모델 호출을 처음 실행했고, 게이트웨이의 정산 건수와 금액이 고객 DB의 호출 기록과 같았습니다.
+- 2단계에서 확인하지 못한 것: 예약 시각을 실제로 기다리지 않고 예약을 켠 시각을 SQL로 옮겨 확인했습니다. 서비스는 `--once`와 셀 형태로만 실행했습니다. 임대 상실, 불완전한 수집, 실패한 실행의 재시도, 끝나지 않은 실행의 이어받기, 간격 예약, 템플릿 새 버전 적용은 단위 시험과 Odoo 시험으로만 확인했습니다. 결함 주입 31종 중 2종은 시험이 감지하지 못했습니다. 두 경우 모두 다른 계층이 같은 조건을 이미 거절합니다. 개발 DB `smb_os_dev`는 갱신하지 않았습니다. 커밋 전 독립 검토는 4단계와 함께 실행했습니다(구현 기록 04의 5.5절).
+- 3단계를 시작할 때 반영할 것: 납품 순서(패키지 적용, 매장 생성, 서비스 계정의 매장 구성원 추가, 연결과 상품 대응, 인수 실행, 게시, 예약 시작)는 2단계 구현 기록의 7절에 있습니다. 서비스 계정을 매장 구성원으로 추가하지 않으면 예약 실행 서비스가 오류 없이 '실행 대상 없음'으로 끝나므로, 인수 점검의 확인 항목에 넣어야 합니다. 인수 실행을 요청하고 실행하는 명령은 아직 없고, 전체 실행 스크립트 안에만 있습니다.
+- 2026-11-10, 3단계 완료. 결과와 수치는 [구현 기록](../implementation/b2b-custom-package/03-acceptance-and-delivery.md)에, 납품 순서는 [납품 절차서](../implementation/b2b-custom-package/delivery-runbook.md)에 있습니다. 예행 실행 3회에서 확인 항목 22개가 모두 통과했습니다. 예시 고객의 요청 목록에서 시작해 `package-draft`, `provision --package`, 납품 준비를 거치는 동안 `acceptance` 명령의 판정이 실패 10개에서 0개로 줄었고, 마지막에 `accepted`(17개 항목 통과, 종료 코드 0)가 기록되었습니다. 점검 전후의 고객 DB 지문(테이블 603개의 행 수, 86개의 체크섬)이 같았습니다. `saas`는 958개(건너뜀 5개, 단위 792개), `dev/smb_os`는 551개, Odoo 회귀는 Windows와 Linux Docker에서 855개가 통과했습니다. Odoo 모듈은 변경하지 않았습니다.
+- 3단계에서 계획과 다르게 구현한 점: (1) 모듈, 도구 묶음, 준비 단계, workflow의 점검 항목은 묶음이 선언하지 않고 묶음의 다른 선언에서 자동으로 만듭니다. 묶음은 매장, 서비스 계정, 연결, 수집, 대조에 관한 항목 7종 중에서 선언합니다. (2) '연결 상태' 대신 '연결 등록 여부'와 '완료된 수집 기록'을 점검합니다. POS 매출 수집이 연결의 상태 값을 변경하지 않기 때문입니다. (3) 고객 환경을 만들 때 인수 점검을 자동으로 실행하지 않고 별도 명령으로 실행합니다. (4) 전체 판정은 `accepted`, `rejected`, `incomplete` 3가지입니다. (5) 명령 이름은 `package-draft`이고, `bundles`와 `acceptances` 명령을 추가했습니다. (6) 초안은 필수 묶음과 `requires`의 묶음을 자동으로 추가합니다. (7) Odoo 프로세스를 시작하지 못하는 경우를 명령 오류로 처리하도록 기존 어댑터를 수정했습니다. (8) 읽기 전용은 DB 지문 비교와 쓰기 거절 통합 시험의 2가지로 확인했습니다.
+- 3단계에서 확인한 누락과 결정이 필요한 것: (1) 시험 실행을 요청하는 화면과 명령이 없습니다. 화면 버튼과 제어면 명령 중 어느 방법으로 만들지 결정이 필요합니다. (2) 고객 환경을 대상으로 납품 전의 첫 수집을 실행하는 운영자용 명령이 없습니다. 4단계의 작업 4.5에서 구현할 예정입니다. (3) 매장 단위 점검 항목은 사용 중인 모든 매장이 충족해야 통과합니다. 매장별 납품 범위는 정할 수 없습니다. 이 3가지가 해결되기 전에는 실제 납품에 Odoo shell 접근이 필요합니다.
+- 3단계에서 확인하지 못한 것: 화면을 직접 조작하는 확인을 하지 못했습니다. 앱 안 브라우저 창이 표시되지 않아 Odoo 화면이 그려지지 않았고, 화면이 호출하는 것과 같은 RPC로 확인했습니다. 예행 실행에서 매장 관리자의 동작은 Odoo shell에서 실행했습니다. `unknown` 판정은 Odoo 프로세스를 시작하지 못하는 경우만 실제로 실행했습니다. 패키지 변경 뒤의 점검은 단위 시험으로만 확인했습니다. 결함 주입 49종 중 1종을 시험이 감지하지 못해 단언을 추가했습니다. 고객 환경 생성 시간이 80.5초에서 149.8초까지 달랐고 원인을 확인하지 않았습니다. 커밋 전 독립 검토는 4단계와 함께 실행했습니다(구현 기록 04의 5.5절).
+- 4단계를 시작할 때 반영할 것: 기존 제어 DB는 `init-control`을 1회 실행해야 `acceptance_checks` 테이블이 생깁니다. 공급자 등록(작업 4.2, 4.4)을 구현하면 `connection_registered`가 실제 연결을 구분하도록 점검 항목을 수정해야 합니다. 주기 수집(작업 4.5)을 구현할 때 납품 전의 첫 수집 명령을 함께 제공하고, 납품 절차서의 4절을 수정해야 합니다.
+- 2026-11-11, 4단계 완료. 결과와 수치는 [구현 기록](../implementation/b2b-custom-package/04-connector-framework.md)에, 납품 순서는 [납품 절차서](../implementation/b2b-custom-package/delivery-runbook.md)의 4.1~4.4절에 있습니다. 전체 실행의 확인 항목 32개가 통과했습니다(4회 실행). 공급사 담당자가 `connector-register`로 인증 정보를 암호화 비밀 저장소에 등록하고, 고객 DB에는 저장 이름만 기록했습니다. 공급자가 거절하는 키, 페이지 실패, 12초 늦은 응답을 넣은 5분 간격 수집은 해당 구간을 실패로 끝내고, 다음 구간이 영업일의 시작부터 다시 읽어 놓친 주문을 판매 주문으로 만들고 경보를 해결했습니다. 시험용 두 번째 공급자 `sample_pos`는 어댑터 1개와 등록 항목 1개로 추가되었고 제품 모듈(`custom_addons`)에는 언급하는 파일이 없습니다. `saas`는 1036개(건너뜀 5개, 단위 870개), `dev/smb_os`는 665개, Odoo 회귀는 Windows 896개, Linux Docker 에서도 통과했습니다(5절 표). 2단계 전체 실행은 다시 실행해 확인 항목 36개가 모두 통과했습니다(실제 모델 2회 호출).
+- 4단계에서 계획과 다르게 구현한 점: (1) 당일 주기 수집은 예약의 작업 종류가 아니라 연결의 설정(수집 간격)입니다. (2) 인증 정보는 고객 DB가 연결을 승인한 뒤에 저장합니다. (3) 인증 정보 등록은 암호화 저장소에서만 허용합니다. (4) 계획에 없던 `secret-key-new`와 `secrets-encrypt` 명령을 추가했습니다. (5) 명령 이름은 `connector-register`와 `connectors`입니다. (6) 제어면은 공급자 정보를 Odoo 모듈의 등록 항목에서 읽습니다. (7) 첫 수집 명령은 예약 실행 서비스의 `--collect-day`입니다. (8) 수집 실패의 경보 해결을 추가했습니다. (9) 시험 파일 이름을 `test_provider_registry_rules.py`로 정했습니다. (10) 독립 검토로 확인한 결함 5건을 수정했습니다(프로세스 간 쓰기 손실, 키 파일 없이 평문 저장소 사용, `--mode` 기본값, 같은 저장 이름의 중복, 저장할 수 없는 문자).
+- 4단계에서 실제 실행으로 발견한 것: (1) 수집이 성공해도 인증 경보가 해결되지 않았습니다. 수정했습니다. (2) 상품을 대응시키기 전의 첫 수집은 판매 주문을 만들지 않으므로 '수집, 상품 대응, 다시 수집'의 순서가 필요합니다. 같은 영업일을 2회 수집하면 수집 기록과 대조 기록이 각각 2건 남습니다. (3) 템플릿 4개를 1회 더 갱신했습니다(773초, 백업 `.local/smb-os/backups/templates/20261110T212925/`). (4) 결함 주입 스크립트에 제한 시간이 없어, 끝나지 않는 시험 1개가 결함이 들어간 파일을 약 10시간 복구하지 못한 채 남겼습니다. 시험 프로세스를 종료해 복구했고, 이후 시험과 스크립트에 제한 시간을 두었습니다.
+- 4단계에서 확인하지 못한 것: 실제 토스 매장은 연결할 수 없습니다. 화면을 직접 조작하는 확인을 하지 못했습니다(RPC로 확인). 쓰기 잠금은 Windows에서 저장소 인스턴스 6개를 스레드로 실행해서만 시험했고 리눅스용 `fcntl` 경로는 실행하지 않았습니다. 예약 실행 서비스는 `--once`로만 실행했습니다. 결함 주입 54종 중 1종은 동등한 결함이어서 감지할 수 없습니다. 독립 검토에서 수정하지 않은 지적(손상된 비밀 1개가 고객의 수집을 멈춤, 이름 목록의 비인증, 키 교체 없음)은 구현 기록 6절에 있습니다. 개발 DB `smb_os_dev`는 갱신하지 않았습니다. 커밋 전 독립 검토(`/simplify`)와 독립 검증(`/verify`)은 실행했습니다. 정리 제안 41건 중 15건을 적용했고, 독립 검증이 코드를 직접 호출한 430건에서 찾은 결함 3가지(UTC로 바꾸면 달력을 벗어나는 시각이 수집 전체를 중단시킴, 불안정한 오류 코드, 짝 없는 서로게이트 문자)는 시험을 먼저 추가한 뒤 고쳤습니다. 인증 정보 이름의 충돌 가능성은 고치지 않았고 5단계 이전에 결정이 필요합니다.
+- 5단계를 시작할 때 반영할 것: (1) 운영에서 키 파일을 보관하고 백업하는 방법을 정해야 합니다. 키 파일을 잃으면 모든 고객의 공급자 인증 정보를 읽을 수 없습니다. (2) 현재 구현은 제어면 전체에 키 파일 1개를 사용합니다. 전용 셀을 만드는 작업 5.3에서 셀마다 키 파일을 둘지 정해야 합니다. (3) 운영자가 `mock_contract` 모드로 연결을 등록하는 것을 6단계 이후에도 허용할지 정해야 합니다. (4) 3단계에서 남은 결정 2건(시험 실행 요청 방법, 매장별 인수 범위)이 아직 남아 있습니다. (5) 템플릿 DB는 Odoo 모델이나 화면을 바꾼 뒤마다 `upgrade-cell --module base`로 갱신해야 합니다. (6) 새 공급자를 추가하기 전에 인증 정보 이름을 만드는 규칙(`credential_name`)을 정해야 합니다. 해시 이름과 그대로 쓴 이름이 같은 이름 공간을 쓰고 구분자 `_`가 모호합니다.

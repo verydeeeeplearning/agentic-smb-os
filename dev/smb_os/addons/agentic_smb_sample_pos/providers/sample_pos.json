@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "provider_id": "sample_pos",
+  "title": "시험용 두 번째 POS",
+  "merchant_ref_pattern": "SHOP-[0-9]{1,12}",
+  "credential_fields": ["token"],
+  "capabilities": {
+    "orders": {"state": "unverified", "contract": "pos-orders@1"},
+    "catalog": {"state": "unverified", "contract": "pos-catalog@1"},
+    "payments": {"state": "unsupported"},
+    "webhook": {"state": "unsupported"}
+  }
+}

@@ -5,12 +5,23 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli plan-tool-packs --plan growth --country KR
   python -m saas.infrastructure.cli build-template --plan starter --database smb_os_tpl_starter
   python -m saas.infrastructure.cli build-template --bundles platform.core --database smb_os_tpl_core
+  python -m saas.infrastructure.cli bundles                                          (what can be sold, with the checks each bundle asks for)
+  python -m saas.infrastructure.cli package-draft --tenant cafe1 --bundles pos.toss_sales --out customers/cafe1.json
+                                                                                     (a package file from the bundles a customer asked for)
   python -m saas.infrastructure.cli package-validate --file customers/cafe1.json     (what the package installs; changes nothing)
   python -m saas.infrastructure.cli init-control
   python -m saas.infrastructure.cli provision --tenant cafe1 --plan starter --request-key <unique text>
   python -m saas.infrastructure.cli provision --package customers/cafe1.json --request-key <unique text>   (revision 1 of a package)
   python -m saas.infrastructure.cli package-apply --file customers/cafe1.json        (the next revision of the package of a tenant)
   python -m saas.infrastructure.cli package-show --tenant cafe1                      (every stored revision, oldest first)
+  python -m saas.infrastructure.cli acceptance --tenant cafe1                        (check the applied package; reads only; keeps the result)
+  python -m saas.infrastructure.cli acceptances --tenant cafe1                       (every kept acceptance result, oldest first)
+  python -m saas.infrastructure.cli secret-key-new --out <folder outside the secrets>/secret-store.key
+                                                                                     (the key of the encrypted secret store; then set SMB_OS_SECRET_KEY_FILE)
+  python -m saas.infrastructure.cli secrets-encrypt                                  (move the secrets of the plain development store into the encrypted one)
+  python -m saas.infrastructure.cli connector-register --tenant cafe1 --store <store id> --provider toss_place --merchant-ref <id> --name <text>
+        [--fulfilment immediate|deferred] [--owner-login <manager>] < keys.json      (the provider keys are read from standard input, never from an option)
+  python -m saas.infrastructure.cli connectors --tenant cafe1                        (the names under which provider keys are kept; never a value)
   python -m saas.infrastructure.cli change-plan --tenant cafe1 --plan growth
   python -m saas.infrastructure.cli suspend|resume|rotate-keys|backup|show --tenant cafe1
   python -m saas.infrastructure.cli backup --tenant cafe1 --kind dump          (pg_dump of a tenant in service; the default is a snapshot of a suspended one)
@@ -24,6 +35,7 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli delete --tenant cafe1 --confirm cafe1
   python -m saas.infrastructure.cli list
   python -m saas.infrastructure.cli leases
+  python -m saas.infrastructure.cli schedule-assignments
   python -m saas.infrastructure.cli model-usage --tenant cafe1 [--period 2026-11]
   python -m saas.infrastructure.cli set-model-budget --tenant cafe1 --micro-usd 2000000
   python -m saas.infrastructure.cli gateway [--host 127.0.0.1] [--port 8090]
@@ -31,8 +43,10 @@ Usage (repo root, .venv-smb-agent):
 
 Exit codes: 0 done, 1 a database or Odoo process failed, 2 a rule refused the request, 3 secret not found,
 4 the command ran and printed its result, but something in it needs an operator (a failed backup, an upgrade that had to
-roll a tenant back, a critical alert), so a scheduler can raise an alarm on it.
+roll a tenant back, a critical alert, an acceptance that is not accepted), so a scheduler can raise an alarm on it.
 Tenant commands print the tenant as JSON. They never print a secret; only reveal-secret does, and only the one asked for.
+connector-register reads one JSON object from standard input, for example {"access_key": "...", "secret_key": "..."}: the
+credential fields of the provider. It is refused while the secret store is not encrypted (SMB_OS_SECRET_KEY_FILE is not set).
 The gateway command serves model calls for the tenants until it is interrupted; it is the only process that reads the provider key.
 """
 
@@ -41,22 +55,26 @@ import json
 import sys
 from dataclasses import asdict
 from pathlib import Path
+from typing import TextIO
 
 from saas.application.cell_health import prometheus_text
-from saas.application.dtos import (BuildTemplateRequest, CellHealthRequest, ChangeModelBudgetRequest, ChangePackageRequest,
-                                   ChangeTenantPlanRequest, DeleteTenantRequest, ExportUsageRequest, ModelUsageRequest,
+from saas.application.dtos import (AcceptanceRequest, BuildTemplateRequest, CellHealthRequest, ChangeModelBudgetRequest, ChangePackageRequest,
+                                   ChangeTenantPlanRequest, DeleteTenantRequest, DraftPackageRequest, ExportUsageRequest, ModelUsageRequest,
                                    PackageClosureRequest, PlanClosureRequest, PlanToolPacksRequest, ProvisionPackageRequest,
-                                   ProvisionTenantRequest, ProvisionTenantResult, PruneBackupsRequest, RestoreBackupRequest, ScheduledBackupRequest,
-                                   TenantRequest, UpgradeCellRequest)
+                                   ProvisionTenantRequest, ProvisionTenantResult, PruneBackupsRequest, RegisterConnectorRequest,
+                                   RestoreBackupRequest, ScheduledBackupRequest, TenantRequest, UpgradeCellRequest)
 from saas.application.errors import ExternalSystemError
+from saas.application.run_acceptance import report_of
 from saas.application.tenant_support import backup_view, load_tenant, to_view
 from saas.application.usage_export import usage_csv
+from saas.domain.acceptance import ACCEPTED
 from saas.domain.backup import PG_DUMP, SNAPSHOT
 from saas.domain.errors import DomainError
 from saas.domain.monitoring import MonitorThresholds
 from saas.domain.retention import RetentionPolicy
+from saas.domain.secret import Secret
 from saas.domain.upgrade import FAILURES, UpgradeOutcome
-from saas.infrastructure.composition import ROOT, ControlPlane, ControlPlaneSettings
+from saas.infrastructure.composition import KEY_FILE_VARIABLE, ROOT, ControlPlane, ControlPlaneSettings
 
 TENANT_COMMANDS = ('change-plan', 'suspend', 'resume', 'rotate-keys', 'backup', 'delete', 'show')
 KINDS = {'snapshot': SNAPSHOT, 'dump': PG_DUMP}
@@ -72,6 +90,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument('--pg-port', type=int, default=54329)
     parser.add_argument('--runtime-database', default='smb_os_runtime_dev')
     parser.add_argument('--backup-dir', type=Path, default=ControlPlaneSettings().backup_dir, help='where pg_dump backups are written and read')
+    parser.add_argument('--provider-addons', type=Path, action='append', default=[],
+                        help='one more folder of Odoo addons whose providers may be registered (a test provider), repeatable')
     commands = parser.add_subparsers(dest='command', required=True)
     closure = commands.add_parser('plan-closure', help='print the modules a plan installs')
     closure.add_argument('--plan', required=True)
@@ -93,6 +113,13 @@ def _parser() -> argparse.ArgumentParser:
     provision.add_argument('--plan')
     provision.add_argument('--package', type=Path, help='a package file (JSON) at revision 1, instead of --plan')
     provision.add_argument('--request-key', required=True, help='any text; the same key returns the same result')
+    commands.add_parser('bundles', help='list the feature bundles a package may hold')
+    draft = commands.add_parser('package-draft', help='draft the package of a customer from the bundles asked for; changes nothing')
+    draft.add_argument('--tenant', required=True)
+    draft.add_argument('--bundles', type=_comma_separated, default=(), help='comma separated bundle ids; what they require is added')
+    draft.add_argument('--revision', type=int, default=1, help='1 for a new customer; the applied revision plus 1 for a change')
+    draft.add_argument('--model-budget-micro-usd', type=int, help='monthly model budget; the default of the deployment when missing')
+    draft.add_argument('--out', type=Path, help='write the draft to this new file; an existing file is never replaced')
     validate = commands.add_parser('package-validate', help='check a package file and print what it installs; changes nothing')
     validate.add_argument('--file', type=Path, required=True)
     validate.add_argument('--country', default='KR', help='company country to compute for; a tenant is always created with KR')
@@ -100,6 +127,27 @@ def _parser() -> argparse.ArgumentParser:
     apply.add_argument('--file', type=Path, required=True)
     show_package = commands.add_parser('package-show', help='the package revisions of a tenant, oldest first')
     show_package.add_argument('--tenant', required=True)
+    acceptance = commands.add_parser('acceptance', help='run the acceptance checks of the applied package and keep the result; '
+                                                        'exit code 4 unless accepted')
+    acceptance.add_argument('--tenant', required=True)
+    acceptances = commands.add_parser('acceptances', help='the kept acceptance results of a tenant, oldest first')
+    acceptances.add_argument('--tenant', required=True)
+    new_key = commands.add_parser('secret-key-new', help='write the key file of the encrypted secret store; never replaces a file')
+    new_key.add_argument('--out', type=Path, required=True, help='a new file outside the secrets folder')
+    commands.add_parser('secrets-encrypt', help='move every secret of the plain development store into the encrypted store')
+    connector = commands.add_parser('connector-register', help='register the provider keys of one store of a tenant; the keys are read '
+                                                               'from standard input as one JSON object')
+    connector.add_argument('--tenant', required=True)
+    connector.add_argument('--store', required=True, help='the public id of the store in the customer database')
+    connector.add_argument('--provider', required=True)
+    connector.add_argument('--merchant-ref', required=True, help='how the provider names the store')
+    connector.add_argument('--name', required=True, help='the name of the connection on the customer screen')
+    connector.add_argument('--mode', required=True, help='mock_contract: a controlled mock store on this computer (its keys are sent '
+                                                         'there); live_readonly: the real store of the provider')
+    connector.add_argument('--fulfilment', default='immediate', help='immediate: the goods leave the stock with the sale; deferred: they wait')
+    connector.add_argument('--owner-login', help='the manager who receives the alerts; the first manager of the store when missing')
+    connectors = commands.add_parser('connectors', help='the names under which the provider keys of a tenant are kept')
+    connectors.add_argument('--tenant', required=True)
     for name in TENANT_COMMANDS:
         sub = commands.add_parser(name, help=f'{name} a tenant')
         sub.add_argument('--tenant', required=True)
@@ -146,6 +194,7 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument('--period', help='YYYY-MM, the current month when missing')
     export.add_argument('--format', choices=('json', 'csv'), default='json')
     commands.add_parser('leases', help='list the worker leases (who serves which tenant workload)')
+    commands.add_parser('schedule-assignments', help='list the tenants whose delivered workflows a schedule service has to run')
     usage = commands.add_parser('model-usage', help='show the model budget and use of a tenant for a month')
     usage.add_argument('--tenant', required=True)
     usage.add_argument('--period', help='YYYY-MM, the current month when missing')
@@ -166,6 +215,8 @@ def _parser() -> argparse.ArgumentParser:
 def _settings(args) -> ControlPlaneSettings:
     options = dict(control_database=args.control_database, pg_port=args.pg_port, runtime_database=args.runtime_database,
                    backup_dir=args.backup_dir)
+    if args.provider_addons:
+        options.update(provider_addon_dirs=(*ControlPlaneSettings().provider_addon_dirs, *args.provider_addons))
     if args.command == 'gateway':
         options.update(model_provider_url=args.provider_url, model_key_file=args.key_file)
     if args.command == 'build-template':
@@ -181,13 +232,50 @@ def _settings(args) -> ControlPlaneSettings:
     return ControlPlaneSettings(**options)
 
 
+def _read_credentials(stream: TextIO) -> dict[str, Secret]:
+    """The credential fields of one connection, from one JSON object on a stream. An error never repeats what was read."""
+    try:
+        values = json.loads(stream.read())
+    except ValueError:
+        values = None
+    if not isinstance(values, dict) or not values or any(not isinstance(value, str) for value in values.values()):
+        raise ValueError('the credentials are read from standard input as one JSON object of text values, '
+                         'for example {"access_key": "...", "secret_key": "..."}')
+    return {name: Secret(value) for name, value in values.items()}
+
+
+def _register_connector(args: argparse.Namespace, plane: ControlPlane):
+    if not plane.secrets_encrypted:
+        raise ValueError(f'provider credentials are kept in the encrypted secret store only: create a key file with secret-key-new, '
+                         f'name it in {KEY_FILE_VARIABLE} and run secrets-encrypt')
+    return plane.register_connector.execute(RegisterConnectorRequest(
+        tenant_id=args.tenant, store_ref=args.store, provider=args.provider, merchant_ref=args.merchant_ref, name=args.name,
+        credentials=_read_credentials(sys.stdin), mode=args.mode, fulfilment=args.fulfilment, owner_login=args.owner_login))
+
+
 def _run(args, plane):
+    if args.command == 'secret-key-new':
+        plane.new_secret_key(args.out)
+        return {'key_file': str(args.out)}
+    if args.command == 'secrets-encrypt':
+        return plane.encrypt_secrets()
+    if args.command == 'connector-register':
+        return _register_connector(args, plane)
+    if args.command == 'connectors':
+        return {'tenant_id': args.tenant, 'credentials': list(plane.list_connectors.execute(TenantRequest(args.tenant)))}
     if args.command == 'plan-closure':
         return plane.compute_plan_closure.execute(PlanClosureRequest(args.plan, frozenset(args.country)))
     if args.command == 'plan-tool-packs':
         return plane.show_plan_tool_packs.execute(PlanToolPacksRequest(args.plan, frozenset(args.country)))
     if args.command == 'build-template':
         return plane.build_plan_template.execute(BuildTemplateRequest(args.plan, args.database, args.country, args.bundles))
+    if args.command == 'bundles':
+        return list(plane.list_bundles.execute())
+    if args.command == 'package-draft':
+        draft = plane.draft_package.execute(DraftPackageRequest(args.tenant, args.bundles, args.revision, args.model_budget_micro_usd))
+        if args.out:
+            plane.write_package(args.out, draft.spec)
+        return {'file': str(args.out) if args.out else None, 'added_bundles': list(draft.added_bundles), 'package': draft.spec.as_record()}
     if args.command == 'package-validate':
         return plane.compute_package_closure.execute(PackageClosureRequest(plane.read_package(args.file), frozenset({args.country})))
     if args.command == 'package-apply':
@@ -197,6 +285,11 @@ def _run(args, plane):
         revisions = [{'revision': spec.revision, 'digest': spec.digest(), 'package': spec.as_record()}
                      for spec in plane.registry.list_package_specs(args.tenant)]
         return {'tenant_id': tenant.tenant_id, 'applied_revision': tenant.package_revision, 'revisions': revisions}
+    if args.command == 'acceptance':
+        return plane.run_acceptance.execute(AcceptanceRequest(args.tenant))
+    if args.command == 'acceptances':
+        load_tenant(plane.registry, args.tenant)
+        return [report_of(record) for record in plane.registry.list_acceptance_checks(args.tenant)]
     if args.command == 'init-control':
         plane.registry.ensure_schema()
         plane.runtime_store.ensure_database()
@@ -221,6 +314,8 @@ def _run(args, plane):
         return plane.upgrade_cell.execute(UpgradeCellRequest(
             modules=tuple(args.module) or plane.settings.upgrade_modules, tenants=args.tenants, rehearse=args.rehearse,
             max_failures=args.max_failures, include_templates=not args.no_templates))
+    if args.command == 'schedule-assignments':
+        return list(plane.schedule_assignments.execute())
     if args.command == 'monitor':
         return plane.cell_health.execute(CellHealthRequest(gateway_url=args.gateway_url, period=args.period))
     if args.command == 'export-usage':
@@ -275,6 +370,8 @@ def _needs_attention(command: str, result) -> bool:
         return result.stopped or any(UpgradeOutcome(item.outcome) in FAILURES for item in (*result.templates, *result.tenants))
     if command == 'monitor':
         return any(alert.severity == 'critical' for alert in result.alerts)
+    if command == 'acceptance':
+        return result.outcome != ACCEPTED
     return False
 
 

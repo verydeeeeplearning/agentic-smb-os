@@ -72,6 +72,30 @@ class TestPosSalesHttp(SmbHttpCase):
                 self.assertEqual(self.call('reconcile', bad).json()['result']['error']['code'], code)
         self.assertEqual(self.call('reconcile', body, credential=self.owner_key).json()['result']['error']['code'], 'role_forbidden')
 
+    def test_the_collection_of_the_running_day_is_offered_and_begun_through_the_route(self):
+        def due(credential=None):
+            return self.url_open('/smb/v1/pos_sales/connections/due/list', json={'jsonrpc': '2.0', 'method': 'call', 'params': {}, 'id': 1},
+                                 headers={'Authorization': 'Bearer ' + (credential or self.worker_key), 'Idempotency-Key': str(uuid4())}).json()['result']
+        self.assertEqual(due()['data'], {'due': []})
+        self.connection.with_user(self.owner)._set_pos_collection(10, str(uuid4()))
+        offered = due()['data']['due']
+        self.assertEqual([(item['connection_ref'], item['provider'], item['every_minutes']) for item in offered],
+                         [(self.connection.public_id, 'toss_place', 10)])
+        self.assertEqual(due(self.stranger_key)['data'], {'due': []})
+        self.assertEqual(due(self.owner_key)['error']['code'], 'role_forbidden')
+        body, key = {'slot': offered[0]['slot']}, str(uuid4())
+        begun = self.call('collect_begin', body, key=key).json()['result']
+        self.assertTrue(begun['ok'], begun.get('error'))
+        self.assertEqual((begun['data']['slot'], begun['data']['collect_catalog'], set(begun['data']['window'])), (body['slot'], True, {'from', 'to'}))
+        self.assertEqual(self.call('collect_begin', body, key=key).json()['result']['data'], begun['data'])
+        self.assertEqual(self.call('collect_begin', body).json()['result']['error']['code'], 'collection_not_due')
+        for bad in ({}, {'slot': body['slot'], 'window': {}}):
+            with self.subTest(body=bad):
+                self.assertEqual(self.call('collect_begin', bad).json()['result']['error']['code'], 'invalid_fields')
+        summary = self.call('read').json()['result']['data']
+        self.assertEqual((summary['provider'], summary['merchant_ref'], summary['credential_ref'], summary['fulfilment']),
+                         ('toss_place', MERCHANT, 'local:mock-contract', 'immediate'))
+
     def test_wrong_scope_role_membership_and_fields_are_refused(self):
         wrong_scope = self.call('read', credential=self.wrong_scope_key).json()
         self.assertNotIn('result', wrong_scope)

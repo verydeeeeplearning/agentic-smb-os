@@ -1,12 +1,17 @@
 """The composition root builds every use case without touching a database, and the gateway only with a readable key."""
 
+import os
 import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
-from saas.application.errors import MissingSecretError
-from saas.infrastructure.composition import ControlPlane, ControlPlaneSettings
+from saas.application.errors import MissingSecretError, SecretStoreError
+from saas.domain.secret import Secret
+from saas.infrastructure.composition import KEY_FILE_VARIABLE, ControlPlane, ControlPlaneSettings
+from saas.infrastructure.encrypted_secret_store import EncryptedFileSecretStore
+from saas.infrastructure.file_secret_store import FileSecretStore
 
 
 class CompositionTest(unittest.TestCase):
@@ -16,7 +21,7 @@ class CompositionTest(unittest.TestCase):
                      'delete_tenant', 'acquire_lease', 'renew_lease', 'release_lease', 'assign_worker', 'change_model_budget',
                      'report_model_usage', 'show_plan_tool_packs', 'backup_dump', 'restore_backup', 'scheduled_backups', 'prune_backups',
                      'upgrade_cell', 'cell_health', 'export_usage', 'change_package', 'compute_package_closure',
-                     'build_plan_template'):
+                     'build_plan_template', 'run_acceptance', 'draft_package', 'list_bundles', 'register_connector', 'list_connectors'):
             with self.subTest(use_case=name):
                 self.assertTrue(hasattr(getattr(plane, name), 'execute'))
 
@@ -59,6 +64,105 @@ class CompositionTest(unittest.TestCase):
 
     def test_the_default_budget_is_the_documented_development_value(self):
         self.assertEqual(ControlPlaneSettings().model_budget_micro_usd, 2_000_000)
+
+
+class SecretStoreChoiceTest(unittest.TestCase):
+    """Which secret store a deployment uses is decided by one key file, named in the environment and nowhere else."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.secrets_dir, self.key_file = self.folder / 'secrets', self.folder / 'keys' / 'secret-store.key'
+
+    def plane(self, key_file=None):
+        return ControlPlane(replace(ControlPlaneSettings(), secrets_dir=self.secrets_dir, secret_key_file=key_file))
+
+    def keyed_plane(self):
+        ControlPlane.new_secret_key(self.key_file)
+        return self.plane(self.key_file)
+
+    def keyed_plane_again(self):
+        return self.plane(self.key_file)
+
+    def test_without_a_key_file_the_development_store_is_used_and_says_so(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop(KEY_FILE_VARIABLE, None)
+            self.assertIsNone(ControlPlaneSettings().secret_key_file)
+        plane = self.plane()
+        self.assertIsInstance(plane.secrets, FileSecretStore)
+        self.assertFalse(plane.secrets_encrypted)
+
+    def test_the_key_file_named_in_the_environment_switches_to_the_encrypted_store(self):
+        with mock.patch.dict(os.environ, {KEY_FILE_VARIABLE: str(self.key_file)}):
+            self.assertEqual(ControlPlaneSettings().secret_key_file, self.key_file)
+        plane = self.keyed_plane()
+        self.assertIsInstance(plane.secrets, EncryptedFileSecretStore)
+        self.assertTrue(plane.secrets_encrypted)
+        plane.secrets.put('cafe1', 'admin_password', Secret('VALUE-ONE'))
+        self.assertEqual(self.plane(self.key_file).secrets.get('cafe1', 'admin_password'), Secret('VALUE-ONE'))
+        self.assertNotIn(b'VALUE-ONE', (self.secrets_dir / 'cafe1.secrets.json').read_bytes())
+
+    def test_once_secrets_are_encrypted_a_command_without_the_key_is_refused_and_writes_no_plain_file(self):
+        self.keyed_plane().secrets.put('cafe1', 'admin_password', Secret('VALUE-ONE'))
+        with self.assertRaisesRegex(SecretStoreError, KEY_FILE_VARIABLE):
+            self.plane().secrets
+        self.assertFalse((self.secrets_dir / 'cafe1.json').exists())
+        self.keyed_plane_again().secrets.delete_all('cafe1')            # the last encrypted tenant is gone: development again
+        self.assertIsInstance(self.plane().secrets, FileSecretStore)
+
+    def test_a_key_file_that_is_missing_or_kept_with_the_secrets_is_refused(self):
+        with self.assertRaises(SecretStoreError):
+            self.plane(self.key_file).secrets
+        inside = self.secrets_dir / 'nested' / 'secret-store.key'
+        ControlPlane.new_secret_key(inside)
+        with self.assertRaisesRegex(SecretStoreError, 'outside'):
+            self.plane(inside).secrets
+
+    def test_a_new_key_never_replaces_a_key_file(self):
+        ControlPlane.new_secret_key(self.key_file)
+        content = self.key_file.read_bytes()
+        with self.assertRaises(SecretStoreError):
+            ControlPlane.new_secret_key(self.key_file)
+        self.assertEqual(self.key_file.read_bytes(), content)
+
+    def test_the_secrets_of_the_development_store_are_moved_into_the_encrypted_store(self):
+        plain = FileSecretStore(self.secrets_dir)
+        plain.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        plain.put('cafe1', 'service/control_worker', Secret('KEY-VALUE'))
+        plain.put('cafe2', 'gateway_token', Secret('TOKEN-VALUE'))
+        plane = self.keyed_plane()
+        self.assertEqual(plane.encrypt_secrets(), {'cafe1': {'moved': 2, 'already_encrypted': 0}, 'cafe2': {'moved': 1, 'already_encrypted': 0}})
+        self.assertEqual(sorted(path.name for path in self.secrets_dir.iterdir()), ['.lock', 'cafe1.secrets.json', 'cafe2.secrets.json'])
+        self.assertEqual(plane.secrets.get('cafe1', 'service/control_worker'), Secret('KEY-VALUE'))
+        self.assertEqual(plane.secrets.get('cafe2', 'gateway_token'), Secret('TOKEN-VALUE'))
+        stored = b''.join(path.read_bytes() for path in self.secrets_dir.iterdir())
+        for value in (b'ADMIN-VALUE', b'KEY-VALUE', b'TOKEN-VALUE'):
+            self.assertNotIn(value, stored)
+        self.assertEqual(plane.encrypt_secrets(), {})  # nothing is left to move
+
+    def test_a_value_that_is_already_encrypted_is_never_replaced_by_the_older_plain_one(self):
+        plane = self.keyed_plane()
+        plane.secrets.put('cafe1', 'service/control_worker', Secret('NEW-KEY'))
+        plain = FileSecretStore(self.secrets_dir)
+        plain.put('cafe1', 'service/control_worker', Secret('OLD-KEY'))
+        plain.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        self.assertEqual(plane.encrypt_secrets(), {'cafe1': {'moved': 1, 'already_encrypted': 1}})
+        self.assertEqual(plane.secrets.get('cafe1', 'service/control_worker'), Secret('NEW-KEY'))
+        self.assertEqual(plane.secrets.get('cafe1', 'admin_password'), Secret('ADMIN-VALUE'))
+        self.assertFalse((self.secrets_dir / 'cafe1.json').exists())
+
+    def test_moving_needs_the_key(self):
+        FileSecretStore(self.secrets_dir).put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        with self.assertRaises(SecretStoreError):
+            self.plane().encrypt_secrets()
+        self.assertTrue((self.secrets_dir / 'cafe1.json').exists())
+
+    def test_the_providers_come_from_the_product_addons_and_from_the_folders_that_are_added(self):
+        self.assertEqual(sorted(self.plane().providers.load()), ['toss_place'])
+        root = ControlPlaneSettings().root
+        added = replace(ControlPlaneSettings(), provider_addon_dirs=(root / 'custom_addons', root / 'dev' / 'smb_os' / 'addons'))
+        self.assertEqual(sorted(ControlPlane(added).providers.load()), ['sample_pos', 'toss_place'])
 
 
 if __name__ == '__main__':

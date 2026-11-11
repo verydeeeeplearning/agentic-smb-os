@@ -50,6 +50,7 @@ class _Blueprint:
     model_budget_micro_usd: int
     install: tuple[str, ...] = ()  # what Odoo is asked for when the copy lacks it; empty means the template must be complete
     setup: tuple[str, ...] = ()
+    workflows: tuple[str, ...] = ()  # written into a package tenant, also when empty; a plan tenant delivers none
     spec: PackageSpec | None = None  # stored as the first revision once everything else worked
 
 
@@ -111,7 +112,7 @@ class ProvisionTenant:
         budget = self._model_budget if closure.model_budget_micro_usd is None else closure.model_budget_micro_usd
         return _Blueprint(label=f'package of {spec.tenant_id} copied from {template}', template=template, modules=modules,
                           tool_packs=closure.tool_packs, model_budget_micro_usd=budget, install=closure.selected_modules,
-                          setup=closure.setup, spec=spec)
+                          setup=closure.setup, workflows=closure.workflows, spec=spec)
 
     def _provision(self, request_key: str, request_fingerprint: str, tenant: Tenant, now: datetime,
                    blueprint_of: Callable[[], _Blueprint]) -> ProvisionTenantResult:
@@ -137,6 +138,8 @@ class ProvisionTenant:
             keys = self._admin.initialize(tenant.database_name, admin_password, roles, expires)
             known.extend(keys.values())
             self._admin.set_tool_packs(tenant.database_name, packs)
+            if blueprint.spec is not None:
+                self._admin.install_workflows(tenant.database_name, blueprint.workflows)
             self._store(tenant.tenant_id, admin_password, roles, keys)
             self._open_runtime_and_gateway(tenant.tenant_id, blueprint.model_budget_micro_usd, progress, known)
             if blueprint.spec is not None:

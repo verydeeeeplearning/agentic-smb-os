@@ -9,7 +9,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from saas.application.errors import OdooCommandError
+from saas.application.dtos import ConnectionRegistered
+from saas.application.errors import ConnectorRefusedError, OdooCommandError
+from saas.domain.acceptance import StoreFacts, WorkflowFacts
 from saas.domain.package import SETUP_STEPS
 from saas.domain.secret import Secret
 from saas.infrastructure.odoo_shell_admin import MARKER, SCRIPTS, OdooShellTenantAdmin
@@ -78,6 +80,13 @@ class OdooShellTenantAdminUnitTest(unittest.TestCase):
             with self.assertRaises(OdooCommandError) as raised:
                 self.admin.set_modules_locked('smb_os_t_cafe1', ['sale'], True)
         self.assertIn('timed out', str(raised.exception))
+
+    def test_a_process_that_cannot_be_started_becomes_a_command_error_that_names_no_path_of_the_payload(self):
+        with mock.patch('subprocess.run', side_effect=FileNotFoundError(2, 'No such file or directory', 'C:/py/python.exe')):
+            with self.assertRaises(OdooCommandError) as raised:
+                self.admin.set_modules_locked('smb_os_t_cafe1', ['sale'], True)
+        self.assertIn('could not be started', str(raised.exception))
+        self.assertIn('set_modules_locked', str(raised.exception))
 
     def test_keys_that_do_not_match_the_roles_are_refused(self):
         with mock.patch('subprocess.run', return_value=self.keys_output(control_worker='KEY-A')):
@@ -148,6 +157,166 @@ class RunSetupUnitTest(unittest.TestCase):
         with mock.patch('subprocess.run', return_value=self.reply(warehouse='changed')):
             with self.assertRaisesRegex(OdooCommandError, 'company_currency_krw'):
                 self.admin.run_setup('smb_os_t_cafe1', ('company_currency_krw', 'warehouse'))
+
+
+class InstallWorkflowsUnitTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.admin = OdooShellTenantAdmin(root=Path('C:/odoo'), python=Path('C:/py/python.exe'), config=Path('C:/odoo.conf'),
+                                          log_dir=Path(folder.name), timeout=5)
+
+    @staticmethod
+    def reply(workflows, **more):
+        return completed(MARKER + json.dumps(dict(workflows=workflows, installed={}, skipped_stores=[], **more)) + '\n')
+
+    def payload(self, run):
+        source = run.call_args.kwargs['input']
+        compile(source, '<test>', 'exec')
+        return json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1])), source
+
+    def test_the_ids_are_sent_sorted_and_once_to_the_install_script(self):
+        with mock.patch('subprocess.run', return_value=self.reply(['pos.daily_close', 'shop.close'])) as run:
+            self.admin.install_workflows('smb_os_t_cafe1', ('shop.close', 'pos.daily_close', 'shop.close'))
+        payload, source = self.payload(run)
+        self.assertEqual(payload, {'workflows': ['pos.daily_close', 'shop.close']})
+        self.assertIn("PARAMETER = 'agentic_smb.workflows'", source)
+        self.assertIn('_install_delivered_workflows', source)
+
+    def test_an_empty_list_is_sent_too_because_it_means_no_delivered_workflow(self):
+        with mock.patch('subprocess.run', return_value=self.reply([])) as run:
+            self.admin.install_workflows('smb_os_t_cafe1', ())
+        self.assertEqual(self.payload(run)[0], {'workflows': []})
+
+    def test_a_database_that_reports_another_list_is_an_error(self):
+        with mock.patch('subprocess.run', return_value=self.reply(['pos.daily_close'])):
+            with self.assertRaisesRegex(OdooCommandError, 'shop.close'):
+                self.admin.install_workflows('smb_os_t_cafe1', ('pos.daily_close', 'shop.close'))
+
+
+class AcceptanceFactsUnitTest(unittest.TestCase):
+    STORE = {'store_ref': 'store-1', 'name': '성수 1호점', 'managers': 1, 'members': ['owner', 'svc_control_worker'], 'connections': 1,
+             'catalog_collections': 2, 'order_collections': 3, 'reconciled_days': 1,
+             'workflows': {'pos.daily_close': {'installed': True, 'published': True, 'evidence_verified': True, 'enabled_schedules': 1}}}
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.admin = OdooShellTenantAdmin(root=Path('C:/odoo'), python=Path('C:/py/python.exe'), config=Path('C:/odoo.conf'),
+                                          log_dir=Path(folder.name), timeout=5)
+
+    def read(self, **reply):
+        answer = dict(tool_packs=['core.synthetic', 'pos.sales'], setup={'warehouse': True}, stores=[self.STORE], unread={})
+        answer.update(reply)
+        with mock.patch('subprocess.run', return_value=completed(MARKER + json.dumps(answer) + '\n')) as run:
+            facts = self.admin.read_acceptance_facts('smb_os_t_cafe1', ('company_currency_krw', 'warehouse'), ('pos.daily_close',))
+        return facts, run
+
+    def test_the_steps_and_workflows_are_sent_to_a_script_that_can_only_read(self):
+        _facts, run = self.read()
+        source = run.call_args.kwargs['input']
+        compile(source, '<test>', 'exec')
+        payload = json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
+        self.assertEqual(payload, {'steps': ['company_currency_krw', 'warehouse'], 'workflows': ['pos.daily_close']})
+        script = (SCRIPTS / 'acceptance_facts.py').read_text(encoding='utf-8')
+        code = [line for line in script.splitlines() if line.strip() and not line.lstrip().startswith('#')]
+        self.assertEqual(code[0], "env.cr.execute('SET TRANSACTION READ ONLY')")  # PostgreSQL refuses every write after this line
+        for forbidden in ('commit(', '.write(', '.create(', '.unlink(', 'set_str(', '_set('):
+            self.assertNotIn(forbidden, script)
+
+    def test_only_a_connection_whose_keys_the_control_plane_keeps_counts_as_registered(self):
+        script = ' '.join((SCRIPTS / 'acceptance_facts.py').read_text(encoding='utf-8').split())
+        self.assertIn("count( 'smb.provider.connection', here + [('credential_ref', '=like', 'control:%')])", script)
+
+    def test_what_the_database_reports_becomes_facts_and_the_installed_modules_are_left_to_the_caller(self):
+        facts, _run = self.read()
+        delivered = WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=1)
+        self.assertEqual(facts.installed_modules, None)
+        self.assertEqual((facts.tool_packs, facts.setup), (frozenset({'core.synthetic', 'pos.sales'}), {'warehouse': True}))
+        self.assertEqual(facts.stores, (StoreFacts('store-1', '성수 1호점', 1, frozenset({'owner', 'svc_control_worker'}), 1, 2, 3, 1,
+                                                   {'pos.daily_close': delivered}),))
+
+    def test_a_part_the_database_could_not_read_stays_unread(self):
+        facts, _run = self.read(tool_packs=None, setup={}, stores=None, unread={'stores': 'KeyError'})
+        self.assertEqual((facts.tool_packs, facts.setup, facts.stores), (None, {}, None))
+        unread_counts = dict(self.STORE, connections=None, catalog_collections=None, order_collections=None, reconciled_days=None, workflows=None)
+        store = self.read(stores=[unread_counts])[0].stores[0]
+        self.assertEqual((store.connections, store.catalog_collections, store.order_collections, store.reconciled_days, store.workflows),
+                         (None, None, None, None, None))
+        self.assertEqual(self.read(stores=[])[0].stores, ())
+
+    def test_a_reply_that_is_not_shaped_as_agreed_is_never_guessed(self):
+        self.assertEqual(self.read(tool_packs='pos.sales')[0].tool_packs, None)
+        self.assertEqual(self.read(tool_packs=['pos.sales', 7])[0].tool_packs, None)
+        self.assertEqual(self.read(setup=['warehouse'])[0].setup, None)
+        self.assertEqual(self.read(setup={'warehouse': 'yes', 'company_currency_krw': False})[0].setup, {'company_currency_krw': False})
+        published = {'installed': True, 'published': 'yes', 'evidence_verified': True, 'enabled_schedules': 1}
+        for bad in ('stores', [dict(self.STORE, managers='1')], [dict(self.STORE, connections=-1)], [dict(self.STORE, connections=True)],
+                    [dict(self.STORE, members='owner')], [{'name': 'no reference'}], [dict(self.STORE, workflows={'pos.daily_close': published})],
+                    [dict(self.STORE, workflows=['pos.daily_close'])], [self.STORE, 'second store']):
+            with self.subTest(stores=bad):
+                self.assertEqual(self.read(stores=bad)[0].stores, None)
+
+    def test_an_odoo_that_fails_is_an_error_and_not_an_empty_set_of_facts(self):
+        with mock.patch('subprocess.run', return_value=completed('Traceback ...\n', returncode=1)):
+            with self.assertRaises(OdooCommandError):
+                self.admin.read_acceptance_facts('smb_os_t_cafe1', (), ())
+
+
+class RegisterConnectionUnitTest(unittest.TestCase):
+    WANTED = dict(store_ref='store-0001', provider='toss_place', merchant_ref='420000000001', name='성수 본점 토스', mode='mock_contract',
+                  credential_ref='control:connector/toss_place_420000000001', fulfilment='deferred', owner_login=None)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.admin = OdooShellTenantAdmin(root=Path('C:/odoo'), python=Path('C:/py/python.exe'), config=Path('C:/odoo.conf'),
+                                          log_dir=Path(folder.name), timeout=5)
+
+    def register(self, reply, **changes):
+        with mock.patch('subprocess.run', return_value=completed(MARKER + json.dumps(reply) + '\n')) as run:
+            result = self.admin.register_connection('smb_os_t_cafe1', **dict(self.WANTED, **changes))
+        return result, run
+
+    def test_the_connection_is_described_to_the_script_without_any_credential(self):
+        result, run = self.register({'connection_ref': 'conn-1', 'created': True, 'owner_login': 'owner@cafe1'})
+        source = run.call_args.kwargs['input']
+        compile(source, '<test>', 'exec')
+        payload = json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
+        self.assertEqual(payload, self.WANTED)
+        self.assertEqual(result, ConnectionRegistered('conn-1', True, 'owner@cafe1'))
+        self.assertIn("env['smb.provider.connection']", source)
+        self.assertIn('--no-http', run.call_args.args[0])
+
+    def test_a_connection_that_was_there_is_reported_as_not_created(self):
+        result, _run = self.register({'connection_ref': 'conn-1', 'created': False, 'owner_login': 'owner@cafe1'}, owner_login='owner@cafe1')
+        self.assertEqual((result.connection_ref, result.created), ('conn-1', False))
+
+    def test_a_refusal_of_the_database_carries_its_code(self):
+        for code in ('store_not_found', 'store_has_no_manager', 'provider_unknown', 'connection_exists_with_other_reference',
+                     'credential_reference_in_use'):
+            with self.subTest(code=code), self.assertRaises(ConnectorRefusedError) as caught:
+                self.register({'refused': code})
+            self.assertEqual(caught.exception.code, code)
+
+    def test_a_reply_that_is_not_shaped_as_agreed_is_an_error(self):
+        for reply in ({}, {'connection_ref': 'conn-1'}, {'connection_ref': '', 'created': True, 'owner_login': 'o'},
+                      {'connection_ref': 'conn-1', 'created': 'yes', 'owner_login': 'o'}, {'refused': 5}, {'refused': 'has blanks in it'}):
+            with self.subTest(reply=reply), self.assertRaises(OdooCommandError):
+                self.register(reply)
+
+    def test_the_script_saves_only_after_every_check_and_reports_a_refusal_without_saving(self):
+        script = (SCRIPTS / 'register_connection.py').read_text(encoding='utf-8')
+        self.assertEqual(script.count('env.cr.commit()'), 1)
+        self.assertLess(script.rindex('refuse('), script.index('env.cr.commit()'))  # no refusal is decided after the commit
+        self.assertNotIn('credentials', script.replace('credential_ref', ''))
+
+    def test_the_script_refuses_a_name_of_keys_that_another_connection_uses_before_it_creates_anything(self):
+        # The control plane stores the keys under that name after the database accepted: a second connection under the
+        # name would have the keys of the first replaced.
+        script = (SCRIPTS / 'register_connection.py').read_text(encoding='utf-8')
+        self.assertIn("('credential_ref', '=', DATA['credential_ref'])", script)
+        self.assertLess(script.index("refuse('credential_reference_in_use')"), script.index('connections._new('))
 
 
 if __name__ == '__main__':

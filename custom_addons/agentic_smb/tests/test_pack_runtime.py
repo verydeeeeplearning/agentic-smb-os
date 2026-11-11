@@ -223,12 +223,13 @@ class PackBuilderTest(PackFixture):
         self.assertFalse(report.valid)
         self.assertEqual([error['code'] for error in report.errors], ['tool_pack_not_enabled'])
 
-    def test_the_candidate_is_a_pack_draft_asset_that_cannot_be_published_or_used_for_a_spend_goal(self):
+    def test_the_candidate_is_a_pack_draft_asset_that_is_not_published_untried_or_used_for_a_spend_goal(self):
         _draft, report, version = self.candidate()
         self.assertEqual((version.execution_mode, version.publication_kind), ('pack_draft', 'evaluation_candidate'))
         self.assertEqual(report._candidate(), version)
-        with self.assertRaises(ControlError):
-            report._publish()
+        with self.assertRaises(ControlError) as caught:
+            report._publish()  # test_pack_publish.py holds the rule: a verified real-model run of this asset comes first
+        self.assertEqual(caught.exception.code, 'exact_candidate_real_evaluation_required')
         with self.assertRaises(ControlError) as caught:
             version.with_user(self.manager)._new_trial_goal('A spend goal must not start from a pack asset.')
         self.assertEqual(caught.exception.code, 'pack_asset_not_for_goals')

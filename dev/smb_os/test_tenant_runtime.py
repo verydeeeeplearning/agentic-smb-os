@@ -2,6 +2,7 @@
 
 The control plane is replaced by the saas in-memory fakes, so these tests need no database and no Odoo."""
 
+import json
 import time
 import types
 import unittest
@@ -16,7 +17,9 @@ sys.path.insert(0, str(ROOT))
 
 from saas.application.dtos import AcquireLeaseRequest, ProvisionTenantRequest, TenantRequest  # noqa: E402
 from saas.domain.errors import LeaseLostError  # noqa: E402
-from saas.tests.fakes import World  # noqa: E402
+from saas.domain.secret import Secret  # noqa: E402
+from saas.domain.service_role import ServiceRole  # noqa: E402
+from saas.tests.fakes import ROLES, World  # noqa: E402
 from saas.tests.wiring import (acquire_lease, assign_worker, provision_tenant, release_lease, renew_lease,  # noqa: E402
                                suspend_tenant)
 
@@ -143,6 +146,31 @@ class AssignedModeTest(unittest.TestCase):
             self.assertIn('worker_key', served.settings)
             self.assertNotIn('crm_worker_key', served.settings)  # the tenant has that role too; this worker did not ask for it
             self.assertEqual(served.settings['worker_key'], w.secrets.get('cafe2', 'service/control_worker').reveal())
+
+    def collecting_world(self):
+        w = World()
+        collect = ServiceRole('operations_worker', ('agentic_smb.group_smb_operations_worker',), 'smb_operations')
+        provision_tenant(w, roles=ROLES + (collect,)).execute(ProvisionTenantRequest('req-1', 'cafe1', 'starter'))
+        w.secrets.put('cafe1', 'connector/toss_place_420000000001', Secret(json.dumps({'access_key': 'ACCESS-VALUE', 'secret_key': 'SECRET-VALUE'})))
+        self.w, self.plane = w, plane_for(w)
+
+    def test_a_worker_that_collects_gets_the_provider_credentials_of_its_tenant_by_name(self):
+        self.collecting_world()
+        with self.serve(roles=('control_worker', 'operations_worker')) as served:
+            self.assertEqual(served.settings['connector_credentials'],
+                             {'connector/toss_place_420000000001': {'access_key': 'ACCESS-VALUE', 'secret_key': 'SECRET-VALUE'}})
+            self.assertEqual(served.settings['operations_worker_key'], self.w.secrets.get('cafe1', 'service/operations_worker').reveal())
+
+    def test_a_worker_that_does_not_collect_gets_no_provider_credentials(self):
+        self.collecting_world()
+        with self.serve(roles=('control_worker',)) as served:
+            self.assertEqual(served.settings['connector_credentials'], {})
+
+    def test_a_settings_file_cannot_hand_in_provider_credentials_of_its_own(self):
+        self.collecting_world()
+        settings = dict(ASSIGNED, connector_credentials={'connector/toss_place_420000000001': {'access_key': 'FROM-THE-FILE', 'secret_key': 'X'}})
+        with self.serve(roles=('control_worker',), settings=settings) as served:
+            self.assertEqual(served.settings['connector_credentials'], {})
 
     def test_the_runtime_store_and_the_model_connection_come_from_the_assignment(self):
         with self.serve() as served:

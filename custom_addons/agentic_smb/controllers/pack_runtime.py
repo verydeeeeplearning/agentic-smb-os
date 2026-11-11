@@ -64,5 +64,22 @@ class PackRuntimeController(ControlController):
             if action == 'run':
                 self._fields(body, ('subject',))
                 return request.env['smb.pack.run']._new(version, body['subject'], key)._as_payload()
+            if action == 'schedule':
+                self._fields(body, ('subject', 'kind', 'minutes'))
+                return request.env['smb.pack.schedule']._new(version, body['subject'], body['kind'], body['minutes'], '', key)._as_payload()
             raise ControlError('unsupported_action', 404)
         return self._control_call('manager', execute)
+
+    @http.route('/smb/v1/schedules/<string:reference>/<string:action>', type='jsonrpc', auth='bearer', bearer_scope='smb_control', methods=['POST'])
+    def schedule(self, reference, action, **body):
+        def execute():
+            if (reference, action) == ('due', 'list'):  # the same address shape as every other worker route; no schedule is called 'due'
+                self._fields(body, ())
+                return {'due': request.env['smb.pack.schedule']._due()}
+            schedule = self._control_record('smb.pack.schedule', reference)
+            key = identifier(request.httprequest.headers.get('Idempotency-Key', ''))
+            if action == 'start':
+                self._fields(body, ('target',))
+                return schedule._start(body['target'], key)._as_payload()
+            raise ControlError('unsupported_action', 404)
+        return self._control_call('worker', execute)

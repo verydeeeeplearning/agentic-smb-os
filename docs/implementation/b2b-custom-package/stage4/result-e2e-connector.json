@@ -1,0 +1,269 @@
+{
+  "checks": {
+    "without a key file the registration of provider keys is refused and says which setting is missing": true,
+    "the key file is written once, holds 256 bits and is never replaced": true,
+    "secrets of the plain development store are moved into the encrypted store and their plain file is removed": true,
+    "the customer environment is active and its secrets are in the encrypted file only: the names are readable, no value is": true,
+    "a connection the manager made with the keys of the public mock store does not count as registered": true,
+    "the operator cannot register the same provider store beside the connection that is there, and no key is kept for it": true,
+    "an unknown store, an unknown provider, a store reference of another shape, a missing key field and a real store are refused, and nothing is kept for any of them": true,
+    "the registration prints where the keys are kept and none of them; the customer database holds that name and the connection": true,
+    "the keys are in the encrypted file under that name, readable only with the key file": true,
+    "with the connection the operator registered, the acceptance check of the connection passes": true,
+    "with keys the provider refuses, the day collection fails, nothing is posted and the owner is alerted": true,
+    "registering the right keys replaces the keys of the same connection": true,
+    "the same command now collects the whole business day; while no product code is mapped no sales order is made and no stock moves, and the alert is closed because the provider answered": true,
+    "after the manager mapped the product codes the same command, run again, turns two orders into sales orders: their goods leave the stock and the day is reconciled": true,
+    "after the operator's first collection the collection checks of the acceptance pass": true,
+    "a page that fails ends the slot as failed: nothing is posted and the owner is alerted about the gap": true,
+    "a slot is attempted once: a second pass in the same slot reads nothing although the provider answers again": true,
+    "keys the provider refuses end the slot as failed and alert the owner": true,
+    "an answer that comes too late ends the slot as failed after the time limit of the client; the pass does not hang": true,
+    "before its module is installed the customer database refuses the second provider, and its key is not kept": true,
+    "no file of the product addons mentions the second provider: it is an adapter and a registry entry outside them": true,
+    "once the module is installed the operator registers the second provider with its own key and the \"goods leave later\" policy": true,
+    "the next slot reads the running day from its start again: the orders that were missed become sales orders, their goods leave the stock, and the alerts are closed": true,
+    "the same pass reads the second provider through its own adapter: its paid sales become sales orders whose goods wait, and the stock does not move": true,
+    "the slot after it reads only what is new: its window starts where the last complete collection ended, one order is added and none is booked twice": true,
+    "the running day is collected but not reconciled: reconciling belongs to its close": true,
+    "a second store of the customer cannot take the same provider store: the keys of the first connection stay as they are": true,
+    "the file of the secret store holds no key, token or password in plain text or in base64": true,
+    "no service key, gateway token, password or provider key is in a command output, a log, a kept provider answer or the settings of the worker": true,
+    "none of them is in any table of the customer database": true,
+    "none of them is in any table of the control database": true,
+    "none of them is in any table of the runtime database": true
+  },
+  "timings_seconds": {
+    "init-control": 2.4,
+    "provision the package": 97.0,
+    "acceptance with a connection the manager made": 4.3,
+    "acceptance after the registration": 5.3,
+    "wait for the Odoo server": 0.5,
+    "day collection with refused keys": 1.5,
+    "day collection before the products are mapped": 2.1,
+    "day collection with the right keys": 2.6,
+    "acceptance after the first collection": 5.4,
+    "pass: a page of the provider fails": 3.0,
+    "pass: the same slot again": 2.4,
+    "pass: the provider refuses the keys": 2.9,
+    "pass: the provider answers too late": 13.3,
+    "install the module of the second provider": 7.7,
+    "wait for the next 5-minute slot (recovery)": 232.1,
+    "pass: the provider answers again": 5.5,
+    "wait for the next 5-minute slot (what is new)": 292.9,
+    "pass: one new order": 2.8,
+    "scan the customer database": 1.8,
+    "scan the control database": 0.0,
+    "scan the runtime database": 0.0,
+    "whole run": 757.1
+  },
+  "numbers": {
+    "business days": {
+      "collected by the operator": "2026-11-10",
+      "running": "2026-11-11",
+      "timezone": "Asia/Seoul"
+    },
+    "collections of the first business day": {
+      "order collections": 2,
+      "reconciliations": 2
+    },
+    "slots": [
+      {
+        "pass": "page failure",
+        "status": "failed",
+        "window": {
+          "from": "2026-11-10T15:00:00Z",
+          "to": "2026-11-11T02:10:28.580659Z"
+        },
+        "provider_error": {
+          "code": "provider_unavailable",
+          "http_status": 503,
+          "retry_after_seconds": null,
+          "raw_ref": ".local/smb-os/schedules/raw/wf3b9b80/dfdd910e254337c384266646747cfcff0cd439a1333253d8f51ca24b3ad8af21.json",
+          "completed_pages": [
+            {
+              "raw_ref": ".local/smb-os/schedules/raw/wf3b9b80/9abc06d568c151260ad69c3c51a7335f930c60b0389f4ae8f1b142288b4d1a56.json",
+              "raw_hash": "9abc06d568c151260ad69c3c51a7335f930c60b0389f4ae8f1b142288b4d1a56",
+              "received_at": "2026-11-11T02:10:28.684364Z",
+              "page_index": 1,
+              "item_count": 2,
+              "terminal": false
+            }
+          ]
+        }
+      },
+      {
+        "pass": "refused keys",
+        "status": "failed",
+        "window": {
+          "to": "2026-11-11T02:10:28.580659Z",
+          "from": "2026-11-10T15:00:00Z"
+        },
+        "provider_error": {
+          "code": "auth_error",
+          "http_status": 401,
+          "retry_after_seconds": null,
+          "raw_ref": ".local/smb-os/schedules/raw/wf3b9b80/e2c8c371d9a7ca603ddafd3d2a3d33f8f35ec72b0c18af9ef0ec1e3f58ef0802.json",
+          "completed_pages": []
+        }
+      },
+      {
+        "pass": "late answer",
+        "status": "failed",
+        "window": {
+          "to": "2026-11-11T02:10:28.580659Z",
+          "from": "2026-11-10T15:00:00Z"
+        },
+        "provider_error": {
+          "code": "transport_unavailable",
+          "http_status": null,
+          "retry_after_seconds": null,
+          "raw_ref": null,
+          "completed_pages": []
+        }
+      },
+      {
+        "pass": "recovery",
+        "status": "collected",
+        "window": {
+          "from": "2026-11-10T15:00:00Z",
+          "to": "2026-11-11T02:15:07.046743Z"
+        },
+        "provider_error": null
+      },
+      {
+        "pass": "new order",
+        "status": "collected",
+        "window": {
+          "from": "2026-11-11T02:15:07.046743Z",
+          "to": "2026-11-11T02:20:05.957110Z"
+        },
+        "provider_error": null
+      }
+    ],
+    "commands": [
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 1.0
+      },
+      {
+        "command": "secret-key-new",
+        "exit": 0,
+        "seconds": 1.0
+      },
+      {
+        "command": "secret-key-new",
+        "exit": 1,
+        "seconds": 0.9
+      },
+      {
+        "command": "init-control",
+        "exit": 0,
+        "seconds": 2.4
+      },
+      {
+        "command": "package-draft",
+        "exit": 0,
+        "seconds": 1.0
+      },
+      {
+        "command": "provision",
+        "exit": 0,
+        "seconds": 97.0
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 4.3
+      },
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 3.8
+      },
+      {
+        "command": "connectors",
+        "exit": 0,
+        "seconds": 0.9
+      },
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 3.7
+      },
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 0.8
+      },
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 0.8
+      },
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 0.8
+      },
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 4.0
+      },
+      {
+        "command": "connectors",
+        "exit": 0,
+        "seconds": 0.8
+      },
+      {
+        "command": "connector-register",
+        "exit": 0,
+        "seconds": 3.8
+      },
+      {
+        "command": "connectors",
+        "exit": 0,
+        "seconds": 0.9
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 5.3
+      },
+      {
+        "command": "connector-register",
+        "exit": 0,
+        "seconds": 4.9
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 5.4
+      },
+      {
+        "command": "connectors",
+        "exit": 0,
+        "seconds": 0.8
+      },
+      {
+        "command": "connector-register",
+        "exit": 2,
+        "seconds": 3.8
+      }
+    ],
+    "connections": {
+      "toss_place": {
+        "credential_ref": "control:connector/toss_place_420000000001",
+        "fulfilment": "immediate"
+      },
+      "sample_pos": {
+        "credential_ref": "control:connector/sample_pos_c42c2110e26665d0",
+        "fulfilment": "deferred"
+      },
+      "made by the manager, not counted": "f1a3b8b2-89c1-47d5-a285-5caf977f9b82"
+    }
+  },
+  "tenant": "wf3b9b80"
+}

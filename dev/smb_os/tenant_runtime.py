@@ -187,9 +187,13 @@ def _control_plane(settings):
 
 
 def _resolved(settings, assignment) -> dict:
+    from saas.domain.connector import unpack
     merged = {key: value for key, value in settings.items() if key != 'assignment'}
     merged.update(url=assignment.odoo_url, runtime_dsn=assignment.runtime_dsn.reveal(),
                   model_base_url=assignment.gateway_url.rstrip('/') + '/v1', model_api_key=assignment.gateway_token.reveal())
+    # The provider credentials of the tenant's connections, by the name each connection carries. They come from the
+    # assignment only: whatever the settings file holds under this name is replaced.
+    merged['connector_credentials'] = {name: unpack(secret) for name, secret in assignment.connector_credentials.items()}
     for role, key in assignment.service_keys.items():
         merged[SETTINGS_KEYS.get(role, f'{role}_key')] = key.reveal()
     merged['assignment'] = {'tenant_id': assignment.lease.tenant_id, 'workload': assignment.lease.workload,

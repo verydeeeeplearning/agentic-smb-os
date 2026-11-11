@@ -1,7 +1,8 @@
-"""Draft, compile and trial-candidate steps for tool pack workflows (``smb-pack-1``, definition schema 6).
+"""Draft, compile, trial-candidate and publish steps for tool pack workflows (``smb-pack-1``, definition schema 6).
 
-Publishing is not open to pack assets. The existing publish rule needs a verified real-model run of the exact asset,
-and pack runs are tried with a model stand-in until the approval stage exists.
+A pack asset is published on the same kind of evidence as an Agent asset: a verified real-model run of exactly this
+compilation whose trace was received. The evidence is a pack run (``smb.pack.run``), because a pack asset never starts a
+spend goal. A run tried with a model stand-in proves nothing about the model and is not accepted.
 """
 
 from odoo import models
@@ -85,6 +86,31 @@ class PackCompilation(models.Model):
 
     @atomic
     def _publish(self):
-        if self._is_pack():
-            raise ControlError('pack_publication_not_open')
-        return super()._publish()
+        if not self._is_pack():
+            return super()._publish()
+        role(self.env, 'manager')
+        report = self._scope(active=True)
+        draft = report.revision_id.definition_id
+        draft._lock()
+        report._validate(fresh=True)
+        if draft.current_revision_id != report.revision_id:
+            raise ControlError('draft_head_changed')
+        published = report.version_ids.filtered(lambda version: version.publication_kind == 'published_asset')
+        if published:
+            return published
+        runs = self.env['smb.pack.run'].search([('version_id.compilation_id', '=', report.id), ('execution_kind', '=', 'real'),
+                                                ('status', '=', 'verified')], order='id desc')
+        accepted = runs.filtered(lambda run: run.version_id.artifact_hash == report.artifact_hash and run.draft_id
+                                 and (run.result or {}).get('verified') is True and run.result.get('facts_hash') == run.facts_hash)
+        if not accepted:
+            raise ControlError('exact_candidate_real_evaluation_required')
+        run = accepted[0]
+        run._trace_ready()
+        version = self.env['smb.agent.version']._make(report.store_id, {
+            'name': draft.name, 'definition': report.manifest, 'artifact_hash': report.artifact_hash,
+            'execution_mode': EXECUTION_MODE, 'publication_kind': 'published_asset', 'compilation_id': report.id,
+            'pack_evaluation_run_id': run.id})
+        draft._set({'published_version_id': version.id})
+        report._event('pack.published', {'version_ref': version.public_id, 'artifact_hash': report.artifact_hash,
+                                         'evaluation_run_ref': run.public_id, 'pack_id': report.manifest['pack_id']})
+        return version

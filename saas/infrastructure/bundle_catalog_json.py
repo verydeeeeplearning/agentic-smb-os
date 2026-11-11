@@ -6,7 +6,7 @@ from pathlib import Path
 from saas.domain.errors import InvalidBundleError, InvalidPackageSpecError
 from saas.domain.package import BundleCatalog, BundleSpec, PackageSpec
 
-_LISTS = ('modules', 'tool_packs', 'connectors', 'workflows', 'requires', 'setup')
+_LISTS = ('modules', 'tool_packs', 'connectors', 'workflows', 'requires', 'setup', 'checks')
 _KEYS = {'id', 'title', 'required', *_LISTS}
 
 
@@ -14,7 +14,8 @@ class JsonBundleCatalogReader:
     """Implements BundleCatalogPort. File shape:
 
     {"bundles": [{"id": "pos.toss_sales", "title": "...", "modules": ["agentic_smb_pos_sales"], "tool_packs": ["pos.sales"],
-                  "connectors": [], "workflows": [], "requires": ["sales.orders"], "setup": ["warehouse"], "required": false}]}
+                  "connectors": [], "workflows": [], "requires": ["sales.orders"], "setup": ["warehouse"],
+                  "checks": ["connection_registered"], "required": false}]}
 
     Only `id` and `title` are needed. An item the reader does not know is an error, so a misspelled key cannot be ignored."""
 
@@ -38,6 +39,19 @@ class JsonBundleCatalogReader:
                 raise InvalidBundleError(f'bundle {item["id"]}: {name} is a list')
             lists[name] = tuple(value)
         return BundleSpec(item['id'], item['title'], required=item.get('required', False), **lists)
+
+
+def write_package_spec(path: Path, spec: PackageSpec) -> None:
+    """Write a package as a JSON file a person can read and edit. A file that exists is never replaced."""
+    path = Path(path)
+    text = json.dumps(spec.as_record(), ensure_ascii=False, indent=2) + '\n'
+    try:
+        with path.open('x', encoding='utf-8', newline='\n') as handle:
+            handle.write(text)
+    except FileExistsError:
+        raise ValueError(f'{path.name} already exists; a draft never replaces a file') from None
+    except OSError as error:
+        raise ValueError(f'{path.name} cannot be written: {error.strerror or error}') from error
 
 
 def read_package_spec(path: Path) -> PackageSpec:

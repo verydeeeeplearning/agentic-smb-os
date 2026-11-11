@@ -1,7 +1,7 @@
 """Data that crosses the use-case boundary. Plain values only, no domain entities."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -221,6 +221,8 @@ class WorkerAssignment:
     runtime_dsn: Secret
     gateway_url: str
     gateway_token: Secret
+    # The provider credentials of the tenant's connections, by secret name. Empty unless the worker asked for the collecting role.
+    connector_credentials: Mapping[str, Secret] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -354,6 +356,107 @@ class UpgradeReport:
     templates: tuple[TemplateUpgrade, ...]
     tenants: tuple[TenantUpgrade, ...]
     stopped: bool  # some tenants were not started because a template or too many tenants failed
+
+
+@dataclass(frozen=True)
+class DraftPackageRequest:
+    tenant_id: str
+    bundles: tuple[str, ...]  # what the customer asked for; required bundles and requirements are added
+    revision: int = 1
+    model_budget_micro_usd: int | None = None
+
+
+@dataclass(frozen=True)
+class PackageDraft:
+    spec: PackageSpec
+    added_bundles: tuple[str, ...]  # in the draft although nobody asked for them
+
+
+@dataclass(frozen=True)
+class BundleView:
+    bundle_id: str
+    title: str
+    required: bool
+    modules: tuple[str, ...]
+    tool_packs: tuple[str, ...]
+    connectors: tuple[str, ...]
+    workflows: tuple[str, ...]
+    requires: tuple[str, ...]
+    setup: tuple[str, ...]
+    checks: tuple[str, ...]  # the acceptance checks the bundle declares; the checks of its modules, packs and workflows follow by themselves
+
+
+@dataclass(frozen=True)
+class AcceptanceRequest:
+    tenant_id: str
+
+
+@dataclass(frozen=True)
+class AcceptanceItemView:
+    owner: str  # the bundle that asks for the check, or 'custom_modules'
+    check: str
+    subject: str  # the workflow, for the checks of a delivered workflow; otherwise empty
+    verdict: str  # passed, failed or unknown
+    detail: str
+
+
+@dataclass(frozen=True)
+class AcceptanceReport:
+    """One run of the acceptance checks. `outcome` is accepted only when every item passed."""
+    tenant_id: str
+    revision: int
+    digest: str
+    checked_at: datetime
+    outcome: str  # accepted, rejected or incomplete
+    passed: int
+    failed: int
+    unknown: int
+    items: tuple[AcceptanceItemView, ...]
+    facts_error: str | None = None  # why Odoo could not be asked, when it could not
+
+
+@dataclass(frozen=True)
+class ScheduleAssignment:
+    """One tenant a schedule service has to serve: the workload whose lease it takes and the service roles it asks for."""
+    tenant_id: str
+    workload: str
+    roles: tuple[str, ...]
+    workflows: tuple[str, ...]  # what the applied package delivers
+
+
+@dataclass(frozen=True)
+class RegisterConnectorRequest:
+    """One store of a customer at one provider. The credentials are secrets, so printing the request shows none of them."""
+    tenant_id: str
+    store_ref: str  # the public id of the store in the customer database
+    provider: str
+    merchant_ref: str  # how the provider names the store
+    name: str
+    credentials: Mapping[str, Secret]  # exactly the credential fields of the provider
+    mode: str  # never assumed: the keys of a mock connection are sent to a mock address on the worker's computer
+    fulfilment: str = 'immediate'
+    owner_login: str | None = None  # the manager who receives the alerts; the first manager of the store when missing
+
+
+@dataclass(frozen=True)
+class ConnectionRegistered:
+    """What the customer database answers to a registration."""
+    connection_ref: str
+    created: bool  # False when the connection was there already
+    owner_login: str
+
+
+@dataclass(frozen=True)
+class ConnectorRegistration:
+    tenant_id: str
+    connection_ref: str
+    provider: str
+    merchant_ref: str
+    store_ref: str
+    credential_ref: str  # what the customer database keeps instead of the credentials
+    mode: str
+    fulfilment: str
+    created: bool
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ from saas.domain.errors import (BundleRequirementCycleError, BundleRequirementNo
                                 InvalidBundleError, InvalidCustomModuleError, InvalidPackageSpecError, InvalidTenantIdError,
                                 RequiredBundleMissingError, RequiredBundleNotIncludedError, ToolPackModulesMissingError,
                                 UndeclaredConnectorError, UndeclaredWorkflowError, UnknownBundleError)
-from saas.domain.package import SETUP_STEPS, BundleCatalog, BundleSpec, PackageSpec, choose_template
+from saas.domain.package import ACCEPTANCE_CHECKS, SETUP_STEPS, BundleCatalog, BundleSpec, PackageSpec, choose_template
 from saas.domain.tool_pack import ToolPackCatalog, ToolPackSpec
 
 CORE = BundleSpec('platform.core', 'Agent platform', modules=('agentic_smb',), required=True)
@@ -58,6 +58,18 @@ class BundleSpecTest(unittest.TestCase):
 
     def test_the_known_setup_steps_have_one_fixed_order(self):
         self.assertEqual(SETUP_STEPS, ('company_currency_krw', 'warehouse'))
+
+    def test_the_acceptance_checks_a_bundle_may_declare_have_one_fixed_order(self):
+        self.assertEqual(ACCEPTANCE_CHECKS, ('store_ready', 'run_account_joined', 'collect_account_joined', 'connection_registered',
+                                             'catalog_collected', 'orders_collected', 'day_reconciled'))
+
+    def test_a_bundle_declares_only_acceptance_checks_the_control_plane_can_judge_and_each_once(self):
+        self.assertEqual(BundleSpec('sales.orders', 'Title').checks, ())
+        self.assertEqual(BundleSpec('sales.orders', 'Title', checks=('store_ready',)).checks, ('store_ready',))
+        # modules_installed follows from the modules of a bundle; it is never declared
+        for bad in (('store_opened',), ('store_ready', 'store_ready'), ('modules_installed',), 'store_ready', (7,)):
+            with self.subTest(checks=bad), self.assertRaises(InvalidBundleError):
+                BundleSpec('sales.orders', 'Title', checks=bad)
 
 
 class BundleCatalogTest(unittest.TestCase):
@@ -213,6 +225,36 @@ class ResolveTest(unittest.TestCase):
         twin = BundleSpec('sales.quotes', 'Quotes', modules=('sale_management', 'sale_pdf_quote_builder'))
         contents = catalog(CORE, SALES, twin).resolve(spec('platform.core', 'sales.orders', 'sales.quotes'))
         self.assertEqual(contents.modules, ('agentic_smb', 'sale_management', 'contacts', 'sale_pdf_quote_builder'))
+
+
+class DraftTest(unittest.TestCase):
+    def test_a_draft_holds_the_asked_bundles_the_required_ones_and_everything_they_require_in_the_order_of_the_catalog(self):
+        draft = catalog().draft('cafe001', ('pos.toss_sales',))
+        self.assertEqual(draft.bundles, ('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales'))
+        self.assertEqual((draft.tenant_id, draft.revision, draft.custom_modules, draft.model_budget_micro_usd), ('cafe001', 1, (), None))
+
+    def test_a_draft_takes_every_workflow_and_connector_its_bundles_offer(self):
+        draft = catalog().draft('cafe001', ('pos.toss_sales',))
+        self.assertEqual((draft.workflows, draft.connectors), (('pos.daily_close',), ('toss_place',)))
+        self.assertEqual(catalog().draft('cafe001', ('sales.orders',)).workflows, ())
+
+    def test_requirements_are_followed_through_more_than_one_bundle(self):
+        loyalty = BundleSpec('pos.loyalty', 'Loyalty', modules=('loyalty',), requires=('pos.toss_sales',))
+        draft = catalog(CORE, SALES, STOCK, POS, loyalty).draft('cafe001', ('pos.loyalty', 'pos.loyalty'))
+        self.assertEqual(draft.bundles, ('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales', 'pos.loyalty'))
+
+    def test_a_draft_is_a_package_the_catalog_accepts_and_no_bundle_asked_for_gives_the_platform_alone(self):
+        for asked in ((), ('sales.orders',), ('pos.toss_sales', 'sales.orders')):
+            with self.subTest(asked=asked):
+                catalog().resolve(catalog().draft('cafe001', asked, revision=4, model_budget_micro_usd=7))
+        self.assertEqual(catalog().draft('cafe001', ()).bundles, ('platform.core',))
+        self.assertEqual((catalog().draft('cafe001', (), revision=4).revision, catalog().draft('cafe001', (), model_budget_micro_usd=7).model_budget_micro_usd), (4, 7))
+
+    def test_a_bundle_the_catalog_does_not_have_and_a_bad_customer_id_are_refused(self):
+        with self.assertRaises(UnknownBundleError):
+            catalog().draft('cafe001', ('pos.naver_sales',))
+        with self.assertRaises(InvalidTenantIdError):
+            catalog().draft('Cafe 001', ('sales.orders',))
 
 
 class BundleModulesTest(unittest.TestCase):

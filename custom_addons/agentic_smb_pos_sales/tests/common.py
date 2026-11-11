@@ -74,8 +74,8 @@ def pages(counts):
 
 def orders_envelope(orders=None, *, sync_ref=None, window=None):
     orders = retail_orders() if orders is None else orders
-    return {'sync_ref': sync_ref or str(uuid4()), 'merchant_ref': MERCHANT, 'mode': 'mock_contract',
-            'contract_version': 'toss-place-orders@1',
+    return {'provider': 'toss_place', 'sync_ref': sync_ref or str(uuid4()), 'merchant_ref': MERCHANT, 'mode': 'mock_contract',
+            'contract_version': 'pos-orders@1',
             'window': window or {'from': iso(anchor() - timedelta(hours=1)), 'to': iso(anchor() + timedelta(hours=1))},
             'pages': pages((len(orders), 0)), 'orders': orders, 'completed_at': iso(datetime.now(timezone.utc).replace(microsecond=0)),
             'complete_window': True, 'quarantines': [], 'observations': []}
@@ -83,8 +83,8 @@ def orders_envelope(orders=None, *, sync_ref=None, window=None):
 
 def catalog_envelope(items=None, *, catalog_ref=None):
     items = [item(position) for position in range(4)] if items is None else items
-    return {'catalog_ref': catalog_ref or str(uuid4()), 'merchant_ref': MERCHANT, 'mode': 'mock_contract',
-            'contract_version': 'toss-place-catalog@1', 'pages': pages((len(items), 0)), 'items': items,
+    return {'provider': 'toss_place', 'catalog_ref': catalog_ref or str(uuid4()), 'merchant_ref': MERCHANT, 'mode': 'mock_contract',
+            'contract_version': 'pos-catalog@1', 'pages': pages((len(items), 0)), 'items': items,
             'completed_at': iso(datetime.now(timezone.utc).replace(microsecond=0)), 'complete': True,
             'quarantines': [], 'observations': []}
 

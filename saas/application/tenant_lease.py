@@ -11,6 +11,7 @@ from saas.application.dtos import (AcquireLeaseRequest, AssignWorkerRequest, Lea
 from saas.application.errors import LeaseUnavailableError, MissingSecretError, TenantNotFoundError
 from saas.application.ports import ClockPort, SecretStorePort, TenantLeasePort, TenantRegistryPort
 from saas.application.tenant_support import load_tenant
+from saas.domain.connector import COLLECTING_ROLE, CREDENTIAL_PREFIX
 from saas.domain.errors import InvalidServiceRoleError, LeaseLostError
 from saas.domain.lease import Lease, claim, release, renew, valid_holder, valid_ttl, valid_workload
 from saas.domain.secret import Secret
@@ -75,7 +76,8 @@ class ReleaseTenantLease:
 class AssignWorker:
     """Gives a worker its lease together with everything it needs for that tenant, and nothing more.
 
-    The worker receives the keys of the roles it asks for, never the others, and never the administrator password."""
+    The worker receives the keys of the roles it asks for, never the others, and never the administrator password. The
+    provider credentials of the tenant's connections go only to a worker that asked for the role that collects."""
 
     def __init__(self, acquire: AcquireTenantLease, release_lease: ReleaseTenantLease, registry: TenantRegistryPort,
                  secrets: SecretStorePort, *, odoo_url_template: str, gateway_url: str):
@@ -97,10 +99,14 @@ class AssignWorker:
         if not_granted:
             raise InvalidServiceRoleError(f'tenant {tenant.tenant_id} has no service role {not_granted}')
         keys = {role: self._secret(tenant.tenant_id, f'service/{role}') for role in request.roles}
+        credentials = {}
+        if COLLECTING_ROLE in request.roles:
+            credentials = {name: self._secret(tenant.tenant_id, name) for name in self._secrets.names(tenant.tenant_id)
+                           if name.startswith(CREDENTIAL_PREFIX)}
         return WorkerAssignment(
             lease=grant, odoo_url=self._odoo_url_template.format(tenant_id=tenant.tenant_id), service_keys=keys,
             runtime_dsn=self._secret(tenant.tenant_id, 'runtime_dsn'), gateway_url=self._gateway_url,
-            gateway_token=self._secret(tenant.tenant_id, 'gateway_token'))
+            gateway_token=self._secret(tenant.tenant_id, 'gateway_token'), connector_credentials=credentials)
 
     def _secret(self, tenant_id: str, name: str) -> Secret:
         secret = self._secrets.get(tenant_id, name)

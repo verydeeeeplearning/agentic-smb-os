@@ -1,96 +1,40 @@
-"""Bounded, GET-only Toss Place collection; live credentials are never logged."""
+"""Bounded, GET-only Toss Place collection; live credentials are never logged.
+
+Orders and catalog items leave this adapter in the common contract (``pos_contract``), in an envelope that names the
+provider. The payment collection keeps its own, older contract ``toss-place-payments@1``.
+"""
 
 import argparse
 from collections import Counter
-from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
 import re
 import time
 from urllib.parse import urlsplit
-from uuid import UUID, uuid4
 
 import requests
+
+from pos_contract import (CATALOG_CONTRACT, MAX_INTEGER, ORDERS_CONTRACT, ProviderError, amount, canonical, catalog_envelope, code,  # noqa: F401
+                          content_hash, count, identifier, optional_stamp, orders_envelope, page_bounds, reference, stamp, text, utc_now,
+                          valid_barcode, window)
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / '.local/smb-os/i7'
 BASE_URL = 'https://open-api.tossplace.com'
+PROVIDER = 'toss_place'
 CONTRACT_VERSION = 'toss-place-payments@1'
 OPENAPI_VERSION = '2026-11-01'
 ORDER_STATES = ('REQUESTED', 'OPENED', 'COMPLETED', 'CANCELLED')
 PAYMENT_STATES = ('APPROVED', 'CANCELLED')
 SOURCE_TYPES = ('CASH', 'CARD', 'PREPAID_VALUE', 'ACCOUNT_TRANSFER', 'BARCODE', 'EXTERNAL')
-MAX_INTEGER = 9223372036854775807
-ORDERS_CONTRACT_VERSION = 'toss-place-orders@1'
-CATALOG_CONTRACT_VERSION = 'toss-place-catalog@1'
+ORDERS_CONTRACT_VERSION, CATALOG_CONTRACT_VERSION = ORDERS_CONTRACT, CATALOG_CONTRACT
 PRICE_TYPES = ('FIXED', 'VARIABLE', 'UNIT')
 DINING_OPTIONS = ('HERE', 'TOGO', 'DELIVERY', 'PICKUP')
 ITEM_STATES = ('ON_SALE', 'SOLD_OUT')
 CHARGE_FIELDS = (('list_minor', 'listPrice'), ('discount_minor', 'discountAmount'), ('tip_minor', 'tipAmount'),
                  ('service_minor', 'serviceChargeAmount'), ('tax_minor', 'taxAmount'), ('supply_minor', 'supplyAmount'),
                  ('tax_exempt_minor', 'taxExemptAmount'), ('total_minor', 'totalAmount'))
-
-
-def canonical(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
-
-
-def content_hash(value):
-    return hashlib.sha256(canonical(value).encode()).hexdigest()
-
-
-def utc_now():
-    return datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
-
-
-def stamp(value):
-    if not isinstance(value, str) or not 1 <= len(value) <= 64:
-        raise ValueError('invalid_timestamp')
-    parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    if parsed.tzinfo is None:
-        raise ValueError('timestamp_offset_required')
-    # fromisoformat normalizes invalid offset minutes instead of rejecting them.
-    if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', value):
-        raise ValueError('invalid_timestamp')
-    return parsed.astimezone(timezone.utc).isoformat(timespec='microseconds').replace('+00:00', 'Z')
-
-
-def identifier(value):
-    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value):
-        raise ValueError('invalid_identifier')
-    return value
-
-
-def amount(value):
-    if type(value) is not int or not 0 <= value <= MAX_INTEGER:
-        raise ValueError('invalid_amount')
-    return str(value)
-
-
-def count(value, minimum=1, maximum=100000):
-    if type(value) is not int or not minimum <= value <= maximum:
-        raise ValueError('invalid_count')
-    return value
-
-
-def text(value, limit=200):
-    if not isinstance(value, str) or not 1 <= len(value.strip()) <= limit:
-        raise ValueError('invalid_text')
-    return value.strip()
-
-
-def code(value, limit=64):
-    """A provider code that an operator typed. A missing or blank code is None; it is never replaced by a title."""
-    if value is None:
-        return None
-    if not isinstance(value, str) or len(value) > limit:
-        raise ValueError('invalid_code')
-    return value.strip() or None
-
-
-def optional_stamp(value):
-    return stamp(value) if value is not None else None
 
 
 def payment_snapshot(payment, order_id):
@@ -146,7 +90,7 @@ def item_snapshot(item):
     price = item['price']
     barcode = price.get('barcode')
     if (item.get('state') not in ITEM_STATES or type(item.get('enabled')) is not bool or price.get('priceType') not in PRICE_TYPES
-            or (barcode is not None and (not isinstance(barcode, str) or not re.fullmatch(r'[0-9A-Za-z-]{1,64}', barcode)))):
+            or not valid_barcode(barcode)):
         raise ValueError('unsupported_item')
     return {'item_id': identifier(item.get('id')), 'code': code(item.get('code')), 'title': text(item.get('title')),
             'category_title': text(item['category'].get('title')), 'state': item['state'], 'enabled': item['enabled'],
@@ -167,21 +111,15 @@ def reject_constant(_value):
     raise ValueError('non_json_number')
 
 
-class TossPlaceError(RuntimeError):
-    def __init__(self, code, *, status=None, retry_after_seconds=None, raw_ref=None, pages=None):
-        self.code, self.status = code, status
-        self.retry_after_seconds, self.raw_ref = retry_after_seconds, raw_ref
-        self.pages = pages or []
-        super().__init__(code)
-
-    def payload(self):
-        return {'code': self.code, 'http_status': self.status, 'retry_after_seconds': self.retry_after_seconds,
-                'raw_ref': self.raw_ref, 'completed_pages': self.pages}
+class TossPlaceError(ProviderError):
+    """Toss Place could not be read."""
 
 
 class TossPlaceClient:
+    provider = PROVIDER
+
     def __init__(self, access_key, secret_key, merchant_ref, *, mode='live_readonly', base_url=BASE_URL,
-                 raw_directory=None, allowed_mock_ports=(8877,)):
+                 raw_directory=None, allowed_mock_ports=(8877,), timeout=(3, 10)):
         if mode not in ('live_readonly', 'mock_contract'):
             raise ValueError('invalid_provider_mode')
         parsed = urlsplit(base_url)
@@ -196,7 +134,10 @@ class TossPlaceClient:
             raise ValueError('invalid_merchant_ref')
         if any(not isinstance(key, str) or not 1 <= len(key) <= 4096 for key in (access_key, secret_key)):
             raise ValueError('provider_credentials_required')
-        self.mode, self.base_url, self.merchant_ref = mode, base_url, merchant_ref
+        if (not isinstance(timeout, tuple) or len(timeout) != 2
+                or any(type(value) not in (int, float) or not 0 < value <= 60 for value in timeout)):
+            raise ValueError('invalid_timeout')
+        self.mode, self.base_url, self.merchant_ref, self.timeout = mode, base_url, merchant_ref, timeout
         self.raw_directory = Path(raw_directory or DIRECTORY / 'provider-raw').resolve()
         self.raw_directory.mkdir(parents=True, exist_ok=True)
         self.session = requests.Session()
@@ -214,14 +155,14 @@ class TossPlaceClient:
         if not path.exists():
             path.write_bytes(body)
         try:
-            reference = path.relative_to(ROOT).as_posix()
+            raw_ref = path.relative_to(ROOT).as_posix()
         except ValueError:
-            reference = path.name
-        return reference, digest
+            raw_ref = path.name
+        return raw_ref, digest
 
     def _get(self, path, params=None):
         try:
-            response = self.session.get(self.base_url + path, params=params, timeout=(3, 10),
+            response = self.session.get(self.base_url + path, params=params, timeout=self.timeout,
                                         allow_redirects=False, stream=True)
             with response:
                 chunks, size = [], 0
@@ -273,18 +214,6 @@ class TossPlaceClient:
             raise TossPlaceError('invalid_merchant_response')
         self._binding(merchant.get('id'), self.merchant_receipt)
 
-    @staticmethod
-    def _bounds(page_size, max_pages):
-        if type(page_size) is not int or not 1 <= page_size <= 500 or type(max_pages) is not int or not 1 <= max_pages <= 100:
-            raise ValueError('invalid_page_bound')
-
-    @staticmethod
-    def _reference(value):
-        value = value or str(uuid4())
-        if str(UUID(value)) != value:
-            raise ValueError('invalid_sync_ref')
-        return value
-
     def _pages(self, path, params, page_size, max_pages, name, pages):
         """Yield (rows, receipt) of 1-based pages until an empty page, appending every receipt to `pages`."""
         page_hashes = set()
@@ -308,10 +237,8 @@ class TossPlaceClient:
             receipt['total_pages'] = len(pages)
 
     def _order_query(self, window_from, window_to, page_size, max_pages):
-        start, end = stamp(window_from), stamp(window_to)
-        if datetime.fromisoformat(start.replace('Z', '+00:00')) >= datetime.fromisoformat(end.replace('Z', '+00:00')):
-            raise ValueError('invalid_window')
-        self._bounds(page_size, max_pages)
+        start, end = window(window_from, window_to)
+        page_bounds(page_size, max_pages)
         return start, end, {'from': start, 'to': end, 'sortOrder': 'ASC', 'orderStates': list(ORDER_STATES)}
 
     def _envelope(self, sync_ref, contract, start, end, pages, name, rows, quarantines, observations):
@@ -322,7 +249,7 @@ class TossPlaceClient:
 
     def collect(self, window_from, window_to, *, page_size=100, max_pages=20, sync_ref=None):
         start, end, params = self._order_query(window_from, window_to, page_size, max_pages)
-        sync_ref = self._reference(sync_ref)
+        sync_ref = reference(sync_ref)
         self._merchant()
         pages, quarantines, observations, payments = [], [], [], {}
         for rows, receipt in self._pages(self._prefix() + '/order/orders', params, page_size, max_pages, 'order_page', pages):
@@ -366,7 +293,7 @@ class TossPlaceClient:
     def collect_orders(self, window_from, window_to, *, page_size=100, max_pages=20, sync_ref=None):
         """Orders with their lines, charge and payment states. The window and paging rules are those of `collect`."""
         start, end, params = self._order_query(window_from, window_to, page_size, max_pages)
-        sync_ref = self._reference(sync_ref)
+        sync_ref = reference(sync_ref)
         self._merchant()
         pages, quarantines, observations, orders = [], [], [], {}
         for rows, receipt in self._pages(self._prefix() + '/order/orders', params, page_size, max_pages, 'order_page', pages):
@@ -395,13 +322,13 @@ class TossPlaceClient:
                         orders[order_id] = normalized
                 if len(orders) > 5000 or len(quarantines) > 1000:
                     raise TossPlaceError('collection_limit_exceeded', pages=pages)
-        return self._envelope(sync_ref, ORDERS_CONTRACT_VERSION, start, end, pages, 'orders',
-                              sorted(orders.values(), key=lambda o: o['order_id']), quarantines, observations)
+        return orders_envelope(provider=PROVIDER, merchant_ref=self.merchant_ref, mode=self.mode, sync_ref=sync_ref, window_from=start,
+                               window_to=end, pages=pages, orders=orders.values(), quarantines=quarantines, observations=observations)
 
     def collect_catalog(self, *, page_size=100, max_pages=20, catalog_ref=None):
         """The merchant's catalog items as the provider lists them now. It is a current list, not a window of changes."""
-        self._bounds(page_size, max_pages)
-        catalog_ref = self._reference(catalog_ref)
+        page_bounds(page_size, max_pages)
+        catalog_ref = reference(catalog_ref)
         self._merchant()
         pages, quarantines, items = [], [], {}
         for rows, receipt in self._pages(self._prefix() + '/catalog/items', {}, page_size, max_pages, 'catalog_page', pages):
@@ -421,11 +348,9 @@ class TossPlaceClient:
                 if len(items) > 10000 or len(quarantines) > 1000:
                     raise TossPlaceError('collection_limit_exceeded', pages=pages)
         codes = Counter(item['code'] for item in items.values() if item['code'] is not None)
-        return {'catalog_ref': catalog_ref, 'merchant_ref': self.merchant_ref, 'mode': self.mode,
-                'contract_version': CATALOG_CONTRACT_VERSION, 'pages': pages,
-                'items': sorted(items.values(), key=lambda item: item['item_id']), 'completed_at': utc_now(),
-                'complete': bool(pages) and pages[-1]['terminal'] and not quarantines, 'quarantines': quarantines,
-                'observations': [{'kind': 'duplicate_item_code', 'code': value} for value in sorted(codes) if codes[value] > 1]}
+        return catalog_envelope(provider=PROVIDER, merchant_ref=self.merchant_ref, mode=self.mode, catalog_ref=catalog_ref, pages=pages,
+                                items=items.values(), quarantines=quarantines,
+                                observations=[{'kind': 'duplicate_item_code', 'code': value} for value in sorted(codes) if codes[value] > 1])
 
 
 def main():

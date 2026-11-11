@@ -4,7 +4,8 @@
       "id": "platform.core",
       "title": "Agent 개발 플랫폼",
       "required": true,
-      "modules": ["agentic_smb"]
+      "modules": ["agentic_smb"],
+      "checks": ["store_ready", "run_account_joined"]
     },
     {
       "id": "sales.orders",
@@ -27,8 +28,10 @@
       "title": "토스 POS 매출 반영",
       "modules": ["agentic_smb_pos_sales"],
       "tool_packs": ["pos.sales"],
+      "workflows": ["pos.daily_close"],
       "requires": ["sales.orders", "inventory.stock"],
-      "setup": ["company_currency_krw", "warehouse"]
+      "setup": ["company_currency_krw", "warehouse"],
+      "checks": ["collect_account_joined", "connection_registered", "catalog_collected", "orders_collected", "day_reconciled"]
     },
     {
       "id": "inventory.replenishment",

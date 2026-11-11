@@ -19,3 +19,4 @@ pos_sales_reconcile_company,POS sales reconcile company,smb.pos.sales.reconcile,
 pos_sales_reconcile_store,POS sales reconcile store,smb.pos.sales.reconcile,,crud,"[('store_id.member_ids','in',[user.id])]"
 pos_sales_reconcile_intake_manager,POS sales reconcile intake manager,smb.pos.sales.reconcile.intake,agentic_smb.group_smb_manager,crud,
 pos_sales_mapping_intake_manager,POS sales mapping intake manager,smb.pos.sales.mapping.intake,agentic_smb.group_smb_manager,crud,
+pos_sales_collection_intake_manager,POS sales collection intake manager,smb.pos.sales.collection.intake,agentic_smb.group_smb_manager,crud,

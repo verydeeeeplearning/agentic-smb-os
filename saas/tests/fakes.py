@@ -8,10 +8,12 @@ import hashlib
 import threading
 from datetime import datetime, timedelta, timezone
 
-from saas.application.dtos import ConsistentCopy, ProviderReply
-from saas.application.errors import (CallNotFoundError, GatewayAccountExistsError, GatewayAccountNotFoundError,
+from saas.application.dtos import ConnectionRegistered, ConsistentCopy, ProviderReply
+from saas.application.errors import (CallNotFoundError, ConnectorRefusedError, GatewayAccountExistsError, GatewayAccountNotFoundError,
                                      IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
                                      RuntimeStoreExistsError, TenantAlreadyExistsError, TenantNotFoundError)
+from saas.domain.acceptance import AcceptanceFacts
+from saas.domain.connector import ConnectorProvider
 from saas.domain.backup import PG_DUMP, SNAPSHOT, BackupRecord, RestoreCheck  # noqa: F401
 from saas.domain.fingerprint import DataFingerprint
 from saas.domain.gateway_account import GatewayAccount
@@ -61,10 +63,20 @@ class FakeBundles:
     """The platform every package carries, a sales bundle that needs a warehouse, and a CRM bundle that needs sales."""
 
     def load(self):
-        return BundleCatalog((BundleSpec('platform.core', 'Agent platform', modules=('mail',), required=True),
-                              BundleSpec('shop.sales', 'Shop sales', modules=('sale',), tool_packs=('shop.stock',), setup=('warehouse',)),
+        return BundleCatalog((BundleSpec('platform.core', 'Agent platform', modules=('mail',), required=True,
+                                         checks=('store_ready', 'run_account_joined')),
+                              BundleSpec('shop.sales', 'Shop sales', modules=('sale',), tool_packs=('shop.stock',), setup=('warehouse',),
+                                         workflows=('shop.daily_close',), checks=('connection_registered',)),
                               BundleSpec('crm.pipeline', 'CRM pipeline', modules=('crm',), tool_packs=('crm.followup',),
                                          requires=('shop.sales',))))
+
+
+class FakeProviders:
+    """The provider the platform ships and the one the tests register."""
+
+    def load(self):
+        return {'toss_place': ConnectorProvider('toss_place', '토스플레이스', '[1-9][0-9]{0,17}', ('access_key', 'secret_key')),
+                'sample_pos': ConnectorProvider('sample_pos', 'Sample POS', 'SHOP-[0-9]{1,12}', ('token',))}
 
 
 class Journal(list):
@@ -111,7 +123,7 @@ class SequenceSecrets:
 class InMemoryRegistry:
     def __init__(self):
         self._lock = threading.Lock()
-        self._tenants, self._keys, self._backups, self._checks, self._packages = {}, {}, {}, {}, {}
+        self._tenants, self._keys, self._backups, self._checks, self._packages, self._acceptances = {}, {}, {}, {}, {}, {}
 
     def register(self, request_key, fingerprint, tenant):
         with self._lock:
@@ -189,6 +201,20 @@ class InMemoryRegistry:
     def list_package_specs(self, tenant_id):
         return tuple(self._packages.get(tenant_id, []))
 
+    def add_acceptance_check(self, record):
+        with self._lock:
+            if record.tenant_id not in self._tenants:
+                raise TenantNotFoundError(record.tenant_id)
+            self._acceptances.setdefault(record.tenant_id, []).append(record)
+
+    def list_acceptance_checks(self, tenant_id):
+        records = self._acceptances.get(tenant_id, [])
+        return tuple(record for _index, record in sorted(enumerate(records), key=lambda item: (item[1].checked_at, item[0])))
+
+    def latest_acceptance_check(self, tenant_id):
+        records = self.list_acceptance_checks(tenant_id)
+        return records[-1] if records else None
+
 
 class FakeDatabases:
     """Template databases and tenant databases, each a set of installed module names."""
@@ -249,6 +275,11 @@ class FakeAdmin:
 
     def __init__(self, journal, databases):
         self.j, self.databases, self.count, self.tool_packs = journal, databases, 0, {}
+        self.setup_done = {}  # database -> the setup steps that ran there
+        self.stores = {}  # database -> the StoreFacts of its active stores; people make stores, so a test sets them
+        self.connector_stores = {}  # database -> {store public id: login of its manager}; a test sets them
+        self.connections = {}  # database -> {connection public id: what was registered}
+        self.fail_register = None  # exception raised by every registration
 
     def _keys(self, roles):
         keys = {}
@@ -278,6 +309,45 @@ class FakeAdmin:
 
     def run_setup(self, database, steps):
         self.j.step('setup', database, tuple(steps))
+        self.setup_done.setdefault(database, set()).update(steps)
+
+    def read_acceptance_facts(self, database, steps, workflows):
+        """Like the real reader it changes nothing, never reports the installed modules, and reports a setup step only as
+        the database is: a step that ran holds, one that did not run does not."""
+        self.j.step('facts', database, tuple(steps), tuple(workflows))
+        return AcceptanceFacts(tool_packs=frozenset(self.tool_packs[database]) if database in self.tool_packs else None,
+                               setup={step: step in self.setup_done.get(database, ()) for step in steps},
+                               stores=tuple(self.stores.get(database, ())))
+
+    def install_workflows(self, database, workflows):
+        self.j.step('workflows', database, tuple(workflows))
+
+    def register_connection(self, database, *, store_ref, provider, merchant_ref, name, mode, credential_ref, fulfilment, owner_login):
+        """Like the real database: an unknown store or a login that is not its manager is refused, the same store,
+        provider and store reference give the one connection again, and a name of keys serves one connection."""
+        self.j.step('register_connection', database, store_ref, provider, merchant_ref)
+        if self.fail_register is not None:
+            raise self.fail_register
+        manager = self.connector_stores.get(database, {}).get(store_ref)
+        if manager is None:
+            raise ConnectorRefusedError('store_not_found')
+        if owner_login not in (None, manager):
+            raise ConnectorRefusedError('owner_not_manager')
+        found = self.connections.setdefault(database, {})
+        values = {'store_ref': store_ref, 'provider': provider, 'merchant_ref': merchant_ref, 'name': name, 'mode': mode,
+                  'credential_ref': credential_ref, 'fulfilment': fulfilment, 'owner_login': manager}
+        same = ('store_ref', 'provider', 'merchant_ref')
+        for reference, known in found.items():
+            if all(known[part] == values[part] for part in same):
+                if (known['mode'], known['credential_ref']) != (mode, credential_ref):
+                    raise ConnectorRefusedError('connection_exists_with_other_reference')
+                known['fulfilment'] = fulfilment
+                return ConnectionRegistered(reference, False, known['owner_login'])
+        if any(known['credential_ref'] == credential_ref for known in found.values()):
+            raise ConnectorRefusedError('credential_reference_in_use')
+        reference = f'connection-{len(found) + 1:04d}'
+        found[reference] = values
+        return ConnectionRegistered(reference, True, manager)
 
 
 class FakeRunner:
@@ -539,6 +609,7 @@ class World:
         self.probe = FakeServiceProbe()
         self.manifests, self.catalog, self.tool_pack_catalog = FakeManifests(), FakeCatalog(), FakeToolPacks()
         self.bundles = FakeBundles()
+        self.providers = FakeProviders()
         self.leases = InMemoryLeases(self.registry)
         self.runtime = InMemoryRuntimeStore(self.journal)
         self.gateway = InMemoryGatewayAccounts(self.journal)

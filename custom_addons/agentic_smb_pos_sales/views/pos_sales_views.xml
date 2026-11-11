@@ -92,11 +92,34 @@
         <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header><button name="action_resolve_review" type="object" string="변경 확인 완료" class="btn-primary" groups="agentic_smb.group_smb_manager" invisible="status != 'review'" confirm="공급자 주문의 취소 또는 변경을 확인했다고 기록합니다. 판매 주문 취소, 환불, 재고 복원은 이 버튼으로 실행되지 않습니다."/></header><sheet>
             <div class="alert alert-info" role="status">공급자 POS 주문 1건을 판매 주문 1건으로 반영한 기록입니다. 금액은 공급자가 보고한 값이며, 세액과 공급가액은 기록만 하고 Odoo 회계에 전표를 만들지 않았습니다.</div>
             <div class="alert alert-danger" role="alert" invisible="status != 'review'">반영한 뒤에 공급자 주문이 취소되었거나 변경되었습니다. 판매 주문과 재고는 그대로입니다. 실물과 결제를 확인한 뒤 '변경 확인 완료'를 누릅니다.</div>
-            <group><group><field name="sale_order_name"/><field name="picking_names"/><field name="order_id"/><field name="status" widget="badge" decoration-success="status != 'review'" decoration-danger="status == 'review'"/><field name="review_reason" invisible="not review_reason"/></group>
+            <group><group><field name="sale_order_name"/><field name="picking_names"/><field name="fulfilment"/><field name="order_id"/><field name="status" widget="badge" decoration-success="status != 'review'" decoration-danger="status == 'review'"/><field name="review_reason" invisible="not review_reason"/></group>
                 <group><field name="total_minor"/><field name="discount_minor"/><field name="supply_minor"/><field name="tax_minor"/></group></group>
             <group><group><field name="projected_at"/><field name="projected_by_id"/></group><group><field name="reviewed_at" invisible="not reviewed_at"/><field name="reviewed_by_id" invisible="not reviewed_by_id"/><field name="connection_id"/></group></group>
             <notebook><page string="반영에 사용한 상품 대응"><field name="mapping_text" nolabel="1"/></page></notebook>
         </sheet></form></field>
+    </record>
+    <record id="pos_sales_collection_intake_form" model="ir.ui.view">
+        <field name="name">smb.pos.sales.collection.intake.form</field><field name="model">smb.pos.sales.collection.intake</field>
+        <field name="arch" type="xml"><form string="당일 주기 수집 시작">
+            <div class="alert alert-info" role="status">진행 중인 영업일의 주문을 정한 간격으로 수집하고, 반영할 수 있는 주문을 판매 주문으로 반영합니다. 수집에 실패한 구간은 다음 수집에서 다시 읽습니다. 영업일 전체의 수집과 대조는 영업일 마감 뒤의 예약 실행이 담당합니다.</div>
+            <group><field name="connection_id" options="{'no_open': True}"/><field name="minutes"/><field name="request_key" invisible="1"/></group>
+            <footer><button name="action_apply" type="object" string="수집 시작" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
+        </form></field>
+    </record>
+    <record id="pos_sales_collection_intake_action" model="ir.actions.act_window"><field name="name">당일 주기 수집 시작</field><field name="res_model">smb.pos.sales.collection.intake</field><field name="view_mode">form</field><field name="target">new</field></record>
+    <record id="pos_sales_connection_form" model="ir.ui.view">
+        <field name="name">smb.provider.connection.form.pos.sales</field><field name="model">smb.provider.connection</field>
+        <field name="inherit_id" ref="agentic_smb.smb_provider_connection_form"/>
+        <field name="arch" type="xml"><xpath expr="//notebook" position="before">
+            <group string="POS 매출 반영">
+                <group><field name="pos_fulfilment"/>
+                    <button name="action_pos_defer" type="object" string="출고 대기로 변경" class="btn-link" groups="agentic_smb.group_smb_manager" invisible="pos_fulfilment != 'immediate'" confirm="앞으로 반영하는 주문은 판매 주문만 확정하고 출고는 완료하지 않습니다. 이미 반영한 주문은 변경하지 않습니다. 변경하시겠습니까?"/>
+                    <button name="action_pos_deliver_at_once" type="object" string="즉시 출고로 변경" class="btn-link" groups="agentic_smb.group_smb_manager" invisible="pos_fulfilment != 'deferred'" confirm="앞으로 반영하는 주문은 판매 주문을 확정하면서 출고를 완료합니다. 이미 반영한 주문은 변경하지 않습니다. 변경하시겠습니까?"/></group>
+                <group><field name="pos_collect_text"/><field name="pos_collect_minutes" invisible="1"/>
+                    <button name="%(pos_sales_collection_intake_action)d" type="action" string="당일 주기 수집 시작" class="btn-link" groups="agentic_smb.group_smb_manager" invisible="pos_collect_minutes != 0" context="{'default_connection_id': id}"/>
+                    <button name="action_pos_collect_stop" type="object" string="당일 주기 수집 중지" class="btn-link" groups="agentic_smb.group_smb_manager" invisible="pos_collect_minutes == 0" confirm="당일 주기 수집을 중지합니다. 영업일 마감 뒤의 수집은 계속 실행됩니다. 중지하시겠습니까?"/></group>
+            </group>
+        </xpath></field>
     </record>
     <record id="pos_sales_mapping_intake_form" model="ir.ui.view">
         <field name="name">smb.pos.sales.mapping.intake.form</field><field name="model">smb.pos.sales.mapping.intake</field>

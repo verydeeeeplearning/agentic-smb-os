@@ -10,6 +10,9 @@ class PosSalesController(ControlController):
     def pos_sales_connection(self, reference, command, **body):
         def execute():
             key = identifier(request.httprequest.headers.get('Idempotency-Key', ''))
+            if (reference, command) == ('due', 'list'):
+                self._fields(body, ())
+                return {'due': request.env['smb.provider.connection']._pos_collections_due()}
             record = self._control_record('smb.provider.connection', reference)
             if command == 'read':
                 self._fields(body, ())
@@ -20,6 +23,9 @@ class PosSalesController(ControlController):
             if command == 'ingest_catalog':
                 self._fields(body, ('envelope',))
                 return record._ingest_catalog(body['envelope'], key)._as_payload()
+            if command == 'collect_begin':
+                self._fields(body, ('slot',))
+                return record._begin_pos_collection(body['slot'], key)
             if command == 'project':
                 self._fields(body, (), ('limit',))
                 return record._project_ready(key, body.get('limit', 50))

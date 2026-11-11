@@ -43,5 +43,5 @@
         <field name="name">모델 시험 Goal 만들기</field><field name="res_model">smb.control.scenario</field>
         <field name="view_mode">form</field><field name="target">new</field><field name="context">{'default_use_agent_sdk': True}</field>
     </record>
-    <menuitem id="smb_agent_scenario_menu" name="모델 시험 Goal 만들기" parent="agentic_smb_menu_root" action="smb_agent_scenario_action" sequence="110" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="smb_agent_scenario_menu" name="모델 시험 Goal 만들기" parent="agentic_smb_menu_root" action="smb_agent_scenario_action" sequence="110" groups="agentic_smb.group_smb_lab,-agentic_smb.group_smb_manager"/>
 </odoo>

@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 
 from saas.application.errors import (IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
                                      TenantAlreadyExistsError, TenantNotFoundError)
+from saas.domain.acceptance import AcceptanceRecord, CheckResult
 from saas.domain.backup import BackupRecord, RestoreCheck
 from saas.domain.package import PackageSpec
 from saas.domain.tenant import Tenant
@@ -154,6 +155,27 @@ class PostgresTenantRegistry:
             connection.execute('INSERT INTO package_specs (tenant_id, revision, digest, spec, recorded_at) VALUES (%s, %s, %s, %s, %s)',
                                [spec.tenant_id, spec.revision, spec.digest(), Jsonb(spec.as_record()), recorded_at])
             return True
+
+    def add_acceptance_check(self, record: AcceptanceRecord) -> None:
+        try:
+            with self._connect() as connection:
+                connection.execute('INSERT INTO acceptance_checks (tenant_id, revision, digest, checked_at, outcome, results) '
+                                   'VALUES (%s, %s, %s, %s, %s, %s)',
+                                   [record.tenant_id, record.revision, record.digest, record.checked_at, record.outcome,
+                                    Jsonb([result.as_record() for result in record.results])])
+        except errors.ForeignKeyViolation:
+            raise TenantNotFoundError(record.tenant_id) from None
+
+    def list_acceptance_checks(self, tenant_id: str) -> tuple[AcceptanceRecord, ...]:
+        with self._connect() as connection:
+            rows = connection.execute('SELECT revision, digest, checked_at, outcome, results FROM acceptance_checks WHERE tenant_id = %s '
+                                      'ORDER BY checked_at, id', [tenant_id]).fetchall()
+        return tuple(AcceptanceRecord(tenant_id, revision, digest, checked_at, outcome, tuple(CheckResult.from_record(item) for item in results))
+                     for revision, digest, checked_at, outcome, results in rows)
+
+    def latest_acceptance_check(self, tenant_id: str) -> AcceptanceRecord | None:
+        records = self.list_acceptance_checks(tenant_id)
+        return records[-1] if records else None
 
     def latest_package_spec(self, tenant_id: str) -> PackageSpec | None:
         with self._connect() as connection:

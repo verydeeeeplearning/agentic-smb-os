@@ -57,7 +57,7 @@ class AddBundleTest(ChangePackageCase):
         self.change(package(2, CORE, SALES, CRM))
         self.assertEqual(self.world.journal.names(), [
             'gateway_active', 'accounts_active', 'backup', 'install', 'setup', 'accounts_active', 'gateway_active',
-            'issue_keys', 'secret_put', 'tool_packs'])
+            'issue_keys', 'secret_put', 'tool_packs', 'workflows'])
         self.assertEqual(self.world.journal[3], ('install', DATABASE, ('crm',)))
 
     def test_a_role_whose_module_arrived_gets_an_account_and_a_key_that_expires_with_the_others(self):
@@ -75,6 +75,26 @@ class AddBundleTest(ChangePackageCase):
         self.assertEqual(self.world.gateway.find_by_tenant('cafe1').monthly_limit_micro_usd, BUDGET)
 
 
+class WorkflowTest(ChangePackageCase):
+    def test_a_revision_that_adds_a_workflow_writes_the_new_list_and_installs_no_module(self):
+        result = self.change(package(2, CORE, SALES, workflows=('shop.daily_close',)))
+        self.assertEqual((result.installed, result.backup), ((), None))
+        self.assertEqual(self.world.journal[-1], ('workflows', DATABASE, ('shop.daily_close',)))
+
+    def test_a_revision_that_drops_a_workflow_writes_the_shorter_list(self):
+        self.change(package(2, CORE, SALES, workflows=('shop.daily_close',)))
+        self.change(package(3, CORE, SALES))
+        self.assertEqual(self.world.journal[-1], ('workflows', DATABASE, ()))  # the definitions the customer has are not removed
+
+    def test_a_failure_while_the_workflows_are_written_leaves_the_revision_unrecorded_and_a_repeat_finishes_it(self):
+        self.world.journal.fail_at['workflows'] = OdooCommandError('odoo shell install_workflows failed')
+        with self.assertRaises(OdooCommandError):
+            self.change(package(2, CORE, SALES, workflows=('shop.daily_close',)))
+        self.assertEqual((self.revisions(), self.tenant().package_revision), ([1], 1))
+        del self.world.journal.fail_at['workflows']
+        self.assertEqual(self.change(package(2, CORE, SALES, workflows=('shop.daily_close',))).tenant.package_revision, 2)
+
+
 class RemoveBundleTest(ChangePackageCase):
     def setUp(self):
         super().setUp()
@@ -85,7 +105,7 @@ class RemoveBundleTest(ChangePackageCase):
         result = self.change(package(3, CORE, SALES))
         self.assertEqual((result.installed, result.locked, result.tool_packs, result.backup), ((), ('crm',), ('shop.stock',), None))
         self.assertEqual((self.modules(), self.tenant().locked_modules, self.tenant().package_revision), (GROWTH, frozenset({'crm'}), 3))
-        self.assertEqual(self.world.journal.names(), ['setup', 'lock', 'tool_packs'])  # no suspension: nothing was installed
+        self.assertEqual(self.world.journal.names(), ['setup', 'lock', 'tool_packs', 'workflows'])  # no suspension: nothing was installed
         self.assertEqual(self.tenant().service_roles, ('control_worker', 'crm_worker'))  # the account stays; its pack is off
 
     def test_a_bundle_that_comes_back_is_unlocked_without_installing_anything(self):
@@ -94,7 +114,7 @@ class RemoveBundleTest(ChangePackageCase):
         result = self.change(package(4, CORE, SALES, CRM))
         self.assertEqual((result.installed, result.unlocked, result.tool_packs), ((), ('crm',), ('crm.followup', 'shop.stock')))
         self.assertEqual((self.tenant().locked_modules, self.revisions()), (frozenset(), [1, 2, 3, 4]))
-        self.assertEqual(self.world.journal.names(), ['setup', 'unlock', 'tool_packs'])
+        self.assertEqual(self.world.journal.names(), ['setup', 'unlock', 'tool_packs', 'workflows'])
 
 
 class RepeatAndOrderTest(ChangePackageCase):
@@ -103,7 +123,7 @@ class RepeatAndOrderTest(ChangePackageCase):
         self.world.journal.clear()
         result = self.change(package(2, CORE, SALES, CRM))
         self.assertEqual((result.tenant.package_revision, result.installed, self.revisions()), (2, (), [1, 2]))
-        self.assertEqual(self.world.journal.names(), ['setup', 'tool_packs'])  # written again, so a repeat also repairs them
+        self.assertEqual(self.world.journal.names(), ['setup', 'tool_packs', 'workflows'])  # written again, so a repeat also repairs them
 
     def test_a_change_interrupted_after_the_revision_was_stored_is_finished_by_repeating_it(self):
         original = self.world.registry.save

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "workflow_id": "pos.daily_close",
+  "version": 1,
+  "title": "POS 일 매출 마감",
+  "pack_id": "pos.sales",
+  "instruction": "한 영업일의 POS 주문과 판매 주문을 대조한 결과를 그대로 옮겨 일 매출 마감 메모 초안을 작성합니다. 요약에는 매장 관리자가 먼저 확인해야 할 차이를 두세 문장으로 적고, 차이가 없으면 일치했다고 적습니다. 대조 결과에 없는 금액이나 주문은 쓰지 않습니다. 요약은 매장 화면에서 쓰는 말로 적습니다. 예를 들어 '미투영'이라고 쓰지 않고 '판매 주문으로 반영되지 않은 주문'이라고 적습니다.",
+  "schedule": {
+    "kind": "business_day_close",
+    "delay_minutes": 30,
+    "prepare": "pos_sales_day"
+  }
+}

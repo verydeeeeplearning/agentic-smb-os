@@ -6,8 +6,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-from saas.application.dtos import AssetWarmup, ConsistentCopy, ProviderReply
+from saas.application.dtos import AssetWarmup, ConnectionRegistered, ConsistentCopy, ProviderReply
+from saas.domain.acceptance import AcceptanceFacts, AcceptanceRecord
 from saas.domain.backup import BackupRecord, RestoreCheck
+from saas.domain.connector import ConnectorProvider
 from saas.domain.fingerprint import DataFingerprint
 from saas.domain.gateway_account import GatewayAccount
 from saas.domain.lease import Lease
@@ -175,11 +177,60 @@ class TenantAdminPort(Protocol):
         """Run the named one-time preparations (saas.domain.package.SETUP_STEPS) in the given order. A step changes nothing
         when the database is already as it wants it, so the call can be repeated. Raises OdooCommandError when a step fails."""
 
+    def install_workflows(self, database: str, workflows: Sequence[str]) -> None:
+        """Write the ids of the workflows the customer's package delivers, replacing the list that was there, and install
+        them for every store the database has. A store created later installs them itself. An empty list delivers none.
+        Definitions the customer already has are never removed. The call can be repeated."""
+
+
+class AcceptanceFactsPort(Protocol):
+    def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str]) -> AcceptanceFacts:
+        """What the customer database holds, for the acceptance checks: the tool packs that are on, whether each of the
+        setup steps holds, and for every active store its managers, members, connections, collections and the state of
+        each of the workflows. Read only: nothing in the database changes. A part that could not be read is None (a setup
+        step is left out), never a guess. The installed modules are not read here. Raises OdooCommandError when the database
+        could not be asked at all."""
+
+
+class AcceptanceRecordPort(Protocol):
+    """The kept results of acceptance checks. A stored record never changes."""
+
+    def add_acceptance_check(self, record: AcceptanceRecord) -> None:
+        """Raises TenantNotFoundError for an unknown tenant."""
+
+    def latest_acceptance_check(self, tenant_id: str) -> AcceptanceRecord | None:
+        """The newest record; of two at the same moment, the one added last."""
+
+    def list_acceptance_checks(self, tenant_id: str) -> Sequence[AcceptanceRecord]:
+        """Every record of the tenant, oldest first."""
+
+
+class ProviderCatalogPort(Protocol):
+    def load(self) -> Mapping[str, ConnectorProvider]:
+        """The providers the installed Odoo modules register, by provider id. Raises a DomainError for a broken entry."""
+
+
+class ConnectorAdminPort(Protocol):
+    def register_connection(self, database: str, *, store_ref: str, provider: str, merchant_ref: str, name: str, mode: str,
+                            credential_ref: str, fulfilment: str, owner_login: str | None) -> ConnectionRegistered:
+        """Create the connection of one store in the customer database, in the name of a manager of that store, or find
+        the one that is there with the same store, provider, store reference, mode and credential reference. The fulfilment
+        policy of a found connection is brought to the one given. Credentials never pass through here, only their name.
+
+        Raises ConnectorRefusedError when the database refuses (unknown store, no manager, provider not usable, a
+        connection of the same store reference under another credential reference); nothing was changed then. Raises
+        OdooCommandError when the database could not be asked."""
+
 
 class SecretStorePort(Protocol):
+    """Raises SecretStoreError when the store itself cannot be used. A value that is not stored is None."""
+
     def put(self, tenant_id: str, name: str, secret: Secret) -> None: ...
 
     def get(self, tenant_id: str, name: str) -> Secret | None: ...
+
+    def names(self, tenant_id: str) -> Sequence[str]:
+        """The names stored for the tenant, sorted. Never a value."""
 
     def delete_all(self, tenant_id: str) -> None: ...
 

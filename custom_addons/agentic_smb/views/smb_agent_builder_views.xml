@@ -20,14 +20,20 @@
     </record>
     <record id="smb_agent_definition_list" model="ir.ui.view">
         <field name="name">smb.agent.definition.list</field><field name="model">smb.agent.definition</field>
-        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/><field name="revision"/><field name="latest_compilation_id"/><field name="published_version_id"/></list></field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/><field name="revision"/><field name="latest_compilation_id"/><field name="published_version_id"/><field name="workflow_state" optional="show"/><field name="workflow_update_available" optional="hide"/></list></field>
     </record>
     <record id="smb_agent_definition_form" model="ir.ui.view">
         <field name="name">smb.agent.definition.form</field><field name="model">smb.agent.definition</field>
         <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
             <button name="action_edit" type="object" string="정의 편집·JSON 내보내기" groups="agentic_smb.group_smb_manager"/>
             <button name="action_compile" type="object" string="검증·컴파일" class="btn-primary" groups="agentic_smb.group_smb_manager"/>
-            </header><sheet><group><field name="name"/><field name="store_id"/><field name="revision"/><field name="current_revision_id"/><field name="latest_compilation_id"/><field name="published_version_id"/></group>
+            <button name="action_apply_workflow_template" type="object" string="제공 템플릿 적용" groups="agentic_smb.group_smb_manager"
+                    invisible="not workflow_ref or (workflow_state == 'template' and not workflow_update_available)"
+                    confirm="제공 템플릿의 내용을 새 개정으로 적용합니다. 직접 수정한 개정은 기록에 남습니다. 게시하려면 새 개정을 실제 모델로 다시 시험해야 합니다."/>
+            </header><sheet>
+            <div class="alert alert-info" role="status" invisible="not workflow_update_available">공급사가 이 workflow의 새 템플릿을 제공했습니다. 직접 수정한 내용이 있으면 자동으로 적용하지 않습니다. 적용하려면 '제공 템플릿 적용'을 누르세요.</div>
+            <group invisible="not workflow_ref"><field name="workflow_ref"/><field name="workflow_version"/><field name="workflow_state"/><field name="workflow_update_available"/></group>
+            <group><field name="name"/><field name="store_id"/><field name="revision"/><field name="current_revision_id"/><field name="latest_compilation_id"/><field name="published_version_id"/></group>
             <field name="revision_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="revision"/><field name="definition_hash"/><field name="definition" string="단일 제작 정의"/></list></field>
             </sheet></form></field>
     </record>
@@ -42,7 +48,7 @@
             </header><sheet><div class="alert alert-info" role="status">컴파일은 정적 검사입니다. 게시에는 같은 정의·자료·모델 설정의 실제 모델 시험과 수신 trace·저장 결과 대조가 필요합니다. 시험 worker는 별도로 시작합니다.</div>
             <group><field name="valid"/><field name="revision_id"/><field name="compiler_version"/><field name="compiled_at"/><field name="artifact_hash"/><field name="knowledge_snapshot_id"/></group>
             <field name="errors" invisible="valid"/><field name="manifest"/>
-            <field name="version_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="name"/><field name="publication_kind" string="자산 단계"/><field name="evaluation_run_id" string="실제 시험 근거"/></list></field>
+            <field name="version_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="name"/><field name="publication_kind" string="자산 단계"/><field name="evaluation_run_id" string="실제 시험 근거"/><field name="pack_evaluation_run_id" optional="show"/></list></field>
             </sheet></form></field>
     </record>
     <record id="smb_published_agent_version_form" model="ir.ui.view">
@@ -50,7 +56,7 @@
         <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
             <button name="action_new_goal" type="object" string="10,000원 합성 시험 Goal" class="btn-primary" invisible="not compilation_id" groups="agentic_smb.group_smb_manager"/>
             </header><sheet><group><field name="name"/><field name="publication_kind" string="자산 단계"/><field name="artifact_hash"/>
-                <field name="compilation_id" string="컴파일 근거"/><field name="evaluation_run_id" string="실제 모델 시험"/><field name="execution_mode"/></group>
+                <field name="compilation_id" string="컴파일 근거"/><field name="evaluation_run_id" string="실제 모델 시험" invisible="not evaluation_run_id"/><field name="pack_evaluation_run_id" invisible="not pack_evaluation_run_id"/><field name="execution_mode"/></group>
             <field name="definition" string="불변 게시 정의"/></sheet></form></field>
     </record>
     <menuitem id="smb_agent_builder_menu" name="Agent 제작" parent="agentic_smb_menu_root" sequence="130"/>

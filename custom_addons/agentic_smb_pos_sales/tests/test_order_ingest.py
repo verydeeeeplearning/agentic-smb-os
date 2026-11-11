@@ -87,6 +87,33 @@ class TestOrderIngest(PosSalesCommon):
         self.ingest_orders(orders_envelope([order('005', [(0, 1)])]))
         self.assertEqual(incident.status, 'resolved')
 
+    def alerts(self):
+        return self.env['smb.operations.incident'].sudo().search([('connection_id', '=', self.connection.id)], order='id')
+
+    def test_a_complete_collection_ends_the_failure_a_worker_reported_for_the_provider(self):
+        connection = self.connection.sudo()
+        for code, kind, state in (('authentication_failed', 'auth_failure', 'auth_failed'), ('transport_failed', 'data_gap', 'recovering')):
+            with self.subTest(code=code):
+                self.as_worker()._failure(code, str(uuid4()))
+                alert = self.alerts()[-1]
+                self.assertEqual((alert.kind, alert.status, connection.status), (kind, 'open', state))
+                partial = orders_envelope()
+                partial['pages'] = pages((4,))                             # no terminal empty page: the collection is not complete
+                self.ingest_orders(partial)
+                self.assertEqual((alert.status, connection.status), ('open', state))   # an incomplete collection proves nothing
+                self.ingest_orders()
+                self.assertEqual((alert.status, connection.status), ('resolved', 'pending'))
+                self.assertTrue(alert.resolved_at)
+                self.assertFalse(self.alerts().filtered(lambda item: item.status == 'open'))
+
+    def test_an_alert_the_payment_collection_raised_for_its_own_data_is_not_closed_by_an_order_collection(self):
+        connection = self.connection.sudo()
+        gap = connection._incident('data_gap', 'incomplete_or_quarantined_source')
+        connection._set({'status': 'recovering'})
+        self.as_worker()._failure('transport_failed', str(uuid4()))        # the alert of that kind is already open: no second one
+        self.ingest_orders()
+        self.assertEqual((self.alerts().mapped('status'), gap.status, connection.status), (['open'], 'open', 'recovering'))
+
     def test_an_incomplete_window_is_recorded_but_not_applied(self):
         data = orders_envelope()
         data['complete_window'] = False
@@ -107,6 +134,10 @@ class TestOrderIngest(PosSalesCommon):
             'other merchant': (lambda d: d.update(merchant_ref='420000000002'), 'provider_envelope_mismatch'),
             'other mode': (lambda d: d.update(mode='live_readonly'), 'provider_envelope_mismatch'),
             'payments contract': (lambda d: d.update(contract_version='toss-place-payments@1'), 'provider_envelope_mismatch'),
+            'old provider-named contract': (lambda d: d.update(contract_version='toss-place-orders@1'), 'provider_envelope_mismatch'),
+            'no provider': (lambda d: d.pop('provider'), 'provider_envelope_mismatch'),
+            'another provider': (lambda d: d.update(provider='sample_pos'), 'provider_envelope_mismatch'),
+            'provider that is not an id': (lambda d: d.update(provider=['toss_place']), 'provider_envelope_mismatch'),
             'extra field': (lambda d: d.update(note='x'), 'provider_envelope_mismatch'),
             'personal field in an order': (lambda d: d['orders'][0].update(orderer={'name': 'MOCK PRIVATE CUSTOMER'}), 'invalid_provider_order'),
             'tampered lines total': (lambda d: d['orders'][0].update(lines_total_minor='1'), 'provider_lines_total_mismatch'),

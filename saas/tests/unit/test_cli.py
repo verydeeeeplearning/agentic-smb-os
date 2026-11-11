@@ -8,21 +8,26 @@ import types
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 from saas.application.backup_tenant import BackupTenant
 from saas.application.errors import DatabaseOperationError
 from saas.application.change_plan import ChangePlan
 from saas.application.compute_package_closure import ComputePackageClosure
+from saas.application.draft_package import DraftPackage, ListBundles
+from saas.application.register_connector import ListConnectors, RegisterConnector
 from saas.application.rotate_service_keys import RotateServiceKeys
-from saas.infrastructure.bundle_catalog_json import read_package_spec
+from saas.application.schedule_assignments import ListScheduleAssignments
+from saas.infrastructure.bundle_catalog_json import read_package_spec, write_package_spec
 from saas.infrastructure.cli import main
 from saas.infrastructure.composition import ControlPlaneSettings
 from saas.tests.fakes import ROLES, World
 from saas.application.dtos import AcquireLeaseRequest, BuildTemplateResult
 from saas.application.plan_tool_packs import ShowPlanToolPacks
-from saas.application.errors import BackupRestoreError
+from saas.application.errors import BackupRestoreError, OdooCommandError
+from saas.domain.acceptance import StoreFacts, WorkflowFacts
 from saas.tests.wiring import (acquire_lease, backup_dump, cell_health, change_model_budget, change_package, delete_tenant, export_usage, provision_tenant,
-                               prune_backups, report_model_usage, restore_backup, resume_tenant, scheduled_backups, suspend_tenant,
+                               prune_backups, report_model_usage, restore_backup, resume_tenant, run_acceptance, scheduled_backups, suspend_tenant,
                                upgrade_cell)
 
 LIFETIME = timedelta(days=90)
@@ -51,8 +56,19 @@ class FakePlane:
         self.leases = w.leases
         self.change_model_budget = change_model_budget(w)
         self.change_package = change_package(w)
+        self.schedule_assignments = ListScheduleAssignments(w.registry, w.registry)
+        self.run_acceptance = run_acceptance(w)
         self.read_package = read_package_spec
+        self.write_package = write_package_spec
+        self.draft_package = DraftPackage(w.bundles)
+        self.list_bundles = ListBundles(w.bundles)
         self.compute_package_closure = ComputePackageClosure(w.manifests, w.bundles)
+        self.register_connector = RegisterConnector(w.registry, w.providers, w.secrets, w.admin)
+        self.list_connectors = ListConnectors(w.registry, w.secrets)
+        self.secrets_encrypted = True
+        self.made_keys = []  # the key files the command line asked for
+        self.new_secret_key = self.made_keys.append
+        self.encrypt_secrets = lambda: {'cafe1': {'moved': 5, 'already_encrypted': 0}}
         self.built = []  # the template requests the command line made
         self.build_plan_template = types.SimpleNamespace(
             execute=lambda request: self.built.append(request) or BuildTemplateResult('built', request.database_name, 2, 0))
@@ -98,9 +114,9 @@ class CliCase(unittest.TestCase):
         self.plane.settings = settings  # one world for the whole test, the settings of the command that runs now
         return self.plane
 
-    def run_cli(self, *argv):
+    def run_cli(self, *argv, stdin=''):
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), mock.patch('sys.stdin', io.StringIO(stdin)):
             code = main(list(argv), plane_factory=self.factory)
         return code, out.getvalue(), err.getvalue()
 
@@ -481,12 +497,115 @@ class CliPackageTest(CliCase):
         self.assertEqual((code, out), (2, ''))
         self.assertIn('TenantNotFoundError', err)
 
+    def test_schedule_assignments_lists_the_tenants_whose_package_delivers_a_workflow(self):
+        self.assertEqual(self.run_cli('schedule-assignments'), (0, '[]\n', ''))
+        self.provision_package()
+        code, out, _ = self.run_cli('package-apply', '--file', self.spec_file(2, CORE, SALES, workflows=['shop.daily_close']))
+        self.assertEqual(code, 0, out)
+        code, out, err = self.run_cli('schedule-assignments')
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(json.loads(out), [{'tenant_id': 'cafe1', 'workload': 'pack-schedules', 'roles': ['control_worker'],
+                                            'workflows': ['shop.daily_close']}])
+
     def test_a_package_change_that_was_rolled_back_exits_1(self):
         self.provision_package()
         self.plane.world.journal.fail_at['install'] = DatabaseOperationError('the install failed')
         code, out, err = self.run_cli('package-apply', '--file', self.spec_file(2, CORE, SALES, CRM))
         self.assertEqual((code, out), (1, ''))
         self.assertIn('PackageChangeFailedError', err)
+
+    def test_package_draft_writes_a_file_that_validates_and_says_which_bundles_it_added(self):
+        out_file = self.folder / 'cafe1.json'
+        code, out, err = self.run_cli('package-draft', '--tenant', 'cafe1', '--bundles', CRM, '--out', str(out_file))
+        printed = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((printed['file'], printed['added_bundles'], printed['package']['bundles'], printed['package']['revision']),
+                         (str(out_file), [CORE, SALES], [CORE, SALES, CRM], 1))
+        self.assertEqual(json.loads(out_file.read_text(encoding='utf-8')), printed['package'])
+        code, out, _ = self.run_cli('package-validate', '--file', str(out_file))
+        self.assertEqual((code, json.loads(out)['tool_packs']), (0, ['crm.followup', 'shop.stock']))
+        self.assertEqual((self.plane.world.registry.list_all(), list(self.plane.world.journal)), ((), []))  # a draft changes nothing
+
+    def test_package_draft_never_replaces_a_file_and_without_a_file_it_only_prints(self):
+        agreed = self.folder / 'cafe1.json'
+        agreed.write_text('the agreed package', encoding='utf-8')
+        code, out, err = self.run_cli('package-draft', '--tenant', 'cafe1', '--bundles', SALES, '--out', str(agreed))
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('cafe1.json', err)
+        self.assertEqual(agreed.read_text(encoding='utf-8'), 'the agreed package')
+        code, out, err = self.run_cli('package-draft', '--tenant', 'cafe1', '--bundles', SALES, '--revision', '3', '--model-budget-micro-usd', '500000')
+        printed = json.loads(out)
+        self.assertEqual((code, err, printed['file']), (0, '', None))
+        self.assertEqual((printed['package']['revision'], printed['package']['limits'], printed['package']['workflows']),
+                         (3, {'model_budget_micro_usd': 500000}, ['shop.daily_close']))
+        self.assertEqual(sorted(path.name for path in self.folder.iterdir()), ['cafe1.json'])
+
+    def test_package_draft_refuses_a_bundle_that_is_not_sold_and_a_bad_customer_id(self):
+        for argv in (('--tenant', 'cafe1', '--bundles', 'shop.unknown'), ('--tenant', 'Cafe 1', '--bundles', SALES),
+                     ('--tenant', 'cafe1', '--bundles', SALES, '--revision', '0')):
+            with self.subTest(argv=argv):
+                code, out, err = self.run_cli('package-draft', *argv)
+                self.assertEqual((code, out), (2, ''))
+                self.assertIn('"error"', err)
+
+    def test_bundles_lists_what_can_be_sold_with_the_checks_each_bundle_asks_for(self):
+        code, out, err = self.run_cli('bundles')
+        listed = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual([item['bundle_id'] for item in listed], [CORE, SALES, CRM])
+        self.assertEqual((listed[0]['required'], listed[0]['checks'], listed[2]['requires']), (True, ['store_ready', 'run_account_joined'], [SALES]))
+
+    def ready_store(self):
+        delivered = WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=1)
+        self.plane.world.admin.stores['smb_os_t_cafe1'] = (StoreFacts(
+            store_ref='store-1', name='성수 1호점', managers=1, members=frozenset({'owner', 'svc_control_worker'}), connections=1,
+            workflows={'shop.daily_close': delivered}),)
+
+    def test_acceptance_prints_every_check_and_exits_4_until_the_environment_is_accepted(self):
+        self.provision_package()
+        code, out, err = self.run_cli('acceptance', '--tenant', 'cafe1')
+        report = json.loads(out)
+        self.assertEqual((code, err), (4, ''))
+        self.assertEqual((report['outcome'], report['revision'], report['passed'], report['failed'], report['unknown']), ('rejected', 1, 4, 3, 0))
+        self.assertEqual([(item['owner'], item['check'], item['verdict']) for item in report['items']][:3],
+                         [('platform.core', 'modules_installed', 'passed'), ('platform.core', 'store_ready', 'failed'),
+                          ('platform.core', 'run_account_joined', 'failed')])
+        self.ready_store()
+        code, out, err = self.run_cli('acceptance', '--tenant', 'cafe1')
+        self.assertEqual((code, err, json.loads(out)['outcome'], json.loads(out)['failed']), (0, '', 'accepted', 0))
+        for secret in self.plane.world.generator.issued:
+            self.assertNotIn(secret, out)
+
+    def test_acceptances_lists_every_run_of_a_tenant_oldest_first(self):
+        self.provision_package()
+        self.assertEqual(self.run_cli('acceptances', '--tenant', 'cafe1'), (0, '[]\n', ''))
+        self.run_cli('acceptance', '--tenant', 'cafe1')
+        self.plane.world.clock.advance(minutes=10)
+        self.ready_store()
+        self.run_cli('acceptance', '--tenant', 'cafe1')
+        code, out, err = self.run_cli('acceptances', '--tenant', 'cafe1')
+        history = json.loads(out)
+        self.assertEqual((code, err), (0, ''))  # a list is only read: an old rejection is no alarm
+        self.assertEqual([(item['outcome'], item['passed'], item['failed']) for item in history], [('rejected', 4, 3), ('accepted', 7, 0)])
+        self.assertLess(history[0]['checked_at'], history[1]['checked_at'])
+        self.assertEqual(history[1]['items'][1]['check'], 'store_ready')
+
+    def test_acceptance_of_an_odoo_that_does_not_answer_is_printed_as_incomplete_and_exits_4(self):
+        self.provision_package()
+        self.plane.world.journal.fail_at['facts'] = OdooCommandError('odoo shell acceptance_facts failed (exit 1); see the log')
+        code, out, err = self.run_cli('acceptance', '--tenant', 'cafe1')
+        report = json.loads(out)
+        self.assertEqual((code, err, report['outcome'], report['failed']), (4, '', 'incomplete', 0))
+        self.assertIn('acceptance_facts failed', report['facts_error'])
+
+    def test_acceptance_of_an_unknown_tenant_or_a_tenant_on_a_plan_exits_2(self):
+        self.provision()
+        for command, tenant, error in (('acceptance', 'ghost', 'TenantNotFoundError'), ('acceptances', 'ghost', 'TenantNotFoundError'),
+                                       ('acceptance', 'cafe1', 'AcceptanceNotApplicableError')):
+            with self.subTest(command=command, tenant=tenant):
+                code, out, err = self.run_cli(command, '--tenant', tenant)
+                self.assertEqual((code, out), (2, ''))
+                self.assertIn(error, err)
 
     def test_a_template_is_built_from_a_plan_or_from_bundles(self):
         code, out, _ = self.run_cli('build-template', '--bundles', 'platform.core,shop.sales', '--database', 'smb_os_tpl_core')
@@ -497,6 +616,124 @@ class CliPackageTest(CliCase):
         for argv in (('--database', 'smb_os_tpl_x'), ('--plan', 'starter', '--bundles', 'platform.core', '--database', 'smb_os_tpl_x')):
             code, out, err = self.run_cli('build-template', *argv)
             self.assertEqual((code, out), (2, ''))
+
+
+class CliConnectorTest(CliCase):
+    """Provider credentials enter through standard input only and leave through no command."""
+
+    KEYS = json.dumps({'access_key': 'ACCESS-VALUE-1', 'secret_key': 'SECRET-VALUE-1'})
+    NAME = 'connector/toss_place_420000000001'
+
+    def setUp(self):
+        super().setUp()
+        self.provision()
+        self.plane.world.admin.connector_stores['smb_os_t_cafe1'] = {'store-0001': 'owner@cafe1'}
+
+    def register(self, *more, stdin=None, **changes):
+        options = {'--tenant': 'cafe1', '--store': 'store-0001', '--provider': 'toss_place', '--merchant-ref': '420000000001',
+                   '--name': '성수 본점 토스', '--mode': 'mock_contract'}
+        options.update({'--' + name.replace('_', '-'): value for name, value in changes.items()})
+        argv = [part for item in options.items() if item[1] is not None for part in item]
+        return self.run_cli('connector-register', *argv, *more, stdin=self.KEYS if stdin is None else stdin)
+
+    def connections(self):
+        return self.plane.world.admin.connections.get('smb_os_t_cafe1', {})
+
+    def test_the_credentials_are_read_from_standard_input_and_no_output_holds_them(self):
+        code, out, err = self.register()
+        result = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((result['tenant_id'], result['provider'], result['merchant_ref'], result['store_ref'], result['created'],
+                          result['credential_ref'], result['mode'], result['fulfilment']),
+                         ('cafe1', 'toss_place', '420000000001', 'store-0001', True, 'control:' + self.NAME, 'mock_contract', 'immediate'))
+        self.assertNotIn('VALUE', out)
+        self.assertEqual(json.loads(self.plane.secrets.get('cafe1', self.NAME).reveal())['secret_key'], 'SECRET-VALUE-1')
+        self.assertEqual(self.connections()[result['connection_ref']]['credential_ref'], 'control:' + self.NAME)
+        code, out, err = self.run_cli('connectors', '--tenant', 'cafe1')
+        self.assertEqual((code, json.loads(out), err), (0, {'tenant_id': 'cafe1', 'credentials': [self.NAME]}, ''))
+
+    def test_registering_again_replaces_the_credentials_of_the_one_connection(self):
+        first = json.loads(self.register()[1])
+        code, out, _err = self.register(stdin=json.dumps({'access_key': 'ACCESS-VALUE-2', 'secret_key': 'SECRET-VALUE-2'}))
+        self.assertEqual((code, json.loads(out)['created'], json.loads(out)['connection_ref']), (0, False, first['connection_ref']))
+        self.assertEqual(json.loads(self.plane.secrets.get('cafe1', self.NAME).reveal())['access_key'], 'ACCESS-VALUE-2')
+
+    def test_the_policy_and_the_owner_are_taken_from_the_command_line(self):
+        code, out, _err = self.register(fulfilment='deferred', owner_login='owner@cafe1')
+        connection = self.connections()[json.loads(out)['connection_ref']]
+        self.assertEqual((code, connection['fulfilment'], connection['owner_login']), (0, 'deferred', 'owner@cafe1'))
+
+    def test_the_mode_is_never_assumed(self):
+        # Keys registered for a mock connection are sent to a mock address on this computer. An operator who registers
+        # the keys of a real store must not get that mode by leaving an option out.
+        with self.assertRaises(SystemExit):
+            self.register(mode=None)
+        self.assertEqual(self.connections(), {})
+        self.assertIsNone(self.plane.secrets.get('cafe1', self.NAME))
+
+    def test_no_option_takes_a_credential(self):
+        for option in ('--access-key', '--secret-key', '--credentials', '--token'):
+            with self.subTest(option=option), self.assertRaises(SystemExit):
+                self.register(option, 'ACCESS-VALUE-1')
+        self.assertEqual(self.connections(), {})
+
+    def test_standard_input_that_is_not_one_object_of_texts_exits_2_and_is_not_repeated(self):
+        for text in ('', 'ACCESS-VALUE-1', '["ACCESS-VALUE-1"]', '{"access_key": 5, "secret_key": "SECRET-VALUE-1"}',
+                     '{"access_key": "ACCESS-VALUE-1"}'):
+            with self.subTest(text=text):
+                code, out, err = self.register(stdin=text)
+                self.assertEqual((code, out), (2, ''))
+                self.assertNotIn('VALUE', err)
+        self.assertEqual(self.connections(), {})
+        self.assertEqual(json.loads(self.run_cli('connectors', '--tenant', 'cafe1')[1])['credentials'], [])
+
+    def test_a_value_that_is_not_a_text_is_refused_with_the_form_the_input_must_have(self):
+        # The secret type refuses it as well, but its message says nothing of how the operator must write the input.
+        code, out, err = self.register(stdin='{"access_key": 5, "secret_key": "SECRET-VALUE-1"}')
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('one JSON object of text values', json.loads(err)['message'])
+        self.assertEqual(self.connections(), {})
+
+    def test_a_refusal_exits_2_and_an_odoo_that_fails_exits_1_and_neither_stores_credentials(self):
+        cases = ((dict(store='store-9999'), 2, 'ConnectorRefusedError'), (dict(provider='naver_smartstore'), 2, 'UnknownProviderError'),
+                 (dict(merchant_ref='SHOP-77'), 2, 'InvalidConnectorError'), (dict(tenant='ghost'), 2, 'TenantNotFoundError'),
+                 (dict(fulfilment='later'), 2, 'InvalidConnectorError'))
+        for changes, expected, error in cases:
+            with self.subTest(changes=changes):
+                code, out, err = self.register(**changes)
+                self.assertEqual((code, out, json.loads(err)['error']), (expected, '', error))
+                self.assertNotIn('VALUE', err)
+        self.plane.world.admin.fail_register = OdooCommandError('odoo shell register_connection failed (exit 1); see the log')
+        code, out, err = self.register()
+        self.assertEqual((code, out, json.loads(err)['error']), (1, '', 'OdooCommandError'))
+        self.assertEqual(json.loads(self.run_cli('connectors', '--tenant', 'cafe1')[1])['credentials'], [])
+
+    def test_provider_credentials_are_refused_while_the_secret_store_is_not_encrypted(self):
+        self.plane.secrets_encrypted = False
+        code, out, err = self.register()
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('SMB_OS_SECRET_KEY_FILE', err)
+        self.assertNotIn('VALUE', err)
+        self.assertEqual(self.connections(), {})
+        self.assertIsNone(self.plane.secrets.get('cafe1', self.NAME))
+
+    def test_connectors_of_an_unknown_tenant_exits_2(self):
+        code, out, err = self.run_cli('connectors', '--tenant', 'ghost')
+        self.assertEqual((code, out, json.loads(err)['error']), (2, '', 'TenantNotFoundError'))
+
+    def test_secret_key_new_asks_for_one_key_file_and_prints_only_where_it_is(self):
+        code, out, err = self.run_cli('secret-key-new', '--out', 'keys/secret-store.key')
+        self.assertEqual((code, err, json.loads(out)), (0, '', {'key_file': str(Path('keys/secret-store.key'))}))
+        self.assertEqual(self.plane.made_keys, [Path('keys/secret-store.key')])
+
+    def test_secrets_encrypt_prints_how_many_values_of_each_tenant_were_moved(self):
+        code, out, err = self.run_cli('secrets-encrypt')
+        self.assertEqual((code, err, json.loads(out)), (0, '', {'cafe1': {'moved': 5, 'already_encrypted': 0}}))
+
+    def test_extra_provider_folders_are_taken_from_the_command_line(self):
+        self.run_cli('--provider-addons', 'dev/smb_os/addons', 'connectors', '--tenant', 'cafe1')
+        self.assertEqual(self.plane.settings.provider_addon_dirs,
+                         (ControlPlaneSettings().provider_addon_dirs[0], Path('dev/smb_os/addons')))
 
 
 if __name__ == '__main__':

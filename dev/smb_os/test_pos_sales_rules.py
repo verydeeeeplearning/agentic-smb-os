@@ -10,8 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'custom_addons/agentic_smb_pos_sales'))
 
 from mock_toss_place import catalog_for, rows_for  # noqa: E402
-from pos_sales_rules import (NOTE_FIELDS, READINESS, RuleError, blocking_lines, check_close_note, check_item,  # noqa: E402
-                             check_order, clean_code, close_note, covered, lines_total, parse_day, readiness, reconcile,
+from pos_sales_rules import (FULFILMENT, NOTE_FIELDS, READINESS, RuleError, blocking_lines, check_close_note, check_item,  # noqa: E402
+                             check_collect_minutes, check_order, clean_code, close_note, collection_due, collection_window, covered,
+                             lines_total, moment, parse_day, reached, readiness, reconcile,
                              review_reason, sale_plan, sample, unit_minor)
 from toss_place import item_snapshot, order_snapshot  # noqa: E402
 
@@ -22,6 +23,15 @@ def order(index, **changes):
     snapshot = order_snapshot(copy.deepcopy(rows_for('retail')[index]))
     snapshot.update(changes)
     return snapshot
+
+
+class TestMoment(unittest.TestCase):
+    def test_a_time_with_no_utc_time_is_a_rule_error_and_not_an_overflow(self):
+        for value in ('9999-12-31T23:59:59-01:00', '0001-01-01T00:00:00+01:00'):
+            with self.subTest(value=value), self.assertRaises(RuleError) as caught:
+                moment(value)
+            self.assertEqual(caught.exception.code, 'invalid_provider_time')
+        self.assertEqual(moment('2026-11-10T09:00:00+09:00'), datetime(2026, 11, 10, 0, 0))
 
 
 class TestOrderCheck(unittest.TestCase):
@@ -189,6 +199,21 @@ class TestSalePlan(unittest.TestCase):
         snapshot['payments'][0]['amount_minor'] = '4100'
         self.assertEqual(sale_plan(snapshot, PRODUCTS)['lines'][0]['unit_minor'], 1300)
 
+    def test_an_immediate_connection_delivers_at_once_and_a_deferred_one_leaves_the_delivery_waiting(self):
+        self.assertEqual(FULFILMENT, ('immediate', 'deferred'))
+        self.assertTrue(sale_plan(order(0), PRODUCTS)['deliver_now'])  # a POS sale is handed over at the counter
+        self.assertTrue(sale_plan(order(0), PRODUCTS, 'immediate')['deliver_now'])
+        deferred = sale_plan(order(0), PRODUCTS, 'deferred')
+        self.assertFalse(deferred['deliver_now'])
+        self.assertEqual({key: value for key, value in deferred.items() if key != 'deliver_now'},
+                         {key: value for key, value in sale_plan(order(0), PRODUCTS).items() if key != 'deliver_now'})
+
+    def test_a_policy_the_rules_do_not_know_has_no_plan(self):
+        for policy in ('later', '', None, True):
+            with self.subTest(policy=policy), self.assertRaises(RuleError) as caught:
+                sale_plan(order(0), PRODUCTS, policy)
+            self.assertEqual(caught.exception.code, 'invalid_fulfilment')
+
     def test_an_order_that_is_not_ready_has_no_plan(self):
         for name, snapshot, products in (
                 ('cancelled', order(2), PRODUCTS), ('code missing', order(3), PRODUCTS),
@@ -210,7 +235,7 @@ def entry(order_id, state='COMPLETED', total='3500', readiness_='ready', **recei
     """One order as the reconciliation sees it. Keyword arguments describe its receipt and sales order, if any."""
     info = None
     if receipt:
-        info = {'status': 'projected', 'sale_state': 'sale', 'sale_total_minor': total, 'delivery_done': True}
+        info = {'status': 'projected', 'sale_state': 'sale', 'sale_total_minor': total, 'delivery_done': True, 'fulfilment': 'immediate'}
         info.update(receipt)
     return {'order_id': order_id, 'state': state, 'total_minor': total, 'readiness': readiness_, 'receipt': info}
 
@@ -262,6 +287,32 @@ class TestReconcile(unittest.TestCase):
         self.assertEqual(reconcile([projected('A', sale_total_minor=None)])['difference_codes'], ['amount_mismatch'])
         # A cancelled sales order is not counted as Odoo sales.
         self.assertEqual(reconcile([projected('A', sale_state='cancel')])['odoo'], {'sale_order_count': 0, 'sale_minor': '0'})
+
+    def test_a_delivery_that_waits_is_a_difference_for_an_immediate_connection_only(self):
+        waiting = projected('A', delivery_done=False, fulfilment='deferred')
+        self.assertTrue(reconcile([waiting])['is_match'])
+        self.assertEqual(reconcile([waiting])['odoo'], {'sale_order_count': 1, 'sale_minor': '3500'})
+        self.assertEqual(reconcile([projected('A', delivery_done=False, fulfilment='immediate')])['difference_codes'], ['delivery_not_done'])
+        self.assertTrue(reconcile([projected('A', delivery_done=True, fulfilment='deferred')])['is_match'])  # shipped since
+
+    def test_a_deferred_connection_is_still_compared_on_everything_else(self):
+        cases = {
+            'amount_mismatch': projected('A', sale_total_minor='3400', delivery_done=False, fulfilment='deferred'),
+            'sale_order_not_confirmed': projected('A', sale_state='cancel', delivery_done=False, fulfilment='deferred'),
+            'review_pending': projected('A', status='review', delivery_done=False, fulfilment='deferred'),
+        }
+        for code, row in cases.items():
+            with self.subTest(code=code):
+                self.assertIn(code, reconcile([row])['difference_codes'])
+        cancelled = entry('A', state='CANCELLED', status='reviewed', sale_state='sale', sale_total_minor='3500', delivery_done=False,
+                          fulfilment='deferred')
+        self.assertEqual(reconcile([cancelled])['difference_codes'], ['cancelled_after_projection'])
+
+    def test_a_receipt_that_does_not_say_how_it_was_fulfilled_is_refused(self):
+        row = projected('A')
+        del row['receipt']['fulfilment']
+        with self.assertRaises(KeyError):
+            reconcile([row])
 
     def test_a_provider_cancellation_of_a_projected_order_stays_a_difference_until_odoo_is_cancelled_too(self):
         still_sold = entry('A', state='CANCELLED', status='reviewed', sale_state='sale', sale_total_minor='3500', delivery_done=True)
@@ -319,6 +370,68 @@ class TestDayCoverage(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(RuleError) as caught:
                 parse_day(bad)
             self.assertEqual(caught.exception.code, 'invalid_business_date')
+
+
+class TestIntradayCollection(unittest.TestCase):
+    """The collection of the running business day: one attempt per slot, and a window that starts where the complete
+    collections of the day end, so a slot that failed is read again by the next one."""
+
+    DAY = datetime(2026, 11, 9, 15)            # 2026-11-10 00:00 in Seoul, as UTC
+    ON = datetime(2026, 11, 10, 0, 3)          # the manager started the collection at 09:03 in Seoul
+
+    def at(self, hour, minute=0):
+        return self.DAY + timedelta(hours=hour, minutes=minute)
+
+    def test_the_interval_is_between_five_minutes_and_one_day(self):
+        for minutes in (5, 10, 60, 1440):
+            self.assertEqual(check_collect_minutes(minutes), minutes)
+        for bad in (0, 4, 1441, -10, 10.0, '10', True, None):
+            with self.subTest(bad=bad), self.assertRaises(RuleError) as caught:
+                check_collect_minutes(bad)
+            self.assertEqual(caught.exception.code, 'invalid_collect_interval')
+
+    def test_a_slot_is_due_once_and_slots_are_aligned_to_the_clock(self):
+        self.assertEqual(collection_due(datetime(2026, 11, 10, 0, 7), 10, self.ON, None), '2026-11-10T00:00Z')
+        self.assertEqual(collection_due(datetime(2026, 11, 10, 0, 19, 59), 10, self.ON, None), '2026-11-10T00:10Z')
+        self.assertIsNone(collection_due(datetime(2026, 11, 10, 0, 19, 59), 10, self.ON, '2026-11-10T00:10Z'))
+        self.assertEqual(collection_due(datetime(2026, 11, 10, 0, 20), 10, self.ON, '2026-11-10T00:10Z'), '2026-11-10T00:20Z')
+        self.assertEqual(collection_due(datetime(2026, 11, 10, 7, 59), 60, self.ON, '2026-11-10T00:00Z'), '2026-11-10T07:00Z')
+
+    def test_nothing_is_due_while_the_collection_is_off(self):
+        moment = datetime(2026, 11, 10, 0, 7)
+        self.assertIsNone(collection_due(moment, 0, self.ON, None))
+        self.assertIsNone(collection_due(moment, 10, None, None))
+        self.assertIsNone(collection_due(moment, None, self.ON, None))
+
+    def test_the_first_window_of_a_day_starts_at_the_start_of_the_business_day(self):
+        self.assertEqual(collection_window(self.at(9, 7), self.DAY, []), (self.DAY, self.at(9, 7)))
+
+    def test_the_next_window_starts_where_the_complete_collections_end(self):
+        windows = [(self.DAY, self.at(9, 7)), (self.at(9, 7), self.at(9, 12))]
+        self.assertEqual(collection_window(self.at(9, 21), self.DAY, windows), (self.at(9, 12), self.at(9, 21)))
+
+    def test_a_slot_that_left_no_complete_collection_is_read_again_by_the_next_one(self):
+        # 09:10 failed: nothing was recorded for it, so 09:20 reads from 09:07 again.
+        self.assertEqual(collection_window(self.at(9, 21), self.DAY, [(self.DAY, self.at(9, 7))]), (self.at(9, 7), self.at(9, 21)))
+
+    def test_a_collection_after_a_gap_does_not_hide_the_gap(self):
+        windows = [(self.DAY, self.at(9, 7)), (self.at(9, 30), self.at(9, 40))]
+        self.assertEqual(collection_window(self.at(9, 51), self.DAY, windows), (self.at(9, 7), self.at(9, 51)))
+
+    def test_a_window_of_the_day_before_that_runs_past_midnight_counts_and_an_earlier_one_does_not(self):
+        yesterday = [(self.at(-24), self.at(-1)), (self.at(-1), self.at(0, 5))]
+        self.assertEqual(collection_window(self.at(0, 15), self.DAY, yesterday), (self.at(0, 5), self.at(0, 15)))
+        self.assertEqual(collection_window(self.at(0, 15), self.DAY, yesterday[:1]), (self.DAY, self.at(0, 15)))
+
+    def test_there_is_no_window_when_the_collections_already_reach_the_present(self):
+        self.assertIsNone(collection_window(self.at(9, 7), self.DAY, [(self.DAY, self.at(9, 7))]))
+        self.assertIsNone(collection_window(self.at(9, 7), self.DAY, [(self.DAY, self.at(9, 30))]))
+
+    def test_reached_is_how_far_windows_go_without_a_gap(self):
+        self.assertEqual(reached([], self.DAY), self.DAY)
+        self.assertEqual(reached([(self.at(2), self.at(3)), (self.DAY, self.at(2))], self.DAY), self.at(3))
+        self.assertEqual(reached([(self.at(1), self.at(3))], self.DAY), self.DAY)
+        self.assertTrue(covered([(self.DAY, self.at(24))], self.DAY, self.at(24)))
 
 
 class TestCloseNote(unittest.TestCase):

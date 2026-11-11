@@ -8,8 +8,8 @@ dumped, changed and put back. If the install or a setup step fails, the database
 the tenant stays out of service on the revision it had, as after a failed upgrade: an operator looks at the cause, resumes the
 tenant and sends the revision again.
 
-Everything after the install (keys of roles whose module arrived, locks, tool packs, the model budget, the stored revision)
-is written on every call, so a call that was interrupted is finished by sending the same revision again. The model budget
+Everything after the install (keys of roles whose module arrived, locks, tool packs, delivered workflows, the model budget,
+the stored revision) is written on every call, so a call that was interrupted is finished by sending the same revision again. The model budget
 always follows the package: a package without a limit puts the tenant back on the default budget."""
 
 import logging
@@ -69,6 +69,7 @@ class ChangePackage:
         locked = installed - wanted
         newly_locked, unlocked = apply_module_locks(self._admin, database, tenant.locked_modules, locked)
         self._admin.set_tool_packs(database, packs)  # written on every call, so a repeated call also repairs a missing or stale list
+        self._admin.install_workflows(database, closure.workflows)  # after the packs: a workflow installs only when its pack is on
         budget = self._model_budget if closure.model_budget_micro_usd is None else closure.model_budget_micro_usd
         self._gateway.set_limit(tenant.tenant_id, budget)
         self._packages.add_package_spec(spec, self._clock.now())

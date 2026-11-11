@@ -1,8 +1,8 @@
 """SecretStorePort that keeps one JSON file per tenant. For development only.
 
 The values are stored as plain text, protected only by the file mode (which Windows largely ignores) and by the
-folder staying outside the repository. A real deployment replaces this class with a vault adapter; nothing else
-changes because use cases see only SecretStorePort."""
+folder staying outside the repository. A deployment that holds provider credentials uses EncryptedFileSecretStore
+(encrypted_secret_store.py) instead; nothing else changes because use cases see only SecretStorePort."""
 
 import json
 import os
@@ -52,6 +52,16 @@ class FileSecretStore:
         with self._lock:
             value = self._read(tenant_id).get(name)
         return Secret(value) if value else None
+
+    def names(self, tenant_id: str) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(sorted(self._read(tenant_id)))
+
+    def tenant_ids(self) -> tuple[str, ...]:
+        """The tenants that have a file here. Not part of the port: it serves the move to the encrypted store."""
+        if not self._root.is_dir():
+            return ()
+        return tuple(sorted(path.stem for path in self._root.glob('*.json') if _TENANT.fullmatch(path.stem)))
 
     def delete_all(self, tenant_id: str) -> None:
         with self._lock:

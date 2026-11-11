@@ -50,7 +50,10 @@ class TestCatalog(PosSalesCommon):
         for name, mutate, expected in (
                 ('unknown state', lambda d: d['items'][0].update(state='UNDEFINED'), 'invalid_provider_item'),
                 ('repeated item', lambda d: d['items'].append(copy.deepcopy(d['items'][0])), 'provider_item_scope'),
-                ('orders contract', lambda d: d.update(contract_version='toss-place-orders@1'), 'provider_envelope_mismatch'),
+                ('orders contract', lambda d: d.update(contract_version='pos-orders@1'), 'provider_envelope_mismatch'),
+                ('old provider-named contract', lambda d: d.update(contract_version='toss-place-catalog@1'), 'provider_envelope_mismatch'),
+                ('no provider', lambda d: d.pop('provider'), 'provider_envelope_mismatch'),
+                ('another provider', lambda d: d.update(provider='sample_pos'), 'provider_envelope_mismatch'),
                 ('other merchant', lambda d: d.update(merchant_ref='1'), 'provider_envelope_mismatch')):
             data = catalog_envelope()
             mutate(data)

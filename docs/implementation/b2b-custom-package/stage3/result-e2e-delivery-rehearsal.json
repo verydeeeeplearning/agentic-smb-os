@@ -1,0 +1,363 @@
+{
+  "checks": {
+    "every bundle the mapping names is one that is sold, and a request without a bundle carries the decision made about it": true,
+    "the draft adds the Agent platform nobody asked for, keeps the catalog order and takes the delivered workflow of the POS bundle": true,
+    "drafting again never replaces the package file": true,
+    "the package file validates: the POS tool pack, both setup steps and the workflow": true,
+    "the customer environment is active on revision 1 of the drafted package": true,
+    "right after creation the acceptance is rejected: what the control plane did passes, what people still have to do fails": true,
+    "each failed check says that the customer has no store yet": true,
+    "with the store, its members and the connection, five more checks pass and the collection and publication checks are left": true,
+    "taking the service accounts out of the store fails exactly their two checks, and each names the account and the store": true,
+    "the manager puts the service accounts back": true,
+    "after the first collection the catalog, order and reconciliation checks pass; publication and the schedule are left": true,
+    "the trial run was verified with the real model and the manager published the workflow": true,
+    "after publication only the schedule check is left, and it names the store by its name": true,
+    "when Odoo cannot be started the acceptance is incomplete: the modules read from the database pass, nothing fails, and nothing that could not be read passes": true,
+    "the schedule service serves the customer; nothing is due on the day the schedule was switched on": true,
+    "with the schedule on, the acceptance command exits 0: all 17 checks passed and the environment is accepted": true,
+    "reading the facts changed nothing in the customer database: every table has the same rows, the checked tables the same content": true,
+    "every run was kept, oldest first, each for revision 1 of the package that was applied": true,
+    "no service key, gateway token, administrator password, provider key or manager password is in a command output, a log or a trace": true,
+    "none of them is in any table of the customer database": true,
+    "none of them is in any table of the control database": true,
+    "none of them is in any table of the runtime database": true
+  },
+  "timings_seconds": {
+    "init-control": 1.1,
+    "provision the package": 123.9,
+    "acceptance right after creation": 7.7,
+    "shell setup": 8.4,
+    "acceptance after the store and the connection": 8.0,
+    "acceptance service accounts taken out of the store": 7.8,
+    "wait for the Odoo server": 0.8,
+    "shell map": 5.7,
+    "collect one business day": 1.8,
+    "acceptance after the first collection": 7.9,
+    "shell trial": 6.2,
+    "trial run (real model through the gateway)": 12.1,
+    "shell publish": 7.4,
+    "acceptance after publication": 8.4,
+    "shell enable": 6.4,
+    "service pass once the schedule is on": 5.6,
+    "fingerprint before": 2.6,
+    "acceptance after the schedule was switched on": 8.1,
+    "fingerprint after": 2.8,
+    "scan the customer database": 3.2,
+    "scan the control database": 0.1,
+    "scan the runtime database": 0.1,
+    "whole run": 263.4
+  },
+  "numbers": {
+    "package": {
+      "bundles": [
+        "platform.core",
+        "sales.orders",
+        "inventory.stock",
+        "pos.toss_sales"
+      ],
+      "module_count": 74
+    },
+    "acceptance runs": [
+      {
+        "step": "right after creation",
+        "outcome": "rejected",
+        "passed": 7,
+        "failed": 10,
+        "unknown": 0,
+        "not passed": {
+          "platform.core:store_ready": "the customer has no active store",
+          "platform.core:run_account_joined": "the customer has no active store",
+          "pos.toss_sales:collect_account_joined": "the customer has no active store",
+          "pos.toss_sales:connection_registered": "the customer has no active store",
+          "pos.toss_sales:catalog_collected": "the customer has no active store",
+          "pos.toss_sales:orders_collected": "the customer has no active store",
+          "pos.toss_sales:day_reconciled": "the customer has no active store",
+          "pos.toss_sales:workflow_installed:pos.daily_close": "the customer has no active store",
+          "pos.toss_sales:workflow_published:pos.daily_close": "the customer has no active store",
+          "pos.toss_sales:schedule_enabled:pos.daily_close": "the customer has no active store"
+        }
+      },
+      {
+        "step": "after the store and the connection",
+        "outcome": "rejected",
+        "passed": 12,
+        "failed": 5,
+        "unknown": 0,
+        "not passed": {
+          "pos.toss_sales:catalog_collected": "no complete catalog collection in: 성수 1호점",
+          "pos.toss_sales:orders_collected": "no complete order collection in: 성수 1호점",
+          "pos.toss_sales:day_reconciled": "no reconciliation of a completely collected day in: 성수 1호점",
+          "pos.toss_sales:workflow_published:pos.daily_close": "the workflow is not published with a verified real-model run in: 성수 1호점",
+          "pos.toss_sales:schedule_enabled:pos.daily_close": "no schedule of the published workflow is switched on in: 성수 1호점"
+        }
+      },
+      {
+        "step": "service accounts taken out of the store",
+        "outcome": "rejected",
+        "passed": 10,
+        "failed": 7,
+        "unknown": 0,
+        "not passed": {
+          "platform.core:run_account_joined": "svc_control_worker is not a member of: 성수 1호점",
+          "pos.toss_sales:collect_account_joined": "svc_operations_worker is not a member of: 성수 1호점",
+          "pos.toss_sales:catalog_collected": "no complete catalog collection in: 성수 1호점",
+          "pos.toss_sales:orders_collected": "no complete order collection in: 성수 1호점",
+          "pos.toss_sales:day_reconciled": "no reconciliation of a completely collected day in: 성수 1호점",
+          "pos.toss_sales:workflow_published:pos.daily_close": "the workflow is not published with a verified real-model run in: 성수 1호점",
+          "pos.toss_sales:schedule_enabled:pos.daily_close": "no schedule of the published workflow is switched on in: 성수 1호점"
+        }
+      },
+      {
+        "step": "after the first collection",
+        "outcome": "rejected",
+        "passed": 15,
+        "failed": 2,
+        "unknown": 0,
+        "not passed": {
+          "pos.toss_sales:workflow_published:pos.daily_close": "the workflow is not published with a verified real-model run in: 성수 1호점",
+          "pos.toss_sales:schedule_enabled:pos.daily_close": "no schedule of the published workflow is switched on in: 성수 1호점"
+        }
+      },
+      {
+        "step": "after publication",
+        "outcome": "rejected",
+        "passed": 16,
+        "failed": 1,
+        "unknown": 0,
+        "not passed": {
+          "pos.toss_sales:schedule_enabled:pos.daily_close": "no schedule of the published workflow is switched on in: 성수 1호점"
+        }
+      },
+      {
+        "step": "after the schedule was switched on",
+        "outcome": "accepted",
+        "passed": 17,
+        "failed": 0,
+        "unknown": 0,
+        "not passed": {}
+      }
+    ],
+    "trial run": [
+      {
+        "input_tokens": 1007,
+        "output_tokens": 121,
+        "micro_usd": 162
+      }
+    ],
+    "final report": {
+      "tenant_id": "wf6c86f8",
+      "revision": 1,
+      "digest": "cc41dcb3162e156e96e6598095648ee4d37583ceded1bb7841ff43f24f6a26ae",
+      "checked_at": "2026-11-11 02:30:50.499111+00:00",
+      "outcome": "accepted",
+      "passed": 17,
+      "failed": 0,
+      "unknown": 0,
+      "items": [
+        {
+          "owner": "platform.core",
+          "check": "modules_installed",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1"
+        },
+        {
+          "owner": "platform.core",
+          "check": "store_ready",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "platform.core",
+          "check": "run_account_joined",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "sales.orders",
+          "check": "modules_installed",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "2 of 2"
+        },
+        {
+          "owner": "inventory.stock",
+          "check": "modules_installed",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1"
+        },
+        {
+          "owner": "inventory.stock",
+          "check": "setup_done",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "modules_installed",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "tool_packs_enabled",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "setup_done",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "2 of 2"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "collect_account_joined",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "connection_registered",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "catalog_collected",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "orders_collected",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "day_reconciled",
+          "subject": "",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "workflow_installed",
+          "subject": "pos.daily_close",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "workflow_published",
+          "subject": "pos.daily_close",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        },
+        {
+          "owner": "pos.toss_sales",
+          "check": "schedule_enabled",
+          "subject": "pos.daily_close",
+          "verdict": "passed",
+          "detail": "1 of 1 stores"
+        }
+      ],
+      "facts_error": null
+    },
+    "fingerprint": {
+      "tables": 604,
+      "checksummed tables": 87
+    },
+    "commands": [
+      {
+        "command": "init-control",
+        "exit": 0,
+        "seconds": 1.1
+      },
+      {
+        "command": "bundles",
+        "exit": 0,
+        "seconds": 0.7
+      },
+      {
+        "command": "package-draft",
+        "exit": 0,
+        "seconds": 0.7
+      },
+      {
+        "command": "package-draft",
+        "exit": 2,
+        "seconds": 0.7
+      },
+      {
+        "command": "package-validate",
+        "exit": 0,
+        "seconds": 0.8
+      },
+      {
+        "command": "provision",
+        "exit": 0,
+        "seconds": 123.9
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 7.7
+      },
+      {
+        "command": "connector-register",
+        "exit": 0,
+        "seconds": 7.8
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 8.0
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 7.8
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 7.9
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 8.4
+      },
+      {
+        "command": "acceptance",
+        "exit": 0,
+        "seconds": 8.1
+      },
+      {
+        "command": "acceptances",
+        "exit": 0,
+        "seconds": 2.1
+      },
+      {
+        "command": "package-show",
+        "exit": 0,
+        "seconds": 1.9
+      }
+    ]
+  },
+  "tenant": "wf6c86f8"
+}

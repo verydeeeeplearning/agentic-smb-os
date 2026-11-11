@@ -6,7 +6,7 @@ database and the approval layer has nothing to ask the owner.
 """
 
 from odoo.addons.agentic_smb.models.control_record import ControlError
-from odoo.addons.agentic_smb.models.pack_handlers import draft_handler, evaluator, read_handler, subject_check
+from odoo.addons.agentic_smb.models.pack_handlers import draft_handler, evaluator, read_handler, subject_check, subject_names
 
 from .. import pos_sales_rules as rules
 from .pos_sales import RECONCILE, checked
@@ -34,6 +34,13 @@ def pos_sales_subject(env, store, subject):
     if not connection or connection.store_id != store:
         raise ControlError('subject_unavailable', 404)
     checked(rules.parse_day, subject['business_date'])
+
+
+@subject_names(PACK)
+def pos_sales_subject_names(env, store, subject):
+    """The connection of a run or a schedule by its name. Only a connection of the same store is named."""
+    connection = connection_of(env, subject.get('connection_ref'))
+    return {'connection_ref': connection.name} if connection and connection.store_id == store else {}
 
 
 @read_handler(POLICY)

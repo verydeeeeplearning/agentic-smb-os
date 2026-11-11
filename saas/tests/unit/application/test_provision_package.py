@@ -42,7 +42,7 @@ class ProvisionPackageTest(unittest.TestCase):
         self.assertEqual((tenant.tenant_id, tenant.plan_name, tenant.package_revision, tenant.status, tenant.database_name),
                          ('cafe1', 'package', 1, 'active', DATABASE))
         self.assertEqual(self.world.journal[0], ('clone', 'smb_os_tpl_starter', DATABASE))  # holds every module of the package
-        self.assertEqual(self.world.journal.names(), ['clone', 'setup', 'initialize', 'tool_packs', 'secret_put', 'secret_put',
+        self.assertEqual(self.world.journal.names(), ['clone', 'setup', 'initialize', 'tool_packs', 'workflows', 'secret_put', 'secret_put',
                                                       'runtime_create', 'secret_put', 'gateway_open', 'secret_put'])
         self.assertEqual(self.world.registry.get('cafe1').status, TenantStatus.ACTIVE)
 
@@ -83,13 +83,22 @@ class ProvisionPackageTest(unittest.TestCase):
         self.assertEqual(self.world.gateway.find_by_tenant('cafe1').monthly_limit_micro_usd, 5_000_000)
         self.assertEqual(self.world.gateway.find_by_tenant('cafe2').monthly_limit_micro_usd, BUDGET)
 
+    def test_the_workflows_of_the_package_are_written_into_the_database_after_its_tool_packs(self):
+        self.use_case.execute_package(request(package(workflows=('shop.daily_close',))))
+        steps = [entry for entry in self.world.journal if entry[0] in ('tool_packs', 'workflows')]
+        self.assertEqual(steps, [('tool_packs', DATABASE, ('shop.stock',)), ('workflows', DATABASE, ('shop.daily_close',))])
+
+    def test_a_package_without_workflows_writes_an_empty_list_so_the_database_delivers_none(self):
+        self.use_case.execute_package(request())
+        self.assertIn(('workflows', DATABASE, ()), self.world.journal)
+
     def test_the_package_is_stored_as_revision_1_once_everything_else_worked(self):
         spec = package(model_budget_micro_usd=5_000_000)
         self.use_case.execute_package(request(spec))
         self.assertEqual(self.world.registry.list_package_specs('cafe1'), (spec,))
 
     def test_a_failure_stores_no_revision_and_leaves_nothing_this_call_created(self):
-        for step in ('install', 'setup', 'initialize', 'gateway_open'):
+        for step in ('install', 'setup', 'initialize', 'workflows', 'gateway_open'):
             with self.subTest(step=step):
                 world = World(effects=INSTALLS)
                 only_templates(world, 'smb_os_tpl_core')
@@ -178,7 +187,7 @@ class PlanRequestsStayAsTheyWereTest(unittest.TestCase):
         result = self.use_case.execute(ProvisionTenantRequest('req-1', 'cafe1', 'starter'))
         self.assertEqual((result.tenant.plan_name, result.tenant.package_revision), ('starter', None))
         self.assertEqual(self.world.journal[0], ('clone', 'smb_os_tpl_starter', DATABASE))
-        self.assertFalse({'install', 'setup'} & set(self.world.journal.names()))
+        self.assertFalse({'install', 'setup', 'workflows'} & set(self.world.journal.names()))  # a plan delivers no workflow
         self.assertIsNone(self.world.registry.latest_package_spec('cafe1'))
 
     def test_a_plan_template_that_lacks_a_module_is_still_an_error_and_is_not_repaired(self):

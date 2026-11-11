@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_pack_run_view_list" model="ir.ui.view">
+        <field name="name">smb.pack.run.view.list</field>
+        <field name="model">smb.pack.run</field>
+        <field name="arch" type="xml">
+            <list string="Agent 실행 기록" create="0" edit="0" delete="0" decoration-success="status == 'verified'"
+                  decoration-danger="status == 'failed'" decoration-muted="status == 'stopped'">
+                <field name="status" column_invisible="1"/>
+                <field name="create_date" string="만든 시각"/>
+                <field name="store_id" string="매장"/>
+                <field name="workflow_name" string="Workflow"/>
+                <field name="subject_line" string="대상"/>
+                <field name="headline" string="초안 요약"/>
+                <field name="status_text" string="상태" widget="badge" decoration-success="status == 'verified'"
+                       decoration-danger="status == 'failed'" decoration-info="status == 'running'"/>
+                <field name="finished_at" string="종료 시각" optional="hide"/>
+                <field name="kind_text" string="모델" optional="show"/>
+                <field name="cost_text" string="모델 비용" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="smb_pack_run_view_form" model="ir.ui.view">
+        <field name="name">smb.pack.run.view.form</field>
+        <field name="model">smb.pack.run</field>
+        <field name="arch" type="xml">
+            <form string="Agent 실행 기록" create="0" edit="0" delete="0">
+                <sheet>
+                    <field name="status" invisible="1"/>
+                    <div class="alert alert-info" role="status" invisible="status != 'verified'">
+                        서버가 초안을 읽은 사실과 대조해 확인한 실행입니다. 이 실행이 만든 것은 초안 1건이며, 전송이 필요한 초안은 '승인 요청'에서 승인한 뒤에만 전송됩니다.
+                    </div>
+                    <div class="alert alert-warning" role="status" invisible="status not in ('failed', 'stopped')">
+                        이 실행은 검증되지 않았습니다. 아래 '평가 결과'에서 사유를 확인하세요.
+                    </div>
+                    <div class="alert alert-secondary" role="status" invisible="status not in ('pending', 'running')">
+                        아직 끝나지 않은 실행입니다. 실행이 끝나면 초안 내용과 평가 결과가 표시됩니다.
+                    </div>
+                    <group>
+                        <group string="실행">
+                            <field name="store_id" string="매장"/>
+                            <field name="workflow_name" string="Workflow"/>
+                            <field name="version_id" string="버전 식별자"/>
+                            <field name="pack_title" string="도구 묶음"/>
+                            <field name="status_text" string="상태"/>
+                            <field name="kind_text" string="모델"/>
+                            <field name="cost_text" string="모델 비용"/>
+                        </group>
+                        <group string="대상과 시각">
+                            <field name="subject_text" string="대상" widget="text"/>
+                            <field name="create_date" string="만든 시각"/>
+                            <field name="started_at" string="시작 시각"/>
+                            <field name="finished_at" string="종료 시각"/>
+                            <field name="actor_id" string="실행 계정"/>
+                        </group>
+                    </group>
+                    <separator string="초안 내용"/>
+                    <field name="draft_text" nolabel="1" widget="text" class="w-100"/>
+                    <separator string="평가 결과"/>
+                    <field name="evaluation_text" nolabel="1" widget="text" class="w-100"/>
+                    <separator string="읽은 사실"/>
+                    <field name="facts_text" nolabel="1" widget="text" class="w-100"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="smb_pack_run_view_search" model="ir.ui.view">
+        <field name="name">smb.pack.run.view.search</field>
+        <field name="model">smb.pack.run</field>
+        <field name="arch" type="xml">
+            <search string="Agent 실행 기록">
+                <field name="version_id" string="Workflow" filter_domain="[('version_id.name', 'ilike', self)]"/>
+                <field name="store_id" string="매장"/>
+                <filter name="verified" string="검증 완료" domain="[('status', '=', 'verified')]"/>
+                <filter name="unfinished" string="대기 또는 실행 중" domain="[('status', 'in', ('pending', 'running'))]"/>
+                <filter name="not_verified" string="실패 또는 중단" domain="[('status', 'in', ('failed', 'stopped'))]"/>
+                <separator/>
+                <filter name="real_model" string="실제 모델" domain="[('execution_kind', '=', 'real')]"/>
+                <group>
+                    <filter name="by_store" string="매장" context="{'group_by': 'store_id'}"/>
+                    <filter name="by_status" string="상태" context="{'group_by': 'status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="smb_pack_run_action" model="ir.actions.act_window">
+        <field name="name">Agent 실행 기록</field>
+        <field name="res_model">smb.pack.run</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">실행 기록이 없습니다.</p>
+            <p>Workflow가 실행되면 읽은 사실, 초안 내용, 평가 결과가 이곳에 기록됩니다. 이 화면은 기록을 보여 주기만 하며 실행을 시작하거나 변경하지 않습니다.</p>
+        </field>
+    </record>
+    <menuitem id="smb_pack_run_menu" name="Agent 실행 기록" parent="agentic_smb_menu_root" action="smb_pack_run_action" sequence="17"/>
+</odoo>

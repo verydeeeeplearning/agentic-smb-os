@@ -9,7 +9,8 @@ import threading
 import unittest
 
 from mock_toss_place import ACCESS_KEY, MERCHANT_REF, SECRET_KEY, MockTossServer
-from sync_pos_sales import day_window, sync_day
+from pos_contract import ProviderError
+from sync_pos_sales import day_window, sync_day, sync_window
 from toss_place import CATALOG_CONTRACT_VERSION, ORDERS_CONTRACT_VERSION, TossPlaceClient, TossPlaceError
 
 CONNECTION = 'connection-1'
@@ -171,6 +172,65 @@ class TestSyncDecisions(unittest.TestCase):
             sync_day(service, source, CONNECTION, DAY)
         self.assertEqual(str(caught.exception), 'source_mode_mismatch')
         self.assertEqual((service.commands(), source.windows), (['read'], []))
+
+    def test_an_error_of_any_provider_adapter_is_reported_like_the_one_of_the_first(self):
+        for error, code in ((ProviderError('auth_error', status=403), 'authentication_failed'), (ProviderError('transport_unavailable'), 'transport_failed')):
+            with self.subTest(code=code):
+                service = FakeService()
+                result = sync_day(service, FakeSource(error=error), CONNECTION, DAY)
+                self.assertEqual((service.body('connections.failure'), result['outcome']), ({'code': code}, 'failed'))
+
+
+WINDOW = {'from': '2026-11-06T00:00:00Z', 'to': '2026-11-06T09:10:00Z'}
+
+
+class TestSyncWindow(unittest.TestCase):
+    """One collection of the running business day: what the server said to read is read, posted and turned into sales.
+    The day is not reconciled here; that belongs to its close."""
+
+    def test_the_window_the_server_named_is_collected_posted_and_projected(self):
+        service, source = FakeService(project=[{'projected': ['A'], 'failed': [], 'remaining_ready': 0}]), FakeSource()
+        result = sync_window(service, source, CONNECTION, WINDOW, catalog=True)
+        self.assertEqual(service.commands(), ['ingest_catalog', 'ingest_orders', 'project'])
+        self.assertEqual(source.windows, [(WINDOW['from'], WINDOW['to'])])
+        self.assertEqual((result['outcome'], result['window'], result['projection']['projected']), ('collected', WINDOW, ['A']))
+        keys = {command: key for command, _body, key in service.calls}
+        self.assertEqual((keys['ingest_catalog'], keys['ingest_orders']), ('catalog-ref', 'sync-ref'))
+
+    def test_the_catalog_is_read_only_when_the_server_asks_for_it(self):
+        service = FakeService()
+        sync_window(service, FakeSource(), CONNECTION, WINDOW, catalog=False)
+        self.assertEqual(service.commands(), ['ingest_orders', 'project'])
+
+    def test_an_incomplete_collection_is_posted_and_not_turned_into_sales(self):
+        service = FakeService()
+        result = sync_window(service, FakeSource(orders_complete=False), CONNECTION, WINDOW, catalog=False)
+        self.assertEqual((service.commands(), result['outcome']), (['ingest_orders'], 'incomplete'))
+
+    def test_a_provider_failure_is_reported_to_the_server_and_nothing_is_posted(self):
+        for error, code in ((ProviderError('auth_error', status=401), 'authentication_failed'),
+                            (ProviderError('provider_unavailable', status=503), 'transport_failed'),
+                            (ProviderError('transport_unavailable'), 'transport_failed')):
+            with self.subTest(code=code):
+                service = FakeService()
+                result = sync_window(service, FakeSource(error=error), CONNECTION, WINDOW, catalog=True)
+                self.assertEqual(service.commands(), ['connections.failure'])
+                self.assertEqual((service.body('connections.failure'), result['outcome'], result['provider_error']['code']),
+                                 ({'code': code}, 'failed', error.code))
+
+    def test_with_nothing_new_to_read_only_a_missing_catalog_is_collected(self):
+        service, source = FakeService(), FakeSource()
+        result = sync_window(service, source, CONNECTION, None, catalog=True)
+        self.assertEqual((service.commands(), source.windows, result['outcome']), (['ingest_catalog'], [], 'collected'))
+        service = FakeService()
+        result = sync_window(service, source, CONNECTION, None, catalog=False)
+        self.assertEqual((service.commands(), result['outcome']), ([], 'nothing_to_read'))
+
+    def test_the_day_is_never_reconciled_by_a_collection_of_a_part_of_it(self):
+        service = FakeService(project=[{'projected': ['A'], 'failed': [], 'remaining_ready': 4}, {'projected': [], 'failed': [], 'remaining_ready': 4}])
+        sync_window(service, FakeSource(), CONNECTION, WINDOW, catalog=True)
+        self.assertNotIn('reconcile', service.commands())
+        self.assertEqual(service.commands().count('project'), 2)
 
 
 if __name__ == '__main__':

@@ -4,13 +4,13 @@
         <field name="name">smb.operations.intake.form</field><field name="model">smb.operations.intake</field>
         <field name="arch" type="xml"><form string="공개 규격 연결 등록">
             <div class="alert alert-info" role="status">공개된 공급자 규격으로 가상 매장을 검증합니다. 실제 매장 연결과 운영 경보 인수를 완료한 상태는 아닙니다. 경보는 이 앱의 담당자 수신함에서 확인합니다.</div>
-            <group><field name="store_id"/><field name="name"/><field name="merchant_ref"/><field name="mode"/><field name="request_key" invisible="1"/></group>
+            <group><field name="store_id"/><field name="name"/><field name="provider"/><field name="merchant_ref"/><field name="mode"/><field name="request_key" invisible="1"/></group>
             <footer><button name="action_register" type="object" string="가상 매장 연결 등록" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
         </form></field>
     </record>
     <record id="smb_provider_connection_list" model="ir.ui.view">
         <field name="name">smb.provider.connection.list</field><field name="model">smb.provider.connection</field>
-        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/><field name="mode"/><field name="status"/><field name="last_success_at"/><field name="owner_id"/></list></field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/><field name="provider"/><field name="mode"/><field name="status"/><field name="last_success_at"/><field name="owner_id"/></list></field>
     </record>
     <record id="smb_provider_connection_form" model="ir.ui.view">
         <field name="name">smb.provider.connection.form</field><field name="model">smb.provider.connection</field>
@@ -18,6 +18,7 @@
             <div class="alert alert-info" role="status">공개 규격 가상 매장의 읽기 전용 자료입니다. 승인 상태 금액과 취소 상태 금액을 각각 표시하며, 실제 현금 정산·이익·새 결제나 환불을 뜻하지 않습니다. 자료를 다시 조회해도 금전 효과를 만들지 않습니다.</div>
             <group><group><field name="name"/><field name="store_id"/><field name="mode"/><field name="provider"/><field name="merchant_ref"/><field name="credential_ref"/></group>
                 <group><field name="owner_id"/><field name="last_success_at"/><field name="cursor_at"/><field name="stale_after_seconds"/><field name="latest_sync_id"/><field name="public_id" string="연결 참조"/></group></group>
+            <group string="공급자 기능 상태"><field name="capability_text" nolabel="1" colspan="2"/></group>
             <notebook><page string="수집 구간"><field name="sync_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="status"/><field name="window_from"/><field name="window_to"/><field name="completed_at"/><field name="observations_count"/></list></field></page>
                 <page string="담당자 경보 수신함"><field name="incident_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="kind"/><field name="status"/><field name="owner_id"/><field name="delivered_at"/><field name="acknowledged_at"/><field name="resolved_at"/></list></field></page>
                 <page string="읽기 전용 Agent 보고"><field name="run_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="execution_kind"/><field name="status"/><field name="sync_id"/><field name="started_at"/><field name="finished_at"/></list></field></page></notebook>

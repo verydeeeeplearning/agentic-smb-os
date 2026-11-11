@@ -69,6 +69,23 @@ class MissingSecretError(DomainError):
     """A secret the assignment needs is not in the secret store."""
 
 
+class SecretStoreError(ExternalSystemError):
+    """The secret store cannot be used: its key is missing or wrong, or a stored value was changed or moved. A value that
+    is simply not stored is not this error. The message never holds a value or a key."""
+
+
+class UnknownProviderError(DomainError):
+    """No installed Odoo module registers this provider."""
+
+
+class ConnectorRefusedError(DomainError):
+    """The customer database refused the connection. `code` is the reason it gave; nothing was changed there."""
+
+    def __init__(self, code: str):
+        super().__init__(f'the customer database refused the connection: {code}')
+        self.code = code
+
+
 class GatewayAccountExistsError(DomainError):
     pass
 
@@ -136,6 +153,10 @@ class BackupRestoreError(ExternalSystemError):
 class PackageChangeFailedError(ExternalSystemError):
     """Installing the modules of a new package revision failed. The message says whether the database was restored from
     the backup taken just before. The tenant stays out of service until an operator resumes it."""
+
+
+class AcceptanceNotApplicableError(DomainError):
+    """Acceptance checks belong to a package revision that is applied and on record. A tenant on a plan has none."""
 
 
 class PackageRevisionConflictError(DomainError):

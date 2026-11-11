@@ -1,8 +1,10 @@
-"""Bring one business day of provider POS orders into Odoo sales.
+"""Bring provider POS orders into Odoo sales: one whole business day, or one window of the running day.
 
-For one connection and one business day the worker collects the catalog and the orders from the provider, posts them to
-the POS sales routes, asks the server to turn the ready orders into sales orders and asks for the reconciliation of that
-day. Every decision is the server's: the worker maps nothing, creates no document and compares nothing itself.
+For one connection the worker collects the catalog and the orders from the provider, posts them to the POS sales routes
+and asks the server to turn the ready orders into sales orders. A whole business day is also reconciled; a window of the
+running day is not, because the day is not over. Every decision is the server's: the worker maps nothing, creates no
+document and compares nothing itself. The provider is read through the adapter the caller hands in, so the same steps
+serve every provider that speaks the common contract.
 """
 
 import argparse
@@ -14,7 +16,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from i2_worker import ControlClient
 from mock_toss_place import ACCESS_KEY, MERCHANT_REF, SECRET_KEY
-from toss_place import TossPlaceClient, TossPlaceError
+from pos_contract import ProviderError
+from toss_place import TossPlaceClient
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / '.local/smb-os/pos-sales'
@@ -45,6 +48,37 @@ def day_window(business_date, zone_name):
     return midnight(day), midnight(day + timedelta(days=1))
 
 
+def _collect(service, source, connection_ref, window, result, *, catalog, page_size, project_limit, max_rounds):
+    """Read the provider, post what was read and have the ready orders turned into sales. Fills `result` and returns
+    None when the orders are in Odoo completely; otherwise the outcome that ends the collection.
+
+    `window` is {'from', 'to'} or None (no orders are read); the catalog is read when `catalog` is true."""
+    try:
+        items = source.collect_catalog(page_size=page_size) if catalog else None
+        orders = source.collect_orders(window['from'], window['to'], page_size=page_size) if window else None
+    except ProviderError as error:
+        result['provider_error'] = error.payload()
+        failure = 'authentication_failed' if error.status in (401, 403) else 'transport_failed'
+        result['failure'] = service.ops('connections', connection_ref, 'failure', {'code': failure})
+        return 'failed'
+    if items is not None:
+        result['catalog'] = service.pos(connection_ref, 'ingest_catalog', {'envelope': items}, items['catalog_ref'])
+    if orders is None:
+        return 'nothing_to_read' if items is None else None
+    result['orders'] = service.pos(connection_ref, 'ingest_orders', {'envelope': orders}, orders['sync_ref'])
+    if not result['orders']['complete']:
+        # The server recorded the collection and alerted the owner. Orders of a partial window are not turned into sales.
+        return 'incomplete'
+    projected = []
+    for _round in range(max_rounds):
+        batch = service.pos(connection_ref, 'project', {'limit': project_limit})
+        projected += batch['projected']
+        if not batch['projected'] or not batch['remaining_ready']:
+            break
+    result['projection'] = {'projected': projected, 'failed': batch['failed'], 'remaining_ready': batch['remaining_ready']}
+    return None
+
+
 def sync_day(service, source, connection_ref, business_date, *, page_size=100, project_limit=50, max_rounds=20):
     """Collect, post, project and reconcile one business day. Returns what happened; `outcome` is one of
     matched, needs_review, incomplete or failed."""
@@ -53,30 +87,25 @@ def sync_day(service, source, connection_ref, business_date, *, page_size=100, p
         raise ValueError('source_mode_mismatch')
     start, end = day_window(business_date, summary['timezone'])
     result = {'connection_ref': connection_ref, 'business_date': business_date, 'window': {'from': start, 'to': end}}
-    try:
-        catalog = source.collect_catalog(page_size=page_size)
-        orders = source.collect_orders(start, end, page_size=page_size)
-    except TossPlaceError as error:
-        result['provider_error'] = error.payload()
-        failure = 'authentication_failed' if error.status in (401, 403) else 'transport_failed'
-        result['failure'] = service.ops('connections', connection_ref, 'failure', {'code': failure})
-        result['outcome'] = 'failed'
+    ended = _collect(service, source, connection_ref, result['window'], result, catalog=True, page_size=page_size,
+                     project_limit=project_limit, max_rounds=max_rounds)
+    if ended:
+        result['outcome'] = ended
         return result
-    result['catalog'] = service.pos(connection_ref, 'ingest_catalog', {'envelope': catalog}, catalog['catalog_ref'])
-    result['orders'] = service.pos(connection_ref, 'ingest_orders', {'envelope': orders}, orders['sync_ref'])
-    if not result['orders']['complete']:
-        # The server recorded the collection and alerted the owner. Orders of a partial day are not turned into sales.
-        result['outcome'] = 'incomplete'
-        return result
-    projected = []
-    for _round in range(max_rounds):
-        batch = service.pos(connection_ref, 'project', {'limit': project_limit})
-        projected += batch['projected']
-        if not batch['projected'] or not batch['remaining_ready']:
-            break
-    result['projection'] = {'projected': projected, 'failed': batch['failed'], 'remaining_ready': batch['remaining_ready']}
     result['reconciliation'] = service.pos(connection_ref, 'reconcile', {'business_date': business_date})
     result['outcome'] = 'matched' if result['reconciliation']['is_match'] else 'needs_review'
+    return result
+
+
+def sync_window(service, source, connection_ref, window, *, catalog, page_size=100, project_limit=50, max_rounds=20):
+    """Collect, post and project one window of the running business day, as the server named it when the slot was
+    claimed. Returns what happened; `outcome` is one of collected, nothing_to_read, incomplete or failed.
+
+    A window that failed or stayed incomplete is not read again here: the next slot starts where the complete
+    collections of the day end, so it reads the same orders again."""
+    result = {'connection_ref': connection_ref, 'window': window}
+    result['outcome'] = _collect(service, source, connection_ref, window, result, catalog=catalog, page_size=page_size,
+                                 project_limit=project_limit, max_rounds=max_rounds) or 'collected'
     return result
 
 

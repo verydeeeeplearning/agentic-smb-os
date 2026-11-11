@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import threading
+import time
 from urllib.parse import parse_qs, urlsplit
 
 from toss_place import DIRECTORY, ORDER_STATES
@@ -18,7 +19,7 @@ WINDOW_FROM = '2026-11-06T00:00:00Z'
 WINDOW_TO = '2026-11-07T00:00:00Z'
 SCENARIOS = ('normal', 'cancelled', 'auth_failure', 'rate_limited', 'unavailable', 'partial_page_failure',
              'conflicting_snapshot', 'unknown_enum', 'invalid_amount', 'merchant_mismatch', 'repeat_page', 'malformed', 'redirect',
-             'retail')
+             'retail', 'slow')
 # A small retail catalog: three items with a product code and one without, which a store must fix before it can be mapped.
 CATALOG = (('MOCK-ITEM-001', 'SKU-WATER-500', '생수 500ml', 1000, '8800000000017'),
            ('MOCK-ITEM-002', 'SKU-RAMEN-01', '컵라면', 1500, '8800000000024'),
@@ -108,9 +109,10 @@ def rows_for(scenario):
 class MockTossServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, *, state_path=None, log_path=None, scenario='normal'):
+    def __init__(self, address, *, state_path=None, log_path=None, scenario='normal', slow_seconds=2.0):
         if address[0] != '127.0.0.1' or scenario not in SCENARIOS:
             raise ValueError('controlled_loopback_only')
+        self.slow_seconds = slow_seconds  # how long the 'slow' scenario waits before it answers
         self.state_path = Path(state_path) if state_path else None
         self.log_path = Path(log_path) if log_path else None
         self.scenario = scenario
@@ -149,8 +151,11 @@ class MockHandler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         for key, value in (headers or {}).items():
             self.send_header(key, value)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            pass  # the client stopped waiting for a slow answer
         self.server.record(self.command, self.path, status, scenario)
 
     def do_GET(self):
@@ -161,6 +166,8 @@ class MockHandler(BaseHTTPRequestHandler):
         if (scenario == 'auth_failure' or self.headers.get('x-access-key') != ACCESS_KEY
                 or self.headers.get('x-secret-key') != SECRET_KEY):
             return self.respond(401, {'resultType': 'FAIL', 'error': {'errorCode': '4010'}}, scenario)
+        if scenario == 'slow':
+            time.sleep(self.server.slow_seconds)  # the answer itself is a normal one; only its time differs
         if scenario == 'rate_limited':
             return self.respond(429, {'resultType': 'FAIL'}, scenario, {'Retry-After': '1'})
         if scenario == 'unavailable':
