@@ -10,7 +10,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from toss_place import DIRECTORY, ORDER_STATES
+from toss_place import DIRECTORY, OPENAPI_VERSION, ORDER_STATES
 
 MERCHANT_REF = '420000000001'
 ACCESS_KEY = 'MOCK-ACCESS-I7'
@@ -176,6 +176,8 @@ class MockHandler(BaseHTTPRequestHandler):
             return self.respond(302, {'resultType': 'FAIL'}, scenario, {'Location': 'http://127.0.0.1:1/do-not-follow'})
         parsed = urlsplit(self.path)
         prefix = '/api-public/openapi/v1/merchants/' + MERCHANT_REF
+        if parsed.path == '/api-public/openapi/v1/version':
+            return self.respond(200, {'resultType': 'SUCCESS', 'success': {'version': OPENAPI_VERSION}}, scenario)
         if parsed.path == prefix:
             return self.respond(200, {'resultType': 'SUCCESS', 'success': {'id': int(MERCHANT_REF),
                 'name': 'MOCK CONTRACT STORE', 'displayName': 'MOCK CONTRACT STORE', 'businessNumber': '0000000000'}}, scenario)

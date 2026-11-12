@@ -208,11 +208,23 @@ class TossPlaceClient:
     def _prefix(self):
         return '/api-public/openapi/v1/merchants/' + self.merchant_ref
 
-    def _merchant(self):
-        merchant, self.merchant_receipt = self._get(self._prefix())
-        if not isinstance(merchant, dict):
+    def merchant(self):
+        """The connection check: the keys must read the store that was named. Returns the receipt of the answer; nothing else of the store is kept."""
+        body, receipt = self._get(self._prefix())
+        if not isinstance(body, dict):
             raise TossPlaceError('invalid_merchant_response')
-        self._binding(merchant.get('id'), self.merchant_receipt)
+        self._binding(body.get('id'), receipt)
+        return receipt
+
+    def api_version(self):
+        """The version the provider reports for its Open API (a plain text, or None) and the names of the fields it answers with."""
+        value, _receipt = self._get('/api-public/openapi/v1/version')
+        fields = []
+        if isinstance(value, dict):
+            fields = sorted(key for key in value if isinstance(key, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,39}', key))
+            value = value.get('version')
+        plain = isinstance(value, str) and re.fullmatch(r'[0-9A-Za-z._-]{1,64}', value)
+        return {'version': value if plain else None, 'fields': fields}
 
     def _pages(self, path, params, page_size, max_pages, name, pages):
         """Yield (rows, receipt) of 1-based pages until an empty page, appending every receipt to `pages`."""
@@ -250,7 +262,7 @@ class TossPlaceClient:
     def collect(self, window_from, window_to, *, page_size=100, max_pages=20, sync_ref=None):
         start, end, params = self._order_query(window_from, window_to, page_size, max_pages)
         sync_ref = reference(sync_ref)
-        self._merchant()
+        self.merchant()
         pages, quarantines, observations, payments = [], [], [], {}
         for rows, receipt in self._pages(self._prefix() + '/order/orders', params, page_size, max_pages, 'order_page', pages):
             for order in rows:
@@ -294,7 +306,7 @@ class TossPlaceClient:
         """Orders with their lines, charge and payment states. The window and paging rules are those of `collect`."""
         start, end, params = self._order_query(window_from, window_to, page_size, max_pages)
         sync_ref = reference(sync_ref)
-        self._merchant()
+        self.merchant()
         pages, quarantines, observations, orders = [], [], [], {}
         for rows, receipt in self._pages(self._prefix() + '/order/orders', params, page_size, max_pages, 'order_page', pages):
             for order in rows:
@@ -329,7 +341,7 @@ class TossPlaceClient:
         """The merchant's catalog items as the provider lists them now. It is a current list, not a window of changes."""
         page_bounds(page_size, max_pages)
         catalog_ref = reference(catalog_ref)
-        self._merchant()
+        self.merchant()
         pages, quarantines, items = [], [], {}
         for rows, receipt in self._pages(self._prefix() + '/catalog/items', {}, page_size, max_pages, 'catalog_page', pages):
             for item in rows:

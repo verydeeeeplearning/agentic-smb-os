@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from mock_toss_place import ACCESS_KEY, MERCHANT_REF, SECRET_KEY, WINDOW_FROM, WINDOW_TO, MockTossServer, rows_for
-from toss_place import BASE_URL, TossPlaceClient, TossPlaceError, amount, stamp, unique_pairs
+from toss_place import BASE_URL, OPENAPI_VERSION, TossPlaceClient, TossPlaceError, amount, stamp, unique_pairs
 
 
 class TestTossPlace(unittest.TestCase):
@@ -158,6 +158,38 @@ class TestTossPlace(unittest.TestCase):
         self.assertTrue(result['complete_window'])
         self.assertEqual(len(result['payments']), 2)
         self.assertEqual(result['payments'][1]['payment_id'], 'OLD-SIBLING-001')
+
+    def test_the_connection_check_reads_only_the_store_and_the_api_version(self):
+        self.client.merchant()
+        self.assertEqual(self.client.api_version(), {'version': OPENAPI_VERSION, 'fields': ['version']})
+        self.assertEqual([(row['method'], row['path']) for row in self.server.audit],
+                         [('GET', '/api-public/openapi/v1/merchants/' + MERCHANT_REF), ('GET', '/api-public/openapi/v1/version')])
+
+    def test_the_connection_check_names_a_wrong_store_and_refused_keys(self):
+        with patch.object(TossPlaceClient, '_get', return_value=({'id': int(MERCHANT_REF) + 1}, {'raw_ref': 'raw/x.json'})):
+            with self.assertRaisesRegex(TossPlaceError, 'merchant_binding_mismatch'):
+                self.client.merchant()
+        self.client.merchant_ref = str(int(MERCHANT_REF) + 1)   # a number the provider does not know
+        with self.assertRaises(TossPlaceError) as unknown:
+            self.client.merchant()
+        self.assertEqual((unknown.exception.code, unknown.exception.status), ('provider_request_rejected', 404))
+        self.client.merchant_ref = MERCHANT_REF
+        self.server.scenario = 'auth_failure'
+        with self.assertRaisesRegex(TossPlaceError, 'auth_error'):
+            self.client.merchant()
+        with self.assertRaisesRegex(TossPlaceError, 'auth_error'):
+            self.client.api_version()
+
+    def test_an_api_version_in_a_shape_nobody_planned_for_gives_no_version_and_no_value(self):
+        for body in ({'unexpected': 'x' * 10, 'nested': {'a': 1}}, ['a'], 'a text with blanks!', {'version': {'no': 'text'}}, {'version': 'x' * 80}):
+            with patch.object(TossPlaceClient, '_get', return_value=(body, {})):
+                answer = self.client.api_version()
+            self.assertIsNone(answer['version'])
+            self.assertTrue(set(answer['fields']) <= {'unexpected', 'nested', 'version'})
+        with patch.object(TossPlaceClient, '_get', return_value=({'김철수': 1, 'ok': 2, 'a-b': 3, 'x' * 41: 4}, {})):
+            self.assertEqual(self.client.api_version(), {'version': None, 'fields': ['ok']})
+        with patch.object(TossPlaceClient, '_get', return_value=('2026-11-01', {})):
+            self.assertEqual(self.client.api_version(), {'version': '2026-11-01', 'fields': []})
 
 
 if __name__ == '__main__':
