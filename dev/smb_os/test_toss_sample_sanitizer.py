@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import mock_toss_place
 import toss_sample_sanitizer
-from toss_place import item_snapshot, order_snapshot
+from toss_place import item_snapshot, order_snapshot, valid_cursor
 from toss_sample_sanitizer import SAMPLE_MERCHANT, Sanitizer, diagnose_item, diagnose_order, shape_of
 
 MARKER = 'PRIVATE-MARKER-4417'
@@ -122,6 +122,19 @@ class IdentifierTest(unittest.TestCase):
         self.assertNotIn(first['id'], json.dumps(kept_first))
         self.assertEqual({payment['orderId'] for payment in kept_first['payments']}, {kept_first['id']})
         self.assertNotIn(first['payments'][0]['id'], json.dumps(kept_first))
+
+    def test_a_cursor_becomes_a_stable_name_and_the_end_of_the_list_stays_the_end(self):
+        self.assertEqual(self.sanitizer.cursor('opaque-token-1'), 'CURSOR-0001')
+        self.assertEqual(self.sanitizer.cursor('opaque-token-1'), 'CURSOR-0001')
+        self.assertEqual(self.sanitizer.cursor('opaque-token-2'), 'CURSOR-0002')
+        self.assertIsNone(self.sanitizer.cursor(None))
+
+    def test_a_cursor_the_adapter_refuses_is_replaced_by_something_it_refuses_too(self):
+        for odd in (5, True, ['a'], {'a': MARKER}, '', 'a b', 'x' * 2000, MARKER + ' ' + MARKER):
+            replaced = self.sanitizer.cursor(odd)
+            self.assertEqual(replaced, '(not a cursor)', repr(odd)[:30])
+            self.assertFalse(valid_cursor(replaced))
+        self.assertTrue(valid_cursor(self.sanitizer.cursor('opaque-token-1')))
 
     def test_the_real_store_number_becomes_the_sample_number_and_another_store_stays_another(self):
         order = raw_orders()[0]
@@ -347,6 +360,14 @@ class DiagnoseTest(unittest.TestCase):
     def test_a_good_order_and_a_good_item_have_no_reason(self):
         self.assertTrue(all(diagnose_order(order) is None for order in raw_orders()))
         self.assertTrue(all(diagnose_item(item) is None for item in raw_items()))
+
+    def test_a_discount_with_a_minus_sign_is_accepted_before_and_after_sanitizing(self):
+        order = raw_orders()[1]
+        order['chargePrice']['discountAmount'] = -order['chargePrice']['discountAmount']
+        kept = Sanitizer(MERCHANT).order(order)
+        self.assertEqual(kept['chargePrice']['discountAmount'], -700)
+        self.assertIsNone(diagnose_order(order))
+        self.assertIsNone(diagnose_order(kept))
 
     def test_the_reason_is_the_name_of_the_rule_that_refused_the_order(self):
         order = raw_orders()[0]

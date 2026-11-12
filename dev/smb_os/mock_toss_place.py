@@ -20,6 +20,8 @@ WINDOW_TO = '2026-11-07T00:00:00Z'
 SCENARIOS = ('normal', 'cancelled', 'auth_failure', 'rate_limited', 'unavailable', 'partial_page_failure',
              'conflicting_snapshot', 'unknown_enum', 'invalid_amount', 'merchant_mismatch', 'repeat_page', 'malformed', 'redirect',
              'retail', 'slow')
+CURSOR_STYLES = ('until_empty', 'last_page')   # the list ends with an empty page, or with the page that has no next cursor
+CURSOR_PREFIX = 'MOCK-CURSOR-'
 # A small retail catalog: three items with a product code and one without, which a store must fix before it can be mapped.
 CATALOG = (('MOCK-ITEM-001', 'SKU-WATER-500', '생수 500ml', 1000, '8800000000017'),
            ('MOCK-ITEM-002', 'SKU-RAMEN-01', '컵라면', 1500, '8800000000024'),
@@ -109,10 +111,11 @@ def rows_for(scenario):
 class MockTossServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, *, state_path=None, log_path=None, scenario='normal', slow_seconds=2.0):
-        if address[0] != '127.0.0.1' or scenario not in SCENARIOS:
+    def __init__(self, address, *, state_path=None, log_path=None, scenario='normal', slow_seconds=2.0, cursor_style='until_empty'):
+        if address[0] != '127.0.0.1' or scenario not in SCENARIOS or cursor_style not in CURSOR_STYLES:
             raise ValueError('controlled_loopback_only')
         self.slow_seconds = slow_seconds  # how long the 'slow' scenario waits before it answers
+        self.cursor_style = cursor_style  # how the cursor list ends: with an empty page, or with the page that has no next cursor
         self.state_path = Path(state_path) if state_path else None
         self.log_path = Path(log_path) if log_path else None
         self.scenario = scenario
@@ -190,12 +193,21 @@ class MockHandler(BaseHTTPRequestHandler):
             except (ValueError, KeyError):
                 return self.respond(400, {'resultType': 'FAIL'}, scenario)
             return self.respond(200, {'resultType': 'SUCCESS', 'success': catalog_for(scenario)[(page - 1) * size:page * size]}, scenario)
-        if parsed.path != prefix + '/order/orders':
+        if parsed.path != prefix + '/order/orders/by-cursor':
             return self.respond(404, {'resultType': 'FAIL'}, scenario)
         try:
             query = parse_qs(parsed.query)
-            page, size = int(query['page'][0]), int(query['size'][0])
-            if (not 1 <= page <= 100 or not 1 <= size <= 500 or query.get('sortOrder') != ['ASC']
+            size = int(query['size'][0])
+            if not 1 <= size <= 500:
+                raise ValueError('invalid_query')
+            # The cursor is opaque to the client. Here it holds the offset of the next page.
+            cursor = query.get('cursor', [CURSOR_PREFIX + '0'])[0]
+            number = cursor[len(CURSOR_PREFIX):]
+            if not (cursor.startswith(CURSOR_PREFIX) and (number.isdigit() or number == 'REPEAT')):
+                raise ValueError('invalid_cursor')
+            offset = int(number) if number.isdigit() else 0
+            page = offset // size + 1
+            if (not 1 <= page <= 100 or query.get('sortOrder') != ['ASC']
                     or set(query.get('orderStates', [])) != set(ORDER_STATES)
                     or not query.get('from') or not query.get('to')):
                 raise ValueError('invalid_query')
@@ -204,12 +216,13 @@ class MockHandler(BaseHTTPRequestHandler):
         if scenario == 'partial_page_failure' and page == 2:
             return self.respond(503, {'resultType': 'FAIL'}, scenario)
         if scenario == 'malformed':
-            result = {'not': 'an order list'}
-        else:
-            data = rows_for(scenario)
-            offset = 0 if scenario == 'repeat_page' else (page - 1) * size
-            result = data[offset:offset + size]
-        return self.respond(200, {'resultType': 'SUCCESS', 'success': result}, scenario)
+            return self.respond(200, {'resultType': 'SUCCESS', 'success': {'not': 'an order list'}}, scenario)
+        data = rows_for(scenario)
+        items = data[offset:offset + size]
+        more = bool(items) if self.server.cursor_style == 'until_empty' else offset + size < len(data)
+        token = 'REPEAT' if scenario == 'repeat_page' else str(offset + size)
+        following = CURSOR_PREFIX + token if more else None
+        return self.respond(200, {'resultType': 'SUCCESS', 'error': None, 'success': {'items': items, 'cursor': following}}, scenario)
 
     def do_POST(self):
         self.respond(405, {'resultType': 'FAIL'}, 'write_forbidden')

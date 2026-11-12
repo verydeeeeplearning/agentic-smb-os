@@ -312,9 +312,20 @@ class RunTest(unittest.TestCase):
         self.assertEqual(manifest['files']['orders'], ['orders-0001.json', 'orders-0002.json'])
         first = json.loads((samples / 'orders-0001.json').read_text(encoding='utf-8'))
         last = json.loads((samples / 'orders-0002.json').read_text(encoding='utf-8'))
-        self.assertEqual(first['resultType'], 'SUCCESS')
-        self.assertEqual((len(first['success']), last['success']), (4, []))
-        self.assertEqual(json.loads((samples / 'merchant.json').read_text(encoding='utf-8')), {'resultType': 'SUCCESS', 'success': {'id': 900000000001}})
+        # An order page is a cursor page: the orders in `items`, and the cursor that leads to the next page, or null on the last one.
+        self.assertEqual((first['resultType'], first['error']), ('SUCCESS', None))
+        self.assertEqual((len(first['success']['items']), first['success']['cursor']), (4, 'CURSOR-0001'))
+        self.assertEqual(last['success'], {'items': [], 'cursor': None})
+        self.assertEqual(json.loads((samples / 'merchant.json').read_text(encoding='utf-8')),
+                         {'resultType': 'SUCCESS', 'error': None, 'success': {'id': 900000000001}})
+        self.assertEqual(json.loads((samples / 'catalog-0001.json').read_text(encoding='utf-8'))['error'], None)
+
+    def test_the_real_cursor_of_the_provider_is_not_in_anything_that_is_handed_over(self):
+        self.run_tool('--yes')
+        text = '\n'.join(self.written().values())
+        self.assertNotIn('MOCK-CURSOR', text)
+        raw = '\n'.join(content for path, content in self.written(with_raw=True).items() if 'raw' in path.relative_to(self.run_directory()).parts)
+        self.assertIn('MOCK-CURSOR', raw)   # the claim is that it stays in the raw folder, so it must be there
 
     def test_nothing_that_is_handed_over_or_printed_holds_a_key_a_personal_value_or_a_real_identifier(self):
         with patch('mock_toss_place.rows_for', return_value=private_rows()):
@@ -654,7 +665,7 @@ class SafetyNetTest(unittest.TestCase):
     def forbidden(self, **changes):
         raw = {'merchant': {'id': int(MERCHANT_REF), 'name': '카페 보라', 'businessNumber': '123-45-67890', 'status': 'ACTIVE'},
                'orders': [[{'id': 'ORDER-REAL-0001', 'payments': [{'id': 'PAY-REAL-0001', 'orderId': 'ORDER-REAL-0001'}]}]],
-               'catalog': [[{'id': 'ITEM-REAL-0001'}]]}
+               'catalog': [[{'id': 'ITEM-REAL-0001'}]], 'cursors': []}
         raw.update(changes)
         return toss_samples._forbidden(MERCHANT_REF, ACCESS_KEY, SECRET_KEY, raw)
 
@@ -670,6 +681,11 @@ class SafetyNetTest(unittest.TestCase):
         self.assertIn('5550000000', forbidden)
         self.assertNotIn('12345', forbidden)
 
+    def test_a_cursor_of_the_provider_is_forbidden_when_it_is_long_enough_to_be_its_own(self):
+        forbidden = self.forbidden(cursors=['CURSOR-REAL-ABCDEF', None, 'short', 5])
+        self.assertIn('cursor-real-abcdef', forbidden)
+        self.assertNotIn('short', forbidden)
+
     def test_a_placeholder_made_of_one_character_is_ignored(self):
         self.assertNotIn('0000000000', self.forbidden(merchant={'businessNumber': '0000000000'}))
 
@@ -679,7 +695,7 @@ class SafetyNetTest(unittest.TestCase):
 
     def test_the_forms_a_json_file_writes_are_found_too(self):
         key = 'AB' + chr(92) + 'CD' + chr(34) + 'EF-ghijkl'
-        forbidden = toss_samples._forbidden(MERCHANT_REF, key, SECRET_KEY, {'merchant': {'name': '카페 보라'}, 'orders': [], 'catalog': []})
+        forbidden = toss_samples._forbidden(MERCHANT_REF, key, SECRET_KEY, {'merchant': {'name': '카페 보라'}, 'orders': [], 'catalog': [], 'cursors': []})
         with tempfile.TemporaryDirectory(prefix='smb-toss-leaks-') as directory:
             path = Path(directory) / 'x.json'
             for text in (json.dumps({'k': key}), json.dumps({'k': key.lower()}), json.dumps({'k': key.upper()}),

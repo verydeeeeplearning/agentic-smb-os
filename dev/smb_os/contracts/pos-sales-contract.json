@@ -17,7 +17,7 @@
       "payment_fields": ["payment_id", "status", "amount_minor"],
       "order_states": ["REQUESTED", "OPENED", "COMPLETED", "CANCELLED"],
       "payment_states": ["APPROVED", "CANCELLED"],
-      "amounts": "Whole won as decimal texts without a sign or leading zeros.",
+      "amounts": "Whole won as decimal texts without a sign or leading zeros. discount_minor and line_discount_minor are the size of a discount: an adapter whose provider writes a discount with a minus sign converts it, and the server never sees a sign.",
       "times": "ISO 8601 with an offset. The window may span at most 31 days.",
       "item_identity": "The only key of a line is item_code. A missing or blank code is null; a title is never used as a key.",
       "lines_total": "lines_total_minor is the sum of (unit_price_minor + options_minor) x quantity over the lines. The server recomputes it.",
@@ -35,7 +35,7 @@
     "provider": "The registry id of the provider, for example toss_place. It must be the provider of the connection the envelope is posted to.",
     "merchant_ref": "The provider's reference of the store. It must be the one of the connection.",
     "mode": "mock_contract or live_readonly. It must be the mode of the connection.",
-    "pages": "One receipt per page that was read: page_index, total_pages, raw_hash, raw_ref, received_at, item_count, terminal. A collection is complete only when the last page is empty and terminal and no earlier page is terminal.",
+    "pages": "One receipt per page that was read: page_index, total_pages, raw_hash, raw_ref, received_at, item_count, terminal. A collection is complete only when the last page is terminal, no earlier page is terminal and nothing was quarantined. For a catalog the last page is also empty. For orders the last page can hold orders, because a list read by cursor ends with the page that has no next cursor, and a list read by page ends with an empty page.",
     "completeness": "complete_window (orders) or complete (catalog) is true only when the pages reached the end and nothing was quarantined. An incomplete collection is recorded and alerts the owner; none of its orders is applied."
   },
   "adapters": {

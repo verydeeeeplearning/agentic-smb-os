@@ -132,8 +132,19 @@ class TestOrdersEnvelope(unittest.TestCase):
         self.assertFalse(rules.check_orders_envelope(orders_envelope(quarantines=[{'kind': 'invalid_order_snapshot'}])))
         self.assertFalse(rules.check_orders_envelope(orders_envelope(complete_window=False)))
 
+    def test_an_orders_envelope_is_complete_when_its_last_page_holds_orders_and_says_it_is_the_last(self):
+        # A provider that pages by cursor ends with the page that has no next cursor, not with an empty page.
+        self.assertTrue(rules.check_orders_envelope(orders_envelope(pages=[page(1, 1, 1, True)])))
+        self.assertTrue(rules.check_orders_envelope(orders_envelope(pages=[page(1, 1, 2, False), page(2, 1, 2, True)])))
+        self.assertFalse(rules.check_orders_envelope(orders_envelope(pages=[page(1, 1, 2, False), page(2, 1, 2, False)])))
+        self.assertFalse(rules.check_orders_envelope(orders_envelope(pages=[page(1, 1, 2, True), page(2, 1, 2, True)])))
+
 
 class TestCatalogEnvelope(unittest.TestCase):
+    def test_a_catalog_envelope_still_needs_an_empty_last_page(self):
+        self.assertFalse(rules.check_catalog_envelope(catalog_envelope(pages=[page(1, 3, 1, True)])))
+        self.assertTrue(rules.check_catalog_envelope(catalog_envelope(pages=[page(1, 3, 2, False), page(2, 0, 2, True)])))
+
     def test_a_built_envelope_is_accepted_and_reported_complete(self):
         envelope = catalog_envelope()
         self.assertEqual(set(envelope), set(rules.CATALOG_ENVELOPE))

@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from mock_toss_place import ACCESS_KEY, MERCHANT_REF, SECRET_KEY, WINDOW_FROM, WINDOW_TO, MockTossServer, catalog_for, rows_for
+from pos_contract import rules
 from toss_place import (CATALOG_CONTRACT_VERSION, ORDERS_CONTRACT_VERSION, TossPlaceClient, TossPlaceError, order_snapshot)
 
 
@@ -36,6 +37,52 @@ class TestOrderSnapshot(unittest.TestCase):
         self.assertEqual(snapshot['charge']['discount_minor'], '700')
         self.assertEqual(snapshot['charge']['total_minor'], '6300')
         self.assertEqual(snapshot['lines_total_minor'], '7000')
+
+    def test_a_discount_written_with_either_sign_is_the_same_reduction(self):
+        """The provider's own order example writes the order's discount as -300 and one applied discount as 1000.
+        Both mean a reduction, so the contract keeps the size of it, and a positive and a negative order read the same."""
+        positive = order_snapshot(retail_order(1))
+        order = retail_order(1)
+        order['chargePrice']['discountAmount'] = -700
+        order['lineItems'][0]['appliedDiscounts'] = [{'title': '매장 할인', 'amount': -200}, {'title': '쿠폰', 'amount': 100}]
+        snapshot = order_snapshot(order)
+        self.assertEqual(snapshot['charge']['discount_minor'], '700')
+        self.assertEqual(snapshot['lines'][0]['line_discount_minor'], '300')
+        self.assertEqual(snapshot['charge'], positive['charge'])
+        codes = {line['item_code'] for line in snapshot['lines']}
+        self.assertEqual(rules.readiness(snapshot, codes), 'ready')
+
+    def test_the_smallest_discounts_are_read_with_either_sign(self):
+        for written, kept in ((-1, '1'), (1, '1'), (0, '0')):
+            with self.subTest(written=written):
+                order = retail_order(1)
+                order['chargePrice']['discountAmount'] = written
+                order['lineItems'][0]['appliedDiscounts'] = [{'title': '매장 할인', 'amount': written}]
+                snapshot = order_snapshot(order)
+                self.assertEqual(snapshot['charge']['discount_minor'], kept)
+                self.assertEqual(snapshot['lines'][0]['line_discount_minor'], kept)
+
+    def test_only_a_discount_may_be_written_as_a_negative_amount(self):
+        def changed(mutate):
+            order = retail_order(1)
+            mutate(order)
+            return order
+        cases = {
+            'negative tip': lambda o: o['chargePrice'].update(tipAmount=-5),
+            'negative total': lambda o: o['chargePrice'].update(totalAmount=-6300),
+            'negative list price': lambda o: o['chargePrice'].update(listPrice=-7000),
+            'negative payment': lambda o: o['payments'][0].update(amount=-6300),
+            'discount beyond the largest amount': lambda o: o['chargePrice'].update(discountAmount=-(2 ** 63)),
+            'discount as a float': lambda o: o['chargePrice'].update(discountAmount=-700.0),
+            'discount as a text': lambda o: o['chargePrice'].update(discountAmount='-700'),
+            'discount as a text without a sign': lambda o: o['chargePrice'].update(discountAmount='700'),
+            'discount as a boolean': lambda o: o['chargePrice'].update(discountAmount=True),
+            'line discount as a float': lambda o: o['lineItems'][0].update(appliedDiscounts=[{'amount': -1.5}]),
+            'line discount missing': lambda o: o['lineItems'][0].update(appliedDiscounts=[{'title': 'no amount'}]),
+        }
+        for name, mutate in cases.items():
+            with self.subTest(case=name), self.assertRaises((ValueError, TypeError, KeyError)):
+                order_snapshot(changed(mutate))
 
     def test_option_choices_add_to_the_unit_amount_of_the_line(self):
         order = retail_order(0)
@@ -148,6 +195,17 @@ class TestOrderAndCatalogCollection(unittest.TestCase):
         self.assertEqual([order['state'] for order in result['orders']], ['COMPLETED', 'COMPLETED', 'CANCELLED', 'COMPLETED'])
         self.assertTrue(all(row['method'] == 'GET' for row in self.server.audit))
         self.assertNotIn(SECRET_KEY, json.dumps(result))
+
+    def test_orders_are_complete_whichever_way_the_provider_ends_the_cursor(self):
+        # 'until_empty': the last page is empty. 'last_page': the page with the last orders has no next cursor.
+        for style, counts in (('until_empty', [2, 2, 0]), ('last_page', [2, 2])):
+            with self.subTest(style=style):
+                self.server.cursor_style = style
+                result = self.orders()
+                self.assertEqual([page['item_count'] for page in result['pages']], counts)
+                self.assertTrue(result['pages'][-1]['terminal'])
+                self.assertEqual(len(result['orders']), 4)
+                self.assertTrue(rules.check_orders_envelope(result, {'provider': 'toss_place', 'merchant_ref': MERCHANT_REF, 'mode': 'mock_contract'}))
 
     def test_the_payment_collection_contract_is_unchanged_by_the_new_one(self):
         result = self.client.collect(WINDOW_FROM, WINDOW_TO, page_size=2)

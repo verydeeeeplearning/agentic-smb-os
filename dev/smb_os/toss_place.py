@@ -24,7 +24,7 @@ DIRECTORY = ROOT / '.local/smb-os/i7'
 BASE_URL = 'https://open-api.tossplace.com'
 PROVIDER = 'toss_place'
 CONTRACT_VERSION = 'toss-place-payments@1'
-OPENAPI_VERSION = '2026-11-01'
+OPENAPI_VERSION = '2026-11-11'   # the order list is read by cursor, as that version describes it
 ORDER_STATES = ('REQUESTED', 'OPENED', 'COMPLETED', 'CANCELLED')
 PAYMENT_STATES = ('APPROVED', 'CANCELLED')
 SOURCE_TYPES = ('CASH', 'CARD', 'PREPAID_VALUE', 'ACCOUNT_TRANSFER', 'BARCODE', 'EXTERNAL')
@@ -32,9 +32,19 @@ ORDERS_CONTRACT_VERSION, CATALOG_CONTRACT_VERSION = ORDERS_CONTRACT, CATALOG_CON
 PRICE_TYPES = ('FIXED', 'VARIABLE', 'UNIT')
 DINING_OPTIONS = ('HERE', 'TOGO', 'DELIVERY', 'PICKUP')
 ITEM_STATES = ('ON_SALE', 'SOLD_OUT')
-CHARGE_FIELDS = (('list_minor', 'listPrice'), ('discount_minor', 'discountAmount'), ('tip_minor', 'tipAmount'),
-                 ('service_minor', 'serviceChargeAmount'), ('tax_minor', 'taxAmount'), ('supply_minor', 'supplyAmount'),
-                 ('tax_exempt_minor', 'taxExemptAmount'), ('total_minor', 'totalAmount'))
+
+
+def discount_amount(value):
+    """The size of a discount. The provider's own order example writes the order's discount as -300 and one applied discount
+    as 1000, so both signs mean a reduction and only the size is kept. A value that is no whole number is still refused."""
+    return amount(abs(value) if type(value) is int else value)
+
+
+# The contract name, the provider's field and how its value is read. Only a discount may be written with a minus sign.
+CHARGE_FIELDS = (('list_minor', 'listPrice', amount), ('discount_minor', 'discountAmount', discount_amount),
+                 ('tip_minor', 'tipAmount', amount), ('service_minor', 'serviceChargeAmount', amount),
+                 ('tax_minor', 'taxAmount', amount), ('supply_minor', 'supplyAmount', amount),
+                 ('tax_exempt_minor', 'taxExemptAmount', amount), ('total_minor', 'totalAmount', amount))
 
 
 def payment_snapshot(payment, order_id):
@@ -61,7 +71,7 @@ def line_snapshot(ordinal, line):
             'category_title': text(item['category'].get('title')), 'quantity': str(count(line.get('quantity'))),
             'price_type': price['priceType'], 'unit_price_minor': amount(price.get('priceValue')),
             'options_minor': str(options), 'option_codes': [code(choice.get('code')) for choice in choices],
-            'line_discount_minor': str(sum(int(amount(discount.get('amount'))) for discount in discounts)),
+            'line_discount_minor': str(sum(int(discount_amount(discount.get('amount'))) for discount in discounts)),
             'tax_free': price['isTaxFree'], 'dining_option': line['diningOption']}
 
 
@@ -80,7 +90,7 @@ def order_snapshot(order):
             'created_at': stamp(order.get('createdAt')), 'updated_at': stamp(order.get('updatedAt')),
             'completed_at': optional_stamp(order.get('completedAt')), 'cancelled_at': optional_stamp(order.get('cancelledAt')),
             'lines': normalized, 'lines_total_minor': str(total),
-            'charge': {name: amount(charge.get(field)) for name, field in CHARGE_FIELDS},
+            'charge': {name: read(charge.get(field)) for name, field, read in CHARGE_FIELDS},
             'payments': [{key: snapshot[key] for key in ('payment_id', 'status', 'amount_minor')}
                          for snapshot in (payment_snapshot(payment, order_id) for payment in payments)],
             'raw_hash': content_hash(order)}
@@ -96,6 +106,13 @@ def item_snapshot(item):
             'category_title': text(item['category'].get('title')), 'state': item['state'], 'enabled': item['enabled'],
             'price_type': price['priceType'], 'price_minor': amount(price.get('priceValue')), 'barcode': barcode,
             'updated_at': stamp(item.get('updatedAt')), 'raw_hash': content_hash(item)}
+
+
+CURSOR = re.compile(r'[\x21-\x7e]{1,1024}')   # the provider's own text; it is passed back as it came, so only its shape is checked
+
+
+def valid_cursor(value):
+    return isinstance(value, str) and CURSOR.fullmatch(value) is not None
 
 
 def unique_pairs(pairs):
@@ -226,15 +243,24 @@ class TossPlaceClient:
         plain = isinstance(value, str) and re.fullmatch(r'[0-9A-Za-z._-]{1,64}', value)
         return {'version': value if plain else None, 'fields': fields}
 
+    def _get_page(self, path, query, pages):
+        """`_get` for one page of a list. A failure carries the receipts of the pages read so far."""
+        try:
+            return self._get(path, query)
+        except TossPlaceError as error:
+            error.pages = pages
+            raise
+
+    @staticmethod
+    def _close_pages(pages):
+        for receipt in pages:
+            receipt['total_pages'] = len(pages)
+
     def _pages(self, path, params, page_size, max_pages, name, pages):
         """Yield (rows, receipt) of 1-based pages until an empty page, appending every receipt to `pages`."""
         page_hashes = set()
         for page in range(1, max_pages + 1):
-            try:
-                rows, receipt = self._get(path, dict(params, page=page, size=page_size))
-            except TossPlaceError as error:
-                error.pages = pages
-                raise
+            rows, receipt = self._get_page(path, dict(params, page=page, size=page_size), pages)
             if not isinstance(rows, list) or len(rows) > page_size:
                 raise TossPlaceError('invalid_' + name, raw_ref=receipt['raw_ref'], pages=pages)
             receipt.update(page_index=page, item_count=len(rows), terminal=not rows)
@@ -245,8 +271,33 @@ class TossPlaceClient:
                 raise TossPlaceError('repeated_' + name, raw_ref=receipt['raw_ref'], pages=pages)
             page_hashes.add(receipt['raw_hash'])
             yield rows, receipt
-        for receipt in pages:
-            receipt['total_pages'] = len(pages)
+        self._close_pages(pages)
+
+    def _cursor_pages(self, path, params, page_size, max_pages, name, pages):
+        """Yield (rows, receipt) of the cursor pages until a page has no next cursor, appending every receipt to `pages`.
+
+        The cursor is passed back as it came, with every other parameter unchanged. A page without rows that names a next cursor does
+        not end the list; the page limit does. A cursor that comes twice cannot advance. A page that comes twice names the same cursor
+        twice, so it needs no check of its own."""
+        base, cursors, cursor = dict(params, size=page_size), set(), None
+        for page in range(1, max_pages + 1):
+            answer, receipt = self._get_page(path, base if cursor is None else dict(base, cursor=cursor), pages)
+            answer = answer if isinstance(answer, dict) else {}
+            rows, cursor = answer.get('items'), answer.get('cursor')
+            if not isinstance(rows, list) or len(rows) > page_size or (cursor is not None and not valid_cursor(cursor)):
+                raise TossPlaceError('invalid_' + name, raw_ref=receipt['raw_ref'], pages=pages)
+            receipt.update(page_index=page, item_count=len(rows), terminal=cursor is None)
+            pages.append(receipt)
+            if cursor in cursors:
+                raise TossPlaceError('repeated_' + name, raw_ref=receipt['raw_ref'], pages=pages)
+            cursors.add(cursor)
+            yield rows, receipt
+            if cursor is None:
+                break
+        self._close_pages(pages)
+
+    def _order_pages(self, params, page_size, max_pages, pages):
+        return self._cursor_pages(self._prefix() + '/order/orders/by-cursor', params, page_size, max_pages, 'order_page', pages)
 
     def _order_query(self, window_from, window_to, page_size, max_pages):
         start, end = window(window_from, window_to)
@@ -264,7 +315,7 @@ class TossPlaceClient:
         sync_ref = reference(sync_ref)
         self.merchant()
         pages, quarantines, observations, payments = [], [], [], {}
-        for rows, receipt in self._pages(self._prefix() + '/order/orders', params, page_size, max_pages, 'order_page', pages):
+        for rows, receipt in self._order_pages(params, page_size, max_pages, pages):
             for order in rows:
                 try:
                     if not isinstance(order, dict):
@@ -308,7 +359,7 @@ class TossPlaceClient:
         sync_ref = reference(sync_ref)
         self.merchant()
         pages, quarantines, observations, orders = [], [], [], {}
-        for rows, receipt in self._pages(self._prefix() + '/order/orders', params, page_size, max_pages, 'order_page', pages):
+        for rows, receipt in self._order_pages(params, page_size, max_pages, pages):
             for order in rows:
                 try:
                     if not isinstance(order, dict):

@@ -324,8 +324,9 @@ def _execute(args, window, credentials, mock, directory, ask, say, now):
         adapter.close()
 
     say('[4/4] 표본 만들기와 점검')
+    order_pages = [_success(directory, page['raw_hash']) for page in orders['pages']]   # cursor pages: {'items': [...], 'cursor': ...}
     raw = {'merchant': _success(directory, merchant_receipt['raw_hash']),
-           'orders': [_success(directory, page['raw_hash']) for page in orders['pages']],
+           'orders': [page['items'] for page in order_pages], 'cursors': [page['cursor'] for page in order_pages],
            'catalog': [_success(directory, page['raw_hash']) for page in catalog['pages']]}
     # Everything is written to pending/ first. A file reaches its final place only after the safety check has passed, so a run that
     # is killed in between leaves nothing that looks checked.
@@ -375,14 +376,15 @@ def _build(mode, window, version, collected, raw, staging, args, now):
     samples = staging / 'samples'
     samples.mkdir()
     files = {'merchant': 'merchant.json', 'orders': [], 'catalog': []}
-    _write(samples / 'merchant.json', {'resultType': 'SUCCESS', 'success': sanitizer.merchant(raw['merchant'])})
+    _write(samples / 'merchant.json', _answer(sanitizer.merchant(raw['merchant'])))
     for kind, pages, keep, diagnose in (('orders', raw['orders'], sanitizer.order, diagnose_order),
                                         ('catalog', raw['catalog'], sanitizer.item, diagnose_item)):
         for index, rows in enumerate(pages, 1):
             kept = [keep(row) for row in rows]
             differences += sum(diagnose(row) != diagnose(clean) for row, clean in zip(rows, kept))
             name = '%s-%04d.json' % (kind, index)
-            _write(samples / name, {'resultType': 'SUCCESS', 'success': kept})
+            # The orders come in cursor pages, the catalog in plain lists, as the provider sends them.
+            _write(samples / name, _answer({'items': kept, 'cursor': sanitizer.cursor(raw['cursors'][index - 1])} if kind == 'orders' else kept))
             files[kind].append(name)
     order_rows = [row for page in raw['orders'] for row in page]
     item_rows = [row for page in raw['catalog'] for row in page]
@@ -454,6 +456,11 @@ def _differences(orders, catalog, shapes):
             'item_code': {'order_lines': len(lines), 'order_lines_without_code': sum(line['item_code'] is None for line in lines),
                           'catalog_items': len(catalog['items']), 'catalog_items_without_code': sum(i['code'] is None for i in catalog['items'])},
             'status_values': statuses}
+
+
+def _answer(success):
+    """The envelope the provider puts around every answer."""
+    return {'resultType': 'SUCCESS', 'error': None, 'success': success}
 
 
 def _write(path, value):
@@ -533,6 +540,7 @@ def _forbidden(merchant, access, secret, raw):
                 candidates += [(payment.get('id'), 8), (payment.get('orderId'), 8)]
     for page in raw['catalog']:
         candidates += [(item.get('id'), 8) for item in page if isinstance(item, dict)]
+    candidates += [(cursor, 8) for cursor in raw['cursors']]   # a cursor is made by the provider and can hold an identifier
     forbidden = set()
     for value, shortest in candidates:
         if isinstance(value, (int, float)) and not isinstance(value, bool):

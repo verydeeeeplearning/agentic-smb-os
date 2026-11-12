@@ -1,4 +1,6 @@
+import contextlib
 import copy
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -7,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from mock_toss_place import ACCESS_KEY, MERCHANT_REF, SECRET_KEY, WINDOW_FROM, WINDOW_TO, MockTossServer, rows_for
-from toss_place import BASE_URL, OPENAPI_VERSION, TossPlaceClient, TossPlaceError, amount, stamp, unique_pairs
+from toss_place import BASE_URL, OPENAPI_VERSION, TossPlaceClient, TossPlaceError, amount, stamp, unique_pairs, valid_cursor
 
 
 class TestTossPlace(unittest.TestCase):
@@ -105,6 +107,73 @@ class TestTossPlace(unittest.TestCase):
             self.server.scenario = scenario
             with self.subTest(scenario=scenario), self.assertRaisesRegex(TossPlaceError, code):
                 self.collect()
+
+    @contextlib.contextmanager
+    def provider_answers(self, *pages):
+        """While active, `_get` gives the store check and then exactly these pages, so a test can say what the provider answers."""
+        def receipt(index):
+            digest = hashlib.sha256(('page %d' % index).encode()).hexdigest()
+            return {'raw_ref': 'raw/' + digest + '.json', 'raw_hash': digest, 'received_at': '2026-11-06T12:00:00Z'}
+        answers = [({'id': int(MERCHANT_REF)}, receipt(0))] + [(page, receipt(index)) for index, page in enumerate(pages, 1)]
+        with patch.object(TossPlaceClient, '_get', side_effect=answers) as get:
+            yield get
+
+    def test_orders_are_read_by_cursor_and_never_by_page_number(self):
+        self.collect()
+        paths = [row['path'] for row in self.server.audit if '/order/' in row['path']]
+        self.assertEqual(len(paths), 3)   # the mock ends with an empty page: 2 orders, 1 order, none
+        self.assertTrue(all(path.split('?')[0].endswith('/order/orders/by-cursor') for path in paths))
+        self.assertTrue(all('page=' not in path and 'size=2' in path for path in paths))
+        self.assertNotIn('cursor=', paths[0])
+        self.assertTrue(all('cursor=' in path for path in paths[1:]))
+
+    def test_a_provider_that_ends_on_the_page_without_a_next_cursor_gives_a_complete_window(self):
+        self.server.cursor_style = 'last_page'
+        result = self.collect()
+        self.assertTrue(result['complete_window'])
+        self.assertEqual([page['item_count'] for page in result['pages']], [2, 1])
+        self.assertEqual([page['terminal'] for page in result['pages']], [False, True])
+        self.assertEqual(len(result['payments']), 2)
+
+    def test_the_cursor_is_passed_back_unchanged_with_every_other_parameter(self):
+        pages = [{'items': [], 'cursor': 'abc'}, {'items': [], 'cursor': None}]
+        with self.provider_answers(*pages) as get:
+            result = self.collect()
+        first, second = get.call_args_list[1][0][1], get.call_args_list[2][0][1]
+        self.assertNotIn('cursor', first)
+        self.assertEqual(second, dict(first, cursor='abc'))
+        self.assertTrue(result['complete_window'])
+
+    def test_a_page_without_orders_but_with_a_cursor_does_not_end_the_collection(self):
+        pages = [{'items': [], 'cursor': 'a'}, {'items': [], 'cursor': 'b'}, {'items': [], 'cursor': None}]
+        with self.provider_answers(*pages):
+            result = self.collect()
+        self.assertEqual((len(result['pages']), result['complete_window']), (3, True))
+        with self.provider_answers(*pages):
+            result = self.collect(max_pages=2)
+        self.assertEqual((len(result['pages']), result['complete_window']), (2, False))
+
+    def test_an_answer_that_is_no_cursor_page_is_refused(self):
+        too_many = {'items': [{}, {}, {}], 'cursor': None}
+        for bad in ({'items': 'x', 'cursor': None}, {'cursor': None}, [], 'text', too_many, {'items': [], 'cursor': 5},
+                    {'items': [], 'cursor': ''}, {'items': [], 'cursor': 'x' * 2000}, {'items': [], 'cursor': 'a b'},
+                    {'items': [], 'cursor': 'a\n'}, {'items': [], 'cursor': '커서'}):
+            with self.subTest(bad=repr(bad)[:40]), self.provider_answers(bad), self.assertRaisesRegex(TossPlaceError, 'invalid_order_page'):
+                self.collect()
+
+    def test_a_cursor_may_be_as_long_as_1024_visible_characters_and_no_longer(self):
+        self.assertTrue(valid_cursor('A' * 1024))
+        self.assertFalse(valid_cursor('A' * 1025))
+        with self.provider_answers({'items': [], 'cursor': 'A' * 1024}, {'items': [], 'cursor': None}) as get:
+            self.assertTrue(self.collect()['complete_window'])
+        self.assertEqual(get.call_args_list[2][0][1]['cursor'], 'A' * 1024)
+        with self.provider_answers({'items': [], 'cursor': 'A' * 1025}), self.assertRaisesRegex(TossPlaceError, 'invalid_order_page'):
+            self.collect()
+
+    def test_the_same_cursor_twice_cannot_advance(self):
+        pages = [{'items': [], 'cursor': 'a'}, {'items': [], 'cursor': 'a'}, {'items': [], 'cursor': None}]
+        with self.provider_answers(*pages), self.assertRaisesRegex(TossPlaceError, 'repeated_order_page'):
+            self.collect()
 
     def test_page_limit_returns_incomplete_result(self):
         result = self.collect(max_pages=1)

@@ -159,7 +159,7 @@ def check_item(item):
     _amount(item['price_minor'])
 
 
-def _envelope(envelope, keys, contract, reference, flag, binding):
+def _envelope(envelope, keys, contract, reference, flag, binding, last_page_may_hold_items=False):
     """The checks both envelopes share. Returns whether the collection says it is complete and its pages agree."""
     _require(isinstance(envelope, dict) and set(envelope) == keys and envelope['contract_version'] == contract
              and isinstance(envelope['provider'], str) and PROVIDER.fullmatch(envelope['provider'])
@@ -180,8 +180,10 @@ def _envelope(envelope, keys, contract, reference, flag, binding):
         moment(page['received_at'])
     _require(type(envelope[flag]) is bool and isinstance(envelope['quarantines'], list) and isinstance(envelope['observations'], list),
              'invalid_provider_completeness')
-    # A provider is read to its end when the last page is empty and says so, and no earlier page claims to be the last.
-    terminal = pages[-1]['terminal'] and pages[-1]['item_count'] == 0 and not any(page['terminal'] for page in pages[:-1])
+    # A provider is read to its end when the last page says so and no earlier page claims to be the last. A list that ends with an
+    # empty page has an empty last page. A list read by cursor ends with the page that has no next cursor, and that page can hold items.
+    last = pages[-1]
+    terminal = last['terminal'] and (last_page_may_hold_items or last['item_count'] == 0) and not any(page['terminal'] for page in pages[:-1])
     return bool(envelope[flag] and terminal and not envelope['quarantines'])
 
 
@@ -190,7 +192,7 @@ def check_orders_envelope(envelope, binding=None):
 
     ``binding`` holds the provider, the store reference and the mode of the connection the envelope is posted to; an
     envelope of another connection is refused. An incomplete collection is still a valid envelope."""
-    complete = _envelope(envelope, ORDER_ENVELOPE, ORDERS_CONTRACT, 'sync_ref', 'complete_window', binding)
+    complete = _envelope(envelope, ORDER_ENVELOPE, ORDERS_CONTRACT, 'sync_ref', 'complete_window', binding, last_page_may_hold_items=True)
     window, orders = envelope['window'], envelope['orders']
     _require(isinstance(window, dict) and set(window) == {'from', 'to'}, 'invalid_provider_window')
     start, end = moment(window['from']), moment(window['to'])

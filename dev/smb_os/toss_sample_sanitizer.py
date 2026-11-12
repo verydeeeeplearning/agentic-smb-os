@@ -26,7 +26,7 @@ from collections import Counter
 import re
 
 from pos_contract import valid_barcode
-from toss_place import item_snapshot, order_snapshot
+from toss_place import item_snapshot, order_snapshot, valid_cursor
 
 SAMPLE_MERCHANT = 900000000001
 MAX_ELEMENTS = 501      # one more than the 500 lines an order may have, so an order that is too long stays too long
@@ -87,6 +87,14 @@ class Sanitizer:
 
     def item(self, row):
         return self._row(row, ITEM_SPEC)
+
+    def cursor(self, value):
+        """A name for the cursor that leads to the next page. No cursor stays no cursor, so the end of a list stays the end."""
+        if value is None:
+            return None
+        if not valid_cursor(value):
+            return '(not a cursor)'   # the blanks make it a text the adapter refuses too
+        return self._name('cursor', value)
 
     def merchant(self, row):
         return {'id': self._merchant(row.get('id'))} if isinstance(row, dict) and 'id' in row else {}
