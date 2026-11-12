@@ -9,9 +9,11 @@ and ``report.md`` (what the store's data looks like next to what the adapter exp
     python dev/smb_os/toss_samples.py --date 2026-11-11
     python dev/smb_os/toss_samples.py --rehearse      # the same steps against a fake store inside this computer
 
-The keys can also come from TOSS_MERCHANT_ID, TOSS_ACCESS_KEY and TOSS_SECRET_KEY. They are never written, never printed and never
-part of an error message. The exit code says how the run ended: 0 done, 1 the provider could not be read, 2 wrong input, 3 stopped
-by the person, 4 a safety check found something that must not be handed over (everything is removed), 5 unexpected.
+The keys can also come from TOSS_MERCHANT_ID, TOSS_ACCESS_KEY and TOSS_SECRET_KEY, or from a key file of the person's own
+(``NAME=value`` lines; ``toss.env`` in the output folder, or ``--env-file``). This command only reads that file. It never writes a
+key, never prints one and never puts one into an error message. The exit code says how the run ended: 0 done, 1 the provider could
+not be read, 2 wrong input, 3 stopped by the person, 4 a safety check found something that must not be handed over (everything is
+removed), 5 unexpected.
 """
 
 import argparse
@@ -39,6 +41,8 @@ TOOL = 'toss_samples@1'
 DEFAULT_OUTPUT = ROOT / '.local/smb-os/stage6'
 KST = timezone(timedelta(hours=9))
 DEFAULT_DAYS = 7
+KEY_FILE_NAME = 'toss.env'   # looked for in the output folder; the file is the person's own, this command only reads it
+CREDENTIAL_NAMES = ('TOSS_MERCHANT_ID', 'TOSS_ACCESS_KEY', 'TOSS_SECRET_KEY')
 EXIT_DONE, EXIT_PROVIDER, EXIT_INPUT, EXIT_STOPPED, EXIT_UNSAFE, EXIT_UNEXPECTED = 0, 1, 2, 3, 4, 5
 
 # What the adapter is written for, by the path of the field in the shape report.
@@ -77,6 +81,7 @@ def parse_args(argv):
     parser.add_argument('--purge-raw', action='store_true', help='끝나면 원문 폴더(개인정보 포함)를 지웁니다.')
     parser.add_argument('--rehearse', action='store_true', help='이 컴퓨터 안의 가상 매장으로 연습합니다. 키가 필요 없습니다.')
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT, help='결과 폴더. 기본 .local/smb-os/stage6')
+    parser.add_argument('--env-file', type=Path, help='키 파일(NAME=값 형식). 없으면 결과 폴더의 toss.env가 있을 때 읽습니다.')
     parser.add_argument('--page-size', type=int, default=100, help='한 번에 읽는 개수(1~500). 기본 100')
     args = parser.parse_args(argv)
     if not 1 <= args.page_size <= 500:
@@ -124,6 +129,42 @@ def resolve_window(args, now):
     return _text(start), _text(end)
 
 
+def load_key_file(path):
+    """The values a key file gives, by name. It is plain text: ``NAME=value`` lines, ``#`` comments and blank lines. An empty value
+    counts as not given, a name this command does not use is ignored, and a line that is no assignment is refused by its number."""
+    try:
+        lines = Path(path).read_text(encoding='utf-8-sig').splitlines()
+    except (OSError, UnicodeDecodeError):
+        # The path is what the person typed for --env-file and a key can end up there, so it is not repeated.
+        raise InputError('키 파일을 읽지 못했습니다. 파일 이름이 toss.env인지(toss.env.txt가 아닌지), UTF-8 텍스트로 저장했는지 확인합니다.') from None
+    values = {}
+    for number, line in enumerate(lines, 1):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        name, separator, value = line.removeprefix('export ').partition('=')
+        name, value = name.strip(), value.strip()
+        if not separator or not name:
+            raise InputError('키 파일의 %d번째 줄을 읽지 못했습니다. 한 줄에 NAME=값 하나씩 적습니다. 줄의 내용은 화면에 표시하지 않습니다.' % number)
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1].strip()
+        if name in CREDENTIAL_NAMES and value:
+            values[name] = value
+    return values
+
+
+def _credential_source(args, environ, say):
+    """The environment first, then the key file. What is still missing is asked for by ``read_credentials``."""
+    source = {name: environ[name] for name in CREDENTIAL_NAMES if name in environ}
+    path = args.env_file or args.output / KEY_FILE_NAME
+    if not args.env_file and not path.is_file():
+        return source
+    given = {name: value for name, value in load_key_file(path).items() if name not in source}
+    if given:
+        say('키 파일에서 %d개 값을 읽었습니다: %s (평문 파일입니다. 사용이 끝나면 직접 삭제해 주세요.)' % (len(given), path))
+    return source | given
+
+
 def read_credentials(environ, ask, ask_secret):
     """(store number, access key, secret key). Each comes from the environment, or is asked for; the keys are asked for without an echo."""
     def value(name, prompt, asker):
@@ -132,7 +173,8 @@ def read_credentials(environ, ask, ask_secret):
         try:
             return asker(prompt).strip()
         except EOFError:   # no terminal to type into, for example a scheduled task
-            raise InputError('입력을 받을 수 없습니다. 매장 번호와 키는 환경변수 TOSS_MERCHANT_ID, TOSS_ACCESS_KEY, TOSS_SECRET_KEY로도 넘길 수 있습니다.') from None
+            raise InputError('입력을 받을 수 없습니다. 매장 번호와 키는 키 파일(결과 폴더의 toss.env)이나 환경변수 '
+                             'TOSS_MERCHANT_ID, TOSS_ACCESS_KEY, TOSS_SECRET_KEY로도 넘길 수 있습니다.') from None
 
     merchant = value('TOSS_MERCHANT_ID', '매장 번호(merchantId): ', ask)
     if not re.fullmatch(r'[1-9][0-9]{0,18}', merchant) or int(merchant) > MAX_INTEGER:
@@ -185,7 +227,7 @@ def run(argv, *, ask=input, ask_secret=getpass.getpass, say=print, environ=None,
             say('[연습 실행] 이 컴퓨터 안의 가상 매장으로만 실행합니다. 인터넷으로 아무것도 보내지 않습니다.')
         else:
             window = resolve_window(args, now)
-            merchant, access, secret = read_credentials(environ, ask, ask_secret)
+            merchant, access, secret = read_credentials(_credential_source(args, environ, say), ask, ask_secret)
         _remove_interrupted(args.output, say)
         directory = _new_directory(args.output, now, args.rehearse)
         code = _execute(args, window, (merchant, access, secret), mock, directory, ask, say, now)

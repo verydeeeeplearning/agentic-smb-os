@@ -119,7 +119,7 @@ class CredentialsTest(unittest.TestCase):
                                          ({'TOSS_MERCHANT_ID': MERCHANT_REF, 'TOSS_ACCESS_KEY': ACCESS_KEY}, closed, closed)):
             with self.subTest(environ=sorted(environ)), self.assertRaises(InputError) as caught:
                 toss_samples.read_credentials(environ, ask, ask_secret)
-            for name in ('TOSS_MERCHANT_ID', 'TOSS_ACCESS_KEY', 'TOSS_SECRET_KEY'):
+            for name in ('TOSS_MERCHANT_ID', 'TOSS_ACCESS_KEY', 'TOSS_SECRET_KEY', 'toss.env'):
                 self.assertIn(name, str(caught.exception))
 
     def test_an_empty_key_says_it_is_empty(self):
@@ -133,6 +133,44 @@ class CredentialsTest(unittest.TestCase):
                         {'TOSS_MERCHANT_ID': '12 34'}, {'TOSS_MERCHANT_ID': '9' * 20}):
             with self.subTest(changes=changes), self.assertRaises(InputError):
                 self.read(dict(ENV, **changes))
+
+
+class KeyFileTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory(prefix='smb-toss-samples-')
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / 'toss.env'
+
+    def write(self, text, encoding='utf-8'):
+        self.path.write_bytes(text.encode(encoding))
+        return self.path
+
+    def test_the_three_names_are_read_and_everything_else_is_left_alone(self):
+        text = ('﻿# my keys\r\n\r\nTOSS_MERCHANT_ID = %s \r\nexport TOSS_ACCESS_KEY="%s"\r\nTOSS_SECRET_KEY=\'%s\'\r\n'
+                'OTHER_NAME=%s\r\n' % (MERCHANT_REF, ACCESS_KEY, SECRET_KEY, MARKER))
+        self.assertEqual(toss_samples.load_key_file(self.write(text)), ENV)
+
+    def test_an_empty_value_counts_as_not_given_and_the_last_line_for_a_name_wins(self):
+        values = toss_samples.load_key_file(self.write('TOSS_MERCHANT_ID=\nTOSS_ACCESS_KEY=old-key\nTOSS_ACCESS_KEY=new-key\nTOSS_SECRET_KEY=   \n'))
+        self.assertEqual(values, {'TOSS_ACCESS_KEY': 'new-key'})
+
+    def test_a_line_that_is_no_assignment_is_refused_by_its_number_without_repeating_it(self):
+        with self.assertRaises(InputError) as caught:
+            toss_samples.load_key_file(self.write('# keys\nTOSS_MERCHANT_ID=%s\n%s\n' % (MERCHANT_REF, MARKER)))
+        self.assertIn('3번째 줄', str(caught.exception))
+        self.assertNotIn(MARKER, str(caught.exception))
+        self.assertNotIn(MERCHANT_REF, str(caught.exception))
+
+    def test_the_error_for_a_file_that_cannot_be_read_does_not_repeat_what_was_typed_as_its_path(self):
+        for typed in (ACCESS_KEY, MARKER):
+            with self.subTest(typed=typed), self.assertRaises(InputError) as caught:
+                toss_samples.load_key_file(Path(typed))
+            self.assertNotIn(typed, str(caught.exception))
+
+    def test_a_file_that_cannot_be_read_is_an_input_error_that_names_no_content(self):
+        for path in (Path(self.directory.name) / 'missing.env', Path(self.directory.name), self.write('TOSS_ACCESS_KEY=\xff\xfe', 'latin-1')):
+            with self.subTest(path=path.name), self.assertRaises(InputError):
+                toss_samples.load_key_file(path)
 
 
 class ExplainTest(unittest.TestCase):
@@ -202,6 +240,40 @@ class RunTest(unittest.TestCase):
         self.assertEqual(report['api_version'], {'version': OPENAPI_VERSION, 'fields': ['version'], 'adapter_expects': OPENAPI_VERSION,
                                                  'matches': True, 'error': None})
 
+    def test_a_key_file_in_the_output_folder_gives_the_keys_without_a_question(self):
+        text = 'TOSS_MERCHANT_ID=%s\nTOSS_ACCESS_KEY=%s\nTOSS_SECRET_KEY=%s\n' % (MERCHANT_REF, ACCESS_KEY, SECRET_KEY)
+        (self.output / 'toss.env').write_text(text, encoding='utf-8')
+        self.assertEqual(self.run_tool('--yes', environ={}), 0)
+        self.assertIn('키 파일', self.output_text())
+        for secret in (ACCESS_KEY, SECRET_KEY):
+            self.assertNotIn(secret, self.output_text())
+            self.assertFalse(any(secret in content for content in self.written().values()), 'a key reached a handed-over file')
+        self.assertEqual((self.output / 'toss.env').read_text(encoding='utf-8'), text)
+
+    def test_the_environment_wins_over_the_key_file_and_a_missing_value_is_asked_for(self):
+        (self.output / 'toss.env').write_text('TOSS_MERCHANT_ID=%s\nTOSS_ACCESS_KEY=wrong-key-from-file\n' % MERCHANT_REF, encoding='utf-8')
+        self.assertEqual(self.run_tool('--yes', environ={'TOSS_ACCESS_KEY': ACCESS_KEY}, secrets=(SECRET_KEY,)), 0)
+
+    def test_a_key_file_given_by_name_that_is_missing_is_refused(self):
+        self.assertEqual(self.run_tool('--yes', '--env-file', str(self.output / 'nowhere.env'), environ={}), 2)
+        self.assertIn('키 파일', self.output_text())
+        self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_a_key_pasted_as_the_name_of_the_key_file_is_not_printed_back(self):
+        self.assertEqual(self.run_tool('--yes', '--env-file', ACCESS_KEY, environ={}), 2)
+        self.assertNotIn(ACCESS_KEY, self.output_text())
+
+    def test_a_key_file_that_gives_nothing_new_does_not_claim_to_have_read_values(self):
+        (self.output / 'toss.env').write_text('# nothing here\nTOSS_ACCESS_KEY=\n', encoding='utf-8')
+        self.assertEqual(self.run_tool('--yes'), 0)
+        self.assertNotIn('키 파일에서', self.output_text())
+
+    def test_a_key_file_given_by_name_is_used_wherever_it_is(self):
+        with tempfile.TemporaryDirectory(prefix='smb-toss-keys-') as other:
+            path = Path(other) / 'mine.env'
+            path.write_text('TOSS_MERCHANT_ID=%s\nTOSS_ACCESS_KEY=%s\nTOSS_SECRET_KEY=%s\n' % (MERCHANT_REF, ACCESS_KEY, SECRET_KEY), encoding='utf-8')
+            self.assertEqual(self.run_tool('--yes', '--env-file', str(path), environ={}), 0)
+
     def test_a_sample_that_stopped_at_the_page_limit_says_so_on_the_screen_and_in_both_reports(self):
         original = TossPlaceClient.collect_orders
 
@@ -215,6 +287,17 @@ class RunTest(unittest.TestCase):
         self.assertIn(warning, self.output_text())
         self.assertIn(warning, (self.run_directory() / 'report.md').read_text(encoding='utf-8'))
         self.assertEqual(self.output_text().count(warning), 1)
+
+    def test_a_catalog_that_stopped_at_the_page_limit_says_so_too(self):
+        original = TossPlaceClient.collect_catalog
+
+        def capped(client, *args, **kwargs):
+            return original(client, *args, **dict(kwargs, max_pages=2))
+        with patch.object(TossPlaceClient, 'collect_catalog', capped):
+            self.assertEqual(self.run_tool('--yes', '--page-size', '1'), 0)
+        self.assertFalse(self.report()['catalog']['reached_end'])
+        self.assertIn('상품을 끝까지 읽지 못했습니다', self.output_text())
+        self.assertIn('이후 상품은 표본에 없습니다', (self.run_directory() / 'report.md').read_text(encoding='utf-8'))
 
     def test_a_complete_run_does_not_warn_about_the_page_limit(self):
         self.run_tool('--yes')
@@ -608,6 +691,13 @@ class SafetyNetTest(unittest.TestCase):
 
 
 class RehearsalTest(unittest.TestCase):
+    def test_a_rehearsal_does_not_read_a_key_file(self):
+        with tempfile.TemporaryDirectory(prefix='smb-toss-samples-') as directory:
+            (Path(directory) / 'toss.env').write_text('this line is no assignment\n', encoding='utf-8')
+            code = toss_samples.run(['--rehearse', '--output', directory], ask=lambda _p: self.fail('asked'), ask_secret=lambda _p: self.fail('asked'),
+                                    say=lambda _text: None, environ={}, now=NOW)
+            self.assertEqual(code, 0)
+
     def test_a_rehearsal_needs_no_keys_and_never_leaves_the_computer(self):
         with tempfile.TemporaryDirectory(prefix='smb-toss-samples-') as directory:
             said = []

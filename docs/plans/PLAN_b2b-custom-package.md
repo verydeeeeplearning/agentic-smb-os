@@ -486,7 +486,7 @@ D9~D14는 4단계 뒤에 사용자가 판단을 위임해 2026-11-11에 정한 �
 
 사용자가 토스 개발자 계정과 시험 매장을 준비하면 명령 1개로 표본을 만들 수 있게 합니다. 명령은 `dev/smb_os/toss_samples.py`입니다. 사용자가 입력한 키로 토스플레이스에 GET 요청만 보내고, 원문은 `raw/`에 남기고, 넘겨도 되는 표본(`samples/`)과 보고서(`report.md`)를 따로 만듭니다. 표본은 어댑터가 읽는 필드만 복사하는 허용 목록으로 만들고, 식별자를 가명으로 바꾸고, 마지막에 키와 실제 식별자가 남았는지 점검합니다. 수집 전에 조회 범위를 보여 주고 사용자에게 확인합니다.
 
-- [x] RED: `dev/smb_os/test_toss_sample_sanitizer.py`(44개), `dev/smb_os/test_toss_samples.py`(58개), `dev/smb_os/test_toss_place.py`(연결 확인 3개 추가)
+- [x] RED: `dev/smb_os/test_toss_sample_sanitizer.py`(44개), `dev/smb_os/test_toss_samples.py`(71개), `dev/smb_os/test_toss_place.py`(연결 확인 3개 추가)
 - [x] GREEN: `dev/smb_os/toss_sample_sanitizer.py`(입출력이 없는 순수 모듈), `dev/smb_os/toss_samples.py`(명령), `dev/smb_os/toss_place.py`(`merchant()`, `api_version()`), `dev/smb_os/mock_toss_place.py`(API 버전 경로)
 - [x] 전체 실행: 가상 매장을 사용하는 연습 실행(`--rehearse`)을 실제 프로세스로 실행했습니다.
 - [x] 문서: [안내와 기록](../implementation/b2b-custom-package/06-stage6-live-verification.md). 1부는 사용자가 할 일, 명령, 오류 대응이고 2부는 설계 결정과 공식 문서에서 새로 확인한 내용입니다.
