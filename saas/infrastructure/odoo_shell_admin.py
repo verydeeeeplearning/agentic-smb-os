@@ -62,7 +62,17 @@ def _store_facts(item: dict) -> StoreFacts:
     counts = {name: None if item[name] is None else _whole(item[name])
               for name in ('connections', 'catalog_collections', 'order_collections', 'reconciled_days')}
     return StoreFacts(store_ref=_text(item['store_ref']), name=_text(item['name']), managers=_whole(item['managers']),
-                      members=frozenset(_text(login) for login in item['members']), workflows=workflows, **counts)
+                      members=frozenset(_text(login) for login in item['members']), workflows=workflows,
+                      live_connections=_live_connections(item['live_connections']), **counts)
+
+
+def _live_connections(value: object) -> dict[str, int] | None:
+    """The connections that read the real store, counted for each provider that was asked about."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError('live connections is not an object')
+    return {_text(provider): _whole(found) for provider, found in value.items()}
 
 
 def _packs_of(value: object) -> frozenset[str] | None:
@@ -128,9 +138,11 @@ class OdooShellTenantAdmin:
         if written != wanted:
             raise OdooCommandError(f'the tenant database holds the workflows {written}, not {wanted}')
 
-    def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str]) -> AcceptanceFacts:
+    def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str],
+                              providers: Sequence[str] = ()) -> AcceptanceFacts:
         """Implements AcceptanceFactsPort. The script it runs makes its transaction read-only before it reads anything."""
-        return _acceptance_facts(self._run(database, 'acceptance_facts', {'steps': list(steps), 'workflows': list(workflows)}))
+        return _acceptance_facts(self._run(database, 'acceptance_facts', {
+            'steps': list(steps), 'workflows': list(workflows), 'providers': sorted(set(providers))}))
 
     def register_connection(self, database: str, *, store_ref: str, provider: str, merchant_ref: str, name: str, mode: str,
                             credential_ref: str, fulfilment: str, owner_login: str | None) -> ConnectionRegistered:

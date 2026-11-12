@@ -29,7 +29,7 @@ from saas.domain.cell import CellCatalog
 from saas.tests.fakes import DEDICATED_CELL, ROLES, SHARED_CELL, World
 from saas.application.dtos import AcquireLeaseRequest, BuildTemplateResult
 from saas.application.plan_tool_packs import ShowPlanToolPacks
-from saas.application.errors import BackupRestoreError, OdooCommandError
+from saas.application.errors import BackupRestoreError, OdooCommandError, SecretStoreError
 from saas.domain.acceptance import StoreFacts, WorkflowFacts
 from saas.tests.wiring import (acquire_lease, backup_dump, cell_health, change_model_budget, change_package, delete_tenant, export_usage, provision_tenant,
                                prune_backups, report_model_usage, request_trial_run, restore_backup, resume_tenant, run_acceptance, scheduled_backups,
@@ -77,6 +77,10 @@ class FakePlane:
         self.made_keys = []  # the key files the command line asked for
         self.new_secret_key = self.made_keys.append
         self.encrypt_secrets = lambda: {'cafe1': {'moved': 5, 'already_encrypted': 0}}
+        self.rekeyed = []  # the key changes the command line asked for
+        self.rekey_secrets = lambda new_key_file, dry_run=False: self.rekeyed.append((new_key_file, dry_run)) or {
+            'dry_run': dry_run, 'old_key_id': 'aaaa', 'new_key_id': 'bbbb', 'backup': None if dry_run else 'secrets.before-rekey-x',
+            'tenants': {'cafe1': {'rekeyed': 5, 'already_new': 0}}}
         self.built = []  # the template requests the command line made
         self.build_plan_template = types.SimpleNamespace(
             execute=lambda request: self.built.append(request) or BuildTemplateResult('built', request.database_name, 2, 0))
@@ -737,6 +741,32 @@ class CliConnectorTest(CliCase):
     def test_secrets_encrypt_prints_how_many_values_of_each_tenant_were_moved(self):
         code, out, err = self.run_cli('secrets-encrypt')
         self.assertEqual((code, err, json.loads(out)), (0, '', {'cafe1': {'moved': 5, 'already_encrypted': 0}}))
+
+    def test_secrets_rekey_changes_the_key_to_the_new_key_file_and_prints_the_report_without_any_value(self):
+        code, out, err = self.run_cli('secrets-rekey', '--new-key-file', 'keys/new.key')
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(self.plane.rekeyed, [(Path('keys/new.key'), False)])
+        self.assertEqual(json.loads(out), {'dry_run': False, 'old_key_id': 'aaaa', 'new_key_id': 'bbbb', 'backup': 'secrets.before-rekey-x',
+                                           'tenants': {'cafe1': {'rekeyed': 5, 'already_new': 0}}})
+
+    def test_secrets_rekey_dry_run_asks_for_the_check_only(self):
+        code, out, err = self.run_cli('secrets-rekey', '--new-key-file', 'keys/new.key', '--dry-run')
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(self.plane.rekeyed, [(Path('keys/new.key'), True)])
+        self.assertTrue(json.loads(out)['dry_run'])
+
+    def test_secrets_rekey_needs_the_new_key_file(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.run_cli('secrets-rekey')
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(self.plane.rekeyed, [])
+
+    def test_secrets_rekey_reports_a_secret_store_that_cannot_be_used_as_an_error(self):
+        def refuses(new_key_file, dry_run=False):
+            raise SecretStoreError('the secret store is being written by another process; nothing was changed')
+        self.plane.rekey_secrets = refuses
+        code, out, err = self.run_cli('secrets-rekey', '--new-key-file', 'keys/new.key')
+        self.assertEqual((code, out, json.loads(err)['error']), (1, '', 'SecretStoreError'))
 
     def test_extra_provider_folders_are_taken_from_the_command_line(self):
         self.run_cli('--provider-addons', 'dev/smb_os/addons', 'connectors', '--tenant', 'cafe1')

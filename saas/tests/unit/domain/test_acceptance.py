@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from saas.domain.acceptance import (ACCEPTED, CUSTOM_OWNER, FAILED, INCOMPLETE, PASSED, REJECTED, UNKNOWN, AcceptanceFacts, AcceptanceItem,
                                     AcceptanceRecord, CheckResult, StoreFacts, WorkflowFacts, acceptance_items, judge, outcome_of)
+from saas.domain.connector import ConnectorProvider
 from saas.domain.errors import RequiredBundleNotIncludedError
 from saas.domain.package import BundleCatalog, BundleSpec, PackageSpec
 
@@ -14,7 +15,9 @@ SALES = BundleSpec('sales.orders', 'Sales orders', modules=('sale_management', '
 STOCK = BundleSpec('inventory.stock', 'Stock', modules=('stock',), setup=('warehouse',))
 POS = BundleSpec('pos.toss_sales', 'Toss POS sales', modules=('agentic_smb_pos_sales',), tool_packs=('pos.sales',),
                  workflows=('pos.daily_close',), requires=('sales.orders', 'inventory.stock'), setup=('warehouse', 'company_currency_krw'),
+                 connectors=('toss_place', 'sample_pos'),
                  checks=('day_reconciled', 'orders_collected', 'catalog_collected', 'connection_registered', 'collect_account_joined'))
+ALSO_TOSS = BundleSpec('pos.extra', 'Another bundle of the same provider', connectors=('toss_place',))
 CATALOG = BundleCatalog((CORE, SALES, STOCK, POS))
 ALL = ('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales')
 CLOSE = 'pos.daily_close'
@@ -29,8 +32,19 @@ def spec(*bundles, **options):
 
 def store(name='Seongsu 1', **changes):
     good = StoreFacts(store_ref='store-' + name, name=name, managers=1, members=MEMBERS, connections=1, catalog_collections=1,
-                      order_collections=1, reconciled_days=1, workflows={CLOSE: DELIVERED})
+                      order_collections=1, reconciled_days=1, workflows={CLOSE: DELIVERED},
+                      live_connections={'toss_place': 1, 'sample_pos': 1})
     return replace(good, **changes)
+
+
+def provider(provider_id='toss_place', **states):
+    """A registered provider; unless a state is given, orders and catalog are verified against a real account."""
+    states = {'orders': 'available', 'catalog': 'available', **states}
+    return ConnectorProvider(provider_id, provider_id, '[0-9]+', ('token',), tuple(states.items()))
+
+
+READY = {'toss_place': provider(), 'sample_pos': provider('sample_pos')}
+LIVE = 'live_connection_registered'
 
 
 def facts(**changes):
@@ -90,6 +104,64 @@ class ItemsTest(unittest.TestCase):
     def test_a_package_the_catalog_refuses_has_no_items(self):
         with self.assertRaises(RequiredBundleNotIncludedError):
             acceptance_items(CATALOG, spec('sales.orders'))
+
+
+class LiveItemsTest(unittest.TestCase):
+    """The check that a real connection is registered: only for a connector the package carries and whose provider is verified."""
+
+    def live(self, package, providers=READY, catalog=CATALOG):
+        return [item for item in acceptance_items(catalog, package, providers) if item.check == LIVE]
+
+    def test_a_provider_verified_for_orders_and_catalog_adds_one_item_after_the_declared_checks_of_its_bundle(self):
+        items = acceptance_items(CATALOG, spec(workflows=(CLOSE,), connectors=('toss_place',)), READY)
+        self.assertEqual(keys(items)[6:], [
+            'pos.toss_sales:modules_installed', 'pos.toss_sales:tool_packs_enabled', 'pos.toss_sales:setup_done',
+            'pos.toss_sales:collect_account_joined', 'pos.toss_sales:connection_registered', 'pos.toss_sales:catalog_collected',
+            'pos.toss_sales:orders_collected', 'pos.toss_sales:day_reconciled', f'pos.toss_sales:{LIVE}:toss_place',
+            f'pos.toss_sales:workflow_installed:{CLOSE}', f'pos.toss_sales:workflow_published:{CLOSE}',
+            f'pos.toss_sales:schedule_enabled:{CLOSE}'])
+        item, = self.live(spec(connectors=('toss_place',)))
+        self.assertEqual((item.owner, item.check, item.subject, item.expects), ('pos.toss_sales', LIVE, 'toss_place', ()))
+
+    def test_every_connector_of_the_package_whose_provider_is_verified_has_its_own_item(self):
+        package = spec(connectors=('sample_pos', 'toss_place'))
+        self.assertEqual([item.subject for item in self.live(package)], ['sample_pos', 'toss_place'])
+        providers = {'toss_place': provider(), 'sample_pos': provider('sample_pos', catalog='unverified')}
+        self.assertEqual([item.subject for item in self.live(package, providers)], ['toss_place'])
+
+    def test_a_provider_that_is_not_verified_for_both_orders_and_catalog_gives_no_item(self):
+        for states in (dict(orders='unverified'), dict(catalog='unverified'), dict(orders='approval_required'), dict(catalog='unsupported'),
+                       dict(orders='unverified', catalog='unverified')):
+            with self.subTest(states=states):
+                self.assertEqual(self.live(spec(connectors=('toss_place',)), {'toss_place': provider(**states)}), [])
+        self.assertEqual(self.live(spec(connectors=('toss_place',)), {'toss_place': ConnectorProvider(
+            'toss_place', 'Toss', '[0-9]+', ('token',))}), [])  # an entry without capabilities
+
+    def test_a_connector_the_package_does_not_carry_or_nobody_registered_gives_no_item(self):
+        self.assertEqual(self.live(spec()), [])                                              # the bundle offers it, the package leaves it out
+        self.assertEqual(self.live(spec(connectors=('toss_place',)), {}), [])               # the provider is not registered
+        self.assertEqual(self.live(spec(connectors=('toss_place',)), {'sample_pos': provider('sample_pos')}), [])
+        self.assertEqual([item.subject for item in self.live(spec(connectors=('toss_place',)), READY)], ['toss_place'])
+
+    def test_without_the_registered_providers_there_is_nothing_to_judge_the_connector_by(self):
+        package = spec(connectors=('toss_place',))
+        self.assertEqual(acceptance_items(CATALOG, package), acceptance_items(CATALOG, package, None))
+        self.assertEqual(acceptance_items(CATALOG, package), acceptance_items(CATALOG, package, {}))
+        self.assertEqual([item for item in acceptance_items(CATALOG, package) if item.check == LIVE], [])
+
+    def test_a_connector_two_bundles_offer_is_checked_once_for_the_first_bundle_in_the_catalog(self):
+        catalog = BundleCatalog((CORE, SALES, STOCK, POS, ALSO_TOSS))
+        item, = self.live(spec(*ALL, 'pos.extra', connectors=('toss_place',)), catalog=catalog)
+        self.assertEqual(item.owner, 'pos.toss_sales')
+        only_extra = BundleCatalog((CORE, SALES, STOCK, replace(POS, connectors=()), ALSO_TOSS))
+        item, = self.live(spec(*ALL, 'pos.extra', connectors=('toss_place',)), catalog=only_extra)
+        self.assertEqual(item.owner, 'pos.extra')
+
+    def test_the_items_do_not_depend_on_how_the_package_or_the_providers_were_written(self):
+        first = acceptance_items(CATALOG, spec(*reversed(ALL), connectors=('toss_place', 'sample_pos')), READY)
+        second = acceptance_items(CATALOG, spec(connectors=('sample_pos', 'toss_place')), dict(reversed(READY.items())))
+        self.assertEqual(first, second)
+        self.assertEqual(len(self.live(spec(connectors=('toss_place', 'sample_pos')))), 2)
 
 
 class JudgeCase(unittest.TestCase):
@@ -208,6 +280,68 @@ class StoreChecksTest(JudgeCase):
         results = judge(acceptance_items(CATALOG, spec(workflows=(CLOSE,))), AcceptanceFacts(), LOGINS)
         self.assertEqual({result.verdict for result in results}, {UNKNOWN})
         self.assertTrue(all(result.detail for result in results))
+
+
+class LiveConnectionTest(unittest.TestCase):
+    """Every active store needs a connection to the real provider, made by the operator. A connection with mock keys is not one."""
+    PACKAGE = spec(connectors=('toss_place', 'sample_pos'))
+    TOSS, SAMPLE = f'pos.toss_sales:{LIVE}:toss_place', f'pos.toss_sales:{LIVE}:sample_pos'
+
+    def judged(self, given):
+        results = judge(acceptance_items(CATALOG, self.PACKAGE, READY), given, LOGINS)
+        return {f'{result.owner}:{result.check}' + (f':{result.subject}' if result.subject else ''): result for result in results}
+
+    def live(self, given):
+        judged = self.judged(given)
+        return judged[self.TOSS], judged[self.SAMPLE]
+
+    def test_an_environment_with_a_real_connection_in_every_store_passes_and_is_accepted(self):
+        results = judge(acceptance_items(CATALOG, self.PACKAGE, READY), facts(), LOGINS)
+        self.assertEqual({result.verdict for result in results}, {PASSED})
+        self.assertEqual(outcome_of(results), ACCEPTED)
+        self.assertEqual(sum(result.check == LIVE for result in results), 2)
+
+    def test_a_store_with_only_mock_keys_fails_the_provider_and_the_old_check_still_passes(self):
+        mock_only = store(connections=1, live_connections={'toss_place': 0, 'sample_pos': 1})
+        judged = self.judged(facts(stores=(mock_only,)))
+        toss, sample = judged[self.TOSS], judged[self.SAMPLE]
+        self.assertEqual((toss.verdict, sample.verdict), (FAILED, PASSED))      # the live connection of another provider is not counted
+        self.assertIn('Seongsu 1', toss.detail)
+        self.assertIn('toss_place', toss.detail)
+        self.assertEqual(judged['pos.toss_sales:connection_registered'].verdict, PASSED)
+        self.assertEqual(outcome_of(tuple(judged.values())), REJECTED)
+
+    def test_every_active_store_needs_one_and_the_failing_store_is_named(self):
+        second = store('Seongsu 2', live_connections={'toss_place': 0, 'sample_pos': 2})
+        toss, sample = self.live(facts(stores=(store(live_connections={'toss_place': 3, 'sample_pos': 1}), second)))
+        self.assertEqual((toss.verdict, sample.verdict), (FAILED, PASSED))
+        self.assertIn('Seongsu 2', toss.detail)
+        self.assertNotIn('Seongsu 1', toss.detail)
+
+    def test_a_count_nobody_could_read_is_unknown_and_a_known_failure_outweighs_it(self):
+        for unread in (None, {}, {'sample_pos': 1}):                      # the whole fact, or the provider is missing from it
+            with self.subTest(unread=unread):
+                toss, _sample = self.live(facts(stores=(store(live_connections=unread),)))
+                self.assertEqual(toss.verdict, UNKNOWN)
+        failing = store('Seongsu 2', live_connections={'toss_place': 0, 'sample_pos': 1})
+        toss, _sample = self.live(facts(stores=(store(live_connections=None), failing)))
+        self.assertEqual(toss.verdict, FAILED)
+        self.assertIn('Seongsu 2', toss.detail)
+
+    def test_stores_that_could_not_be_read_are_unknown_and_a_customer_without_a_store_fails(self):
+        self.assertEqual({result.verdict for result in self.live(facts(stores=None))}, {UNKNOWN})
+        failed = self.live(facts(stores=()))
+        self.assertEqual({result.verdict for result in failed}, {FAILED})
+        self.assertIn('no active store', failed[0].detail)
+
+    def test_nothing_passes_when_nothing_could_be_read_and_a_count_of_a_provider_nobody_asked_about_changes_nothing(self):
+        self.assertEqual({result.verdict for result in self.judged(AcceptanceFacts()).values()}, {UNKNOWN})
+        extra = store(live_connections={'toss_place': 1, 'sample_pos': 1, 'other_pos': 0})
+        self.assertEqual({result.verdict for result in self.live(facts(stores=(extra,)))}, {PASSED})
+
+    def test_the_new_field_does_not_change_the_judgement_of_a_package_without_a_live_item(self):
+        results = judge(acceptance_items(CATALOG, spec(workflows=(CLOSE,))), facts(stores=(store(live_connections=None),)), LOGINS)
+        self.assertEqual(({result.verdict for result in results}, outcome_of(results)), ({PASSED}, ACCEPTED))
 
 
 class OutcomeTest(unittest.TestCase):

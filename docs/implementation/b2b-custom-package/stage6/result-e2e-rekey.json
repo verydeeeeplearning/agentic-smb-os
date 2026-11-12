@@ -1,0 +1,74 @@
+{
+  "checks": [
+    {
+      "check": "two key files are made, and a key file that exists is never replaced",
+      "ok": true,
+      "detail": "code_again=1"
+    },
+    {
+      "check": "a dry run reads every secret under the new key and changes nothing",
+      "ok": true,
+      "detail": {
+        "cafe1": 3,
+        "cafe2": 2,
+        "cafe3": 1
+      }
+    },
+    {
+      "check": "the real run seals every secret again and reports how many",
+      "ok": true,
+      "detail": "b909d671a559bf9f -> f9733e1379b7c138"
+    },
+    {
+      "check": "the new key reads every value the old key stored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "the old key is told that the file was written with another key, not given an empty answer",
+      "ok": true,
+      "detail": "the secret file of tenant cafe1 was written with another key"
+    },
+    {
+      "check": "the old files are kept beside the secrets folder and no scratch folder is left",
+      "ok": true,
+      "detail": "secrets.before-rekey-20261112T014202Z"
+    },
+    {
+      "check": "every file of the secrets folder has changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "the change can be made back to the first key: it is another change like the first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "a dry run toward the other key finds every secret and changes nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "the key in use cannot be the new key",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "a new key file inside the secrets folder is refused and nothing changes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "the way back works: the kept files copied over the secrets folder are read by the old key again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "no value is in a command output or in a file in plain text",
+      "ok": true,
+      "detail": "6 values looked for"
+    }
+  ],
+  "seconds": 0.5
+}

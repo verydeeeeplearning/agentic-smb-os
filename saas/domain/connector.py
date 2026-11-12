@@ -18,6 +18,11 @@ REFERENCE_PREFIX = 'control:'
 COLLECTING_ROLE = 'operations_worker'  # the service role that reads providers; only its workers receive credentials
 MODES = ('mock_contract', 'live_readonly')
 FULFILMENT = ('immediate', 'deferred')
+# The states a registry entry gives a capability. Odoo decides what each state allows; the control plane only needs to know whether
+# a provider has been verified against a real account (`available`) for what a connection to a real store reads.
+CAPABILITY_STATES = ('available', 'unverified', 'approval_required', 'unsupported')
+AVAILABLE = 'available'
+LIVE_CAPABILITIES = ('orders', 'catalog')
 _PROVIDER_ID = re.compile(r'[a-z][a-z0-9_]{1,31}')
 _FIELD = re.compile(r'[a-z][a-z0-9_]{0,31}')
 # connector/<provider>/r_<reference> or connector/<provider>/h_<digest>; the part after ``r_`` or ``h_`` is never empty
@@ -98,13 +103,20 @@ class ConnectorProvider:
     title: str
     merchant_ref_pattern: str
     credential_fields: tuple[str, ...]
+    capabilities: tuple[tuple[str, str], ...] = ()  # (capability, state), sorted by capability; an entry that gives none has none
 
     def __post_init__(self):
-        fields = self.credential_fields
+        fields, capabilities = self.credential_fields, self.capabilities
         if (not isinstance(self.provider_id, str) or not _PROVIDER_ID.fullmatch(self.provider_id) or not isinstance(self.title, str)
                 or not self.title.strip() or not isinstance(self.merchant_ref_pattern, str) or not isinstance(fields, tuple) or not fields
                 or len(set(fields)) != len(fields) or any(not isinstance(name, str) or not _FIELD.fullmatch(name) for name in fields)):
             raise InvalidConnectorError('a provider needs an id, a title, a store reference pattern and credential fields')
+        if (not isinstance(capabilities, tuple)
+                or any(not isinstance(pair, tuple) or len(pair) != 2 or not isinstance(pair[0], str) or not _FIELD.fullmatch(pair[0])
+                       or pair[1] not in CAPABILITY_STATES for pair in capabilities)
+                or len({name for name, _state in capabilities}) != len(capabilities)):
+            raise InvalidConnectorError(f'the capabilities of {self.provider_id} are one known state for each capability name')
+        object.__setattr__(self, 'capabilities', tuple(sorted(capabilities)))  # one provider has one form, whatever the order it was given in
         try:
             re.compile(self.merchant_ref_pattern)
         except re.error as error:
@@ -112,13 +124,24 @@ class ConnectorProvider:
 
     @classmethod
     def from_entry(cls, entry: object) -> 'ConnectorProvider':
-        """From the registry entry an Odoo module ships (``providers/<id>.json``). The capability states stay with Odoo."""
+        """From the registry entry an Odoo module ships (``providers/<id>.json``). The state of each capability is kept, never
+        guessed: a state this version does not know refuses the entry. What a state allows, and the contracts, stay with Odoo."""
         if not isinstance(entry, dict) or not isinstance(entry.get('credential_fields'), list):
             raise InvalidConnectorError('a provider entry is an object with a list of credential fields')
+        capabilities = entry.get('capabilities', {})
+        if not isinstance(capabilities, dict) or any(not isinstance(data, dict) for data in capabilities.values()):
+            raise InvalidConnectorError('the capabilities of a provider entry are an object that gives an object to each capability')
         try:
-            return cls(entry['provider_id'], entry['title'], entry['merchant_ref_pattern'], tuple(entry['credential_fields']))
+            return cls(entry['provider_id'], entry['title'], entry['merchant_ref_pattern'], tuple(entry['credential_fields']),
+                       tuple((name, data.get('state')) for name, data in capabilities.items()))
         except (KeyError, TypeError) as error:
             raise InvalidConnectorError('a provider entry needs provider_id, title, merchant_ref_pattern and credential_fields') from error
+
+    @property
+    def live_ready(self) -> bool:
+        """Whether a connection that reads a real store may be made: orders and catalog are verified against a real account."""
+        states = dict(self.capabilities)
+        return all(states.get(name) == AVAILABLE for name in LIVE_CAPABILITIES)
 
     def check_merchant_ref(self, value: object) -> str:
         if not isinstance(value, str) or not re.fullmatch(self.merchant_ref_pattern, value):

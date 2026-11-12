@@ -1,5 +1,6 @@
 """The composition root builds every use case without touching a database, and the gateway only with a readable key."""
 
+import contextlib
 import json
 import os
 import shutil
@@ -228,6 +229,53 @@ class SecretStoreChoiceTest(unittest.TestCase):
         self.assertEqual(plane.secrets.get('cafe1', 'admin_password'), Secret('ADMIN-VALUE'))
         self.assertFalse((self.secrets_dir / 'cafe1.json').exists())
 
+    def new_key(self):
+        path = self.folder / 'keys' / 'next.key'
+        ControlPlane.new_secret_key(path)
+        return path
+
+    def test_the_key_of_the_encrypted_store_is_changed_to_the_key_in_the_new_file(self):
+        plane = self.keyed_plane()
+        plane.secrets.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        plane.secrets.put('cafe2', 'gateway_token', Secret('TOKEN-VALUE'))
+        successor = self.new_key()
+        report = plane.rekey_secrets(successor)
+        self.assertEqual(report['tenants'], {'cafe1': {'rekeyed': 1, 'already_new': 0}, 'cafe2': {'rekeyed': 1, 'already_new': 0}})
+        self.assertEqual(self.plane(successor).secrets.get('cafe1', 'admin_password'), Secret('ADMIN-VALUE'))
+        self.assertEqual(self.plane(successor).secrets.get('cafe2', 'gateway_token'), Secret('TOKEN-VALUE'))
+        with self.assertRaises(SecretStoreError):
+            plane.secrets.get('cafe1', 'admin_password')        # the plane that still has the old key is told, not answered with nothing
+        self.assertTrue(Path(report['backup']).is_dir())
+
+    def test_a_check_of_the_key_change_changes_nothing(self):
+        plane = self.keyed_plane()
+        plane.secrets.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        before = (self.secrets_dir / 'cafe1.secrets.json').read_bytes()
+        report = plane.rekey_secrets(self.new_key(), dry_run=True)
+        self.assertTrue(report['dry_run'])
+        self.assertEqual((self.secrets_dir / 'cafe1.secrets.json').read_bytes(), before)
+        self.assertEqual(plane.secrets.get('cafe1', 'admin_password'), Secret('ADMIN-VALUE'))
+
+    def test_the_key_cannot_be_changed_without_a_key(self):
+        FileSecretStore(self.secrets_dir).put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        with self.assertRaisesRegex(SecretStoreError, KEY_FILE_VARIABLE):
+            self.plane().rekey_secrets(self.new_key())
+        self.assertTrue((self.secrets_dir / 'cafe1.json').exists())
+
+    def test_the_new_key_is_kept_outside_the_secrets_and_is_another_key(self):
+        plane = self.keyed_plane()
+        plane.secrets.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        inside = self.secrets_dir / 'nested' / 'next.key'
+        ControlPlane.new_secret_key(inside)
+        before = (self.secrets_dir / 'cafe1.secrets.json').read_bytes()
+        with self.assertRaisesRegex(SecretStoreError, 'outside'):
+            plane.rekey_secrets(inside)
+        with self.assertRaisesRegex(SecretStoreError, 'differ'):
+            plane.rekey_secrets(self.key_file)
+        with self.assertRaises(SecretStoreError):
+            plane.rekey_secrets(self.folder / 'keys' / 'missing.key')
+        self.assertEqual((self.secrets_dir / 'cafe1.secrets.json').read_bytes(), before)
+
     def test_moving_needs_the_key(self):
         FileSecretStore(self.secrets_dir).put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
         with self.assertRaises(SecretStoreError):
@@ -239,6 +287,50 @@ class SecretStoreChoiceTest(unittest.TestCase):
         root = ControlPlaneSettings().root
         added = replace(ControlPlaneSettings(), provider_addon_dirs=(root / 'custom_addons', root / 'dev' / 'smb_os' / 'addons'))
         self.assertEqual(sorted(ControlPlane(added).providers.load()), ['sample_pos', 'toss_place'])
+
+    def test_the_acceptance_checks_judge_a_connector_by_the_providers_the_control_plane_knows(self):
+        plane = self.plane()
+        self.assertIs(plane.run_acceptance._providers, plane.providers)
+
+
+class RekeyKeyFilePathTest(unittest.TestCase):
+    """The key file of the change has to be outside the secrets folder, whichever way the paths are written."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name).resolve()
+        self.secrets_dir = self.folder / 'secrets'
+        self.key_file = self.folder / 'keys' / 'secret-store.key'
+        ControlPlane.new_secret_key(self.key_file)
+
+    def plane(self, secrets_dir):
+        return ControlPlane(replace(ControlPlaneSettings(), secrets_dir=secrets_dir, secret_key_file=self.key_file))
+
+    def test_a_new_key_file_given_as_a_relative_path_into_the_secrets_folder_is_refused(self):
+        plane = self.plane(self.secrets_dir)
+        plane.secrets.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        ControlPlane.new_secret_key(self.secrets_dir / 'next.key')
+        before = (self.secrets_dir / 'cafe1.secrets.json').read_bytes()
+        with contextlib.chdir(self.folder), self.assertRaisesRegex(SecretStoreError, 'outside'):
+            plane.rekey_secrets(Path('secrets') / 'next.key')
+        self.assertEqual((self.secrets_dir / 'cafe1.secrets.json').read_bytes(), before)
+
+    def test_a_secrets_folder_given_as_a_relative_path_still_refuses_a_key_file_inside_it(self):
+        with contextlib.chdir(self.folder):
+            plane = self.plane(Path('secrets'))
+            plane.secrets.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+            inside = self.secrets_dir / 'next.key'
+            ControlPlane.new_secret_key(inside)
+            with self.assertRaisesRegex(SecretStoreError, 'outside'):
+                plane.rekey_secrets(inside)
+
+    def test_a_key_file_beside_the_secrets_folder_is_not_taken_for_one_inside_it(self):
+        plane = self.plane(self.secrets_dir)
+        plane.secrets.put('cafe1', 'admin_password', Secret('ADMIN-VALUE'))
+        neighbour = self.folder / 'secrets-keys' / 'next.key'       # starts with the name of the folder, but is not inside it
+        ControlPlane.new_secret_key(neighbour)
+        self.assertEqual(plane.rekey_secrets(neighbour, dry_run=True)['tenants'], {'cafe1': {'rekeyed': 1, 'already_new': 0}})
 
 
 if __name__ == '__main__':

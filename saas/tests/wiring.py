@@ -55,7 +55,7 @@ def request_trial_run(w):
 
 
 def run_acceptance(w):
-    return RunAcceptance(w.registry, w.registry, w.bundles, w.databases, w.admin, w.registry, w.clock, ROLES)
+    return RunAcceptance(w.registry, w.registry, w.bundles, w.providers, w.databases, w.admin, w.registry, w.clock, ROLES)
 
 
 def suspend_tenant(w):

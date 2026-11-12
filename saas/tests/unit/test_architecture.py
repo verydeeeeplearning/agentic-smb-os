@@ -47,6 +47,9 @@ class CompositionRootTest(unittest.TestCase):
 
     INFRASTRUCTURE = SAAS / 'infrastructure'
     ADAPTER_MAY_IMPORT = {'saas.application.errors', 'saas.application.dtos', 'saas.application.ports'}
+    # The change of the key of the encrypted store reads and writes the very file format of that store, so it shares its constants and
+    # helpers instead of copying them. No other adapter may import the store.
+    SHARES_AN_ADAPTER = {'secret_rekey.py': {'encrypted_secret_store'}}
 
     def application_imports(self, path):
         return {module for module in imported_modules(path) if module.startswith('saas.application')}
@@ -66,7 +69,8 @@ class CompositionRootTest(unittest.TestCase):
             used = {module.rsplit('.', 1)[-1] for module in imported_modules(path) if module.startswith('saas.infrastructure.')}
             with self.subTest(module=str(path.relative_to(SAAS))):
                 if path.parent.name == 'infrastructure':
-                    self.assertLessEqual(used, {'composition', 'postgres_errors', 'postgres_support'})  # cli uses composition; the PostgreSQL adapters share two helpers
+                    allowed = {'composition', 'postgres_errors', 'postgres_support'} | self.SHARES_AN_ADAPTER.get(path.name, set())
+                    self.assertLessEqual(used, allowed)  # cli uses composition; the PostgreSQL adapters share two helpers; SHARES_AN_ADAPTER names the one other import
                 else:
                     self.assertEqual(used & adapters, set())
 

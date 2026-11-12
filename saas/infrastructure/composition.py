@@ -66,6 +66,7 @@ from saas.infrastructure.postgres_runtime_store import PostgresRuntimeStore
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase
 from saas.infrastructure.postgres_tenant_leases import PostgresTenantLeases
 from saas.infrastructure.provider_catalog_json import AddonProviderCatalogReader
+from saas.infrastructure.secret_rekey import rekey
 from saas.infrastructure.service_probe import TcpServiceProbe
 from saas.infrastructure.service_roles_json import load_service_roles
 from saas.infrastructure.system_services import RandomSecretGenerator, SystemClock, UuidGenerator
@@ -176,10 +177,14 @@ class ControlPlane:
             if any(Path(s.secrets_dir).glob(f'*{ENCRYPTED_SUFFIX}')):
                 raise SecretStoreError(f'the secrets folder holds encrypted secrets: name their key file in {KEY_FILE_VARIABLE}')
             return FileSecretStore(s.secrets_dir)
-        key_file = Path(s.secret_key_file).resolve()
-        if key_file.is_relative_to(Path(s.secrets_dir).resolve()):
+        return EncryptedFileSecretStore(s.secrets_dir, read_key_file(self._outside_secrets(s.secret_key_file)))
+
+    def _outside_secrets(self, key_file: Path) -> Path:
+        """The key file with its full path. A key file inside the secrets folder is refused: a copy of that folder would hold the key."""
+        key_file = Path(key_file).resolve()
+        if key_file.is_relative_to(Path(self.settings.secrets_dir).resolve()):
             raise SecretStoreError(f'the key file {key_file} must be kept outside the secrets folder: a copy of that folder would hold the key')
-        return EncryptedFileSecretStore(s.secrets_dir, read_key_file(key_file))
+        return key_file
 
     @property
     def secrets_encrypted(self) -> bool:
@@ -189,6 +194,16 @@ class ControlPlane:
     def new_secret_key(path: Path) -> None:
         """Write a new key file for the encrypted store. An existing file is never replaced."""
         new_key_file(path)
+
+    def rekey_secrets(self, new_key_file: Path, *, dry_run: bool = False) -> dict:
+        """Seal every secret again under the key in `new_key_file` (made with secret-key-new). The key in use is not edited: the old
+        files go to a folder beside the secrets, and the old key file stays where it is. A dry run does everything but the change.
+        Afterwards every process that reads the secrets has to be pointed at the new key file."""
+        s = self.settings
+        if not self.secrets_encrypted:
+            raise SecretStoreError(f'no key file is set: create one with secret-key-new and name it in {KEY_FILE_VARIABLE}')
+        successor = self._outside_secrets(new_key_file)  # the new key file is checked first, as the first thing the operator chose
+        return rekey(s.secrets_dir, read_key_file(self._outside_secrets(s.secret_key_file)), read_key_file(successor), dry_run=dry_run)
 
     def encrypt_secrets(self) -> dict[str, dict[str, int]]:
         """Move the secrets of every tenant from the development store into the encrypted store, and remove the plain
@@ -342,7 +357,8 @@ class ControlPlane:
 
     @cached_property
     def run_acceptance(self) -> RunAcceptance:
-        return RunAcceptance(self.registry, self.registry, self._bundles, self.databases, self._admin, self.registry, self._clock, self._roles)
+        return RunAcceptance(self.registry, self.registry, self._bundles, self.providers, self.databases, self._admin, self.registry,
+                             self._clock, self._roles)
 
     @cached_property
     def check_custom_module(self) -> CheckCustomModule:

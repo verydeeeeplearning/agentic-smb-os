@@ -70,6 +70,11 @@ def store_facts(store):
         # provider proves nothing about the delivery.
         'connections': reading(part + 'connections', lambda: count(
             'smb.provider.connection', here + [('credential_ref', '=like', 'control:%')])),
+        # A connection that reads the real store, with provider keys the control plane keeps: counted for each provider the control
+        # plane asks about (DATA['providers'] is empty when the package carries no provider verified against a real account).
+        'live_connections': reading(part + 'live connections', lambda: {provider: count(
+            'smb.provider.connection', here + [('provider', '=', provider), ('mode', '=', 'live_readonly'),
+                                               ('credential_ref', '=like', 'control:%')]) for provider in DATA['providers']}),
         'catalog_collections': reading(part + 'catalog collections', lambda: count(
             'smb.pos.sales.sync', here + [('kind', '=', 'catalog'), ('status', '=', 'complete')])),
         'order_collections': reading(part + 'order collections', lambda: count(

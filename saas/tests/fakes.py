@@ -73,11 +73,18 @@ class FakeBundles:
 
 
 class FakeProviders:
-    """The provider the platform ships and the one the tests register."""
+    """The provider the platform ships and the one the tests register. Orders and catalog of both are unverified (as the shipped
+    entry is today) unless a test adds the provider to `verified`."""
+
+    def __init__(self):
+        self.verified = set()
 
     def load(self):
-        return {'toss_place': ConnectorProvider('toss_place', '토스플레이스', '[1-9][0-9]{0,17}', ('access_key', 'secret_key')),
-                'sample_pos': ConnectorProvider('sample_pos', 'Sample POS', 'SHOP-[0-9]{1,12}', ('token',))}
+        def states(provider_id):
+            state = 'available' if provider_id in self.verified else 'unverified'
+            return (('catalog', state), ('orders', state))
+        return {'toss_place': ConnectorProvider('toss_place', '토스플레이스', '[1-9][0-9]{0,17}', ('access_key', 'secret_key'), states('toss_place')),
+                'sample_pos': ConnectorProvider('sample_pos', 'Sample POS', 'SHOP-[0-9]{1,12}', ('token',), states('sample_pos'))}
 
 
 class Journal(list):
@@ -320,10 +327,10 @@ class FakeAdmin:
         self.j.step('setup', database, tuple(steps))
         self.setup_done.setdefault(database, set()).update(steps)
 
-    def read_acceptance_facts(self, database, steps, workflows):
+    def read_acceptance_facts(self, database, steps, workflows, providers=()):
         """Like the real reader it changes nothing, never reports the installed modules, and reports a setup step only as
         the database is: a step that ran holds, one that did not run does not."""
-        self.j.step('facts', database, tuple(steps), tuple(workflows))
+        self.j.step('facts', database, tuple(steps), tuple(workflows), tuple(providers))
         return AcceptanceFacts(tool_packs=frozenset(self.tool_packs[database]) if database in self.tool_packs else None,
                                setup={step: step in self.setup_done.get(database, ()) for step in steps},
                                stores=tuple(self.stores.get(database, ())))

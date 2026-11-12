@@ -40,6 +40,12 @@ _TENANT = re.compile(r'[a-z][a-z0-9]{2,23}')
 _NAME = re.compile(r'[a-z][a-z0-9_/]{0,63}')
 _T = TypeVar('_T')
 
+
+def is_tenant_id(value: object) -> bool:
+    """Whether the text can name a tenant: it is the part of a secret file name before the suffix."""
+    return isinstance(value, str) and _TENANT.fullmatch(value) is not None
+
+
 if os.name == 'nt':
     import msvcrt
 
@@ -83,7 +89,7 @@ def exclusive(path: Path, seconds: float) -> Iterator[None]:
         os.close(descriptor)
 
 
-def _patiently(action: Callable[[], _T], seconds: float = 2.0) -> _T:
+def patiently(action: Callable[[], _T], seconds: float = 2.0) -> _T:
     """Windows refuses to open or to replace a file for the moment another process has it open. That moment passes."""
     deadline = time.monotonic() + seconds
     while True:
@@ -93,6 +99,11 @@ def _patiently(action: Callable[[], _T], seconds: float = 2.0) -> _T:
             if time.monotonic() >= deadline:
                 raise
             time.sleep(0.01)
+
+
+def key_id_of(key: bytes) -> str:
+    """What a file of the store says about the key it was written with: a digest of the key, never the key."""
+    return hashlib.sha256(b'smb-os-secret-store-key-id:' + key).hexdigest()[:16]
 
 
 def new_key_file(path: Path) -> None:
@@ -128,11 +139,11 @@ class EncryptedFileSecretStore:
         self._root = Path(root)
         self._wait_seconds = wait_seconds
         self._cipher = AESGCM(key)
-        self._key_id = hashlib.sha256(b'smb-os-secret-store-key-id:' + key).hexdigest()[:16]
+        self._key_id = key_id_of(key)
         self._lock = threading.Lock()
 
     def _path(self, tenant_id: str) -> Path:
-        if not isinstance(tenant_id, str) or not _TENANT.fullmatch(tenant_id):
+        if not is_tenant_id(tenant_id):
             raise ValueError(f'unsafe tenant id: {tenant_id!r}')
         return self._root / f'{tenant_id}{SUFFIX}'
 
@@ -141,7 +152,7 @@ class EncryptedFileSecretStore:
         if not path.exists():
             return {}
         try:
-            document = json.loads(_patiently(lambda: path.read_text(encoding='utf-8')))
+            document = json.loads(patiently(lambda: path.read_text(encoding='utf-8')))
             values = document['values']
             if document['format'] != FORMAT or not isinstance(values, dict):
                 raise ValueError('format')
@@ -170,7 +181,7 @@ class EncryptedFileSecretStore:
                 with os.fdopen(handle, 'w', encoding='utf-8') as stream:
                     json.dump({'format': FORMAT, 'key_id': self._key_id, 'values': values}, stream)
                 os.chmod(temporary, 0o600)
-                _patiently(lambda: os.replace(temporary, target))
+                patiently(lambda: os.replace(temporary, target))
             except BaseException:
                 Path(temporary).unlink(missing_ok=True)
                 raise
@@ -196,4 +207,4 @@ class EncryptedFileSecretStore:
         if not self._root.is_dir():
             return
         with self._lock, exclusive(self._root / LOCK_NAME, self._wait_seconds):
-            _patiently(lambda: target.unlink(missing_ok=True))
+            patiently(lambda: target.unlink(missing_ok=True))

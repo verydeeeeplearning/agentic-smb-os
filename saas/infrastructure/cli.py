@@ -21,6 +21,8 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli secret-key-new --out <folder outside the secrets>/secret-store.key
                                                                                      (the key of the encrypted secret store; then set SMB_OS_SECRET_KEY_FILE)
   python -m saas.infrastructure.cli secrets-encrypt                                  (move the secrets of the plain development store into the encrypted one)
+  python -m saas.infrastructure.cli secrets-rekey --new-key-file <key file made with secret-key-new> [--dry-run]
+                                                                                     (seal every secret again under the new key; then point every process at the new key file)
   python -m saas.infrastructure.cli connector-register --tenant cafe1 --store <store id> --provider toss_place --merchant-ref <id> --name <text>
         [--fulfilment immediate|deferred] [--owner-login <manager>] < keys.json      (the provider keys are read from standard input, never from an option)
   python -m saas.infrastructure.cli connectors --tenant cafe1                        (the names under which provider keys are kept; never a value)
@@ -146,6 +148,9 @@ def _parser() -> argparse.ArgumentParser:
     new_key = commands.add_parser('secret-key-new', help='write the key file of the encrypted secret store; never replaces a file')
     new_key.add_argument('--out', type=Path, required=True, help='a new file outside the secrets folder')
     commands.add_parser('secrets-encrypt', help='move every secret of the plain development store into the encrypted store')
+    rekey = commands.add_parser('secrets-rekey', help='seal every secret again under the key of a new key file; the key in use is not edited')
+    rekey.add_argument('--new-key-file', type=Path, required=True, help='a key file made with secret-key-new, outside the secrets folder')
+    rekey.add_argument('--dry-run', action='store_true', help='check that every secret opens and reads back under the new key, and change nothing')
     connector = commands.add_parser('connector-register', help='register the provider keys of one store of a tenant; the keys are read '
                                                                'from standard input as one JSON object')
     connector.add_argument('--tenant', required=True)
@@ -283,6 +288,8 @@ def _run(args, plane):
         return {'key_file': str(args.out)}
     if args.command == 'secrets-encrypt':
         return plane.encrypt_secrets()
+    if args.command == 'secrets-rekey':
+        return plane.rekey_secrets(args.new_key_file, dry_run=args.dry_run)
     if args.command == 'connector-register':
         return _register_connector(args, plane)
     if args.command == 'connectors':

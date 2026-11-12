@@ -191,12 +191,14 @@ class TenantAdminPort(Protocol):
 
 
 class AcceptanceFactsPort(Protocol):
-    def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str]) -> AcceptanceFacts:
+    def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str],
+                              providers: Sequence[str] = ()) -> AcceptanceFacts:
         """What the customer database holds, for the acceptance checks: the tool packs that are on, whether each of the
-        setup steps holds, and for every active store its managers, members, connections, collections and the state of
-        each of the workflows. Read only: nothing in the database changes. A part that could not be read is None (a setup
-        step is left out), never a guess. The installed modules are not read here. Raises OdooCommandError when the database
-        could not be asked at all."""
+        setup steps holds, and for every active store its managers, members, connections, collections, the state of each of
+        the workflows and, for each of the providers, how many connections read the real store with keys the control plane
+        keeps. Read only: nothing in the database changes. A part that could not be read is None (a setup step is left
+        out), never a guess. The installed modules are not read here. Raises OdooCommandError when the database could not
+        be asked at all."""
 
 
 class AcceptanceRecordPort(Protocol):

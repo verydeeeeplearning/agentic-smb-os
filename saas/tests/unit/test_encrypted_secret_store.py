@@ -6,10 +6,12 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from saas.application.errors import SecretStoreError
 from saas.domain.secret import Secret
-from saas.infrastructure.encrypted_secret_store import LOCK_NAME, EncryptedFileSecretStore, exclusive, new_key_file, read_key_file
+from saas.infrastructure.encrypted_secret_store import (FORMAT, LOCK_NAME, SUFFIX, EncryptedFileSecretStore, exclusive, key_id_of, new_key_file,
+                                                        patiently, read_key_file)
 from saas.infrastructure.file_secret_store import FileSecretStore
 from saas.tests.secret_store_contract import SecretStoreContract
 
@@ -177,6 +179,40 @@ class KeyFileTest(unittest.TestCase):
         for key in (b'', b'x' * 16, 'x' * 32, None):
             with self.subTest(key=key), self.assertRaises(SecretStoreError):
                 EncryptedFileSecretStore(self.path.parent, key)
+
+
+class KeyIdTest(unittest.TestCase):
+    def test_the_key_id_of_a_key_is_fixed_because_every_file_ever_written_names_it(self):
+        # A change of the prefix, the hash or the length makes every existing secret file look "written with another key".
+        self.assertEqual(key_id_of(bytes(range(32))), 'a3b3442953423136')
+        self.assertEqual(key_id_of(bytes(32)), 'a4f641aeaef60df2')
+
+    def test_a_file_names_the_key_id_of_the_key_it_was_written_with(self):
+        with tempfile.TemporaryDirectory() as name:
+            EncryptedFileSecretStore(Path(name), bytes(range(32))).put('cafe1', 'admin_password', Secret('value'))
+            document = json.loads(Path(name, f'cafe1{SUFFIX}').read_text(encoding='utf-8'))
+            self.assertEqual((document['format'], document['key_id']), (FORMAT, 'a3b3442953423136'))
+
+
+class PatientlyTest(unittest.TestCase):
+    """Windows refuses to open or replace a file for the moment another process has it open. That moment passes."""
+
+    def test_an_action_that_windows_refuses_for_a_moment_is_repeated_until_it_works(self):
+        action = mock.Mock(side_effect=[PermissionError('in use'), PermissionError('in use'), 'done'])
+        self.assertEqual(patiently(action), 'done')
+        self.assertEqual(action.call_count, 3)
+
+    def test_an_action_that_is_refused_for_good_fails_with_the_refusal_after_the_wait_time(self):
+        action = mock.Mock(side_effect=PermissionError('locked for good'))
+        with self.assertRaisesRegex(PermissionError, 'locked for good'):
+            patiently(action, seconds=0.1)
+        self.assertGreater(action.call_count, 1)
+
+    def test_any_other_error_is_not_repeated(self):
+        action = mock.Mock(side_effect=FileNotFoundError('gone'))
+        with self.assertRaises(FileNotFoundError):
+            patiently(action)
+        self.assertEqual(action.call_count, 1)
 
 
 if __name__ == '__main__':

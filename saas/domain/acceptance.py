@@ -1,8 +1,9 @@
 """Acceptance checks: whether a customer environment is ready to be handed over.
 
 A package says what has to be checked. Part of it follows from what each bundle installs (its modules, its tool packs, its
-setup steps, the workflows the package delivers); the rest a bundle declares by name (`package.ACCEPTANCE_CHECKS`), because
-only the bundle knows that it needs a store, a provider connection or a first collection.
+setup steps, the workflows the package delivers) and from the connectors it carries, when the provider of a connector is verified
+for a real store; the rest a bundle declares by name (`package.ACCEPTANCE_CHECKS`), because only the bundle knows that it needs a
+store, a provider connection or a first collection.
 
 The checks are judged against facts read from the customer environment. A fact that could not be read never passes: its
 check is `unknown`. The environment is accepted only when every check passed.
@@ -14,13 +15,14 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
-from saas.domain.connector import COLLECTING_ROLE
+from saas.domain.connector import COLLECTING_ROLE, ConnectorProvider
 from saas.domain.package import ACCEPTANCE_CHECKS, BundleCatalog, PackageSpec
 
 PASSED, FAILED, UNKNOWN = 'passed', 'failed', 'unknown'
 ACCEPTED, REJECTED, INCOMPLETE = 'accepted', 'rejected', 'incomplete'
 MODULES, TOOL_PACKS, SETUP = 'modules_installed', 'tool_packs_enabled', 'setup_done'  # follow from what a bundle installs
 WORKFLOW_CHECKS = ('workflow_installed', 'workflow_published', 'schedule_enabled')  # one of each per delivered workflow
+LIVE_CONNECTION = 'live_connection_registered'  # one per connector whose provider is verified for a real store; the subject is the provider
 ROLE_OF_CHECK = {'run_account_joined': 'control_worker', 'collect_account_joined': COLLECTING_ROLE}
 CUSTOM_OWNER = 'custom_modules'  # stands in for a bundle: the modules made for this customer alone
 NO_STORE = 'the customer has no active store'
@@ -32,7 +34,7 @@ class AcceptanceItem:
 
     owner: str
     check: str
-    subject: str = ''  # the workflow, for the checks of a delivered workflow
+    subject: str = ''  # the workflow, for the checks of a delivered workflow; the provider, for the live connection check
     expects: tuple[str, ...] = ()  # the modules, tool packs, setup steps or the service role the check is about
 
     @property
@@ -61,6 +63,7 @@ class StoreFacts:
     order_collections: int | None = None  # complete ones
     reconciled_days: int | None = None  # reconciliations of a day whose orders were collected completely
     workflows: Mapping[str, WorkflowFacts] | None = None  # by workflow id; a workflow the store lacks is absent
+    live_connections: Mapping[str, int] | None = None  # by provider: connections that read the real store with keys the control plane keeps
 
 
 @dataclass(frozen=True)
@@ -115,10 +118,17 @@ class AcceptanceRecord:
                    results=tuple(CheckResult.from_record(item) for item in data['results']))
 
 
-def acceptance_items(catalog: BundleCatalog, spec: PackageSpec) -> tuple[AcceptanceItem, ...]:
-    """Everything to check for a package, in an order that does not depend on how the package was written."""
+def acceptance_items(catalog: BundleCatalog, spec: PackageSpec,
+                     providers: Mapping[str, ConnectorProvider] | None = None) -> tuple[AcceptanceItem, ...]:
+    """Everything to check for a package, in an order that does not depend on how the package was written.
+
+    `providers` are the registered providers. A connector of the package whose provider is verified for a real store adds the check
+    that every store has a connection to it. A provider that is not verified, or not registered, adds none: a real connection
+    cannot be made to it yet, and without `providers` nothing is known about any provider."""
     contents = catalog.resolve(spec)  # a package the catalog refuses is not checked
     chosen = set(spec.bundles)
+    known = providers or {}
+    claimed: set[str] = set()  # a connector two bundles offer is checked once, for the first of them in the catalog
     items: list[AcceptanceItem] = []
     for bundle in catalog.bundles:
         if bundle.bundle_id not in chosen:
@@ -133,12 +143,21 @@ def acceptance_items(catalog: BundleCatalog, spec: PackageSpec) -> tuple[Accepta
         for check in ACCEPTANCE_CHECKS:
             if check in bundle.checks:
                 items.append(AcceptanceItem(owner, check, expects=(ROLE_OF_CHECK[check],) if check in ROLE_OF_CHECK else ()))
+        for connector in contents.connectors:
+            if connector in bundle.connectors and connector not in claimed and connector in known and known[connector].live_ready:
+                claimed.add(connector)
+                items.append(AcceptanceItem(owner, LIVE_CONNECTION, subject=connector))
         for workflow in contents.workflows:
             if workflow in bundle.workflows:
                 items.extend(AcceptanceItem(owner, check, subject=workflow) for check in WORKFLOW_CHECKS)
     if spec.custom_modules:
         items.append(AcceptanceItem(CUSTOM_OWNER, MODULES, expects=spec.custom_modules))
     return tuple(items)
+
+
+def providers_to_read(items: Sequence[AcceptanceItem]) -> tuple[str, ...]:
+    """The providers whose live connections the facts have to count: those the items ask about."""
+    return tuple(item.subject for item in items if item.check == LIVE_CONNECTION)
 
 
 def _lacking(expected: Sequence[str], present: frozenset[str] | None, unread: str, lacking: str) -> tuple[str, str]:
@@ -185,6 +204,13 @@ def _counted(field: str) -> Callable[[StoreFacts], bool | None]:
     return holds
 
 
+def _live(provider: str) -> Callable[[StoreFacts], bool | None]:
+    def holds(store: StoreFacts) -> bool | None:
+        count = (store.live_connections or {}).get(provider)  # None: the count of this provider was not read
+        return None if count is None else count > 0
+    return holds
+
+
 def _workflow(workflow: str, holds: Callable[[WorkflowFacts], bool]) -> Callable[[StoreFacts], bool | None]:
     def answer(store: StoreFacts) -> bool | None:
         if store.workflows is None:
@@ -225,6 +251,8 @@ def _judge(item: AcceptanceItem, facts: AcceptanceFacts, role_logins: Mapping[st
     if item.check in _STORE_CHECKS:
         holds, lacking = _STORE_CHECKS[item.check]
         return _across(facts.stores, holds, lacking)
+    if item.check == LIVE_CONNECTION:
+        return _across(facts.stores, _live(item.subject), f'no connection to the real {item.subject} registered by the operator in')
     if item.check in _WORKFLOW_CHECKS:
         holds, lacking = _WORKFLOW_CHECKS[item.check]
         return _across(facts.stores, _workflow(item.subject, holds), lacking)

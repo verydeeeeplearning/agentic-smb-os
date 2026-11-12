@@ -12,9 +12,10 @@ from dataclasses import replace
 from saas.application.dtos import AcceptanceItemView, AcceptanceReport, AcceptanceRequest
 from saas.application.errors import AcceptanceNotApplicableError, ExternalSystemError
 from saas.application.ports import (AcceptanceFactsPort, AcceptanceRecordPort, BundleCatalogPort, ClockPort, PackageSpecPort,
-                                    TenantDatabasePort, TenantRegistryPort)
+                                    ProviderCatalogPort, TenantDatabasePort, TenantRegistryPort)
 from saas.application.tenant_support import load_tenant, roles_of
-from saas.domain.acceptance import FAILED, PASSED, UNKNOWN, AcceptanceFacts, AcceptanceRecord, acceptance_items, judge, outcome_of
+from saas.domain.acceptance import (FAILED, PASSED, UNKNOWN, AcceptanceFacts, AcceptanceRecord, acceptance_items, judge, outcome_of,
+                                    providers_to_read)
 from saas.domain.service_role import ServiceRole
 from saas.domain.tenant import TenantStatus
 
@@ -28,9 +29,10 @@ def report_of(record: AcceptanceRecord, facts_error: str | None = None) -> Accep
 
 
 class RunAcceptance:
-    def __init__(self, registry: TenantRegistryPort, packages: PackageSpecPort, bundles: BundleCatalogPort, databases: TenantDatabasePort,
-                 facts: AcceptanceFactsPort, records: AcceptanceRecordPort, clock: ClockPort, roles: Sequence[ServiceRole]):
-        self._registry, self._packages, self._bundles, self._databases = registry, packages, bundles, databases
+    def __init__(self, registry: TenantRegistryPort, packages: PackageSpecPort, bundles: BundleCatalogPort, providers: ProviderCatalogPort,
+                 databases: TenantDatabasePort, facts: AcceptanceFactsPort, records: AcceptanceRecordPort, clock: ClockPort,
+                 roles: Sequence[ServiceRole]):
+        self._registry, self._packages, self._bundles, self._providers, self._databases = registry, packages, bundles, providers, databases
         self._facts, self._records, self._clock, self._roles = facts, records, clock, tuple(roles)
 
     def execute(self, request: AcceptanceRequest) -> AcceptanceReport:
@@ -43,11 +45,14 @@ class RunAcceptance:
             raise AcceptanceNotApplicableError(f'revision {tenant.package_revision} of the package of {tenant.tenant_id} is not on record')
         spec = specs[tenant.package_revision - 1]
         catalog = self._bundles.load()
-        items = acceptance_items(catalog, spec)
+        # The providers as registered now, not as the package was made. A package without a connector does not depend on them, so a
+        # provider file that cannot be read does not stop the acceptance of every customer.
+        providers = self._providers.load() if spec.connectors else {}
+        items = acceptance_items(catalog, spec, providers)
         contents = catalog.resolve(spec)
         facts, facts_error = AcceptanceFacts(), None
         try:
-            facts = self._facts.read_acceptance_facts(tenant.database_name, contents.setup, contents.workflows)
+            facts = self._facts.read_acceptance_facts(tenant.database_name, contents.setup, contents.workflows, providers_to_read(items))
         except ExternalSystemError as error:  # the message names a log file and never repeats what the process printed
             facts_error = str(error)
         try:

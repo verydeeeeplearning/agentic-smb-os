@@ -28,6 +28,7 @@
       "title": "토스 POS 매출 반영",
       "modules": ["agentic_smb_pos_sales"],
       "tool_packs": ["pos.sales"],
+      "connectors": ["toss_place"],
       "workflows": ["pos.daily_close"],
       "requires": ["sales.orders", "inventory.stock"],
       "setup": ["company_currency_krw", "warehouse"],

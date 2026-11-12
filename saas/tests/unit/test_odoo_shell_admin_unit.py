@@ -196,7 +196,7 @@ class InstallWorkflowsUnitTest(unittest.TestCase):
 
 class AcceptanceFactsUnitTest(unittest.TestCase):
     STORE = {'store_ref': 'store-1', 'name': '성수 1호점', 'managers': 1, 'members': ['owner', 'svc_control_worker'], 'connections': 1,
-             'catalog_collections': 2, 'order_collections': 3, 'reconciled_days': 1,
+             'catalog_collections': 2, 'order_collections': 3, 'reconciled_days': 1, 'live_connections': {'toss_place': 1},
              'workflows': {'pos.daily_close': {'installed': True, 'published': True, 'evidence_verified': True, 'enabled_schedules': 1}}}
 
     def setUp(self):
@@ -205,19 +205,22 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
         self.admin = OdooShellTenantAdmin(root=Path('C:/odoo'), python=Path('C:/py/python.exe'), config=Path('C:/odoo.conf'),
                                           log_dir=Path(folder.name), timeout=5)
 
-    def read(self, **reply):
+    def read(self, providers=(), **reply):
         answer = dict(tool_packs=['core.synthetic', 'pos.sales'], setup={'warehouse': True}, stores=[self.STORE], unread={})
         answer.update(reply)
         with mock.patch('subprocess.run', return_value=completed(MARKER + json.dumps(answer) + '\n')) as run:
-            facts = self.admin.read_acceptance_facts('smb_os_t_cafe1', ('company_currency_krw', 'warehouse'), ('pos.daily_close',))
+            facts = self.admin.read_acceptance_facts('smb_os_t_cafe1', ('company_currency_krw', 'warehouse'), ('pos.daily_close',), providers)
         return facts, run
+
+    @staticmethod
+    def payload_of(run):
+        source = run.call_args.kwargs['input']
+        compile(source, '<test>', 'exec')
+        return json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
 
     def test_the_steps_and_workflows_are_sent_to_a_script_that_can_only_read(self):
         _facts, run = self.read()
-        source = run.call_args.kwargs['input']
-        compile(source, '<test>', 'exec')
-        payload = json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
-        self.assertEqual(payload, {'steps': ['company_currency_krw', 'warehouse'], 'workflows': ['pos.daily_close']})
+        self.assertEqual(self.payload_of(run), {'steps': ['company_currency_krw', 'warehouse'], 'workflows': ['pos.daily_close'], 'providers': []})
         script = (SCRIPTS / 'acceptance_facts.py').read_text(encoding='utf-8')
         code = [line for line in script.splitlines() if line.strip() and not line.lstrip().startswith('#')]
         self.assertEqual(code[0], "env.cr.execute('SET TRANSACTION READ ONLY')")  # PostgreSQL refuses every write after this line
@@ -228,22 +231,37 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
         script = ' '.join((SCRIPTS / 'acceptance_facts.py').read_text(encoding='utf-8').split())
         self.assertIn("count( 'smb.provider.connection', here + [('credential_ref', '=like', 'control:%')])", script)
 
+    def test_a_live_connection_is_counted_per_provider_and_only_when_it_reads_a_real_store_with_keys_the_control_plane_keeps(self):
+        script = ' '.join((SCRIPTS / 'acceptance_facts.py').read_text(encoding='utf-8').split())
+        part = script.split("'live_connections':", 1)[1].split("'catalog_collections':", 1)[0]
+        for fragment in ("('provider', '=', provider)", "('mode', '=', 'live_readonly')", "('credential_ref', '=like', 'control:%')",
+                         "for provider in DATA['providers']"):
+            self.assertIn(fragment, part)
+        self.assertNotIn('mock_contract', part)
+
+    def test_the_providers_are_sent_sorted_and_once_each_whatever_the_order_they_were_given_in(self):
+        providers = ('toss_place', 'zeta_pos', 'alpha_pos', 'sample_pos', 'mid_pos', 'toss_place', 'beta_pos')   # six, so that the hash seed of the process cannot sort them
+        self.assertEqual(self.payload_of(self.read(providers)[1])['providers'], ['alpha_pos', 'beta_pos', 'mid_pos', 'sample_pos', 'toss_place', 'zeta_pos'])
+
     def test_what_the_database_reports_becomes_facts_and_the_installed_modules_are_left_to_the_caller(self):
         facts, _run = self.read()
         delivered = WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=1)
         self.assertEqual(facts.installed_modules, None)
         self.assertEqual((facts.tool_packs, facts.setup), (frozenset({'core.synthetic', 'pos.sales'}), {'warehouse': True}))
         self.assertEqual(facts.stores, (StoreFacts('store-1', '성수 1호점', 1, frozenset({'owner', 'svc_control_worker'}), 1, 2, 3, 1,
-                                                   {'pos.daily_close': delivered}),))
+                                                   {'pos.daily_close': delivered}, {'toss_place': 1}),))
 
     def test_a_part_the_database_could_not_read_stays_unread(self):
         facts, _run = self.read(tool_packs=None, setup={}, stores=None, unread={'stores': 'KeyError'})
         self.assertEqual((facts.tool_packs, facts.setup, facts.stores), (None, {}, None))
-        unread_counts = dict(self.STORE, connections=None, catalog_collections=None, order_collections=None, reconciled_days=None, workflows=None)
+        unread_counts = dict(self.STORE, connections=None, catalog_collections=None, order_collections=None, reconciled_days=None, workflows=None,
+                             live_connections=None)
         store = self.read(stores=[unread_counts])[0].stores[0]
-        self.assertEqual((store.connections, store.catalog_collections, store.order_collections, store.reconciled_days, store.workflows),
-                         (None, None, None, None, None))
+        self.assertEqual((store.connections, store.catalog_collections, store.order_collections, store.reconciled_days, store.workflows,
+                          store.live_connections), (None, None, None, None, None, None))
         self.assertEqual(self.read(stores=[])[0].stores, ())
+        no_provider = self.read(stores=[dict(self.STORE, live_connections={})])[0].stores[0]
+        self.assertEqual(no_provider.live_connections, {})                  # nobody asked for a provider: nothing to count, nothing unread
 
     def test_a_reply_that_is_not_shaped_as_agreed_is_never_guessed(self):
         self.assertEqual(self.read(tool_packs='pos.sales')[0].tool_packs, None)
@@ -251,7 +269,12 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
         self.assertEqual(self.read(setup=['warehouse'])[0].setup, None)
         self.assertEqual(self.read(setup={'warehouse': 'yes', 'company_currency_krw': False})[0].setup, {'company_currency_krw': False})
         published = {'installed': True, 'published': 'yes', 'evidence_verified': True, 'enabled_schedules': 1}
-        for bad in ('stores', [dict(self.STORE, managers='1')], [dict(self.STORE, connections=-1)], [dict(self.STORE, connections=True)],
+        no_counts = {key: value for key, value in self.STORE.items() if key != 'live_connections'}
+        for bad in ('stores', [no_counts], [dict(self.STORE, live_connections={'toss_place': -1})],
+                    [dict(self.STORE, live_connections={'toss_place': True})], [dict(self.STORE, live_connections={'toss_place': '1'})],
+                    [dict(self.STORE, live_connections=['toss_place'])], [dict(self.STORE, live_connections='toss_place')],
+                    [dict(self.STORE, live_connections={'': 1})], [dict(self.STORE, live_connections={'toss_place': None})],
+                    [dict(self.STORE, managers='1')], [dict(self.STORE, connections=-1)], [dict(self.STORE, connections=True)],
                     [dict(self.STORE, members='owner')], [{'name': 'no reference'}], [dict(self.STORE, workflows={'pos.daily_close': published})],
                     [dict(self.STORE, workflows=['pos.daily_close'])], [self.STORE, 'second store']):
             with self.subTest(stores=bad):

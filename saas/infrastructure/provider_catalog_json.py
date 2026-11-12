@@ -29,7 +29,7 @@ class AddonProviderCatalogReader:
     @staticmethod
     def _read(path: Path) -> ConnectorProvider:
         try:
-            provider = ConnectorProvider.from_entry(json.loads(path.read_text(encoding='utf-8')))
+            provider = ConnectorProvider.from_entry(json.loads(path.read_text(encoding='utf-8-sig')))  # as Odoo reads it: a BOM is no error
         except (OSError, ValueError, InvalidConnectorError) as error:
             raise InvalidConnectorError(f'{path} is not a provider entry: {error}') from error
         if provider.provider_id != path.stem:

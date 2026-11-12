@@ -2,14 +2,15 @@
 
 import json
 import unittest
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from saas.application.dtos import AcceptanceRequest, ChangePackageRequest, ProvisionPackageRequest, ProvisionTenantRequest, TenantRequest
 from saas.application.errors import AcceptanceNotApplicableError, DatabaseOperationError, OdooCommandError, TenantNotFoundError
 from saas.domain.acceptance import ACCEPTED, FAILED, INCOMPLETE, PASSED, REJECTED, UNKNOWN, StoreFacts, WorkflowFacts
+from saas.domain.connector import InvalidConnectorError
 from saas.domain.errors import InvalidTenantStateError
-from saas.domain.package import PackageSpec
-from saas.tests.fakes import ROLES, World
+from saas.domain.package import BundleCatalog, PackageSpec
+from saas.tests.fakes import ROLES, FakeBundles, World
 from saas.tests.wiring import change_package, provision_tenant, run_acceptance, suspend_tenant
 
 CORE, SALES, CRM = 'platform.core', 'shop.sales', 'crm.pipeline'
@@ -17,25 +18,37 @@ CLOSE = 'shop.daily_close'
 INSTALLS = {'sale': {'sale', 'kr_sale'}, 'crm': {'crm'}}
 DATABASE = 'smb_os_t_cafe1'
 DELIVERED = WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=1)
+LIVE = f'{SALES}:live_connection_registered:toss_place'
 
 
-def package(revision=1, bundles=(CORE, SALES), workflows=(CLOSE,)):
-    return PackageSpec('cafe1', revision, tuple(bundles), workflows=tuple(workflows))
+class BundlesWithAConnector:
+    """The bundles of the fakes, with the sales bundle offering the provider toss_place."""
+
+    def load(self):
+        return BundleCatalog(tuple(replace(bundle, connectors=('toss_place',)) if bundle.bundle_id == SALES else bundle
+                                   for bundle in FakeBundles().load().bundles))
+
+
+def unreadable_providers():
+    raise InvalidConnectorError('custom_addons/agentic_smb/providers/toss_place.json is not a provider entry: broken')
+
+
+def package(revision=1, bundles=(CORE, SALES), workflows=(CLOSE,), connectors=()):
+    return PackageSpec('cafe1', revision, tuple(bundles), workflows=tuple(workflows), connectors=tuple(connectors))
 
 
 def store(**changes):
     values = dict(store_ref='store-1', name='Seongsu 1', managers=1, members=frozenset({'owner', 'svc_control_worker'}), connections=1,
-                  workflows={CLOSE: DELIVERED})
+                  workflows={CLOSE: DELIVERED}, live_connections={'toss_place': 1})
     values.update(changes)
     return StoreFacts(**values)
 
 
-class RunAcceptanceTest(unittest.TestCase):
+class AcceptanceCase(unittest.TestCase):
+    """A world in which the sale and crm modules install; the checks of a tenant are run through the use case."""
+
     def setUp(self):
         self.world = World(effects=dict(INSTALLS))
-
-    def provision(self, roles=ROLES, **options):
-        provision_tenant(self.world, roles=roles).execute_package(ProvisionPackageRequest('req-cafe1', package(**options)))
 
     def accept(self):
         return run_acceptance(self.world).execute(AcceptanceRequest('cafe1'))
@@ -43,6 +56,11 @@ class RunAcceptanceTest(unittest.TestCase):
     @staticmethod
     def verdicts(report):
         return {f'{item.owner}:{item.check}' + (f':{item.subject}' if item.subject else ''): item.verdict for item in report.items}
+
+
+class RunAcceptanceTest(AcceptanceCase):
+    def provision(self, roles=ROLES, **options):
+        provision_tenant(self.world, roles=roles).execute_package(ProvisionPackageRequest('req-cafe1', package(**options)))
 
     def test_a_new_environment_passes_what_the_control_plane_did_and_fails_what_people_still_have_to_do(self):
         self.provision()
@@ -77,7 +95,7 @@ class RunAcceptanceTest(unittest.TestCase):
         self.provision()
         before, tenant = len(self.world.journal), self.world.registry.get('cafe1')
         self.accept()
-        self.assertEqual(self.world.journal[before:], [('facts', DATABASE, ('warehouse',), (CLOSE,))])
+        self.assertEqual(self.world.journal[before:], [('facts', DATABASE, ('warehouse',), (CLOSE,), ())])
         self.assertEqual(self.world.registry.get('cafe1'), tenant)
 
     def test_the_applied_revision_is_checked_not_one_that_was_only_stored(self):
@@ -156,6 +174,74 @@ class RunAcceptanceTest(unittest.TestCase):
         text = json.dumps(asdict(self.accept()), default=str)
         for secret in (*self.world.generator.issued, *(value.reveal() for value in self.world.secrets.values.values())):
             self.assertNotIn(secret, text)
+
+    def test_a_provider_file_that_cannot_be_read_does_not_stop_the_acceptance_of_a_package_without_a_connector(self):
+        self.provision()
+        self.world.providers.load = unreadable_providers
+        self.assertEqual((self.accept().outcome, len(self.world.registry.list_acceptance_checks('cafe1'))), (REJECTED, 1))
+
+
+class LiveConnectionRunTest(AcceptanceCase):
+    """A package that carries a connector is checked for a real connection once its provider is verified for orders and catalog."""
+
+    def setUp(self):
+        super().setUp()
+        self.world.bundles = BundlesWithAConnector()
+
+    def provision(self, verified=True):
+        if verified:
+            self.world.providers.verified.add('toss_place')
+        provision_tenant(self.world).execute_package(ProvisionPackageRequest('req-cafe1', package(connectors=('toss_place',))))
+
+    def test_a_provider_that_is_not_verified_adds_no_check_and_the_database_is_not_asked_about_it(self):
+        self.provision(verified=False)
+        before = len(self.world.journal)
+        report = self.accept()
+        self.assertNotIn(LIVE, self.verdicts(report))
+        self.assertEqual(self.world.journal[before:], [('facts', DATABASE, ('warehouse',), (CLOSE,), ())])
+
+    def test_a_verified_provider_adds_the_check_and_the_database_is_asked_for_that_provider(self):
+        self.provision()
+        before = len(self.world.journal)
+        report = self.accept()
+        self.assertEqual(self.verdicts(report)[LIVE], FAILED)               # nobody has registered a real connection yet
+        self.assertEqual(self.world.journal[before:], [('facts', DATABASE, ('warehouse',), (CLOSE,), ('toss_place',))])
+
+    def test_a_store_with_mock_keys_only_rejects_and_a_store_with_a_real_connection_is_accepted(self):
+        self.provision()
+        self.world.admin.stores[DATABASE] = (store(live_connections={'toss_place': 0}),)
+        rejected = self.accept()
+        self.assertEqual((self.verdicts(rejected)[LIVE], self.verdicts(rejected)[f'{SALES}:connection_registered'], rejected.outcome),
+                         (FAILED, PASSED, REJECTED))
+        self.world.clock.advance(minutes=5)
+        self.world.admin.stores[DATABASE] = (store(live_connections={'toss_place': 1}),)
+        accepted = self.accept()
+        self.assertEqual((self.verdicts(accepted)[LIVE], accepted.outcome, accepted.passed, accepted.failed), (PASSED, ACCEPTED, 11, 0))
+        self.assertEqual([record.outcome for record in self.world.registry.list_acceptance_checks('cafe1')], [REJECTED, ACCEPTED])
+
+    def test_a_provider_file_that_cannot_be_read_stops_the_acceptance_of_a_package_with_a_connector_and_keeps_nothing(self):
+        self.provision()
+        self.world.providers.load = unreadable_providers
+        with self.assertRaises(InvalidConnectorError):
+            self.accept()
+        self.assertEqual(self.world.registry.list_acceptance_checks('cafe1'), ())
+
+    def test_an_odoo_that_does_not_answer_leaves_the_check_unknown(self):
+        self.provision()
+        self.world.journal.fail_at['facts'] = OdooCommandError('odoo shell acceptance_facts failed (exit 1); see the log')
+        report = self.accept()
+        self.assertEqual((self.verdicts(report)[LIVE], report.outcome), (UNKNOWN, INCOMPLETE))
+
+    def test_a_provider_that_is_verified_later_adds_the_check_to_the_next_run_and_the_kept_runs_stay_as_they_were(self):
+        self.provision(verified=False)
+        self.world.admin.stores[DATABASE] = (store(),)
+        first = self.accept()
+        self.world.providers.verified.add('toss_place')
+        self.world.clock.advance(minutes=5)
+        second = self.accept()
+        self.assertEqual(len(second.items), len(first.items) + 1)
+        kept = self.world.registry.list_acceptance_checks('cafe1')
+        self.assertEqual([len(record.results) for record in kept], [len(first.items), len(second.items)])
 
 
 if __name__ == '__main__':

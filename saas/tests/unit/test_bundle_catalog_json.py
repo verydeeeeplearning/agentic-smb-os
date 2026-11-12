@@ -9,6 +9,7 @@ from saas.domain.errors import DuplicateBundleError, InvalidBundleError, Invalid
 from saas.domain.acceptance import ROLE_OF_CHECK
 from saas.domain.package import ACCEPTANCE_CHECKS, PackageSpec
 from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec, write_package_spec
+from saas.infrastructure.provider_catalog_json import AddonProviderCatalogReader
 from saas.infrastructure.service_roles_json import load_service_roles
 from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader
 
@@ -149,6 +150,15 @@ class ShippedCatalogTest(unittest.TestCase):
     def test_the_toss_bundle_checks_the_connection_the_first_collections_and_the_first_reconciled_day(self):
         self.assertEqual(set(self.catalog.get('pos.toss_sales').checks),
                          {'collect_account_joined', 'connection_registered', 'catalog_collected', 'orders_collected', 'day_reconciled'})
+
+    def test_the_toss_bundle_offers_the_connector_of_a_provider_this_product_ships(self):
+        self.assertEqual(self.catalog.get('pos.toss_sales').connectors, ('toss_place',))
+        shipped = AddonProviderCatalogReader([ROOT / 'custom_addons']).load()
+        offered = {name for bundle in self.catalog.bundles for name in bundle.connectors}
+        self.assertEqual(offered, {'toss_place'})
+        self.assertLessEqual(offered, set(shipped))
+        contents = self.catalog.resolve(PackageSpec('cafe001', 1, self.catalog.ids(), connectors=('toss_place',)))
+        self.assertEqual(contents.connectors, ('toss_place',))
 
     def test_every_role_an_acceptance_check_asks_for_is_a_service_role_of_this_deployment(self):
         roles = {role.name for role in load_service_roles(CONFIG / 'service_roles.json')}

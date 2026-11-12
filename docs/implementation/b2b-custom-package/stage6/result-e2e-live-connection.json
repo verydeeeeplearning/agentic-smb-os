@@ -1,0 +1,69 @@
+{
+  "checks": {
+    "the drafted package carries the connector the bundle offers, and the customer environment is active": true,
+    "the entry as it ships (orders, catalog, payments unverified; webhook unsupported) gives no item for a real connection, and the old check fails": true,
+    "a verified provider adds the item, and a store without a connection fails it by name": true,
+    "the operator's connection to the mock store passes the old check and fails the item for a real connection": true,
+    "the counts are made for each provider that was asked about, the mock connection is not counted, and nothing was written": true,
+    "Odoo takes a connection that reads the real store once the provider is verified, and keeps the name of the keys only": true,
+    "the real connection is counted for its provider only, and the item passes": true,
+    "judged by the entry as it ships, the same database has no item again: the item follows the registry and never the data": true,
+    "no provider key is in a report, a command output or a log": true
+  },
+  "timings_seconds": {
+    "init-control": 2.6,
+    "provision the package": 119.2,
+    "acceptance as shipped, no connection": 5.1,
+    "acceptance with the entry as it ships": 5.1,
+    "acceptance, provider verified, no connection": 4.2,
+    "acceptance, provider verified, mock connection": 5.3,
+    "acceptance, provider verified, real connection": 3.9,
+    "acceptance as shipped, real connection": 4.4,
+    "acceptance with the entry as it ships, real connection present": 4.4,
+    "whole run": 178.5
+  },
+  "numbers": {
+    "commands": [
+      {
+        "command": "secret-key-new",
+        "exit": 0,
+        "seconds": 1.0
+      },
+      {
+        "command": "init-control",
+        "exit": 0,
+        "seconds": 2.6
+      },
+      {
+        "command": "package-draft",
+        "exit": 0,
+        "seconds": 0.9
+      },
+      {
+        "command": "provision",
+        "exit": 0,
+        "seconds": 119.2
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 5.1
+      },
+      {
+        "command": "connector-register",
+        "exit": 0,
+        "seconds": 5.7
+      },
+      {
+        "command": "acceptance",
+        "exit": 4,
+        "seconds": 4.4
+      }
+    ],
+    "shells": [
+      "setup",
+      "connect"
+    ]
+  },
+  "tenant": "wf428d28"
+}

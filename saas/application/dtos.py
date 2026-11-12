@@ -397,7 +397,7 @@ class AcceptanceRequest:
 class AcceptanceItemView:
     owner: str  # the bundle that asks for the check, or 'custom_modules'
     check: str
-    subject: str  # the workflow, for the checks of a delivered workflow; otherwise empty
+    subject: str  # the workflow, for the checks of a delivered workflow; the provider, for the live connection check; otherwise empty
     verdict: str  # passed, failed or unknown
     detail: str
 
