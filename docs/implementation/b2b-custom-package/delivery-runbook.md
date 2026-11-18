@@ -391,7 +391,7 @@ service는 다음과 같이 동작합니다.
 6. 한 고객의 확인이 실패하면 service는 그 고객을 `status: error`로 보고하고 다음 고객을 확인합니다. 고객 DB가 감시 목록을 거절하면 `list_unavailable`과 거절 코드를 보고합니다. 이 경우 감시 worker 계정이 매장 구성원인지 먼저 확인합니다(4.6절의 확인 항목 3).
 7. 확인할 때마다 표준 출력에 JSON 1줄을 냅니다. 고객별 `status`는 `served`(확인함), `already_served`(다른 service가 담당함), `error`(실패함)입니다. 사건별 기록은 `.local/smb-os/monitor-service/service.jsonl`에 남으며, 파일당 1MB이고 4개를 번갈아 씁니다.
 8. 이 service가 담당하는 고객에게 `monitor_worker.py`를 따로 실행하지 않습니다. 두 프로세스를 서로 막는 장치가 없기 때문입니다.
-9. 고객의 모델 판단은 고객의 runtime 저장소에 checkpoint를 기록합니다. service는 고객의 첫 확인 전에 이 저장소의 checkpoint 테이블을 만들고(이미 있으면 그대로 둡니다), 저장소에 접속하지 못하면 그 고객의 확인을 `status: error`로 보고하고 다음 확인에서 다시 시도합니다. 새 고객에서 이 테이블이 없으면 첫 모델 판단이 `replenishment_step_failed`로 실패합니다.
+9. 고객의 모델 판단은 고객의 runtime 저장소에 checkpoint를 기록합니다. service는 고객의 첫 확인 전에 이 저장소의 checkpoint 테이블을 만들고(이미 있으면 그대로 둡니다), 저장소에 접속하지 못하면 그 고객의 확인을 `status: error`로 보고하고 다음 확인에서 다시 시도합니다. 새 고객에서 이 테이블이 없으면 첫 모델 판단이 `replenishment_step_failed`로 실패합니다. 한 작업을 직접 실행하는 `replenishment_worker.py --task`도 작업을 실행하기 전에 같은 테이블을 만들고, 만들지 못하면 작업을 실행하지 않습니다.
 10. service를 시작하는 일과, service가 끝났을 때 다시 시작하는 일은 운영 환경의 서비스 관리자(예: Windows 서비스, systemd)가 맡습니다. 이 저장소에는 그 정의가 없습니다. service가 상태를 저장하지 않으므로 어느 시점에 다시 시작해도 안전합니다.
 
 service는 고객 DB에서 켜진 감시만 확인하고, 모델 호출은 고객의 월 모델 예산 안에서만 일어납니다. 이 절의 동작은 실제 모델과 실제 Odoo 서버로 점검했으며, 결과는 [구현 기록](08-customer-replenishment.md)의 7.6절에 있습니다. 이미 만들어 둔 고객 DB는 service를 실행하기 전에 `agentic_smb_replenishment` 모듈을 이 버전으로 갱신해야 합니다(4.6절).

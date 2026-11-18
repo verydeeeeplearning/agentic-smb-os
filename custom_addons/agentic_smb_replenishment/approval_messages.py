@@ -19,6 +19,7 @@ ERROR_TEXT = {
     'monitor_authorization_revoked': '상시 재고 감시가 꺼져 있어 승인할 수 없습니다. 감시를 다시 켠 뒤 승인하세요.',
     'native_purchase_confirmation_required': 'Odoo가 발주를 확정하지 못해 승인하지 않았습니다. 발주 초안을 확인하세요.',
     'replenishment_approval_required': '이 발주는 점주가 승인해야 확정할 수 있습니다. 재고 보충의 발주 승인 화면에서 요청을 확인하세요.',
+    'replenishment_goal_locked': '재고 목표의 발주 초안은 목표를 맡긴 점주만 만들 수 있고, 초안과 목표의 연결은 바꿀 수 없습니다.',
     'role_forbidden': '이 작업은 매장 관리자만 할 수 있습니다.',
     'store_unavailable': '매장을 쓸 수 없거나 이 매장의 구성원이 아닙니다.',
 }

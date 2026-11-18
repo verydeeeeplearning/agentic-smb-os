@@ -180,6 +180,16 @@ class RunPassesTest(unittest.TestCase):
         self.assertEqual(self.loop(once=False, interval=1, stop_after=2)[1], [5, 5])
 
 
+class StopSignalTest(unittest.TestCase):
+    def test_a_stop_signal_ends_the_process_the_way_an_interrupt_does_so_that_the_lease_is_given_back(self):
+        handlers = {}
+        with patch.object(tenant_runtime.signal, 'signal', lambda number, handler: handlers.update({number: handler})):
+            tenant_runtime.stop_on_terminate()
+        with self.assertRaises(SystemExit) as stopped:
+            handlers[tenant_runtime.signal.SIGTERM](tenant_runtime.signal.SIGTERM, None)
+        self.assertEqual(stopped.exception.code, 0)
+
+
 class AssignedModeTest(unittest.TestCase):
     def setUp(self):
         self.w = active_world()

@@ -187,6 +187,8 @@ class AssignedEntryPointsTest(unittest.TestCase):
 
     def setUp(self):
         self.w = tenant_world()
+        self.prepare = patch.object(replenishment_worker, 'prepare_runtime').start()  # no worker here reaches for a real store
+        self.addCleanup(patch.stopall)
 
     def main_of(self, module, function, argv):
         with patch.object(tenant_runtime, '_control_plane', return_value=plane_for(self.w)),                 patch.object(module.Path, 'read_text', return_value=json.dumps(ASSIGNED)),                 patch.object(module, function) as inner, patch('sys.argv', [module.__name__ + '.py', *argv]),                 patch('builtins.print') as printed:
@@ -205,6 +207,16 @@ class AssignedEntryPointsTest(unittest.TestCase):
                 self.assertIn(key, seen['settings'])
                 self.assertEqual(seen['held'].workload, workload)
                 self.assertTrue(seen['held'].is_active(self.w.clock.now()))
+
+    def test_the_task_worker_makes_the_checkpoint_tables_in_the_private_store_of_its_tenant_before_it_runs(self):
+        module, function, argv, _workload, _key = next(case for case in self.CASES if case[0] is replenishment_worker)
+        steps = []
+        self.prepare.side_effect = lambda settings: steps.append(('prepare', settings['runtime_dsn']))
+        with patch.object(replenishment_worker, function, side_effect=lambda args, settings: steps.append(('run', settings['runtime_dsn']))):
+            with patch.object(tenant_runtime, '_control_plane', return_value=plane_for(self.w)),                     patch.object(module.Path, 'read_text', return_value=json.dumps(ASSIGNED)), patch('sys.argv', ['worker'] + argv):
+                module.main()
+        dsn = self.w.secrets.get('cafe1', 'runtime_dsn').reveal()
+        self.assertEqual(steps, [('prepare', dsn), ('run', dsn)])
 
     def test_each_worker_gives_its_lease_back_when_its_work_ends(self):
         for module, function, argv, workload, _key in self.CASES:

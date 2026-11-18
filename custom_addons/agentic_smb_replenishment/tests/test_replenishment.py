@@ -378,6 +378,23 @@ class TestReplenishment(ReplenishmentCommon):
         self.assertEqual(self.native_onhand(), 2)
         self.assertEqual(self.native['purchase.order'].search_count([('replenishment_task_id', '=', task.id)]), 1)
 
+    def test_a_refused_decision_fails_its_run_and_ends_the_goal_so_that_the_model_is_not_asked_again(self):
+        task = self.task()
+        run = self.start(task)
+        decision = dict(self.decision(run, 'order', '10'), task_ref=str(uuid4()))  # the model copied the reference of the goal wrongly
+        self.trace_decision(run, decision)
+        with self.assertRaises(ControlError) as refused:
+            run._apply(decision)
+        self.assertEqual(refused.exception.code, 'invalid_replenishment_decision')
+        run._finish('failed', {'code': 'invalid_replenishment_decision'})
+        self.assertEqual((run.status, task.status, task.reason), ('failed', 'failed', 'inference_or_execution_failed'))
+        self.assertFalse(task.purchase_id)
+        self.assertFalse(run.effect_receipt)
+        self.assertFalse(task._as_payload()['ready_for_decision'])
+        with self.assertRaises(ControlError):
+            self.start(task)  # nothing starts a second run; the owner of a monitor line reopens the line (_reopen)
+        self.assertEqual(len(task.run_ids), 1)
+
     def test_unknown_inference_failure_is_terminal_and_keeps_usage_hold(self):
         task = self.task()
         run = self.start(task)

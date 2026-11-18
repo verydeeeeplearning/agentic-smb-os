@@ -15,6 +15,7 @@ import _thread
 import json
 import os
 import re
+import signal
 import socket
 import sys
 import threading
@@ -202,6 +203,12 @@ def error_code(error, fallback='transport_error') -> str:
 def report(result) -> str:
     """The outcome of one pass of a service, as one JSON line."""
     return json.dumps(result, ensure_ascii=False)
+
+
+def stop_on_terminate() -> None:
+    """Let a stop request of the operating system end the process the way an interrupt does, so that the `finally` blocks run and the
+    lease of the pass in progress is given back instead of waiting for its time to run out."""
+    signal.signal(signal.SIGTERM, lambda number, frame: sys.exit(0))
 
 
 def run_passes(one_pass, settings, *, once, interval) -> None:

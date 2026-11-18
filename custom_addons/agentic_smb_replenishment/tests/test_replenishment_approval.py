@@ -189,6 +189,22 @@ class TestReplenishmentApproval(EnvironmentRuleHelpers, ReplenishmentCommon):
         self.assertEqual(self.env[APPROVAL].sudo()._expire_due(), 0)
         self.assertIn('replenishment.approval_expired', self.event_kinds(task))
 
+    def test_a_decision_that_is_running_when_the_goal_ends_is_refused_and_leaves_the_ending_of_the_goal_as_it_is(self):
+        parts, task, _run, _receipt, approval = self.opened()
+        self.set_stock(parts, 1)
+        run = self.start(task)  # the Agent is deciding while nobody has decided the request
+        decision = self.decision(run, 'wait', '0')
+        self.trace_decision(run, decision)
+        self.env.cr.execute('UPDATE smb_replenishment_approval SET expires_at = %s WHERE id = %s', [now(self.env) - timedelta(seconds=1), approval.id])
+        approval.invalidate_recordset()
+        self.assertEqual(self.env[APPROVAL].sudo()._expire_due(), 1)  # the request, the draft and the goal end meanwhile
+        self.refused(lambda: run._apply(decision), 'replenishment_facts_changed')
+        self.assertEqual((run.status, task.status, task.reason, approval.status, task.purchase_id.state), ('running', 'failed', 'approval_expired', 'expired', 'cancel'))
+        run._finish('failed', {'code': 'replenishment_facts_changed'})  # what the worker reports; it is not an error of the server
+        self.assertEqual((run.status, task.status, task.reason, task.purchase_id.state), ('failed', 'failed', 'approval_expired', 'cancel'))
+        self.assertFalse(task.active_run_id)
+        self.assertFalse(run.effect_receipt)
+
     def test_expiry_leaves_alone_what_is_not_due_and_what_is_decided(self):
         _parts, task, _run, _receipt, approval = self.opened()
         self.assertEqual(self.env[APPROVAL].sudo()._expire_due(), 0)
@@ -252,6 +268,60 @@ class TestReplenishmentApproval(EnvironmentRuleHelpers, ReplenishmentCommon):
             self.assertEqual((purchase.state, len(purchase.picking_ids)), ('draft', 0))
         self.as_owner(approval)._approve()
         self.assertEqual(task.purchase_id.state, 'purchase')
+
+    def purchase_employee(self, parts):
+        """An employee who works on purchase documents in Odoo, as the staff of a shop that receives its goods does."""
+        return new_test_user(parts.native, login='replenishment_buyer_' + uuid4().hex[:8], groups='base.group_user,purchase.group_purchase_user',
+            company_id=parts.company.id, company_ids=[Command.set(parts.company.ids)])
+
+    def test_an_employee_cannot_loosen_the_draft_from_its_goal_or_set_it_to_confirmed_by_writing_the_fields(self):
+        parts, task, _run, _receipt, approval = self.opened()
+        buyer = self.purchase_employee(parts)
+        purchase = task.purchase_id.with_user(buyer).with_company(parts.company)
+        for values in ({'replenishment_task_id': False}, {'state': 'purchase'}, {'state': 'to approve'}):
+            with self.subTest(values=values):
+                try:
+                    purchase.write(values)
+                except (AccessError, ControlError):
+                    pass
+                purchase.sudo().invalidate_recordset()
+                self.assertEqual((purchase.sudo().replenishment_task_id, purchase.sudo().state), (task, 'draft'))
+                self.refused(purchase.button_confirm, 'replenishment_approval_required', 403)
+        self.assertEqual((approval.status, task.purchase_id.state, len(task.purchase_id.picking_ids)), ('pending', 'draft', 0))
+
+    def test_an_employee_cannot_make_a_confirmed_purchase_for_the_goal_either(self):
+        parts, task, _run, _receipt, approval = self.opened()
+        buyer = self.purchase_employee(parts)
+        order = parts.native['purchase.order'].with_user(buyer).with_company(parts.company)
+        for state in ('purchase', 'to approve'):
+            with self.subTest(state=state):
+                self.refused(lambda: order.create({'partner_id': task._supplier().id, 'replenishment_task_id': task.id, 'state': state}),
+                             'replenishment_approval_required', 403)
+        self.assertEqual((approval.status, task.purchase_id.state), ('pending', 'draft'))
+
+    def test_a_state_or_link_given_by_the_defaults_of_the_context_is_held_to_the_same_rule(self):
+        parts, task, _run, _receipt, approval = self.opened()
+        order = parts.native['purchase.order'].with_user(self.purchase_employee(parts)).with_company(parts.company)
+        for context in ({'default_state': 'purchase'}, {'default_state': 'to approve'}):
+            with self.subTest(context=context):
+                self.refused(lambda: order.with_context(**context).create({'partner_id': task._supplier().id, 'replenishment_task_id': task.id}),
+                             'replenishment_approval_required', 403)
+        self.assertEqual((approval.status, task.purchase_id.state), ('pending', 'draft'))
+
+    def test_a_confirmed_purchase_that_an_employee_sets_back_to_a_draft_cannot_be_confirmed_by_writing_the_state(self):
+        parts, task, _run, _receipt, approval = self.opened()
+        self.as_owner(approval)._approve()
+        purchase = task.purchase_id.with_user(self.purchase_employee(parts)).with_company(parts.company)
+        self.assertEqual((approval.status, purchase.state), ('confirmed', 'purchase'))
+        purchase.button_draft()
+        self.refused(lambda: purchase.write({'state': 'purchase'}), 'replenishment_approval_required', 403)
+        self.refused(purchase.button_confirm, 'replenishment_approval_required', 403)
+        self.assertEqual(purchase.sudo().state, 'draft')
+
+    def test_only_the_owner_of_a_goal_may_make_a_purchase_for_it(self):
+        parts, task, _run, _receipt, approval = self.opened()
+        order = parts.native['purchase.order'].with_user(self.purchase_employee(parts)).with_company(parts.company)
+        self.refused(lambda: order.create({'partner_id': task._supplier().id, 'replenishment_task_id': task.id}), 'replenishment_goal_locked', 403)
 
     def test_a_request_that_was_turned_down_cannot_be_confirmed_by_hand_either(self):
         parts, task, _run, _receipt, approval = self.opened()

@@ -5,6 +5,7 @@ again, a start of a target that is not due is refused, and a failed run leaves t
 Collecting and executing are stand-ins; they have their own tests (test_sync_pos_sales.py, test_pack_worker.py)."""
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -517,6 +518,17 @@ class CellTest(unittest.TestCase):
 
     def test_a_cell_without_delivered_workflows_has_nothing_to_serve(self):
         self.assertEqual(service.serve_cell({'cell': {}}, plane=self.Plane()), {'status': 'served', 'tenants': []})
+
+
+class MainTest(unittest.TestCase):
+    def test_the_service_ends_on_a_stop_signal_the_way_it_ends_on_an_interrupt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory, 'worker-config.json')
+            config.write_text(json.dumps({'assignment': {'tenant_id': 'cafe1'}}), encoding='utf-8')
+            with patch('sys.argv', ['schedule_service.py', '--config', str(config), '--once']),                     patch.object(service.tenant_runtime, 'run_passes') as passes, patch.object(service.tenant_runtime, 'stop_on_terminate') as stop:
+                service.main()
+        stop.assert_called_once_with()
+        passes.assert_called_once()
 
 
 if __name__ == '__main__':

@@ -289,6 +289,7 @@ def main():
     parser.add_argument('--tenant', help='the tenant of --collect-day, when the settings file names a cell')
     args = parser.parse_args()
     settings = json.loads(Path(args.config).read_text(encoding='utf-8-sig'))
+    tenant_runtime.stop_on_terminate()
     if args.collect_day:
         if not args.connection:
             raise SystemExit('--collect-day needs --connection')

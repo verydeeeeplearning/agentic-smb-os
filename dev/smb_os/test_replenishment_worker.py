@@ -141,9 +141,22 @@ class ReplenishmentWorkerTests(unittest.TestCase):
             self.assertFalse(replenishment_worker.recover(client, run))
             client.api.assert_not_called()
 
+    def test_the_runtime_store_of_the_tenant_is_prepared_before_the_task_is_run(self):
+        steps = []
+        with patch('sys.argv', ['worker', '--task', 't']), patch.object(replenishment_worker.Path, 'read_text', return_value='{"url":"http://127.0.0.1:8069"}'),                 patch.object(replenishment_worker, 'prepare_runtime', side_effect=lambda settings: steps.append(('prepare', settings))),                 patch.object(replenishment_worker, 'run_task', side_effect=lambda args, settings: steps.append(('run', settings))):
+            replenishment_worker.main()
+        self.assertEqual([name for name, _ in steps], ['prepare', 'run'])
+        self.assertIs(steps[0][1], steps[1][1])
+
+    def test_a_task_is_not_run_when_the_runtime_store_cannot_be_prepared(self):
+        with patch('sys.argv', ['worker', '--task', 't']), patch.object(replenishment_worker.Path, 'read_text', return_value='{"url":"http://127.0.0.1:8069"}'),                 patch.object(replenishment_worker, 'prepare_runtime', side_effect=replenishment_worker.psycopg.OperationalError('down')),                 patch.object(replenishment_worker, 'run_task') as run:
+            with self.assertRaises(replenishment_worker.psycopg.OperationalError):
+                replenishment_worker.main()
+        run.assert_not_called()
+
     def test_terminal_goal_recovers_its_committed_active_run_before_exiting(self):
         task = {'task_ref': 't', 'status': 'succeeded', 'active_run': {'effect_receipt': {'action': 'receive'}}, 'reason': 'target_reached'}
-        with patch('sys.argv', ['worker', '--task', 't']), patch.object(replenishment_worker.Path, 'read_text', return_value='{"url":"http://127.0.0.1:8069"}'), patch.object(replenishment_worker, 'ReplenishmentClient') as client_type, patch.object(replenishment_worker, 'recover') as recover:
+        with patch('sys.argv', ['worker', '--task', 't']), patch.object(replenishment_worker.Path, 'read_text', return_value='{"url":"http://127.0.0.1:8069"}'), patch.object(replenishment_worker, 'ReplenishmentClient') as client_type, patch.object(replenishment_worker, 'recover') as recover, patch.object(replenishment_worker, 'prepare_runtime'):
             client_type.return_value.api.return_value = task
             replenishment_worker.main()
             recover.assert_called_once_with(client_type.return_value, task['active_run'])

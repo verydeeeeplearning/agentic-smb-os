@@ -18,7 +18,6 @@ import argparse
 import json
 import logging
 from logging.handlers import RotatingFileHandler
-import signal
 from pathlib import Path
 
 import monitor_worker
@@ -72,11 +71,6 @@ def serve_cell(settings, *, plane=None):
 report = tenant_runtime.report
 
 
-def _stop(number, frame):
-    """A stop request ends the service the way an interrupt does, so the lease of the pass in progress is given back."""
-    raise SystemExit(0)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--config', default=str(DIRECTORY / 'worker-config.json'))
@@ -87,7 +81,7 @@ def main():
     DIRECTORY.mkdir(parents=True, exist_ok=True)
     _logger.setLevel(logging.INFO)
     _logger.addHandler(RotatingFileHandler(DIRECTORY / 'service.jsonl', maxBytes=1000000, backupCount=3, encoding='utf-8'))
-    signal.signal(signal.SIGTERM, _stop)
+    tenant_runtime.stop_on_terminate()
     tenant_runtime.run_passes(serve_cell if 'cell' in settings else serve, settings, once=args.once, interval=args.interval)
 
 

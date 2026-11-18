@@ -238,13 +238,10 @@ class MainTest(unittest.TestCase):
         self.assertEqual(self.run_main(stop_after=1)[1], [10])
         self.assertEqual(self.run_main('--interval', '1', stop_after=1)[1], [5])
 
-    def test_a_stop_signal_ends_the_service_the_way_an_interrupt_does_so_that_the_lease_is_given_back(self):
-        handlers = {}
-        with patch('sys.argv', ['monitor_service.py', '--config', str(self.config), '--once']), patch.object(service, 'serve_cell', lambda settings: {}),                 patch.object(service.signal, 'signal', lambda number, handler: handlers.update({number: handler})), patch('builtins.print'):
+    def test_the_service_ends_on_a_stop_signal_the_way_it_ends_on_an_interrupt(self):
+        with patch('sys.argv', ['monitor_service.py', '--config', str(self.config), '--once']), patch.object(service, 'serve_cell', lambda settings: {}),                 patch.object(service.tenant_runtime, 'stop_on_terminate') as stop, patch('builtins.print'):
             service.main()
-        with self.assertRaises(SystemExit) as stopped:
-            handlers[service.signal.SIGTERM](service.signal.SIGTERM, None)
-        self.assertEqual(stopped.exception.code, 0)
+        stop.assert_called_once_with()
 
     def test_a_settings_file_that_names_one_tenant_is_served_as_that_tenant(self):
         self.config.write_text(json.dumps({'assignment': {'tenant_id': 'cafe1'}}), encoding='utf-8')

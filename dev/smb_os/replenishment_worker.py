@@ -283,6 +283,22 @@ def execute(client, task, *, crash_after_apply=False, crash_before_apply=False, 
         raise RuntimeError('replenishment_step_failed') from None
 
 
+prepared = set()  # the runtime stores whose checkpoint tables this process has made
+
+
+def prepare_runtime(settings):
+    """Make the checkpoint tables of the runtime store that the model runs of this tenant write to.
+
+    LangGraph never makes them by itself, and the private schema of a new tenant starts empty, so without this the first model run
+    of a tenant fails. The statements may be repeated, and a store that could not be prepared is tried again at the next call."""
+    dsn = tenant_runtime.runtime_dsn(settings)
+    if dsn in prepared:
+        return
+    with PostgresSaver.from_conn_string(dsn) as saver:
+        saver.setup()
+    prepared.add(dsn)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--task', required=True)
@@ -301,6 +317,7 @@ def main():
         if served is None:
             print(json.dumps({'status': 'already_running', 'task_ref': args.task}), flush=True)
             return
+        prepare_runtime(served.settings)
         run_task(args, served.settings)
 
 

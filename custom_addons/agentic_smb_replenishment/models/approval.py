@@ -29,6 +29,7 @@ SETTABLE = frozenset({'status', 'reason', 'decided_by_id', 'decided_at', 'confir
 DECISION_TITLE = {'approve': '발주 승인', 'decline': '발주 거절', 'withdraw': '발주 철회'}
 EXPIRED_REASON = '점주가 기한 안에 결정하지 않았습니다.'
 GOAL_ENDED_REASON = '재고 목표가 먼저 끝나 요청을 닫았습니다.'
+CONFIRMING_STATES = ('to approve', 'purchase')  # the states of a purchase that has been confirmed; a draft may not be set to them by hand
 
 
 def explained(error):
@@ -257,13 +258,37 @@ class ApprovedReplenishmentTask(models.Model):
 class ApprovalGuardedPurchase(models.Model):
     _inherit = 'purchase.order'
 
-    def _require_replenishment_approval(self):
+    def _require_replenishment_approval(self, accepted=(states.APPROVED,)):
         """A purchase of a goal that needs the owner's approval is confirmed only while its request is approved (`_approve`)."""
         for order in self.sudo():
             task = order.replenishment_task_id  # empty for a purchase that no goal made, which needs no approval
             approval = task.approval_ids.filtered(lambda item, order=order: item.purchase_id == order)
-            if task.environment_id.approval_required and approval.status != states.APPROVED:
+            if task.environment_id.approval_required and approval.status not in accepted:
                 raise explained(ControlError('replenishment_approval_required', 403))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Only the owner of a goal makes a purchase for it, and a purchase of a goal that needs the owner's approval is never made as a
+        confirmed one. The state and the goal may come from the defaults of the context as well as from the values."""
+        defaults = self.default_get(['state', 'replenishment_task_id'])
+        tasks = self.env['smb.replenishment.task'].sudo()
+        for values in vals_list:
+            task = tasks.browse(values.get('replenishment_task_id', defaults.get('replenishment_task_id')))
+            if values.get('state', defaults.get('state')) in CONFIRMING_STATES and task.environment_id.approval_required:
+                raise explained(ControlError('replenishment_approval_required', 403))
+            if task and not self.env.su and task.owner_id.id != self.env.uid:
+                raise explained(ControlError('replenishment_goal_locked', 403))
+        return super().create(vals_list)
+
+    def write(self, values):
+        """The buttons are not the only way to confirm: an employee who may write purchases could also set the state of the draft or detach
+        it from its goal. The link is set once, when the goal makes its draft. The confirmed states are written only while the request is
+        approved: `_approve` sets that status first and Odoo's `button_confirm` and `button_approve` write them after their check."""
+        if 'replenishment_task_id' in values and not self.env.su:
+            raise explained(ControlError('replenishment_goal_locked', 403))
+        if values.get('state') in CONFIRMING_STATES:
+            self._require_replenishment_approval()
+        return super().write(values)
 
     def button_confirm(self):
         self._require_replenishment_approval()

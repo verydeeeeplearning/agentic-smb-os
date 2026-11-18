@@ -10,7 +10,6 @@ from pathlib import Path
 import time
 from uuid import UUID
 
-from langgraph.checkpoint.postgres import PostgresSaver
 import psycopg  # noqa: F401 - the lock errors are psycopg's, and the tests patch monitor_worker.psycopg
 import requests
 
@@ -21,20 +20,8 @@ import tenant_runtime
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / '.local/smb-os/monitor'
 SERVER_ERRORS = (RuntimeError, requests.RequestException)  # the server of a tenant refused a call or the call was not delivered
-prepared = set()  # the runtime stores whose checkpoint tables this process has made
-
-
-def prepare_runtime(settings):
-    """Make the checkpoint tables of the runtime store that the model runs of this tenant write to.
-
-    LangGraph never makes them by itself, and the private schema of a new tenant starts empty, so without this the first model run
-    of a tenant fails. The statements may be repeated, and a store that could not be prepared is tried again at the next look."""
-    dsn = tenant_runtime.runtime_dsn(settings)
-    if dsn in prepared:
-        return
-    with PostgresSaver.from_conn_string(dsn) as saver:
-        saver.setup()
-    prepared.add(dsn)
+prepare_runtime = runtime.prepare_runtime  # made by `replenishment_worker`, which every model run of a tenant goes through
+prepared = runtime.prepared
 
 
 def save_state(path, state):
