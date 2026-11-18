@@ -6,7 +6,8 @@ from saas.domain.errors import (BundleRequirementCycleError, BundleRequirementNo
                                 InvalidBundleError, InvalidCustomModuleError, InvalidPackageSpecError, InvalidTenantIdError,
                                 RequiredBundleMissingError, RequiredBundleNotIncludedError, ToolPackModulesMissingError,
                                 UndeclaredConnectorError, UndeclaredWorkflowError, UnknownBundleError)
-from saas.domain.package import ACCEPTANCE_CHECKS, SETUP_STEPS, BundleCatalog, BundleSpec, PackageSpec, choose_template
+from saas.domain.package import (ACCEPTANCE_CHECKS, CROSS_CHECKS, SETUP_STEPS, BundleCatalog, BundleSpec, CrossCheck, PackageSpec,
+                                 choose_template)
 from saas.domain.tool_pack import ToolPackCatalog, ToolPackSpec
 
 CORE = BundleSpec('platform.core', 'Agent platform', modules=('agentic_smb',), required=True)
@@ -61,7 +62,8 @@ class BundleSpecTest(unittest.TestCase):
 
     def test_the_acceptance_checks_a_bundle_may_declare_have_one_fixed_order(self):
         self.assertEqual(ACCEPTANCE_CHECKS, ('store_ready', 'run_account_joined', 'collect_account_joined', 'connection_registered',
-                                             'catalog_collected', 'orders_collected', 'day_reconciled'))
+                                             'catalog_collected', 'orders_collected', 'day_reconciled', 'replenishment_account_joined',
+                                             'replenishment_environment_registered', 'replenishment_monitor_enabled'))
 
     def test_a_bundle_declares_only_acceptance_checks_the_control_plane_can_judge_and_each_once(self):
         self.assertEqual(BundleSpec('sales.orders', 'Title').checks, ())
@@ -315,6 +317,55 @@ class ToolPacksOfContentsTest(unittest.TestCase):
         contents = catalog().resolve(spec('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales'))
         with self.assertRaises(ToolPackModulesMissingError):
             self.PACKS.enabled(contents.tool_packs, frozenset({'agentic_smb'}))
+
+
+class CrossCheckTest(unittest.TestCase):
+    """A check that belongs to two bundles together: it is declared by the catalog, not by one bundle."""
+
+    PAIR = ('pos.toss_sales', 'inventory.stock')
+
+    def test_the_checks_of_two_bundles_have_one_fixed_order_and_no_bundle_may_declare_them(self):
+        self.assertEqual(CROSS_CHECKS, ('pos_replenishment_same_store', 'pos_warehouse_matches_environment', 'pos_mapped_products_storable'))
+        self.assertFalse(set(CROSS_CHECKS) & set(ACCEPTANCE_CHECKS))
+        with self.assertRaises(InvalidBundleError):
+            BundleSpec('sales.orders', 'Title', checks=('pos_replenishment_same_store',))
+
+    def test_a_catalog_declares_none_unless_it_is_given_some(self):
+        self.assertEqual(catalog().cross_checks, ())
+        declared = CrossCheck('pos_replenishment_same_store', self.PAIR)
+        self.assertEqual(BundleCatalog((CORE, SALES, STOCK, POS), (declared,)).cross_checks, (declared,))
+
+    def test_a_declaration_names_a_check_of_two_bundles_and_two_different_bundles_at_least(self):
+        for check, bundles in (('store_ready', self.PAIR), ('unknown_check', self.PAIR), ('pos_replenishment_same_store', ('pos.toss_sales',)),
+                               ('pos_replenishment_same_store', ()), ('pos_replenishment_same_store', ('pos.toss_sales', 'pos.toss_sales')),
+                               ('pos_replenishment_same_store', ['pos.toss_sales', 'inventory.stock']),
+                               ('pos_replenishment_same_store', ('pos.toss_sales', 'Bad Id')), (7, self.PAIR)):
+            with self.subTest(check=check, bundles=bundles), self.assertRaises(InvalidBundleError):
+                CrossCheck(check, bundles)
+
+    def test_a_bundle_the_catalog_does_not_have_is_refused(self):
+        with self.assertRaises(UnknownBundleError):
+            BundleCatalog((CORE, SALES, STOCK, POS), (CrossCheck('pos_replenishment_same_store', ('pos.toss_sales', 'inventory.replenishment')),))
+
+    def test_the_same_check_for_the_same_bundles_twice_is_refused_and_the_order_of_the_bundles_does_not_make_it_another(self):
+        first = CrossCheck('pos_replenishment_same_store', self.PAIR)
+        again = CrossCheck('pos_replenishment_same_store', tuple(reversed(self.PAIR)))
+        for declared in ((first, first), (first, again)):
+            with self.subTest(declared=declared), self.assertRaises(InvalidBundleError):
+                BundleCatalog((CORE, SALES, STOCK, POS), declared)
+        other = CrossCheck('pos_warehouse_matches_environment', self.PAIR)
+        self.assertEqual(len(BundleCatalog((CORE, SALES, STOCK, POS), (first, other)).cross_checks), 2)
+
+    def test_declarations_that_are_not_a_tuple_of_declarations_are_refused(self):
+        declared = CrossCheck('pos_replenishment_same_store', self.PAIR)
+        for bad in (declared, [declared], ('pos_replenishment_same_store',), (declared, None), {declared}):
+            with self.subTest(bad=bad), self.assertRaises(InvalidBundleError):
+                BundleCatalog((CORE, SALES, STOCK, POS), bad)
+
+    def test_a_declaration_is_not_a_bundle_and_does_not_change_the_contents_of_a_package(self):
+        declared = (CrossCheck('pos_replenishment_same_store', self.PAIR),)
+        plain, linked = catalog(), BundleCatalog((CORE, SALES, STOCK, POS), declared)
+        self.assertEqual(linked.resolve(spec(*linked.ids())), plain.resolve(spec(*plain.ids())))
 
 
 if __name__ == '__main__':

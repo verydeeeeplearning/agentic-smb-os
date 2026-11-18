@@ -5,7 +5,7 @@ from odoo import fields, models
 from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, identifier, iso, lookup, money, now, remember, role
 from .. import portfolio_contract as contract
 from .budget import rule
-from .replenishment import BOUNDARY
+from .replenishment import BOUNDARY, VIRTUAL
 
 MANAGER = 'agentic_smb_replenishment.group_replenishment_manager'
 OPTION = 'smb.replenishment.supplier.option'
@@ -37,7 +37,7 @@ class SupplyEnvironment(models.Model):
 
     def _owned_by_caller(self):
         role(self.env, MANAGER)
-        environment = self._validate()
+        environment = self._validate(mode=VIRTUAL)
         if environment.owner_id != self.env.user:
             raise ControlError('replenishment_owner_required', 403)
         return environment

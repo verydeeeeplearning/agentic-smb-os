@@ -8,6 +8,7 @@ from typing import Any
 from saas.domain.cell import DEFAULT_CELL
 from saas.domain.fingerprint import DataFingerprint
 from saas.domain.package import PackageSpec
+from saas.domain.replenishment import DEFAULT_DEADLINE_HOURS, DEFAULT_INTERVAL_SECONDS, DEFAULT_MAX_TASKS
 from saas.domain.secret import Secret
 
 
@@ -427,6 +428,14 @@ class ScheduleAssignment:
 
 
 @dataclass(frozen=True)
+class MonitorAssignment:
+    """One tenant a monitor service has to serve: the workload whose lease it takes and the service roles it asks for."""
+    tenant_id: str
+    workload: str
+    roles: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class RegisterConnectorRequest:
     """One store of a customer at one provider. The credentials are secrets, so printing the request shows none of them."""
     tenant_id: str
@@ -501,6 +510,59 @@ class TrialRunView:
     owner_login: str
     monthly_limit_micro_usd: int
     remaining_micro_usd: int  # what the month still allows, before this run
+
+
+@dataclass(frozen=True)
+class RegisterReplenishmentRequest:
+    """The replenishment of one product in one warehouse of a customer store: the supplier, the price, and how the monitor watches it.
+
+    Quantities are whole numbers of pieces and money is in the smallest unit of the company currency."""
+    tenant_id: str
+    store_ref: str  # the public id of the store in the customer database
+    warehouse_code: str
+    product_code: str  # the internal reference of the product
+    supplier_name: str
+    unit_price_minor: int
+    reorder_point: int
+    target_qty: int
+    budget_minor: int  # the most one purchase may cost
+    supplier_email: str | None = None  # used only when the supplier is not in the customer database yet
+    interval_seconds: int = DEFAULT_INTERVAL_SECONDS
+    max_tasks: int = DEFAULT_MAX_TASKS  # how many tasks the monitor may start in all
+    name: str | None = None
+    owner_login: str | None = None  # the replenishment manager in whose name it is registered; the first one of the store when missing
+    deadline_hours: int = DEFAULT_DEADLINE_HOURS  # how long a goal has once the monitor starts it; it has to outlast the 24 hours the owner has to approve
+
+
+@dataclass(frozen=True)
+class ReplenishmentRegistered:
+    """What the customer database answers to a registration."""
+    environment_ref: str
+    monitor_ref: str
+    environment_created: bool  # False when the same binding was there already
+    monitor_created: bool
+    supplier_created: bool  # False when a supplier of that name was found
+    owner_login: str
+    environments: int  # active customer environments of the store after the registration
+    monitors: int  # enabled monitors of the store that watch one
+
+
+@dataclass(frozen=True)
+class ReplenishmentRegistration:
+    tenant_id: str
+    store_ref: str
+    warehouse_code: str
+    product_code: str
+    supplier_name: str
+    name: str
+    environment_ref: str
+    monitor_ref: str
+    environment_created: bool
+    monitor_created: bool
+    supplier_created: bool
+    owner_login: str
+    environments: int
+    monitors: int
 
 
 @dataclass(frozen=True)

@@ -84,6 +84,14 @@ class TestSharedBudgetReservation(SharedBudgetFixture, ReplenishmentCommon):
             'total_minor': '20000', 'reserved_minor': '10000', 'committed_minor': '0', 'remaining_minor': '10000'})
         self.assertEqual(self.event_kinds('replenishment.monitor_budget_reserved'), 1)
 
+    def test_goods_kept_for_a_waiting_delivery_do_not_lower_the_value_that_is_reserved(self):
+        environment = self.second_environment(8, 'Unit shared product with a waiting delivery')
+        self.reserved_delivery(environment, 6)  # 8 on hand, 2 free
+        monitor = self.shared_monitor('20000', [self.policy(environment, reorder='3', target='12')])
+        monitor._enable()
+        self.scan(monitor)
+        self.assertEqual(self.hold_of(monitor, environment).amount_minor, '10000')  # 10 short of 12 by the free quantity; 4 by the 8 on hand
+
     def test_reservation_is_limited_by_the_product_task_cap(self):
         monitor = self.shared_monitor('20000', [self.policy(budget='6000')])
         monitor._enable()

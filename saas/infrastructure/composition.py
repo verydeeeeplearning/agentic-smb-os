@@ -20,10 +20,12 @@ from saas.application.draft_package import DraftPackage, ListBundles
 from saas.application.errors import SecretStoreError
 from saas.application.list_cells import ListCells
 from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
+from saas.application.monitor_assignments import ListMonitorAssignments
 from saas.application.plan_tool_packs import ShowPlanToolPacks
 from saas.application.provision_tenant import ProvisionTenant
 from saas.application.prune_backups import PruneBackups
 from saas.application.register_connector import ListConnectors, RegisterConnector
+from saas.application.register_replenishment import RegisterReplenishment
 from saas.application.relay_model_call import RelayModelCall
 from saas.application.request_trial_run import RequestTrialRun
 from saas.application.restore_backup import RestoreBackup
@@ -369,6 +371,10 @@ class ControlPlane:
         return RequestTrialRun(self.registry, self.registry, self._bundles, self._admin, self.report_model_usage)
 
     @cached_property
+    def register_replenishment(self) -> RegisterReplenishment:
+        return RegisterReplenishment(self.registry, self.registry, self._admin, self._roles)
+
+    @cached_property
     def register_connector(self) -> RegisterConnector:
         return RegisterConnector(self.registry, self.providers, self.secrets, self._admin)
 
@@ -446,6 +452,10 @@ class ControlPlane:
     @cached_property
     def schedule_assignments(self) -> ListScheduleAssignments:
         return ListScheduleAssignments(self.registry, self.registry)
+
+    @cached_property
+    def monitor_assignments(self) -> ListMonitorAssignments:
+        return ListMonitorAssignments(self.registry, self.registry)
 
     @cached_property
     def export_usage(self) -> ExportUsage:

@@ -8,10 +8,11 @@ import hashlib
 import threading
 from datetime import datetime, timedelta, timezone
 
-from saas.application.dtos import ConnectionRegistered, ConsistentCopy, ProviderReply, TrialRunRequested
+from saas.application.dtos import ConnectionRegistered, ConsistentCopy, ProviderReply, ReplenishmentRegistered, TrialRunRequested
 from saas.application.errors import (CallNotFoundError, ConnectorRefusedError, GatewayAccountExistsError, GatewayAccountNotFoundError,
                                      IdempotencyConflictError, PackageRevisionConflictError, PackageRevisionOrderError,
-                                     RuntimeStoreExistsError, TenantAlreadyExistsError, TenantNotFoundError, TrialRunRefusedError)
+                                     ReplenishmentRefusedError, RuntimeStoreExistsError, TenantAlreadyExistsError, TenantNotFoundError,
+                                     TrialRunRefusedError)
 from saas.domain.acceptance import AcceptanceFacts
 from saas.domain.cell import Cell
 from saas.domain.connector import ConnectorProvider
@@ -34,6 +35,7 @@ ROLES = (
     ServiceRole('control_worker', ('agentic_smb.group_smb_worker',), 'smb_control'),
     ServiceRole('crm_worker', ('agentic_smb_crm.group_crm_worker',), 'smb_crm', required_module='crm'),
 )
+REPLENISHMENT_WORKER = ServiceRole('replenishment_worker', ('agentic_smb_replenishment.group_replenishment_worker',), 'smb_replenishment')
 
 
 def manifest(name, depends=(), **options):
@@ -69,7 +71,10 @@ class FakeBundles:
                               BundleSpec('shop.sales', 'Shop sales', modules=('sale',), tool_packs=('shop.stock',), setup=('warehouse',),
                                          workflows=('shop.daily_close',), checks=('connection_registered',)),
                               BundleSpec('crm.pipeline', 'CRM pipeline', modules=('crm',), tool_packs=('crm.followup',),
-                                         requires=('shop.sales',))))
+                                         requires=('shop.sales',)),
+                              BundleSpec('inventory.replenishment', 'Replenishment', modules=('sale',), tool_packs=('shop.stock',),
+                                         checks=('replenishment_account_joined', 'replenishment_environment_registered',
+                                                 'replenishment_monitor_enabled'))))
 
 
 class FakeProviders:
@@ -296,6 +301,9 @@ class FakeAdmin:
         self.trial_workflows = {}  # database -> {store public id: the workflows installed there}; a test sets them
         self.trial_runs = {}  # database -> the trial runs requested there
         self.fail_trial_run = None  # exception raised by every request of a trial run
+        self.replenishment_masters = {}  # database -> {'warehouses', 'products', 'suppliers'}: the names that exist there; a test sets them
+        self.replenishments = {}  # database -> {(store, warehouse, product): the binding and the policy that were registered}
+        self.fail_replenishment = None  # exception raised by every registration of a replenishment
 
     def _keys(self, roles):
         keys = {}
@@ -383,6 +391,41 @@ class FakeAdmin:
         runs = self.trial_runs.setdefault(database, [])
         runs.append((store_ref, workflow, connection_ref, business_date))
         return TrialRunRequested(f'run-{len(runs):04d}', f'version-{workflow}-1', manager)
+
+    def register_replenishment(self, database, *, store_ref, terms, owner_login, worker_login):
+        """Like the real database: in the name of a manager of the store, for a warehouse and a product that exist. The same terms
+        give the same environment and monitor, other terms for the same warehouse and product are refused, and a supplier is made
+        only when none has that name. A refusal changes nothing."""
+        self.j.step('register_replenishment', database, store_ref, terms.warehouse_code, terms.product_code, worker_login)
+        if self.fail_replenishment is not None:
+            raise self.fail_replenishment
+        manager = self.connector_stores.get(database, {}).get(store_ref)
+        if manager is None:
+            raise ReplenishmentRefusedError('store_not_found')
+        if owner_login not in (None, manager):
+            raise ReplenishmentRefusedError('owner_not_manager')
+        masters = self.replenishment_masters.setdefault(database, {'warehouses': set(), 'products': set(), 'suppliers': set()})
+        if terms.warehouse_code not in masters['warehouses']:
+            raise ReplenishmentRefusedError('warehouse_not_found')
+        if terms.product_code not in masters['products']:
+            raise ReplenishmentRefusedError('product_not_found')
+        found = self.replenishments.setdefault(database, {})
+        key = (store_ref, terms.warehouse_code, terms.product_code)
+        binding = (terms.supplier_name, terms.unit_price_minor, terms.deadline_hours)
+        policy = (terms.reorder_point, terms.target_qty, terms.budget_minor, terms.interval_seconds, terms.max_tasks)
+        known = found.get(key)
+        if known is not None and known['binding'] != binding:
+            raise ReplenishmentRefusedError('environment_exists_with_other_terms')
+        if known is not None and known['policy'] != policy:
+            raise ReplenishmentRefusedError('monitor_exists_with_other_policy')
+        created = known is None
+        supplier_created = terms.supplier_name not in masters['suppliers']
+        masters['suppliers'].add(terms.supplier_name)
+        if created:
+            known = found[key] = {'environment_ref': f'environment-{len(found) + 1:04d}', 'monitor_ref': f'monitor-{len(found) + 1:04d}',
+                                  'binding': binding, 'policy': policy}
+        count = sum(1 for other in found if other[0] == store_ref)  # every registered environment has an enabled monitor
+        return ReplenishmentRegistered(known['environment_ref'], known['monitor_ref'], created, created, supplier_created, manager, count, count)
 
 
 class FakeRunner:

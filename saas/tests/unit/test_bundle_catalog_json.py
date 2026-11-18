@@ -5,9 +5,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from saas.domain.errors import DuplicateBundleError, InvalidBundleError, InvalidPackageSpecError, RequiredBundleMissingError
+from saas.domain.errors import (DuplicateBundleError, InvalidBundleError, InvalidPackageSpecError, RequiredBundleMissingError,
+                                UnknownBundleError)
 from saas.domain.acceptance import ROLE_OF_CHECK
-from saas.domain.package import ACCEPTANCE_CHECKS, PackageSpec
+from saas.domain.package import ACCEPTANCE_CHECKS, CROSS_CHECKS, CrossCheck, PackageSpec
+from saas.domain.replenishment import BUNDLE, WORKER_ROLE
 from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec, write_package_spec
 from saas.infrastructure.provider_catalog_json import AddonProviderCatalogReader
 from saas.infrastructure.service_roles_json import load_service_roles
@@ -151,6 +153,11 @@ class ShippedCatalogTest(unittest.TestCase):
         self.assertEqual(set(self.catalog.get('pos.toss_sales').checks),
                          {'collect_account_joined', 'connection_registered', 'catalog_collected', 'orders_collected', 'day_reconciled'})
 
+    def test_the_replenishment_bundle_checks_the_environment_the_monitor_and_the_account_that_runs_it(self):
+        bundle = self.catalog.get(BUNDLE)
+        self.assertEqual(set(bundle.checks), {'replenishment_account_joined', 'replenishment_environment_registered', 'replenishment_monitor_enabled'})
+        self.assertEqual(ROLE_OF_CHECK['replenishment_account_joined'], WORKER_ROLE)
+
     def test_the_toss_bundle_offers_the_connector_of_a_provider_this_product_ships(self):
         self.assertEqual(self.catalog.get('pos.toss_sales').connectors, ('toss_place',))
         shipped = AddonProviderCatalogReader([ROOT / 'custom_addons']).load()
@@ -189,6 +196,42 @@ class ShippedCatalogTest(unittest.TestCase):
         contents = self.catalog.resolve(PackageSpec('cafe001', 1, self.catalog.ids()))
         self.assertIn('agentic_smb', contents.modules)
         self.assertEqual(len(contents.modules), len(set(contents.modules)))
+
+
+class CrossCheckFileTest(unittest.TestCase):
+    """The file may declare checks that belong to two bundles together, next to the list of bundles."""
+
+    def read(self, data):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'bundles.json'
+            path.write_text(json.dumps(data), encoding='utf-8')
+            return JsonBundleCatalogReader(path).load()
+
+    BUNDLES = [{'id': 'platform.core', 'title': 'Platform', 'required': True}, {'id': 'sales.orders', 'title': 'Sales'},
+               {'id': 'inventory.stock', 'title': 'Stock'}]
+    LINK = {'check': 'pos_replenishment_same_store', 'bundles': ['sales.orders', 'inventory.stock']}
+
+    def test_a_file_without_them_reads_as_before(self):
+        self.assertEqual(self.read({'bundles': self.BUNDLES}).cross_checks, ())
+
+    def test_a_declaration_is_read_with_its_check_and_its_bundles(self):
+        catalog = self.read({'bundles': self.BUNDLES, 'cross_checks': [self.LINK]})
+        self.assertEqual(catalog.cross_checks, (CrossCheck('pos_replenishment_same_store', ('sales.orders', 'inventory.stock')),))
+
+    def test_a_declaration_that_is_not_shaped_as_agreed_is_refused(self):
+        for bad in ({}, None, 7, 'pos_replenishment_same_store', [self.LINK, 'x'], [{'check': 'pos_replenishment_same_store'}], [{'bundles': ['a.b', 'c.d']}],
+                    [dict(self.LINK, extra=1)], [dict(self.LINK, bundles='sales.orders')], [dict(self.LINK, check='store_ready')],
+                    [dict(self.LINK, bundles=['sales.orders', 'no.such'])], [self.LINK, self.LINK]):
+            with self.subTest(cross_checks=bad), self.assertRaises((InvalidBundleError, UnknownBundleError)):
+                self.read({'bundles': self.BUNDLES, 'cross_checks': bad})
+
+    def test_another_key_beside_the_two_is_still_an_error(self):
+        with self.assertRaises(InvalidBundleError):
+            self.read({'bundles': self.BUNDLES, 'cross_check': [self.LINK]})
+
+    def test_the_shipped_file_joins_the_pos_bundle_and_the_replenishment_bundle_with_the_three_checks(self):
+        catalog = JsonBundleCatalogReader(CONFIG / 'bundles.json').load()
+        self.assertEqual(catalog.cross_checks, tuple(CrossCheck(check, ('pos.toss_sales', 'inventory.replenishment')) for check in CROSS_CHECKS))
 
 
 if __name__ == '__main__':

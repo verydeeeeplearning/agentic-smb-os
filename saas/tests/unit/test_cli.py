@@ -18,6 +18,7 @@ from saas.application.check_custom_module import CheckCustomModule
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.draft_package import DraftPackage, ListBundles
 from saas.application.list_cells import ListCells
+from saas.application.monitor_assignments import ListMonitorAssignments
 from saas.application.register_connector import ListConnectors, RegisterConnector
 from saas.application.rotate_service_keys import RotateServiceKeys
 from saas.application.schedule_assignments import ListScheduleAssignments
@@ -26,13 +27,13 @@ from saas.infrastructure.custom_module_check import CustomModuleFolderReader
 from saas.infrastructure.cli import main
 from saas.infrastructure.composition import ControlPlaneSettings
 from saas.domain.cell import CellCatalog
-from saas.tests.fakes import DEDICATED_CELL, ROLES, SHARED_CELL, World
+from saas.tests.fakes import DEDICATED_CELL, REPLENISHMENT_WORKER, ROLES, SHARED_CELL, World
 from saas.application.dtos import AcquireLeaseRequest, BuildTemplateResult
 from saas.application.plan_tool_packs import ShowPlanToolPacks
 from saas.application.errors import BackupRestoreError, OdooCommandError, SecretStoreError
 from saas.domain.acceptance import StoreFacts, WorkflowFacts
 from saas.tests.wiring import (acquire_lease, backup_dump, cell_health, change_model_budget, change_package, delete_tenant, export_usage, provision_tenant,
-                               prune_backups, report_model_usage, request_trial_run, restore_backup, resume_tenant, run_acceptance, scheduled_backups,
+                               prune_backups, register_replenishment, report_model_usage, request_trial_run, restore_backup, resume_tenant, run_acceptance, scheduled_backups,
                                suspend_tenant, upgrade_cell)
 
 LIFETIME = timedelta(days=90)
@@ -62,8 +63,10 @@ class FakePlane:
         self.change_model_budget = change_model_budget(w)
         self.change_package = change_package(w)
         self.schedule_assignments = ListScheduleAssignments(w.registry, w.registry)
+        self.monitor_assignments = ListMonitorAssignments(w.registry, w.registry)
         self.run_acceptance = run_acceptance(w)
         self.request_trial_run = request_trial_run(w)
+        self.register_replenishment = register_replenishment(w)
         self.check_custom_module = CheckCustomModule(CustomModuleFolderReader(), w.manifests)
         self.list_cells = ListCells(types.SimpleNamespace(load=lambda: CellCatalog((SHARED_CELL, DEDICATED_CELL))), w.registry)
         self.read_package = read_package_spec
@@ -519,6 +522,15 @@ class CliPackageTest(CliCase):
         self.assertEqual(json.loads(out), [{'tenant_id': 'cafe1', 'workload': 'pack-schedules', 'roles': ['control_worker'],
                                             'workflows': ['shop.daily_close']}])
 
+    def test_monitor_assignments_lists_the_tenants_whose_package_carries_the_replenishment_bundle(self):
+        self.assertEqual(self.run_cli('monitor-assignments'), (0, '[]\n', ''))
+        self.plane.provision_tenant = provision_tenant(self.plane.world, roles=(*ROLES, REPLENISHMENT_WORKER))
+        code, out, _ = self.provision_package(CORE, 'inventory.replenishment')
+        self.assertEqual(code, 0, out)
+        code, out, err = self.run_cli('monitor-assignments')
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(json.loads(out), [{'tenant_id': 'cafe1', 'workload': 'monitors', 'roles': ['replenishment_worker']}])
+
     def test_a_package_change_that_was_rolled_back_exits_1(self):
         self.provision_package()
         self.plane.world.journal.fail_at['install'] = DatabaseOperationError('the install failed')
@@ -564,7 +576,7 @@ class CliPackageTest(CliCase):
         code, out, err = self.run_cli('bundles')
         listed = json.loads(out)
         self.assertEqual((code, err), (0, ''))
-        self.assertEqual([item['bundle_id'] for item in listed], [CORE, SALES, CRM])
+        self.assertEqual([item['bundle_id'] for item in listed], [CORE, SALES, CRM, 'inventory.replenishment'])
         self.assertEqual((listed[0]['required'], listed[0]['checks'], listed[2]['requires']), (True, ['store_ready', 'run_account_joined'], [SALES]))
 
     def ready_store(self):
@@ -826,6 +838,79 @@ class CliTrialRunTest(CliCase):
         self.assertEqual((code, out, json.loads(err)['error']), (2, '', 'TrialRunRefusedError'))
         self.assertIn('owner_not_manager', json.loads(err)['message'])
         self.assertEqual(self.plane.world.admin.trial_runs.get('smb_os_t_cafe1', []), [])
+
+
+class CliReplenishmentTest(CliCase):
+    """An operator registers the replenishment of one product of a customer store; a refusal leaves nothing behind."""
+
+    def setUp(self):
+        super().setUp()
+        spec = Path(tempfile.mkdtemp()) / 'cafe1.json'
+        self.addCleanup(shutil.rmtree, spec.parent, True)
+        spec.write_text(json.dumps({'tenant_id': 'cafe1', 'revision': 1, 'bundles': ['platform.core', 'inventory.replenishment']}), encoding='utf-8')
+        self.run_cli('provision', '--package', str(spec), '--request-key', 'k1')
+        admin = self.plane.world.admin
+        admin.connector_stores['smb_os_t_cafe1'] = {'store-0001': 'owner@cafe1'}
+        admin.replenishment_masters['smb_os_t_cafe1'] = {'warehouses': {'WH'}, 'products': {'COFFEE-1KG'}, 'suppliers': set()}
+
+    def register(self, **changes):
+        options = {'--tenant': 'cafe1', '--store': 'store-0001', '--warehouse': 'WH', '--product': 'COFFEE-1KG', '--supplier': '성수 원두 납품',
+                   '--unit-price': '15000', '--reorder-point': '3', '--target-qty': '12', '--budget': '200000'}
+        options.update({'--' + name.replace('_', '-'): value for name, value in changes.items()})
+        return self.run_cli('replenishment-register', *[part for item in options.items() if item[1] is not None for part in item])
+
+    def test_the_registration_is_made_and_the_command_prints_what_was_created(self):
+        code, out, err = self.register(supplier_email='order@bean.example.com', owner_login='owner@cafe1')
+        view = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((view['tenant_id'], view['store_ref'], view['product_code'], view['name'], view['owner_login']),
+                         ('cafe1', 'store-0001', 'COFFEE-1KG', 'COFFEE-1KG 재고 보충', 'owner@cafe1'))
+        self.assertEqual((view['environment_created'], view['monitor_created'], view['supplier_created']), (True, True, True))
+        self.assertEqual((view['environments'], view['monitors']), (1, 1))
+        self.assertEqual(list(self.plane.world.admin.replenishments['smb_os_t_cafe1']), [('store-0001', 'WH', 'COFFEE-1KG')])
+        (known,) = self.plane.world.admin.replenishments['smb_os_t_cafe1'].values()
+        self.assertEqual((known['binding'], known['policy']), (('성수 원두 납품', 15000, 168), (3, 12, 200000, 60, 100)))  # the defaults: a week, every 60 s, 100 tasks
+
+    def test_running_the_command_again_creates_nothing_and_says_so(self):
+        self.register()
+        code, out, err = self.register()
+        view = json.loads(out)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual((view['environment_created'], view['monitor_created'], view['supplier_created']), (False, False, False))
+        self.assertEqual(len(self.plane.world.admin.replenishments['smb_os_t_cafe1']), 1)
+
+    def test_the_monitor_options_reach_the_customer_database(self):
+        code, _out, err = self.register(interval_seconds='30', max_tasks='50', name='성수점 원두')
+        self.assertEqual((code, err), (0, ''))
+        (known,) = self.plane.world.admin.replenishments['smb_os_t_cafe1'].values()
+        self.assertEqual(known['policy'], (3, 12, 200000, 30, 50))
+
+    def test_the_deadline_option_reaches_the_customer_database(self):
+        code, _out, err = self.register(deadline_hours='200')
+        self.assertEqual((code, err), (0, ''))
+        (known,) = self.plane.world.admin.replenishments['smb_os_t_cafe1'].values()
+        self.assertEqual(known['binding'], ('성수 원두 납품', 15000, 200))
+
+    def test_a_refusal_exits_2_and_an_odoo_that_fails_exits_1_and_neither_registers_anything(self):
+        cases = ((dict(store='store-9999'), 'ReplenishmentRefusedError'), (dict(deadline_hours='24'), 'InvalidReplenishmentError'), (dict(product='NOPE'), 'ReplenishmentRefusedError'),
+                 (dict(warehouse='NOPE'), 'ReplenishmentRefusedError'), (dict(owner_login='someone@else'), 'ReplenishmentRefusedError'),
+                 (dict(unit_price='0'), 'InvalidReplenishmentError'), (dict(reorder_point='13'), 'InvalidReplenishmentError'),
+                 (dict(supplier_email='no-at-sign'), 'InvalidReplenishmentError'), (dict(tenant='ghost'), 'TenantNotFoundError'))
+        for changes, error in cases:
+            with self.subTest(changes=changes):
+                code, out, err = self.register(**changes)
+                self.assertEqual((code, out, json.loads(err)['error']), (2, '', error))
+        self.plane.world.admin.fail_replenishment = OdooCommandError('odoo shell register_replenishment failed (exit 1); see the log')
+        code, out, err = self.register()
+        self.assertEqual((code, out, json.loads(err)['error']), (1, '', 'OdooCommandError'))
+        self.assertEqual(self.plane.world.admin.replenishments.get('smb_os_t_cafe1', {}), {})
+
+    def test_the_terms_that_decide_the_registration_must_be_given_and_be_numbers(self):
+        for option in ('store', 'warehouse', 'product', 'supplier', 'unit_price', 'reorder_point', 'target_qty', 'budget'):
+            with self.subTest(option=option), self.assertRaises(SystemExit):
+                self.register(**{option: None})
+        with self.assertRaises(SystemExit):
+            self.register(unit_price='fifteen thousand')
 
 
 class CliCustomModuleTest(CliCase):

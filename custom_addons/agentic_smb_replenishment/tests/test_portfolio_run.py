@@ -149,6 +149,15 @@ class TestPortfolioScan(PortfolioFixture, ReplenishmentCommon):
         self.assertEqual(states[healthy], 'healthy')
         self.assertEqual(monitor._as_payload()['portfolio']['pending_lines'], 1)
 
+    def test_goods_kept_for_a_waiting_delivery_make_the_line_need_the_free_quantity(self):
+        environment = self.second_environment(8, 'Unit portfolio product with a waiting delivery')
+        self.reserved_delivery(environment, 6)  # 8 on hand, 2 free
+        monitor = self.portfolio_monitor([self.policy(environment, reorder='3', target='12')])
+        monitor._enable()
+        self.scan(monitor)
+        (item,) = self.worker_record(monitor)._portfolio_facts()['lines']
+        self.assertEqual((item['inventory']['onhand'], item['inventory']['free'], item['needed_qty']), (8, 2, 10))
+
     def test_task_limit_is_checked_before_waiting_for_a_decision(self):
         monitor, refs, _ = self.three(max_tasks=1, shared='30000')
         run = self.start_portfolio(monitor)

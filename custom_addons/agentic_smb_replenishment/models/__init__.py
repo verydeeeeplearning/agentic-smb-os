@@ -6,6 +6,7 @@ from . import replenishment
 from . import budget
 from . import supply
 from . import monitor
+from . import approval
 from . import replan
 from . import studio
 from . import studio_authoring

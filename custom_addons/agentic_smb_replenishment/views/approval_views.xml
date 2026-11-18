@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="replenishment_approval_list" model="ir.ui.view">
+        <field name="name">smb.replenishment.approval.list</field>
+        <field name="model">smb.replenishment.approval</field>
+        <field name="arch" type="xml">
+            <list string="발주 승인" create="0" edit="0" delete="0" decoration-warning="status == 'pending'"
+                  decoration-success="status == 'confirmed'" decoration-muted="status in ('declined', 'withdrawn', 'expired')">
+                <field name="create_date" string="요청 시각"/>
+                <field name="store_id" string="매장"/>
+                <field name="product_name"/>
+                <field name="quantity"/>
+                <field name="amount_minor"/>
+                <field name="supplier_id"/>
+                <field name="status" widget="badge"/>
+                <field name="expires_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="replenishment_approval_form" model="ir.ui.view">
+        <field name="name">smb.replenishment.approval.form</field>
+        <field name="model">smb.replenishment.approval</field>
+        <field name="arch" type="xml">
+            <form string="발주 승인" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_open_approve" type="object" string="승인하고 발주 확정" class="btn-primary"
+                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="status != 'pending'"/>
+                    <button name="action_open_decline" type="object" string="거절"
+                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="status != 'pending'"/>
+                    <button name="action_open_withdraw" type="object" string="철회"
+                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="status != 'pending'"/>
+                    <field name="status" widget="statusbar" statusbar_visible="pending,confirmed"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="status" invisible="status != 'pending'">
+                        Agent가 발주 초안을 만들었지만 아직 공급자에게 발주하지 않았습니다. 승인하기 전에 상품, 수량, 금액, 공급자를 확인하세요. 승인하면 Odoo 발주가 확정됩니다. 거절하거나 철회하거나 기한까지 결정하지 않으면 발주 초안이 취소되고 이 재고 목표가 끝납니다.
+                    </div>
+                    <div class="alert alert-success" role="status" invisible="status != 'confirmed'">
+                        승인하여 Odoo 발주를 확정했습니다. 상품은 직원이 Odoo에서 입고 처리하면 재고에 반영됩니다.
+                    </div>
+                    <group>
+                        <group string="요청">
+                            <field name="task_id"/>
+                            <field name="store_id" string="매장"/>
+                            <field name="product_name"/>
+                            <field name="supplier_id"/>
+                            <field name="quantity"/>
+                            <field name="unit_price_minor"/>
+                            <field name="amount_minor"/>
+                            <field name="purchase_id"/>
+                            <field name="expires_at"/>
+                        </group>
+                        <group string="결정">
+                            <field name="decided_by_id"/>
+                            <field name="decided_at"/>
+                            <field name="reason"/>
+                            <field name="confirmed_at"/>
+                            <field name="public_id" string="요청 번호"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="replenishment_approval_search" model="ir.ui.view">
+        <field name="name">smb.replenishment.approval.search</field>
+        <field name="model">smb.replenishment.approval</field>
+        <field name="arch" type="xml">
+            <search string="발주 승인">
+                <field name="product_name"/>
+                <field name="store_id" string="매장"/>
+                <field name="supplier_id"/>
+                <field name="public_id" string="요청 번호"/>
+                <filter name="pending" string="승인 대기" domain="[('status', '=', 'pending')]"/>
+                <filter name="confirmed" string="발주 확정" domain="[('status', '=', 'confirmed')]"/>
+                <filter name="closed" string="승인 없이 끝남" domain="[('status', 'in', ['declined', 'withdrawn', 'expired'])]"/>
+                <group>
+                    <filter name="by_status" string="상태" context="{'group_by': 'status'}"/>
+                    <filter name="by_store" string="매장" context="{'group_by': 'store_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="replenishment_approval_decision_form" model="ir.ui.view">
+        <field name="name">smb.replenishment.approval.decision.form</field>
+        <field name="model">smb.replenishment.approval.decision</field>
+        <field name="arch" type="xml">
+            <form string="발주 결정">
+                <field name="decision" invisible="1"/>
+                <div class="alert alert-info" role="status" invisible="decision != 'approve'">
+                    승인하면 서버가 목표, 기한, 발주 초안, 현재 재고를 다시 확인한 뒤 Odoo 발주를 확정합니다. 확정한 발주는 직원이 Odoo에서 입고 처리해야 재고에 반영됩니다.
+                </div>
+                <div class="alert alert-warning" role="status" invisible="decision != 'decline'">
+                    거절하면 발주 초안이 취소되고 이 재고 목표가 끝납니다. 같은 목표로 다시 요청하지 않으며, 적은 이유는 기록으로 남습니다.
+                </div>
+                <div class="alert alert-warning" role="status" invisible="decision != 'withdraw'">
+                    철회하면 발주 초안이 취소되고 이 재고 목표가 끝납니다. 적은 이유는 기록으로 남습니다.
+                </div>
+                <group>
+                    <field name="approval_id" string="요청" readonly="1" force_save="1" options="{'no_open': True}"/>
+                    <field name="product_name"/>
+                    <field name="quantity"/>
+                    <field name="amount_minor"/>
+                    <field name="supplier_id"/>
+                </group>
+                <group invisible="decision == 'approve'">
+                    <field name="reason" required="decision != 'approve'" placeholder="1자 이상 256자 이하"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="승인" class="btn-primary" invisible="decision != 'approve'"/>
+                    <button name="action_apply" type="object" string="거절" class="btn-primary" invisible="decision != 'decline'"/>
+                    <button name="action_apply" type="object" string="철회" class="btn-primary" invisible="decision != 'withdraw'"/>
+                    <button string="닫기" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="replenishment_task_form_approval" model="ir.ui.view">
+        <field name="name">smb.replenishment.task.form.approval</field>
+        <field name="model">smb.replenishment.task</field>
+        <field name="inherit_id" ref="replenishment_task_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="점주 승인" invisible="not approval_ids">
+                    <field name="approval_ids" nolabel="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="product_name"/>
+                            <field name="quantity"/>
+                            <field name="amount_minor"/>
+                            <field name="status"/>
+                            <field name="expires_at"/>
+                            <field name="decided_by_id"/>
+                            <field name="reason"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="replenishment_approval_action" model="ir.actions.act_window">
+        <field name="name">발주 승인</field>
+        <field name="res_model">smb.replenishment.approval</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_pending': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">승인을 기다리는 발주가 없습니다.</p>
+            <p>Agent가 발주 초안을 만들면 이곳에 승인 요청으로 나타납니다. 끝난 요청은 위 검색창에서 '승인 대기' 조건을 지우면 볼 수 있습니다.</p>
+        </field>
+    </record>
+    <menuitem id="replenishment_approval_menu" name="발주 승인" parent="replenishment_menu" action="replenishment_approval_action" sequence="15"/>
+</odoo>

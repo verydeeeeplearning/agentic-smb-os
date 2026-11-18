@@ -10,6 +10,7 @@ from pathlib import Path
 import time
 from uuid import UUID
 
+from langgraph.checkpoint.postgres import PostgresSaver
 import psycopg  # noqa: F401 - the lock errors are psycopg's, and the tests patch monitor_worker.psycopg
 import requests
 
@@ -19,6 +20,21 @@ import tenant_runtime
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / '.local/smb-os/monitor'
+SERVER_ERRORS = (RuntimeError, requests.RequestException)  # the server of a tenant refused a call or the call was not delivered
+prepared = set()  # the runtime stores whose checkpoint tables this process has made
+
+
+def prepare_runtime(settings):
+    """Make the checkpoint tables of the runtime store that the model runs of this tenant write to.
+
+    LangGraph never makes them by itself, and the private schema of a new tenant starts empty, so without this the first model run
+    of a tenant fails. The statements may be repeated, and a store that could not be prepared is tried again at the next look."""
+    dsn = tenant_runtime.runtime_dsn(settings)
+    if dsn in prepared:
+        return
+    with PostgresSaver.from_conn_string(dsn) as saver:
+        saver.setup()
+    prepared.add(dsn)
 
 
 def save_state(path, state):
@@ -80,39 +96,47 @@ def process_portfolio(client, monitor_ref, portfolio):
         portfolio_worker.execute_portfolio(client, monitor_ref)
 
 
+def scan_once(client, reference, lock_connection, *, portfolio_client=None, crash_after_scan=False, crash_after_apply=False,
+              crash_before_apply=False):
+    """One look at one monitor: the scan, the tasks it names, then at most one shared-budget decision.
+
+    Returns the seconds after which the monitor wants to be looked at again, 5 when the server could not be asked."""
+    interval = 5
+    try:
+        # Losing the PostgreSQL session also loses ownership; stop before another scan.
+        lock_connection.execute('SELECT 1')
+        monitor = client.api('monitors', reference, 'scan')
+        interval = monitor['interval_seconds']
+        if not (monitor['enabled'] and monitor['authorized']):
+            return interval
+        if crash_after_scan and monitor['task_refs']:
+            client.log('monitor.intentional_exit_after_discovery_commit', task_refs=monitor['task_refs'])
+            os._exit(87)
+        for task_ref in monitor['task_refs']:
+            lock_connection.execute('SELECT 1')
+            try:
+                process_task(client, task_ref, crash_after_apply=crash_after_apply, crash_before_apply=crash_before_apply)
+            except SERVER_ERRORS as error:
+                client.log('monitor.task_blocked', task_ref=task_ref, code=tenant_runtime.error_code(error))
+        if portfolio_client is not None and monitor.get('portfolio', {}).get('enabled'):
+            lock_connection.execute('SELECT 1')
+            try:
+                process_portfolio(portfolio_client, reference, monitor['portfolio'])
+            except SERVER_ERRORS as error:
+                client.log('monitor.portfolio_blocked', code=tenant_runtime.error_code(error))
+    except SERVER_ERRORS as error:
+        client.log('monitor.scan_unavailable', code=tenant_runtime.error_code(error))
+    return interval
+
+
 def run_monitor(client, reference, lock_connection, *, portfolio_client=None, max_seconds=None, crash_after_scan=False,
                 crash_after_apply=False, crash_before_apply=False):
     started = time.monotonic()
     while True:
         if max_seconds is not None and time.monotonic() - started >= max_seconds:
             return
-        interval = 5
-        try:
-            # Losing the PostgreSQL session also loses ownership; stop before another scan.
-            lock_connection.execute('SELECT 1')
-            monitor = client.api('monitors', reference, 'scan')
-            interval = monitor['interval_seconds']
-            if monitor['enabled'] and monitor['authorized']:
-                if crash_after_scan and monitor['task_refs']:
-                    client.log('monitor.intentional_exit_after_discovery_commit', task_refs=monitor['task_refs'])
-                    os._exit(87)
-                for task_ref in monitor['task_refs']:
-                    lock_connection.execute('SELECT 1')
-                    try:
-                        process_task(client, task_ref, crash_after_apply=crash_after_apply,
-                                     crash_before_apply=crash_before_apply)
-                    except (RuntimeError, requests.RequestException) as error:
-                        client.log('monitor.task_blocked', task_ref=task_ref,
-                                   code=str(error)[:100] if isinstance(error, RuntimeError) else 'transport_error')
-                if portfolio_client is not None and monitor.get('portfolio', {}).get('enabled'):
-                    lock_connection.execute('SELECT 1')
-                    try:
-                        process_portfolio(portfolio_client, reference, monitor['portfolio'])
-                    except (RuntimeError, requests.RequestException) as error:
-                        client.log('monitor.portfolio_blocked',
-                                   code=str(error)[:100] if isinstance(error, RuntimeError) else 'transport_error')
-        except (RuntimeError, requests.RequestException) as error:
-            client.log('monitor.scan_unavailable', code=str(error)[:100] if isinstance(error, RuntimeError) else 'transport_error')
+        interval = scan_once(client, reference, lock_connection, portfolio_client=portfolio_client, crash_after_scan=crash_after_scan,
+                             crash_after_apply=crash_after_apply, crash_before_apply=crash_before_apply)
         if max_seconds is not None and time.monotonic() - started >= max_seconds:
             return
         time.sleep(interval if max_seconds is None else min(interval, max(0, max_seconds - (time.monotonic() - started))))
@@ -148,6 +172,7 @@ def main():
             client.log('monitor.already_running', monitor_ref=args.monitor)
             print(json.dumps({'status': 'already_running', 'monitor_ref': args.monitor}), flush=True)
             return
+        prepare_runtime(settings)
         state = {'status': 'running', 'pid': os.getpid(), 'monitor_ref': args.monitor, 'instance_ref': client.run_ref,
                  'started_at': datetime.now(timezone.utc).isoformat()}
         state_path = DIRECTORY / ('service-' + args.monitor + '.json')

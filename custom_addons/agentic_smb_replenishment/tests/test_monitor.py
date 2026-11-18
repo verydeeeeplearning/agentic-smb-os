@@ -1,11 +1,12 @@
 """Multi-product detection over native stock; all model messages are explicit unit stubs."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 from odoo import Command
 from odoo.exceptions import AccessError, ConcurrencyError
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
 from odoo.addons.agentic_smb.models.control_record import ControlError, digest, now
@@ -27,7 +28,7 @@ class MonitorFixture:
             monitor._set({'next_scan_at': now(self.env) - timedelta(seconds=1)})
         return self.worker_record(monitor)._scan()
 
-    def extra_environment(self, name, quantity):
+    def extra_environment(self, name, quantity, **values):
         product = self.native['product.product'].create({
             'name': name, 'type': 'consu', 'is_storable': True, 'tracking': False,
             'company_id': self.virtual_company.id, 'categ_id': self.product.categ_id.id,
@@ -39,9 +40,15 @@ class MonitorFixture:
                 'product_id': product.id, 'location_id': self.warehouse.lot_stock_id.id,
                 'inventory_quantity': quantity})
             self.assertNotIsInstance(quant.action_apply_inventory(), dict)
+        if values.get('mode') == 'customer_erp':
+            values.setdefault('deadline_hours', 168)
         return self.owner_env()['smb.replenishment.environment']._make(self.store, {
             'name': name, 'warehouse_id': self.warehouse.id, 'product_id': product.id,
-            'supplier_id': self.supplier.id, 'owner_id': self.owner.id, 'unit_price_minor': '1000'})
+            'supplier_id': self.supplier.id, 'owner_id': self.owner.id, 'unit_price_minor': '1000', **values})
+
+    def negative_stock(self, environment, count):
+        """Stock below zero, as a sale that was shipped before the goods were received leaves it."""
+        self.make_negative_stock(SimpleNamespace(native=self.native, product=environment.product_id, warehouse=self.warehouse), count)
 
     def external_incoming(self, environment, count):
         product = environment.product_id.sudo()
@@ -56,12 +63,101 @@ class MonitorFixture:
         picking.action_confirm()
         return picking
 
+    def reserved_delivery(self, environment, count):
+        """A delivery that waits and keeps `count` pieces of the shelf, as the POS projection of a deferred order leaves one."""
+        product, customers = environment.product_id.sudo(), self.env.ref('stock.stock_location_customers')
+        picking = self.native['stock.picking'].create({
+            'picking_type_id': self.warehouse.out_type_id.id, 'company_id': self.virtual_company.id,
+            'location_id': self.warehouse.lot_stock_id.id, 'location_dest_id': customers.id,
+            'move_ids': [Command.create({'product_id': product.id, 'uom_id': product.uom_id.id, 'product_uom_qty': count,
+                'company_id': self.virtual_company.id, 'location_id': self.warehouse.lot_stock_id.id, 'location_dest_id': customers.id})]})
+        picking.action_confirm()
+        picking.action_assign()
+        return picking
+
     def line_task(self, monitor, environment=None):
         line = monitor.line_ids.filtered(lambda item: item.environment_id == (environment or self.environment))
         return line.current_task_id
 
 
 class TestInventoryMonitor(MonitorFixture, ReplenishmentCommon):
+    def test_a_monitor_keeps_one_mode_and_customer_lines_stay_out_of_the_portfolio(self):
+        customer = self.extra_environment('Unit customer-mode product', 2, mode='customer_erp', approval_required=True)
+        with self.assertRaises(ControlError) as caught:
+            self.monitor([self.policy(), self.policy(customer)])
+        self.assertEqual(caught.exception.code, 'monitor_environment_scope')
+        with self.assertRaises(ControlError) as caught:
+            self.owner_env()['smb.replenishment.monitor']._create_monitor('Unit customer portfolio',
+                [self.policy(customer)], 1, 10, self.worker, str(uuid4()), '100000', 50000)
+        self.assertEqual(caught.exception.code, 'invalid_monitor_policy')
+        self.assertEqual(self.monitor()._as_payload()['boundary']['mode'], 'virtual_erp')
+
+    def test_a_customer_line_is_scanned_into_a_customer_task(self):
+        customer = self.extra_environment('Unit customer-mode product', 2, mode='customer_erp', approval_required=True)
+        monitor = self.monitor([self.policy(customer)])
+        self.assertEqual(monitor._as_payload()['boundary']['mode'], 'customer_erp')
+        monitor._enable()
+        self.scan(monitor)
+        task = self.line_task(monitor, customer)
+        self.assertEqual(task.status, 'active')
+        self.assertEqual(task._as_payload()['policy']['mode'], 'customer_erp')
+
+    def test_a_task_is_due_after_the_hours_of_its_environment(self):
+        week = self.extra_environment('Unit week customer product', 2, mode='customer_erp', approval_required=True, deadline_hours=200)
+        for environment, hours in ((self.environment, 2), (week, 200)):
+            with self.subTest(hours=hours):
+                monitor = self.monitor([self.policy(environment)], name='Unit deadline monitor %s' % hours)
+                monitor._enable()
+                started = now(self.env)
+                self.scan(monitor)
+                due = self.line_task(monitor, environment).due_at - started
+                self.assertLessEqual(timedelta(hours=hours), due)
+                self.assertLess(due, timedelta(hours=hours, minutes=1))
+
+    def test_a_customer_line_with_negative_stock_is_scanned_with_a_warning(self):
+        customer = self.extra_environment('Unit negative customer product', 0, mode='customer_erp', approval_required=True)
+        self.negative_stock(customer, 4)
+        monitor = self.monitor([self.policy(customer)])
+        monitor._enable()
+        row = self.scan(monitor)['products'][0]
+        self.assertEqual(row['inventory'], {'onhand': 0, 'free': 0, 'incoming': 0, 'warnings': ['negative_onhand', 'negative_free']})
+        self.assertEqual(row['state'], 'active')
+        self.assertEqual(self.line_task(monitor, customer)._as_payload()['inventory']['warnings'], ['negative_onhand', 'negative_free'])
+
+    def test_an_unreadable_line_is_recorded_and_the_other_lines_are_still_decided(self):
+        broken = self.extra_environment('Unit unreadable product', 0)
+        healthy = self.extra_environment('Unit readable healthy product', 8)
+        self.negative_stock(broken, 3)
+        monitor = self.monitor([self.policy(broken), self.policy(), self.policy(healthy)])
+        monitor._enable()
+        payload = self.scan(monitor)
+        rows = {item['environment_ref']: item for item in payload['products']}
+        self.assertEqual((rows[broken.public_id]['state'], rows[broken.public_id]['error']), ('read_failed', 'integer_stock_required'))
+        self.assertEqual(rows[healthy.public_id]['state'], 'healthy')
+        self.assertTrue(rows[self.environment.public_id]['task_ref'])
+        self.assertEqual(payload['created_tasks'], 1)
+        failures = self.native['smb.control.event'].search([('store_id', '=', self.store.id), ('kind', '=', 'replenishment.monitor_line_failed')])
+        self.assertEqual(len(failures), 1)
+        self.assertEqual((failures.payload['line_ref'], failures.payload['error']),
+                         (monitor.line_ids.filtered(lambda line: line.environment_id == broken).public_id, 'integer_stock_required'))
+        # The same failure is not recorded again, and the screen shows it.
+        self.scan(monitor)
+        self.assertEqual(self.native['smb.control.event'].search_count([('store_id', '=', self.store.id),
+            ('kind', '=', 'replenishment.monitor_line_failed')]), 1)
+        self.assertEqual(monitor.line_ids.filtered(lambda line: line.environment_id == broken).state, 'read_failed')
+        # Once the stock can be read, the line is decided like any other.
+        self.negative_stock(broken, -3)
+        repaired = {item['environment_ref']: item for item in self.scan(monitor)['products']}
+        self.assertEqual(repaired[broken.public_id]['state'], 'active')
+        self.assertEqual(self.native['smb.replenishment.task'].search_count([('store_id', '=', self.store.id)]), 2)
+
+    def test_a_line_that_cannot_be_read_is_shown_before_the_first_scan_too(self):
+        broken = self.extra_environment('Unit unreadable unscanned product', 0)
+        self.negative_stock(broken, 3)
+        monitor = self.monitor([self.policy(broken)])
+        row = monitor._as_payload()['products'][0]
+        self.assertEqual((row['state'], row['error']), ('read_failed', 'integer_stock_required'))
+
     def test_registration_is_disabled_immutable_and_semantically_idempotent(self):
         key = str(uuid4())
         monitor = self.monitor(key=key)
@@ -108,6 +204,19 @@ class TestInventoryMonitor(MonitorFixture, ReplenishmentCommon):
         task = self.line_task(monitor)
         self.assertEqual((task.target_qty, task.budget_minor, task.owner_id), ('12', '20000', self.owner))
         self.assertFalse(task.purchase_id)
+
+    def test_goods_kept_for_a_delivery_that_waits_make_the_product_short_by_its_free_quantity_and_the_stock_on_hand_stays(self):
+        environment = self.extra_environment('Unit product with a waiting delivery', 8)
+        delivery = self.reserved_delivery(environment, 6)
+        self.assertEqual(delivery.state, 'assigned')
+        monitor = self.monitor([self.policy(environment, reorder='3', target='12')])
+        monitor._enable()
+        row = self.scan(monitor)['products'][0]
+        self.assertEqual(row['inventory'], {'onhand': 8, 'free': 2, 'incoming': 0})  # 8 on hand would not be short of 3; 2 free is
+        self.assertTrue(row['task_ref'])
+        facts = self.line_task(monitor, environment)._facts()
+        self.assertEqual((facts['inventory']['onhand'], facts['inventory']['free'], facts['inventory']['new_order_qty']), (8, 2, 10))
+        self.assertEqual(environment.product_id.sudo().with_context(warehouse_id=self.warehouse.id).qty_available, 8)  # nothing left the shelf
 
     def test_two_short_products_create_separate_goals_and_exact_native_orders(self):
         second = self.extra_environment('Unit second shortage', 1)
@@ -343,6 +452,85 @@ class TestInventoryMonitor(MonitorFixture, ReplenishmentCommon):
         self.assertEqual(task.status, 'waiting')
         self.assertEqual(self.native_onhand(), 2)
 
+    def waiting_customer_goal(self, *, approved):
+        """A monitor goal of a customer environment whose Agent ordered 10 pieces: the draft waits for the owner, or the owner confirmed it."""
+        environment = self.extra_environment('Unit waiting customer product', 2, mode='customer_erp', approval_required=True)
+        monitor = self.monitor([self.policy(environment)], name='Unit waiting customer monitor')
+        monitor._enable()
+        self.scan(monitor)
+        task = self.line_task(monitor, environment)
+        self.step(task, 'order', '10')
+        if approved:
+            task.approval_ids.with_env(self.owner_env())._approve()
+        self.assertEqual((task.status, task.approval_ids.status), ('waiting', 'confirmed' if approved else 'pending'))
+        return task, environment
+
+    def sell(self, environment, left):
+        self.set_stock(SimpleNamespace(native=self.native, product=environment.product_id, warehouse=self.warehouse), left)
+
+    def test_a_sale_does_not_open_a_decision_while_a_customer_purchase_waits_for_the_owner_or_the_supplier(self):
+        for approved in (False, True):
+            with self.subTest(approved=approved):
+                task, environment = self.waiting_customer_goal(approved=approved)
+                self.assertFalse(task._as_payload()['ready_for_decision'])
+                runs = task.run_ids.ids
+                for left in (1, 0):
+                    self.sell(environment, left)
+                    self.assertFalse(task._as_payload()['ready_for_decision'], left)
+                with self.assertRaises(ControlError) as caught:
+                    self.start(task)
+                self.assertEqual(caught.exception.code, 'replenishment_decision_not_due')
+                self.assertEqual(task.run_ids.ids, runs)  # no model run and none of the 8 runs of the goal is used
+
+    def test_a_receipt_or_the_deadline_still_opens_a_decision_while_a_customer_purchase_waits(self):
+        task, environment = self.waiting_customer_goal(approved=True)
+        self.sell(environment, 1)
+        self.assertFalse(task._as_payload()['ready_for_decision'])
+        self.staff_receive(self, task.purchase_id.sudo(), 4)  # the employees received a part of the purchase
+        self.assertTrue(task._as_payload()['ready_for_decision'])
+        other, other_environment = self.waiting_customer_goal(approved=False)
+        self.assertFalse(other._as_payload()['ready_for_decision'])
+        other._set({'due_at': now(self.env) - timedelta(minutes=1)})
+        self.assertTrue(other._as_payload()['ready_for_decision'])
+
+    def test_the_limit_holds_only_while_the_purchase_can_still_bring_goods(self):
+        task, environment = self.waiting_customer_goal(approved=False)
+        self.sell(environment, 1)
+        facts = task._facts()
+        self.assertFalse(task._decision_due(facts))  # the owner has not decided: a sale alone opens nothing
+        closed = dict(facts, approval={'status': 'declined'})  # a draft that nobody can confirm any more
+        nothing_left = dict(facts, purchase=dict(facts['purchase'], outstanding_qty=0), inventory=dict(facts['inventory'], free=int(task.target_qty)))
+        for case, changed in (('the request is closed', closed), ('no goods are outstanding', nothing_left)):
+            with self.subTest(case):
+                task._set({'last_basis_hash': task._basis_digest(changed)})  # the Agent saw the same order and terms
+                self.assertTrue(task._decision_due(changed))  # so the old rule decides: the stock differs from what it saw
+
+    def test_a_change_of_the_monitor_alone_opens_no_decision_while_a_customer_purchase_waits(self):
+        task, environment = self.waiting_customer_goal(approved=False)
+        monitor = task.monitor_line_id.monitor_id.with_env(self.owner_env())
+        revision = task._facts()['monitor']['policy_revision']
+        monitor._disable()
+        monitor._enable()
+        self.assertEqual(task._facts()['monitor']['policy_revision'], revision + 1)
+        self.assertFalse(task._as_payload()['ready_for_decision'])
+
+    def test_a_goal_without_the_recorded_basis_keeps_the_old_rule(self):
+        task, environment = self.waiting_customer_goal(approved=False)
+        task._set({'last_basis_hash': False})
+        self.assertFalse(task._as_payload()['ready_for_decision'])  # nothing changed, so the old rule opens no decision
+        self.sell(environment, 1)
+        self.assertTrue(task._as_payload()['ready_for_decision'])  # and the old rule opens one for a sale
+
+    def test_a_sale_still_opens_a_decision_for_a_virtual_goal_that_waits(self):
+        monitor = self.monitor()
+        monitor._enable()
+        self.scan(monitor)
+        task = self.line_task(monitor)
+        self.order(task)
+        self.assertFalse(task._as_payload()['ready_for_decision'])
+        self.set_native_quantity(1)
+        self.assertTrue(task._as_payload()['ready_for_decision'])
+
     def test_quick_pause_resume_before_failed_finish_keeps_initial_goal_ready(self):
         monitor = self.monitor()
         monitor._enable()
@@ -558,6 +746,123 @@ class TestInventoryMonitor(MonitorFixture, ReplenishmentCommon):
         self.assertFalse(task.active_run_id)
         self.assertEqual(self.start(task).actor_id, self.worker)
 
+    def other_worker_monitor(self, name):
+        self.store.sudo().write({'member_ids': [Command.link(self.outsider.id)]})
+        return self.owner_env()['smb.replenishment.monitor']._create_monitor(
+            name, [self.policy(self.extra_environment('Unit product of ' + name, 2))], 7, 10, self.outsider, str(uuid4()))
+
+    def test_a_worker_lists_the_enabled_monitors_assigned_to_it_and_no_others(self):
+        mine = self.monitor(name='Unit listed monitor', interval=3)
+        mine._enable()
+        switched_off = self.monitor([self.policy(self.extra_environment('Unit switched off product', 2))], name='Unit switched off monitor')
+        other = self.other_worker_monitor('Unit monitor of another worker')
+        other._enable()
+        self.assertTrue(switched_off and not switched_off.enabled)
+        listed = self.worker_record(self.native['smb.replenishment.monitor'])._enabled_list()
+        self.assertEqual(listed, {'monitors': [{'monitor_ref': mine.public_id, 'interval_seconds': 3}]})
+
+    def test_the_list_follows_the_switch_of_a_monitor_and_comes_in_the_order_they_were_made(self):
+        first = self.monitor(name='Unit first listed monitor')
+        second = self.monitor([self.policy(self.extra_environment('Unit second listed product', 2))], name='Unit second listed monitor')
+        records = self.worker_record(self.native['smb.replenishment.monitor'])
+        self.assertEqual(records._enabled_list(), {'monitors': []})
+        second._enable()
+        first._enable()
+        self.assertEqual([item['monitor_ref'] for item in records._enabled_list()['monitors']], [first.public_id, second.public_id])
+        first._disable()
+        self.assertEqual([item['monitor_ref'] for item in records._enabled_list()['monitors']], [second.public_id])
+
+    def test_listing_the_monitors_scans_nothing_and_changes_nothing(self):
+        monitor = self.monitor()
+        monitor._enable()
+        before = (monitor.epoch, monitor.last_scan_at, monitor.next_scan_at, monitor.created_tasks)
+        self.worker_record(self.native['smb.replenishment.monitor'])._enabled_list()
+        monitor.invalidate_recordset()
+        self.assertEqual((monitor.epoch, monitor.last_scan_at, monitor.next_scan_at, monitor.created_tasks), before)
+        self.assertFalse(self.line_task(monitor))
+
+    def test_only_a_replenishment_worker_may_list_the_monitors(self):
+        monitor = self.monitor()
+        monitor._enable()
+        with self.assertRaises(ControlError) as caught:
+            self.owner_env()['smb.replenishment.monitor']._enabled_list()
+        self.assertEqual((caught.exception.code, caught.exception.status), ('role_forbidden', 403))
+
+    def ended_line(self, how):
+        """A monitor whose only line has a goal that ended as `how` ('failed' or 'cancelled') and was scanned once more."""
+        environment = self.extra_environment('Unit reopen product ' + how, 2)
+        monitor = self.monitor([self.policy(environment)], name='Unit reopen monitor ' + how)
+        monitor._enable()
+        self.scan(monitor)
+        task, line = self.line_task(monitor, environment), monitor.line_ids
+        if how == 'failed':
+            task._set({'status': 'failed', 'reason': 'deadline_passed', 'active_key': False})
+        else:
+            task.with_user(self.owner).action_cancel()
+        self.scan(monitor)
+        self.assertEqual((line.state, line.current_task_id), (how, task))
+        return monitor, line, task, environment
+
+    def owner_line(self, line):
+        return self.owner_env()['smb.replenishment.monitor.line'].browse(line.id)
+
+    def test_the_owner_reopens_a_line_whose_goal_ended_and_the_next_scan_starts_the_next_goal(self):
+        for how in ('failed', 'cancelled'):
+            with self.subTest(how=how):
+                monitor, line, task, environment = self.ended_line(how)
+                self.scan(monitor)
+                self.assertEqual(self.line_task(monitor, environment), task)  # nothing starts a goal again by itself
+                epoch = monitor.epoch
+                self.owner_line(line)._reopen()
+                self.assertEqual((line.current_task_id, monitor.epoch), (self.native['smb.replenishment.task'], epoch + 1))
+                self.scan(monitor, due=False)  # reopening makes the monitor due at once
+                new = self.line_task(monitor, environment)
+                self.assertEqual((new != task, new.status, new.monitor_generation, line.generation, line.state), (True, 'active', 2, 2, 'active'))
+                self.assertEqual((line.task_ids, task.status), (task | new, how))  # the ended goal stays in the history
+
+    def test_a_reopened_line_starts_no_goal_while_the_stock_is_healthy_and_the_reopening_is_recorded(self):
+        monitor, line, task, environment = self.ended_line('failed')
+        self.set_stock(SimpleNamespace(native=self.native, product=environment.product_id, warehouse=self.warehouse), 10)
+        self.owner_line(line).action_reopen()
+        self.scan(monitor, due=False)
+        self.assertEqual((line.state, line.current_task_id, line.task_ids), ('healthy', self.native['smb.replenishment.task'], task))
+        events = self.native['smb.control.event'].search([('store_id', '=', self.store.id), ('kind', '=', 'replenishment.monitor_line_reopened')])
+        self.assertEqual(len(events), 1)
+        self.assertEqual((events.payload['monitor_ref'], events.payload['line_ref'], events.payload['task_ref'], events.payload['generation']),
+                         (monitor.public_id, line.public_id, task.public_id, 1))
+
+    def test_only_the_owner_of_the_monitor_may_reopen_a_line_and_a_refusal_changes_nothing(self):
+        monitor, line, task, _ = self.ended_line('failed')
+        epoch = monitor.epoch
+        other = new_test_user(self.native, login='monitor_second_manager_' + uuid4().hex[:8],
+            groups='agentic_smb_replenishment.group_replenishment_manager', company_id=self.virtual_company.id,
+            company_ids=[Command.set(self.virtual_company.ids)])
+        self.store.sudo().write({'member_ids': [Command.link(other.id)]})  # a manager of the same store who did not make the monitor
+        for user, code in ((self.worker, 'role_forbidden'), (self.outsider, 'role_forbidden'), (other, 'monitor_owner_required')):
+            with self.subTest(user=user.login), self.assertRaises(ControlError) as caught:
+                line.with_user(user)._reopen()
+            self.assertEqual((caught.exception.code, caught.exception.status), (code, 403))
+        self.assertEqual((line.current_task_id, monitor.epoch), (task, epoch))
+
+    def test_a_line_without_an_ended_goal_cannot_be_reopened(self):
+        environment = self.extra_environment('Unit not reopenable product', 2)
+        monitor = self.monitor([self.policy(environment)], name='Unit not reopenable monitor')
+        monitor._enable()
+        line, epoch = monitor.line_ids, monitor.epoch
+        steps = (('no goal yet', lambda: None), ('active goal', lambda: self.scan(monitor)),
+                 ('waiting goal', lambda: self.line_task(monitor, environment)._set({'status': 'waiting'})),
+                 ('succeeded goal', lambda: self.line_task(monitor, environment)._set({'status': 'succeeded', 'active_key': False})))
+        for step, arrange in steps:
+            with self.subTest(step=step):
+                arrange()
+                before, epoch = line.current_task_id, monitor.epoch
+                with self.assertRaises(ControlError) as caught:
+                    self.owner_line(line)._reopen()
+                self.assertEqual((caught.exception.code, caught.exception.status), ('monitor_line_not_reopenable', 409))
+                self.assertEqual((line.current_task_id, monitor.epoch), (before, epoch))
+        self.assertFalse(self.native['smb.control.event'].search_count([
+            ('store_id', '=', self.store.id), ('kind', '=', 'replenishment.monitor_line_reopened')]))
+
 
 @tagged('-at_install', 'post_install')
 class TestInventoryMonitorHttp(MonitorFixture, ReplenishmentFixture, SmbHttpCase):
@@ -593,6 +898,17 @@ class TestInventoryMonitorHttp(MonitorFixture, ReplenishmentFixture, SmbHttpCase
         self.assertEqual(again['data']['task_refs'], packet['data']['task_refs'])
         self.assertEqual(again['data']['created_tasks'], 1)
 
+    def test_monitor_http_names_the_customer_mode_of_a_customer_line(self):
+        customer = self.extra_environment('Unit customer-mode product', 2, mode='customer_erp', approval_required=True)
+        monitor = self.monitor([self.policy(customer)])
+        monitor._enable()
+        packet = self.url_open('/smb/v1/replenishment/monitors/' + monitor.public_id + '/scan',
+            json={'jsonrpc': '2.0', 'method': 'call', 'params': {}, 'id': 1},
+            headers={'Authorization': 'Bearer ' + self.worker_key, 'Idempotency-Key': str(uuid4())}).json()['result']
+        self.assertTrue(packet['ok'], packet.get('error'))
+        self.assertEqual((packet['boundary']['mode'], packet['data']['boundary']['mode']), ('customer_erp', 'customer_erp'))
+        self.assertEqual(self.monitor_call('read').json()['result']['boundary']['mode'], 'virtual_erp')
+
     def test_monitor_http_rejects_wrong_scope_worker_and_identity_injection(self):
         self.assertIn('error', self.monitor_call('read', credential=self.wrong_scope_key).json())
         outsider = self.monitor_call('read', credential=self.outsider_key).json()['result']
@@ -601,6 +917,24 @@ class TestInventoryMonitorHttp(MonitorFixture, ReplenishmentFixture, SmbHttpCase
         self.assertFalse(injected['ok'])
         self.assertEqual(injected['error']['code'], 'invalid_fields')
         self.assertEqual(self.policy_monitor.created_tasks, 0)
+
+    def test_monitor_http_lists_the_enabled_monitors_of_the_worker(self):
+        packet = self.url_open('/smb/v1/replenishment/monitors/enabled/list',
+            json={'jsonrpc': '2.0', 'method': 'call', 'params': {}, 'id': 1},
+            headers={'Authorization': 'Bearer ' + self.worker_key, 'Idempotency-Key': str(uuid4())}).json()['result']
+        self.assertTrue(packet['ok'], packet.get('error'))
+        self.assertEqual(packet['data'], {'monitors': [{'monitor_ref': self.policy_monitor.public_id, 'interval_seconds': 1}]})
+        self.assertFalse(packet['boundary']['external_supplier_contacted'])
+
+    def test_monitor_http_list_rejects_wrong_scope_and_extra_fields_and_hides_monitors_of_other_workers(self):
+        def listed(credential, body=None):
+            return self.url_open('/smb/v1/replenishment/monitors/enabled/list',
+                json={'jsonrpc': '2.0', 'method': 'call', 'params': body or {}, 'id': 1},
+                headers={'Authorization': 'Bearer ' + credential, 'Idempotency-Key': str(uuid4())}).json()
+        self.assertIn('error', listed(self.wrong_scope_key))
+        self.assertEqual(listed(self.outsider_key)['result']['data'], {'monitors': []})  # another worker account sees none of these monitors
+        injected = listed(self.worker_key, {'worker_id': self.outsider.id})['result']
+        self.assertEqual((injected['ok'], injected['error']['code']), (False, 'invalid_fields'))
 
     def test_monitor_http_does_not_expose_policy_toggle_to_worker(self):
         result = self.monitor_call('disable').json()['result']

@@ -1,14 +1,15 @@
 """Small helpers the tenant use cases share."""
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 
 from saas.application.dtos import BackupView, TenantView
-from saas.application.errors import TenantNotFoundError
-from saas.application.ports import SecretStorePort, TenantAdminPort, TenantRegistryPort
+from saas.application.errors import AcceptanceNotApplicableError, TenantNotFoundError
+from saas.application.ports import PackageSpecPort, SecretStorePort, TenantAdminPort, TenantRegistryPort
 from saas.domain.backup import BackupRecord
+from saas.domain.package import PackageSpec
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
-from saas.domain.tenant import Tenant
+from saas.domain.tenant import Tenant, TenantStatus
 
 HIDDEN = '<hidden>'
 
@@ -18,6 +19,36 @@ def load_tenant(registry: TenantRegistryPort, tenant_id: str) -> Tenant:
     if tenant is None:
         raise TenantNotFoundError(tenant_id)
     return tenant
+
+
+def applied_package_spec(packages: PackageSpecPort, tenant: Tenant) -> PackageSpec | None:
+    """The revision of the package the tenant is on, or None when that revision is not stored: nothing says what it was delivered.
+
+    The tenant has to follow a package (its package revision is not None)."""
+    specs = packages.list_package_specs(tenant.tenant_id)
+    if len(specs) < tenant.package_revision:
+        return None
+    return specs[tenant.package_revision - 1]
+
+
+def require_applied_spec(packages: PackageSpecPort, tenant: Tenant) -> PackageSpec:
+    """The revision of the package the tenant is on, or AcceptanceNotApplicableError when that revision is not stored."""
+    spec = applied_package_spec(packages, tenant)
+    if spec is None:
+        raise AcceptanceNotApplicableError(f'revision {tenant.package_revision} of the package of {tenant.tenant_id} is not on record')
+    return spec
+
+
+def served_tenants(registry: TenantRegistryPort, packages: PackageSpecPort, role: str) -> Iterator[tuple[Tenant, PackageSpec]]:
+    """The active tenants that follow a package and have the service role, by tenant id, each with the revision it is on.
+
+    A tenant whose applied revision is not stored is left out: nothing says what it was delivered."""
+    for tenant in sorted(registry.list_all(), key=lambda tenant: tenant.tenant_id):
+        if tenant.status is not TenantStatus.ACTIVE or tenant.package_revision is None or role not in tenant.service_roles:
+            continue
+        spec = applied_package_spec(packages, tenant)
+        if spec is not None:
+            yield tenant, spec
 
 
 def to_view(tenant: Tenant) -> TenantView:

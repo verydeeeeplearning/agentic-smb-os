@@ -6,7 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-from saas.application.dtos import AssetWarmup, ConnectionRegistered, ConsistentCopy, ProviderReply, TrialRunRequested
+from saas.application.dtos import (AssetWarmup, ConnectionRegistered, ConsistentCopy, ProviderReply, ReplenishmentRegistered,
+                                   TrialRunRequested)
 from saas.domain.acceptance import AcceptanceFacts, AcceptanceRecord
 from saas.domain.backup import BackupRecord, RestoreCheck
 from saas.domain.cell import CellCatalog
@@ -18,6 +19,7 @@ from saas.domain.lease import Lease
 from saas.domain.model_usage import CallRecord, PeriodUsage
 from saas.domain.package import BundleCatalog, PackageSpec
 from saas.domain.plan import ModuleManifest, PlanCatalog
+from saas.domain.replenishment import ReplenishmentTerms
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
 from saas.domain.tenant import Tenant
@@ -229,6 +231,21 @@ class ConnectorAdminPort(Protocol):
         Raises ConnectorRefusedError when the database refuses (unknown store, no manager, provider not usable, a
         connection of the same store reference under another credential reference); nothing was changed then. Raises
         OdooCommandError when the database could not be asked."""
+
+
+class ReplenishmentAdminPort(Protocol):
+    def register_replenishment(self, database: str, *, store_ref: str, terms: ReplenishmentTerms, owner_login: str | None,
+                               worker_login: str) -> ReplenishmentRegistered:
+        """Bind one warehouse, one product and one supplier of the store as a customer replenishment environment, and switch
+        on a monitor that watches it, in the name of a replenishment manager of the store, so the rules of the database
+        decide as they do on the screen. A supplier of that exact name is found, and made only when there is none. Nothing is
+        sent to a supplier. The monitor runs under the account `worker_login`, which has to belong to the store already.
+
+        The same terms again give the same environment and monitor (the monitor is switched on again when it was off).
+        Raises ReplenishmentRefusedError when the database refuses (unknown store, no such manager, unknown warehouse or
+        product, a worker account that does not belong to the store, a setup outside what a customer environment may be,
+        the same warehouse and product under other terms); nothing was changed then. Raises OdooCommandError when the
+        database could not be asked."""
 
 
 class CustomModuleReaderPort(Protocol):

@@ -13,7 +13,7 @@ from saas.application.dtos import AcceptanceItemView, AcceptanceReport, Acceptan
 from saas.application.errors import AcceptanceNotApplicableError, ExternalSystemError
 from saas.application.ports import (AcceptanceFactsPort, AcceptanceRecordPort, BundleCatalogPort, ClockPort, PackageSpecPort,
                                     ProviderCatalogPort, TenantDatabasePort, TenantRegistryPort)
-from saas.application.tenant_support import load_tenant, roles_of
+from saas.application.tenant_support import load_tenant, require_applied_spec, roles_of
 from saas.domain.acceptance import (FAILED, PASSED, UNKNOWN, AcceptanceFacts, AcceptanceRecord, acceptance_items, judge, outcome_of,
                                     providers_to_read)
 from saas.domain.service_role import ServiceRole
@@ -40,10 +40,7 @@ class RunAcceptance:
         if tenant.package_revision is None:
             raise AcceptanceNotApplicableError(f'tenant {tenant.tenant_id} was created from a plan; acceptance checks belong to a package')
         tenant.require(TenantStatus.ACTIVE, 'an acceptance check')  # a suspended tenant has its service accounts switched off
-        specs = self._packages.list_package_specs(tenant.tenant_id)
-        if len(specs) < tenant.package_revision:
-            raise AcceptanceNotApplicableError(f'revision {tenant.package_revision} of the package of {tenant.tenant_id} is not on record')
-        spec = specs[tenant.package_revision - 1]
+        spec = require_applied_spec(self._packages, tenant)
         catalog = self._bundles.load()
         # The providers as registered now, not as the package was made. A package without a connector does not depend on them, so a
         # provider file that cannot be read does not stop the acceptance of every customer.

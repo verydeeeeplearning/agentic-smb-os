@@ -1,0 +1,35 @@
+PASS the store has the worker as its member and the owner who made it
+PASS before: the store reports 0 environments and 0 monitors
+PASS before: the acceptance checks fail for the environment and the monitor and pass for the account
+PASS first registration creates the environment, the monitor and the supplier
+PASS the tables hold 1 supplier, 1 environment, 1 monitor, 1 line
+PASS the supplier got the email, the environment is a customer one with approval and a week as the deadline, the monitor is on
+PASS running it again finds everything and creates nothing
+PASS   the tables are as they were
+PASS after: the store reports 1 environment and 1 monitor
+PASS after: the three acceptance checks pass
+PASS refused environment_exists_with_other_terms
+PASS   nothing changed after environment_exists_with_other_terms
+PASS refused monitor_exists_with_other_policy
+PASS   nothing changed after monitor_exists_with_other_policy
+PASS refused monitor_exists_with_other_policy
+PASS   nothing changed after monitor_exists_with_other_policy
+PASS refused environment_exists_with_other_terms
+PASS   nothing changed after environment_exists_with_other_terms
+PASS refused product_not_found
+PASS   nothing changed after product_not_found
+PASS refused warehouse_not_found
+PASS   nothing changed after warehouse_not_found
+PASS refused owner_not_manager
+PASS   nothing changed after owner_not_manager
+PASS refused store_not_found
+PASS   nothing changed after store_not_found
+PASS refused monitor_worker_not_found
+PASS   nothing changed after monitor_worker_not_found
+PASS refused monitor_worker_required
+PASS   nothing changed after monitor_worker_required
+PASS refused environment_exists_with_other_terms
+PASS   nothing changed after environment_exists_with_other_terms
+PASS a second product registers; its supplier already exists
+PASS each environment keeps the deadline it was registered with
+34 of 34 checks passed

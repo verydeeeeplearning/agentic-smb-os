@@ -90,6 +90,15 @@ class CustomModuleUnreadableError(DomainError):
     """The folder given as a customer module is not one the rules can be applied to: no folder, no readable manifest."""
 
 
+class ReplenishmentRefusedError(DomainError):
+    """A replenishment registration was refused, by the control plane or by the customer database. `code` is the reason;
+    the customer database holds nothing of the registration then."""
+
+    def __init__(self, code: str):
+        super().__init__(f'the replenishment registration was refused: {code}')
+        self.code = code
+
+
 class TrialRunRefusedError(DomainError):
     """A trial run was refused, by the control plane or by the customer database. `code` is the reason; no run was made."""
 

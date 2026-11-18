@@ -1,3 +1,4 @@
+import hashlib
 import json
 import unittest
 from types import SimpleNamespace
@@ -7,11 +8,87 @@ from pydantic import ValidationError
 
 from i2_worker import ControlClient
 from replenishment_schema import ReplenishmentDecision
+import replenishment_schema
 from replenishment_worker import ReplenishmentClient
 import replenishment_worker
 
 
 class ReplenishmentWorkerTests(unittest.TestCase):
+    VIRTUAL_PROMPT_SHA256 = '134e89cd773943f91c1a20f88a42f03c2d906116dec2841888fc08622bd86807'
+
+    def execute_with_mode(self, mode):
+        client = unittest.mock.Mock()
+        run = {'run_ref': 'r', 'thread_ref': 'thread', 'status': 'running', 'effect_receipt': None,
+               'facts': {'policy': {'mode': mode}}, 'profile': {'model': 'test-model', 'max_output_tokens': 1000}}
+        client.api.return_value = run
+        with patch.object(replenishment_worker, 'ReceivedTrace'), patch.object(replenishment_worker.psycopg, 'connect'), patch.object(replenishment_worker, 'PostgresSaver'), patch.object(replenishment_worker, 'ChatOpenAI'), patch.object(replenishment_worker, 'load_model_key', return_value='test-key'), patch.object(replenishment_worker, 'create_agent') as agent, patch.object(replenishment_worker, 'repair_budget_decision', side_effect=RuntimeError('replenishment_step_failed')):
+            agent.return_value.stream.side_effect = RuntimeError('purchase_budget_exhausted')
+            with self.assertRaisesRegex(RuntimeError, '^replenishment_step_failed$'):
+                replenishment_worker.execute(client, {'task_ref': 't', 'goal_thread_ref': 'g'}, run=run)
+        return agent
+
+    def test_the_model_is_told_the_mode_of_the_frozen_facts(self):
+        for mode, prompt, instruction, label in (
+                ('virtual_erp', replenishment_worker.PLAN_PROMPT.format(kind='virtual', label='가상 매장'),
+                 replenishment_worker.INSTRUCTION.format(label='가상 매장'), '가상 매장'),
+                ('customer_erp', replenishment_worker.CUSTOMER_PLAN_PROMPT.format(label='고객 매장'),
+                 replenishment_worker.CUSTOMER_INSTRUCTION.format(label='고객 매장'), '고객 매장')):
+            with self.subTest(mode=mode):
+                agent = self.execute_with_mode(mode)
+                self.assertEqual(agent.call_args.kwargs['system_prompt'], prompt)
+                self.assertEqual(agent.return_value.stream.call_args.args[0]['messages'][0]['content'], instruction)
+                self.assertIn(label, instruction)
+
+    def test_each_mode_gets_the_decision_type_that_lists_its_actions(self):
+        for mode, schema in (('virtual_erp', ReplenishmentDecision), ('customer_erp', replenishment_schema.CustomerReplenishmentDecision)):
+            with self.subTest(mode=mode):
+                agent = self.execute_with_mode(mode)
+                self.assertIs(agent.call_args.kwargs['response_format'].schema, schema)
+
+    def test_the_virtual_prompt_is_unchanged_and_the_customer_prompt_never_says_virtual(self):
+        virtual = replenishment_worker.PLAN_PROMPT.format(kind='virtual', label='가상 매장')
+        self.assertEqual(hashlib.sha256(virtual.encode('utf-8')).hexdigest(), self.VIRTUAL_PROMPT_SHA256)
+        self.assertEqual(replenishment_worker.run_mode({'facts': {'policy': {'mode': 'customer_erp'}}}), 'customer_erp')
+        self.assertEqual(replenishment_worker.run_mode({'facts': {'task_ref': 't'}}), 'virtual_erp')
+        customer = replenishment_worker.CUSTOMER_PLAN_PROMPT.format(label='고객 매장')
+        instruction = replenishment_worker.CUSTOMER_INSTRUCTION.format(label='고객 매장')
+        self.assertNotEqual(customer, virtual.replace('virtual', 'customer').replace('가상 매장', '고객 매장'))
+        for text in (customer, instruction):
+            self.assertNotIn('virtual', text)
+            self.assertNotIn('가상', text)
+            self.assertNotIn('receive', text)
+            self.assertNotIn('도착 증거', text)
+
+    def test_the_customer_prompt_says_who_receives_the_goods_and_what_a_warning_means(self):
+        customer = replenishment_worker.CUSTOMER_PLAN_PROMPT.format(label='고객 매장')
+        for phrase in ('Employees of the store process the goods receipts in Odoo', 'only the actions order, wait, complete and fail',
+                       'inventory.warnings', 'negative stock', 'Never order remaining shortage already covered by incoming'):
+            self.assertIn(phrase, customer)
+        self.assertIn('Choose wait with quantity "0" and null arrival_ref', customer)
+        self.assertIn('고객 매장', customer)
+
+    def test_the_customer_prompt_explains_that_the_owner_approves_the_purchase(self):
+        customer = replenishment_worker.CUSTOMER_PLAN_PROMPT.format(label='고객 매장')
+        for phrase in ('only drafts the purchase and asks the owner to approve it', 'you never confirm a purchase',
+                       'purchase state "draft" and approval.status is "pending"', 'the draft purchase waits for the owner'):
+            self.assertIn(phrase, customer)
+        self.assertNotIn('virtual', customer)
+        self.assertNotIn('가상', customer)
+
+    def test_the_customer_decision_has_no_receive_action_and_keeps_the_tool_name(self):
+        decision = {'task_ref': 't', 'facts_hash': 'a' * 64, 'quantity': '0', 'arrival_ref': None, 'summary': 's', 'evidence_refs': ['a', 'b']}
+        customer, virtual = replenishment_schema.CustomerReplenishmentDecision, ReplenishmentDecision
+        for action in ('order', 'wait', 'complete', 'fail'):
+            self.assertEqual(customer.model_validate(dict(decision, action=action)).action, action)
+        with self.assertRaises(ValidationError):
+            customer.model_validate(dict(decision, action='receive'))
+        self.assertEqual(virtual.model_validate(dict(decision, action='receive')).action, 'receive')
+        self.assertEqual((customer.__name__, virtual.__name__), ('ReplenishmentDecision', 'ReplenishmentDecision'))
+        self.assertEqual(customer.model_json_schema()['properties']['action']['enum'], ['order', 'wait', 'complete', 'fail'])
+        self.assertEqual(replenishment_schema.decision_type('customer_erp'), customer)
+        self.assertEqual(replenishment_schema.decision_type('virtual_erp'), virtual)
+        self.assertEqual(replenishment_schema.decision_type(None), virtual)
+
     def test_failed_correction_is_not_reported_as_an_unknown_effect(self):
         client = unittest.mock.Mock()
         run = {'run_ref': 'r', 'thread_ref': 'thread', 'status': 'running', 'effect_receipt': None,

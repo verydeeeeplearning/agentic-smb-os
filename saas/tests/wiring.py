@@ -10,6 +10,7 @@ from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
 from saas.application.prune_backups import PruneBackups
 from saas.application.provision_tenant import ProvisionTenant
 from saas.application.relay_model_call import RelayModelCall
+from saas.application.register_replenishment import RegisterReplenishment
 from saas.application.request_trial_run import RequestTrialRun
 from saas.application.restore_backup import RestoreBackup
 from saas.application.run_acceptance import RunAcceptance
@@ -25,7 +26,7 @@ from saas.domain.retention import RetentionPolicy
 from saas.domain.secret import Secret
 from saas.domain.tenant import TenantStatus
 from saas.infrastructure.cell_registry import CellRegistry
-from saas.tests.fakes import ROLES, SHARED_CELL
+from saas.tests.fakes import REPLENISHMENT_WORKER, ROLES, SHARED_CELL
 
 LIFETIME = timedelta(days=90)
 BUDGET = 2_000_000  # micro USD per month, the development default
@@ -52,6 +53,10 @@ def change_package(w, cell=SHARED_CELL):
 
 def request_trial_run(w):
     return RequestTrialRun(w.registry, w.registry, w.bundles, w.admin, ReportModelUsage(w.registry, w.gateway, w.ledger, w.clock))
+
+
+def register_replenishment(w):
+    return RegisterReplenishment(w.registry, w.registry, w.admin, ROLES + (REPLENISHMENT_WORKER,))
 
 
 def run_acceptance(w):

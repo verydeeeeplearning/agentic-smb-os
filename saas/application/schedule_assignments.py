@@ -8,8 +8,8 @@ The service takes the lease of the workload named here, so two services never ru
 
 from saas.application.dtos import ScheduleAssignment
 from saas.application.ports import PackageSpecPort, TenantRegistryPort
+from saas.application.tenant_support import served_tenants
 from saas.domain.connector import COLLECTING_ROLE
-from saas.domain.tenant import TenantStatus
 
 WORKLOAD = 'pack-schedules'
 RUN_ROLE = 'control_worker'  # starts and executes runs; without it a tenant cannot be served
@@ -21,14 +21,8 @@ class ListScheduleAssignments:
 
     def execute(self) -> tuple[ScheduleAssignment, ...]:
         assignments = []
-        for tenant in sorted(self._registry.list_all(), key=lambda tenant: tenant.tenant_id):
-            if tenant.status is not TenantStatus.ACTIVE or tenant.package_revision is None or RUN_ROLE not in tenant.service_roles:
-                continue
-            specs = self._packages.list_package_specs(tenant.tenant_id)
-            if len(specs) < tenant.package_revision:
-                continue  # the applied revision is not stored: nothing says what this tenant was delivered
-            workflows = specs[tenant.package_revision - 1].workflows
-            if workflows:
+        for tenant, spec in served_tenants(self._registry, self._packages, RUN_ROLE):
+            if spec.workflows:
                 roles = tuple(role for role in (RUN_ROLE, COLLECTING_ROLE) if role in tenant.service_roles)  # the collecting role is asked for only where the tenant has it
-                assignments.append(ScheduleAssignment(tenant.tenant_id, WORKLOAD, roles, tuple(workflows)))
+                assignments.append(ScheduleAssignment(tenant.tenant_id, WORKLOAD, roles, tuple(spec.workflows)))
         return tuple(assignments)

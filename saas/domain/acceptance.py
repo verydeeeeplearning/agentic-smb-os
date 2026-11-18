@@ -3,7 +3,8 @@
 A package says what has to be checked. Part of it follows from what each bundle installs (its modules, its tool packs, its
 setup steps, the workflows the package delivers) and from the connectors it carries, when the provider of a connector is verified
 for a real store; the rest a bundle declares by name (`package.ACCEPTANCE_CHECKS`), because only the bundle knows that it needs a
-store, a provider connection or a first collection.
+store, a provider connection or a first collection. A check about how two bundles are joined (`package.CROSS_CHECKS`) is declared by
+the catalog, not by one bundle, and a package is asked for it only when it carries every bundle the declaration names.
 
 The checks are judged against facts read from the customer environment. A fact that could not be read never passes: its
 check is `unknown`. The environment is accepted only when every check passed.
@@ -16,14 +17,16 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from saas.domain.connector import COLLECTING_ROLE, ConnectorProvider
-from saas.domain.package import ACCEPTANCE_CHECKS, BundleCatalog, PackageSpec
+from saas.domain.package import ACCEPTANCE_CHECKS, CROSS_CHECKS, BundleCatalog, PackageSpec
+from saas.domain.replenishment import WORKER_ROLE
 
 PASSED, FAILED, UNKNOWN = 'passed', 'failed', 'unknown'
 ACCEPTED, REJECTED, INCOMPLETE = 'accepted', 'rejected', 'incomplete'
 MODULES, TOOL_PACKS, SETUP = 'modules_installed', 'tool_packs_enabled', 'setup_done'  # follow from what a bundle installs
 WORKFLOW_CHECKS = ('workflow_installed', 'workflow_published', 'schedule_enabled')  # one of each per delivered workflow
 LIVE_CONNECTION = 'live_connection_registered'  # one per connector whose provider is verified for a real store; the subject is the provider
-ROLE_OF_CHECK = {'run_account_joined': 'control_worker', 'collect_account_joined': COLLECTING_ROLE}
+ROLE_OF_CHECK = {'run_account_joined': 'control_worker', 'collect_account_joined': COLLECTING_ROLE,
+                 'replenishment_account_joined': WORKER_ROLE}
 CUSTOM_OWNER = 'custom_modules'  # stands in for a bundle: the modules made for this customer alone
 NO_STORE = 'the customer has no active store'
 
@@ -64,6 +67,10 @@ class StoreFacts:
     reconciled_days: int | None = None  # reconciliations of a day whose orders were collected completely
     workflows: Mapping[str, WorkflowFacts] | None = None  # by workflow id; a workflow the store lacks is absent
     live_connections: Mapping[str, int] | None = None  # by provider: connections that read the real store with keys the control plane keeps
+    replenishment_environments: int | None = None  # active environments of a customer company, bound by the operator
+    replenishment_monitors: int | None = None  # monitors that are switched on and watch such an environment
+    pos_warehouse_mismatches: int | None = None  # environments of the store whose warehouse is not the one the POS orders leave
+    pos_product_faults: int | None = None  # environments that keep a product the POS maps although it cannot hold stock in their company
 
 
 @dataclass(frozen=True)
@@ -150,9 +157,21 @@ def acceptance_items(catalog: BundleCatalog, spec: PackageSpec,
         for workflow in contents.workflows:
             if workflow in bundle.workflows:
                 items.extend(AcceptanceItem(owner, check, subject=workflow) for check in WORKFLOW_CHECKS)
+    items.extend(_cross_items(catalog, chosen))
     if spec.custom_modules:
         items.append(AcceptanceItem(CUSTOM_OWNER, MODULES, expects=spec.custom_modules))
     return tuple(items)
+
+
+def _cross_items(catalog: BundleCatalog, chosen: set[str]) -> list[AcceptanceItem]:
+    """The checks about how bundles are joined, for the links whose bundles the package all carries. The owner names those
+    bundles in the order of the catalog, so it does not depend on how the link was written."""
+    links = sorted((link for link in catalog.cross_checks if chosen.issuperset(link.bundles)), key=lambda link: CROSS_CHECKS.index(link.check))
+    items = []
+    for link in links:
+        joined = tuple(bundle_id for bundle_id in catalog.ids() if bundle_id in link.bundles)
+        items.append(AcceptanceItem('+'.join(joined), link.check, expects=joined))
+    return items
 
 
 def providers_to_read(items: Sequence[AcceptanceItem]) -> tuple[str, ...]:
@@ -197,11 +216,20 @@ def _across(stores: tuple[StoreFacts, ...] | None, holds: Callable[[StoreFacts],
     return PASSED, f'{len(stores)} of {len(stores)} stores'
 
 
-def _counted(field: str) -> Callable[[StoreFacts], bool | None]:
+def _counted(field: str, judge_count: Callable[[int], bool] = lambda count: count > 0) -> Callable[[StoreFacts], bool | None]:
+    """A check on a count of the store: at least one by default. A count that was not read leaves the check unread."""
     def holds(store: StoreFacts) -> bool | None:
         value = getattr(store, field)
-        return None if value is None else value > 0
+        return None if value is None else judge_count(value)
     return holds
+
+
+def _joined(store: StoreFacts) -> bool | None:
+    """The POS and the replenishment are both in the store or both left out of it. A store with neither is not failed here: the checks of
+    each bundle fail it."""
+    if store.connections is None or store.replenishment_environments is None:
+        return None
+    return (store.connections > 0) == (store.replenishment_environments > 0)
 
 
 def _live(provider: str) -> Callable[[StoreFacts], bool | None]:
@@ -226,6 +254,13 @@ _STORE_CHECKS: dict[str, tuple[Callable[[StoreFacts], bool | None], str]] = {
     'catalog_collected': (_counted('catalog_collections'), 'no complete catalog collection in'),
     'orders_collected': (_counted('order_collections'), 'no complete order collection in'),
     'day_reconciled': (_counted('reconciled_days'), 'no reconciliation of a completely collected day in'),
+    'replenishment_environment_registered': (_counted('replenishment_environments'), 'no replenishment environment registered by the operator in'),
+    'replenishment_monitor_enabled': (_counted('replenishment_monitors'), 'no replenishment monitor switched on in'),
+    'pos_replenishment_same_store': (_joined, 'the POS connection and the replenishment environment are not in the same store, as in'),
+    'pos_warehouse_matches_environment': (_counted('pos_warehouse_mismatches', lambda count: count == 0),
+                                          'a replenishment environment keeps another warehouse than the POS orders leave, in'),
+    'pos_mapped_products_storable': (_counted('pos_product_faults', lambda count: count == 0),
+                                     'a product the POS maps and an environment keeps cannot hold stock in its company, in'),
 }
 _WORKFLOW_CHECKS: dict[str, tuple[Callable[[WorkflowFacts], bool], str]] = {
     'workflow_installed': (lambda found: True, 'the workflow has no definition in'),

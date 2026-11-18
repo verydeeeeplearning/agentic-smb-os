@@ -9,10 +9,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from saas.application.dtos import ConnectionRegistered, TrialRunRequested
-from saas.application.errors import ConnectorRefusedError, OdooCommandError, TrialRunRefusedError
+from saas.application.dtos import ConnectionRegistered, ReplenishmentRegistered, TrialRunRequested
+from saas.application.errors import ConnectorRefusedError, OdooCommandError, ReplenishmentRefusedError, TrialRunRefusedError
 from saas.domain.acceptance import StoreFacts, WorkflowFacts
 from saas.domain.package import SETUP_STEPS
+from saas.domain.replenishment import check_terms
 from saas.domain.secret import Secret
 from saas.infrastructure.odoo_shell_admin import MARKER, SCRIPTS, OdooShellTenantAdmin
 from saas.tests.fakes import ROLES
@@ -197,6 +198,7 @@ class InstallWorkflowsUnitTest(unittest.TestCase):
 class AcceptanceFactsUnitTest(unittest.TestCase):
     STORE = {'store_ref': 'store-1', 'name': '성수 1호점', 'managers': 1, 'members': ['owner', 'svc_control_worker'], 'connections': 1,
              'catalog_collections': 2, 'order_collections': 3, 'reconciled_days': 1, 'live_connections': {'toss_place': 1},
+             'replenishment_environments': 2, 'replenishment_monitors': 1, 'pos_warehouse_mismatches': 0, 'pos_product_faults': 2,
              'workflows': {'pos.daily_close': {'installed': True, 'published': True, 'evidence_verified': True, 'enabled_schedules': 1}}}
 
     def setUp(self):
@@ -249,16 +251,19 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
         self.assertEqual(facts.installed_modules, None)
         self.assertEqual((facts.tool_packs, facts.setup), (frozenset({'core.synthetic', 'pos.sales'}), {'warehouse': True}))
         self.assertEqual(facts.stores, (StoreFacts('store-1', '성수 1호점', 1, frozenset({'owner', 'svc_control_worker'}), 1, 2, 3, 1,
-                                                   {'pos.daily_close': delivered}, {'toss_place': 1}),))
+                                                   {'pos.daily_close': delivered}, {'toss_place': 1}, 2, 1, 0, 2),))
 
     def test_a_part_the_database_could_not_read_stays_unread(self):
         facts, _run = self.read(tool_packs=None, setup={}, stores=None, unread={'stores': 'KeyError'})
         self.assertEqual((facts.tool_packs, facts.setup, facts.stores), (None, {}, None))
         unread_counts = dict(self.STORE, connections=None, catalog_collections=None, order_collections=None, reconciled_days=None, workflows=None,
-                             live_connections=None)
+                             live_connections=None, replenishment_environments=None, replenishment_monitors=None,
+                             pos_warehouse_mismatches=None, pos_product_faults=None)
         store = self.read(stores=[unread_counts])[0].stores[0]
         self.assertEqual((store.connections, store.catalog_collections, store.order_collections, store.reconciled_days, store.workflows,
-                          store.live_connections), (None, None, None, None, None, None))
+                          store.live_connections, store.replenishment_environments, store.replenishment_monitors,
+                          store.pos_warehouse_mismatches, store.pos_product_faults),
+                         (None, None, None, None, None, None, None, None, None, None))
         self.assertEqual(self.read(stores=[])[0].stores, ())
         no_provider = self.read(stores=[dict(self.STORE, live_connections={})])[0].stores[0]
         self.assertEqual(no_provider.live_connections, {})                  # nobody asked for a provider: nothing to count, nothing unread
@@ -275,6 +280,11 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
                     [dict(self.STORE, live_connections=['toss_place'])], [dict(self.STORE, live_connections='toss_place')],
                     [dict(self.STORE, live_connections={'': 1})], [dict(self.STORE, live_connections={'toss_place': None})],
                     [dict(self.STORE, managers='1')], [dict(self.STORE, connections=-1)], [dict(self.STORE, connections=True)],
+                    [dict(self.STORE, replenishment_environments=-1)], [dict(self.STORE, replenishment_monitors=True)],
+                    [dict(self.STORE, replenishment_monitors='1')], [dict(self.STORE, pos_warehouse_mismatches=-1)],
+                    [dict(self.STORE, pos_product_faults=True)], [dict(self.STORE, pos_product_faults='1')],
+                    [{key: value for key, value in self.STORE.items() if key != 'pos_warehouse_mismatches'}],
+                    [{key: value for key, value in self.STORE.items() if key != 'pos_product_faults'}], [{key: value for key, value in self.STORE.items() if key != 'replenishment_monitors'}],
                     [dict(self.STORE, members='owner')], [{'name': 'no reference'}], [dict(self.STORE, workflows={'pos.daily_close': published})],
                     [dict(self.STORE, workflows=['pos.daily_close'])], [self.STORE, 'second store']):
             with self.subTest(stores=bad):
@@ -386,6 +396,69 @@ class RequestTrialRunUnitTest(unittest.TestCase):
         self.assertLess(script.index("refuse('connection_not_found')"), script.index('._new('))
         self.assertIn('with_user(manager)', script)                                  # the rules of the models decide, not sudo
         self.assertNotIn('sudo()._new', script)
+
+
+class RegisterReplenishmentUnitTest(unittest.TestCase):
+    TERMS = check_terms(warehouse_code='WH', product_code='COFFEE-1KG', supplier_name='성수 원두 납품', supplier_email='order@bean.example.com',
+                        unit_price_minor=15000, reorder_point=3, target_qty=12, budget_minor=200000, interval_seconds=60, max_tasks=100,
+                        name=None, deadline_hours=200)
+    WANTED = dict(store_ref='store-0001', terms=TERMS, owner_login=None, worker_login='svc_replenishment_worker')
+    REPLY = {'environment_ref': 'env-1', 'monitor_ref': 'mon-1', 'environment_created': True, 'monitor_created': True, 'supplier_created': True,
+             'owner_login': 'owner@cafe1', 'environments': 1, 'monitors': 1}
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.admin = OdooShellTenantAdmin(root=Path('C:/odoo'), python=Path('C:/py/python.exe'), config=Path('C:/odoo.conf'),
+                                          log_dir=Path(folder.name), timeout=5)
+
+    def register(self, reply, **changes):
+        with mock.patch('subprocess.run', return_value=completed(MARKER + json.dumps(reply) + '\n')) as run:
+            result = self.admin.register_replenishment('smb_os_t_cafe1', **dict(self.WANTED, **changes))
+        return result, run
+
+    def test_the_terms_are_described_to_the_script_as_text_and_whole_numbers_and_the_reply_is_the_registration(self):
+        result, run = self.register(self.REPLY)
+        source = run.call_args.kwargs['input']
+        compile(source, '<test>', 'exec')
+        payload = json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
+        self.assertEqual(payload, {
+            'store_ref': 'store-0001', 'owner_login': None, 'worker_login': 'svc_replenishment_worker', 'warehouse_code': 'WH',
+            'product_code': 'COFFEE-1KG', 'supplier_name': '성수 원두 납품', 'supplier_email': 'order@bean.example.com',
+            'unit_price_minor': '15000', 'reorder_point': '3', 'target_qty': '12', 'budget_minor': '200000', 'interval_seconds': 60,
+            'max_tasks': 100, 'deadline_hours': 200, 'name': 'COFFEE-1KG 재고 보충', 'monitor_name': 'COFFEE-1KG 재고 보충 감시'})
+        self.assertEqual(result, ReplenishmentRegistered('env-1', 'mon-1', True, True, True, 'owner@cafe1', 1, 1))
+        self.assertIn("env['smb.replenishment.environment']", source)
+        self.assertIn('--no-http', run.call_args.args[0])
+
+    def test_what_was_there_already_is_reported_as_not_created(self):
+        result, _run = self.register(dict(self.REPLY, environment_created=False, monitor_created=False, supplier_created=False))
+        self.assertEqual((result.environment_created, result.monitor_created, result.supplier_created), (False, False, False))
+
+    def test_a_refusal_of_the_database_carries_its_code(self):
+        for code in ('store_not_found', 'store_has_no_replenishment_manager', 'owner_not_manager', 'warehouse_not_found', 'product_not_found',
+                     'product_ambiguous', 'supplier_ambiguous', 'customer_environment_scope_required', 'environment_exists_with_other_terms',
+                     'monitor_exists_with_other_policy', 'monitor_worker_required', 'monitor_worker_not_found'):
+            with self.subTest(code=code), self.assertRaises(ReplenishmentRefusedError) as caught:
+                self.register({'refused': code})
+            self.assertEqual(caught.exception.code, code)
+
+    def test_a_reply_that_is_not_shaped_as_agreed_is_an_error(self):
+        for reply in ({}, {'environment_ref': 'env-1'}, dict(self.REPLY, environment_ref=''), dict(self.REPLY, monitor_created='yes'),
+                      dict(self.REPLY, supplier_created='yes'), dict(self.REPLY, environment_created=1), dict(self.REPLY, environments=True), dict(self.REPLY, monitors=-1), dict(self.REPLY, owner_login=5), {'refused': 5},
+                      {'refused': 'has blanks in it'}, []):
+            with self.subTest(reply=reply), self.assertRaises(OdooCommandError):
+                self.register(reply)
+
+    def test_the_script_saves_once_after_every_check_and_acts_in_the_name_of_a_replenishment_manager(self):
+        script = (SCRIPTS / 'register_replenishment.py').read_text(encoding='utf-8')
+        self.assertEqual(script.count('env.cr.commit()'), 1)
+        self.assertLess(script.rindex('refuse('), script.index('env.cr.commit()'))  # no refusal is decided after the commit
+        self.assertIn('group_replenishment_manager', script)
+        self.assertIn('with_user(manager)', script)                                 # the rules of the models decide, not sudo
+        self.assertNotIn('sudo()._register_customer', script)
+        self.assertLess(script.index('._register_customer('), script.index('._register_customer_monitor('))
+        self.assertLess(script.index("refuse('monitor_worker_not_found')"), script.index('._register_customer('))  # nothing is made for a missing worker
 
 
 if __name__ == '__main__':

@@ -8,7 +8,7 @@ from saas.domain.acceptance import (ACCEPTED, CUSTOM_OWNER, FAILED, INCOMPLETE, 
                                     AcceptanceRecord, CheckResult, StoreFacts, WorkflowFacts, acceptance_items, judge, outcome_of)
 from saas.domain.connector import ConnectorProvider
 from saas.domain.errors import RequiredBundleNotIncludedError
-from saas.domain.package import BundleCatalog, BundleSpec, PackageSpec
+from saas.domain.package import CROSS_CHECKS, BundleCatalog, BundleSpec, CrossCheck, PackageSpec
 
 CORE = BundleSpec('platform.core', 'Agent platform', modules=('agentic_smb',), required=True, checks=('run_account_joined', 'store_ready'))
 SALES = BundleSpec('sales.orders', 'Sales orders', modules=('sale_management', 'contacts'))
@@ -17,6 +17,9 @@ POS = BundleSpec('pos.toss_sales', 'Toss POS sales', modules=('agentic_smb_pos_s
                  workflows=('pos.daily_close',), requires=('sales.orders', 'inventory.stock'), setup=('warehouse', 'company_currency_krw'),
                  connectors=('toss_place', 'sample_pos'),
                  checks=('day_reconciled', 'orders_collected', 'catalog_collected', 'connection_registered', 'collect_account_joined'))
+REPLENISH = BundleSpec('inventory.replenishment', 'Replenishment', modules=('agentic_smb_replenishment',), tool_packs=('inventory.replenishment',),
+                       requires=('inventory.stock',),
+                       checks=('replenishment_monitor_enabled', 'replenishment_environment_registered', 'replenishment_account_joined'))
 ALSO_TOSS = BundleSpec('pos.extra', 'Another bundle of the same provider', connectors=('toss_place',))
 CATALOG = BundleCatalog((CORE, SALES, STOCK, POS))
 ALL = ('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales')
@@ -344,6 +347,65 @@ class LiveConnectionTest(unittest.TestCase):
         self.assertEqual(({result.verdict for result in results}, outcome_of(results)), ({PASSED}, ACCEPTED))
 
 
+class ReplenishmentChecksTest(JudgeCase):
+    """A package with the replenishment bundle asks that every store has an environment, a monitor that is on, and the worker as a member."""
+
+    PACKAGE = ('platform.core', 'inventory.stock', 'inventory.replenishment')
+    REPLENISH_KEYS = ('inventory.replenishment:replenishment_account_joined', 'inventory.replenishment:replenishment_environment_registered',
+                      'inventory.replenishment:replenishment_monitor_enabled')
+    LOGINS = dict(LOGINS, replenishment_worker='svc_replenishment_worker')
+
+    def setUp(self):
+        self.catalog = BundleCatalog((CORE, SALES, STOCK, POS, REPLENISH))
+        self.members = MEMBERS | {'svc_replenishment_worker'}
+
+    def good_store(self, name='Seongsu 1', **changes):
+        return store(name, **dict(dict(members=self.members, replenishment_environments=1, replenishment_monitors=1), **changes))
+
+    def judged_here(self, given, logins=None):
+        results = judge(acceptance_items(self.catalog, spec(*self.PACKAGE)), given, logins or self.LOGINS)
+        return {f'{result.owner}:{result.check}': result for result in results}
+
+    def test_the_three_checks_come_in_one_fixed_order_after_the_modules_and_the_tool_packs(self):
+        items = acceptance_items(self.catalog, spec(*self.PACKAGE))
+        self.assertEqual(keys(items)[-5:], ['inventory.replenishment:modules_installed', 'inventory.replenishment:tool_packs_enabled',
+                                            *self.REPLENISH_KEYS])
+        by_key = {item.key: item for item in items}
+        self.assertEqual(by_key['inventory.replenishment:replenishment_account_joined'].expects, ('replenishment_worker',))
+
+    def test_a_package_without_the_bundle_gets_none_of_them(self):
+        self.assertFalse([key for key in keys(acceptance_items(self.catalog, spec())) if 'replenishment' in key])
+
+    def test_a_store_with_an_environment_a_monitor_that_is_on_and_the_worker_passes(self):
+        judged = self.judged_here(facts(stores=(self.good_store(),)))
+        self.assertEqual({judged[key].verdict for key in self.REPLENISH_KEYS}, {PASSED})
+
+    def test_every_store_needs_an_environment_and_a_monitor_that_is_on(self):
+        for field, key in (('replenishment_environments', 'replenishment_environment_registered'),
+                           ('replenishment_monitors', 'replenishment_monitor_enabled')):
+            with self.subTest(field=field):
+                failed = self.judged_here(facts(stores=(self.good_store(), self.good_store('Seongsu 2', **{field: 0}))))['inventory.replenishment:' + key]
+                self.assertEqual(failed.verdict, FAILED)
+                self.assertIn('Seongsu 2', failed.detail)
+                self.assertNotIn('Seongsu 1', failed.detail)
+                unread = self.judged_here(facts(stores=(self.good_store(**{field: None}),)))['inventory.replenishment:' + key]
+                self.assertEqual(unread.verdict, UNKNOWN)
+
+    def test_the_worker_account_must_belong_to_every_store_and_the_environment_must_have_the_role(self):
+        left_out = self.good_store('Seongsu 2', members=MEMBERS)
+        joined = self.judged_here(facts(stores=(self.good_store(), left_out)))['inventory.replenishment:replenishment_account_joined']
+        self.assertEqual(joined.verdict, FAILED)
+        self.assertIn('svc_replenishment_worker', joined.detail)
+        self.assertIn('Seongsu 2', joined.detail)
+        without = self.judged_here(facts(stores=(self.good_store(),)), logins=LOGINS)['inventory.replenishment:replenishment_account_joined']
+        self.assertEqual(without.verdict, FAILED)
+        self.assertIn('replenishment_worker', without.detail)
+
+    def test_stores_that_were_not_read_leave_every_one_of_them_unknown(self):
+        judged = self.judged_here(facts(stores=None))
+        self.assertEqual({judged[key].verdict for key in self.REPLENISH_KEYS}, {UNKNOWN})
+
+
 class OutcomeTest(unittest.TestCase):
     @staticmethod
     def results(*verdicts):
@@ -371,6 +433,107 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(data['results'][0], {'owner': 'platform.core', 'check': 'modules_installed', 'subject': '', 'verdict': PASSED,
                                               'detail': results[0].detail})
         self.assertEqual(AcceptanceRecord.from_dict(data), record)
+
+
+class PosReplenishmentChecksTest(JudgeCase):
+    """A package with the POS bundle and the replenishment bundle together asks that the two are joined in one store, one warehouse and
+    products that can hold stock. A package with only one of them is asked none of this."""
+
+    PACKAGE = ('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales', 'inventory.replenishment')
+    OWNER = 'pos.toss_sales+inventory.replenishment'
+    KEYS = tuple(map(f'{OWNER}:{{}}'.format, CROSS_CHECKS))  # a generator in a class body cannot see OWNER
+    LOGINS = dict(LOGINS, replenishment_worker='svc_replenishment_worker')
+    LINKS = tuple(CrossCheck(check, ('pos.toss_sales', 'inventory.replenishment')) for check in CROSS_CHECKS)
+
+    def setUp(self):
+        self.catalog = BundleCatalog((CORE, SALES, STOCK, POS, REPLENISH), self.LINKS)
+        self.members = MEMBERS | {'svc_replenishment_worker'}
+
+    def good_store(self, name='Seongsu 1', **changes):
+        values = dict(members=self.members, replenishment_environments=1, replenishment_monitors=1, pos_warehouse_mismatches=0, pos_product_faults=0)
+        return store(name, **dict(values, **changes))
+
+    def judged_here(self, given, package=PACKAGE, catalog=None):
+        results = judge(acceptance_items(catalog or self.catalog, spec(*package)), given, self.LOGINS)
+        return {f'{result.owner}:{result.check}': result for result in results}
+
+    def test_the_three_checks_follow_the_checks_of_the_bundles_and_come_before_the_modules_of_the_customer(self):
+        items = acceptance_items(self.catalog, spec(*self.PACKAGE, custom_modules=('customer_cafe001_loyalty',)))
+        self.assertEqual(keys(items)[-5:-1], ['inventory.replenishment:replenishment_monitor_enabled', *self.KEYS])
+        self.assertEqual(keys(items)[-1], f'{CUSTOM_OWNER}:modules_installed')
+        by_key = {item.key: item for item in items}
+        self.assertEqual({by_key[key].expects for key in self.KEYS}, {('pos.toss_sales', 'inventory.replenishment')})
+        self.assertEqual({(by_key[key].owner, by_key[key].subject) for key in self.KEYS}, {(self.OWNER, '')})
+
+    def test_a_package_with_only_one_of_the_bundles_is_asked_none_of_them_and_its_other_items_do_not_change(self):
+        for package in (('platform.core', 'sales.orders', 'inventory.stock', 'pos.toss_sales'), ('platform.core', 'inventory.stock', 'inventory.replenishment')):
+            with self.subTest(package=package):
+                self.assertEqual(acceptance_items(self.catalog, spec(*package)),
+                                 acceptance_items(BundleCatalog((CORE, SALES, STOCK, POS, REPLENISH)), spec(*package)))
+                self.assertFalse([key for key in keys(acceptance_items(self.catalog, spec(*package))) if self.OWNER in key])
+
+    def test_the_order_of_the_declarations_and_of_their_bundles_does_not_change_the_items(self):
+        pair = ('pos.toss_sales', 'inventory.replenishment')
+        backwards = BundleCatalog((CORE, SALES, STOCK, POS, REPLENISH), tuple(CrossCheck(check, tuple(reversed(pair))) for check in reversed(CROSS_CHECKS)))
+        self.assertEqual(acceptance_items(backwards, spec(*self.PACKAGE)), acceptance_items(self.catalog, spec(*self.PACKAGE)))
+
+    def test_a_catalog_that_declares_none_changes_nothing_for_a_package_with_both_bundles(self):
+        plain = BundleCatalog((CORE, SALES, STOCK, POS, REPLENISH))
+        self.assertFalse([key for key in keys(acceptance_items(plain, spec(*self.PACKAGE))) if self.OWNER in key])
+        given = facts(stores=(self.good_store(),))
+        linked = self.judged_here(given)
+        without = self.judged_here(given, catalog=plain)
+        self.assertEqual({key: result for key, result in linked.items() if key not in self.KEYS}, without)
+
+    def test_a_store_in_which_the_two_are_joined_passes_all_three(self):
+        judged = self.judged_here(facts(stores=(self.good_store(),)))
+        self.assertEqual({judged[key].verdict for key in self.KEYS}, {PASSED})
+        self.assertEqual({judged[key].detail for key in self.KEYS}, {'1 of 1 stores'})
+
+    def test_the_pos_connection_and_the_environment_have_to_be_in_the_same_store(self):
+        key = self.KEYS[0]
+        for label, changes in (('a connection and no environment', dict(replenishment_environments=0, replenishment_monitors=0)),
+                               ('an environment and no connection', dict(connections=0))):
+            with self.subTest(label):
+                failed = self.judged_here(facts(stores=(self.good_store(), self.good_store('Seongsu 2', **changes))))[key]
+                self.assertEqual(failed.verdict, FAILED)
+                self.assertIn('Seongsu 2', failed.detail)
+                self.assertNotIn('Seongsu 1', failed.detail)
+        neither = self.good_store(connections=0, replenishment_environments=0, replenishment_monitors=0)
+        self.assertEqual(self.judged_here(facts(stores=(neither,)))[key].verdict, PASSED)  # the checks of each bundle fail it, not this one
+        for field in ('connections', 'replenishment_environments'):
+            with self.subTest(unread=field):
+                self.assertEqual(self.judged_here(facts(stores=(self.good_store(**{field: None}),)))[key].verdict, UNKNOWN)
+
+    def test_the_warehouse_of_every_environment_has_to_be_the_one_the_pos_orders_leave(self):
+        key = self.KEYS[1]
+        failed = self.judged_here(facts(stores=(self.good_store(), self.good_store('Seongsu 2', pos_warehouse_mismatches=1))))[key]
+        self.assertEqual(failed.verdict, FAILED)
+        self.assertIn('Seongsu 2', failed.detail)
+        self.assertNotIn('Seongsu 1', failed.detail)
+        self.assertEqual(self.judged_here(facts(stores=(self.good_store(pos_warehouse_mismatches=None),)))[key].verdict, UNKNOWN)
+
+    def test_a_product_the_pos_maps_and_an_environment_keeps_has_to_hold_stock_in_the_company_of_the_environment(self):
+        key = self.KEYS[2]
+        failed = self.judged_here(facts(stores=(self.good_store(), self.good_store('Seongsu 2', pos_product_faults=2))))[key]
+        self.assertEqual(failed.verdict, FAILED)
+        self.assertIn('Seongsu 2', failed.detail)
+        self.assertNotIn('Seongsu 1', failed.detail)
+        self.assertEqual(self.judged_here(facts(stores=(self.good_store(pos_product_faults=None),)))[key].verdict, UNKNOWN)
+
+    def test_one_failed_check_leaves_the_other_two_as_they_are(self):
+        judged = self.judged_here(facts(stores=(self.good_store(pos_warehouse_mismatches=1),)))
+        self.assertEqual([judged[key].verdict for key in self.KEYS], [PASSED, FAILED, PASSED])
+
+    def test_stores_that_were_not_read_are_unknown_and_a_customer_without_a_store_fails(self):
+        self.assertEqual({self.judged_here(facts(stores=None))[key].verdict for key in self.KEYS}, {UNKNOWN})
+        failed = self.judged_here(facts(stores=()))
+        self.assertEqual({failed[key].verdict for key in self.KEYS}, {FAILED})
+        self.assertIn('no active store', failed[self.KEYS[0]].detail)
+
+    def test_nothing_is_accepted_when_nothing_was_read(self):
+        results = judge(acceptance_items(self.catalog, spec(*self.PACKAGE)), AcceptanceFacts(), self.LOGINS)
+        self.assertEqual({result.verdict for result in results if result.owner == self.OWNER}, {UNKNOWN})
 
 
 if __name__ == '__main__':

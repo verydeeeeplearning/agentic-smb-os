@@ -38,11 +38,12 @@ class DraftPackageTest(unittest.TestCase):
 class ListBundlesTest(unittest.TestCase):
     def test_every_bundle_is_listed_in_the_order_of_the_catalog_with_what_it_brings_and_what_it_asks_to_be_checked(self):
         bundles = ListBundles(FakeBundles()).execute()
-        self.assertEqual([bundle.bundle_id for bundle in bundles], [CORE, SALES, CRM])
+        self.assertEqual([bundle.bundle_id for bundle in bundles], [CORE, SALES, CRM, 'inventory.replenishment'])
         sales = bundles[1]
         self.assertEqual((sales.title, sales.required, sales.modules, sales.tool_packs, sales.workflows, sales.requires, sales.setup, sales.checks),
                          ('Shop sales', False, ('sale',), ('shop.stock',), ('shop.daily_close',), (), ('warehouse',), ('connection_registered',)))
         self.assertEqual((bundles[0].required, bundles[2].requires), (True, (SALES,)))
+        self.assertEqual(bundles[3].checks, ('replenishment_account_joined', 'replenishment_environment_registered', 'replenishment_monitor_enabled'))
 
 
 if __name__ == '__main__':

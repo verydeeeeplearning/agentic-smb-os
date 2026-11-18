@@ -12,6 +12,7 @@ and studio loops already make on their PostgreSQL lock, so those loops did not h
 or deleted makes the next renewal fail, and the worker stops."""
 
 import _thread
+import json
 import os
 import re
 import socket
@@ -26,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LEGACY_URL = 'http://127.0.0.1:8069'
 LEGACY_RUNTIME_DSN = 'postgresql://smb_os@127.0.0.1:54329/smb_os_runtime_dev'
 DEFAULT_TTL_SECONDS = 60
+MIN_INTERVAL_SECONDS = 5  # no service looks again sooner than this after a pass, whatever --interval says
 # The settings key under which a role's API key is kept. Any other role follows the convention of ControlClient: <role>_key.
 SETTINGS_KEYS = {'control_worker': 'worker_key', 'effect_executor': 'executor_key', 'operations_worker': 'operations_worker_key',
                  'release_executor': 'release_executor_key', 'replenishment_worker': 'replenishment_worker_key'}
@@ -184,6 +186,58 @@ def _control_plane(settings):
         sys.path.insert(0, str(ROOT))
     from saas.infrastructure.composition import ControlPlane
     return ControlPlane(control_plane_settings(settings['assignment']))
+
+
+def error_text(error) -> str:
+    """The text of an error as a service reports it: at most 200 characters, never empty."""
+    return str(error)[:200] or type(error).__name__
+
+
+def error_code(error, fallback='transport_error') -> str:
+    """The code a worker logs for a failed call to the server of a tenant. A RuntimeError carries the code the server gave, at
+    most 100 characters of it. Any other error is only reported as `fallback`, because its text may name the host."""
+    return str(error)[:100] if isinstance(error, RuntimeError) else fallback
+
+
+def report(result) -> str:
+    """The outcome of one pass of a service, as one JSON line."""
+    return json.dumps(result, ensure_ascii=False)
+
+
+def run_passes(one_pass, settings, *, once, interval) -> None:
+    """Make one pass after the other, print the outcome of each as one line, and wait `interval` seconds (at least
+    MIN_INTERVAL_SECONDS) between two passes. With `once` the service stops after the first pass."""
+    while True:
+        print(report(one_pass(settings)), flush=True)
+        if once:
+            return
+        time.sleep(max(interval, MIN_INTERVAL_SECONDS))
+
+
+def cell_tenant_settings(settings, tenant_id) -> dict:
+    """The settings of one tenant of a cell: what the file shares with every tenant, and the tenant under the control plane
+    that the cell chooses."""
+    shared = {key: value for key, value in settings.items() if key != 'cell'}
+    return {**shared, 'assignment': {'tenant_id': tenant_id, 'control_plane': settings['cell'].get('control_plane') or {}}}
+
+
+def serve_cell(settings, *, assignments_of, serve, empty_outcome, plane=None) -> dict:
+    """One pass of a service for every tenant the control plane lists (`assignments_of(plane)`), each under its own lease.
+
+    A tenant whose pass fails is reported with `empty_outcome`, the outcome fields of a pass that did nothing, and the next
+    one is served. A lost lease does not interrupt the process here, because that would end the service for every tenant:
+    the pass of that tenant ends at its next step instead."""
+    choices = settings['cell'].get('control_plane') or {}
+    plane = plane or _control_plane({'assignment': {'control_plane': choices}})
+    tenants = []
+    for assignment in assignments_of(plane):
+        try:
+            result = serve(cell_tenant_settings(settings, assignment.tenant_id),
+                           roles=tuple(assignment.roles), plane=plane, interrupt_on_loss=False)
+        except Exception as error:
+            result = {'status': 'error', 'error': error_text(error), **empty_outcome}
+        tenants.append({'tenant_id': assignment.tenant_id, **result})
+    return {'status': 'served', 'tenants': tenants}
 
 
 def _resolved(settings, assignment) -> dict:

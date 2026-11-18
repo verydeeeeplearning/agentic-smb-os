@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from odoo.tests import new_test_user, tagged
 from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
-from odoo.addons.agentic_smb.models.control_record import BOUNDARY as CORE_BOUNDARY, now
+from odoo.addons.agentic_smb.models.control_record import BOUNDARY as CORE_BOUNDARY, ControlError, now
 
 from .common import ReplenishmentFixture
 
@@ -68,6 +68,13 @@ class TestReplenishmentHttp(ReplenishmentFixture, SmbHttpCase):
         self.assertTrue(native['boundary']['native_purchase_and_stock'])
         self.assertNotEqual(native['boundary'], packet['boundary'])
 
+    def test_the_response_boundary_names_the_virtual_mode(self):
+        read = self.call('read').json()['result']
+        self.assertEqual((read['boundary']['mode'], read['data']['policy']['mode']), ('virtual_erp', 'virtual_erp'))
+        started = self.call('start', {'sdk_versions': {'fixture': 'No actual model'}, 'execution_kind': 'stub'}).json()['result']
+        self.assertTrue(started['ok'], started.get('error'))
+        self.assertEqual(started['boundary']['mode'], 'virtual_erp')
+
     def test_wrong_scope_role_or_unassigned_store_cannot_read_task(self):
         self.assertIn('error', self.call('read', credential=self.wrong_scope_key).json())
         role = self.call('read', credential=self.legacy_key).json()['result']
@@ -96,3 +103,53 @@ class TestReplenishmentHttp(ReplenishmentFixture, SmbHttpCase):
         packet = response.json()['result']
         self.assertFalse(packet['ok'])
         self.assertEqual(packet['error']['code'], 'bearer_required')
+
+
+@tagged('-at_install', 'post_install')
+class TestCustomerReplenishmentHttp(ReplenishmentFixture, SmbHttpCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        company = cls.env.ref('base.main_company').sudo()
+        company.currency_id = cls.env.ref('base.KRW').sudo()
+        parts = cls.build_environment(company, mode='customer_erp', public_master=True)
+        cls.parts, cls.native, cls.owner, cls.worker = parts, parts.native, parts.owner, parts.worker
+        cls.worker_key = cls.native['res.users.apikeys'].with_user(cls.worker)._generate(
+            'smb_replenishment', 'Customer ERP HTTP unit fixture', datetime.now() + timedelta(days=1))
+        goal = cls.native['smb.replenishment.task'].with_user(cls.owner)._new(parts.environment,
+            '12', '20000', now(cls.env) + timedelta(hours=parts.environment.deadline_hours), str(uuid4()))
+        cls.reference = goal.public_id
+
+    def call(self, command, body=None):
+        return self.url_open('/smb/v1/replenishment/tasks/' + self.reference + '/' + command,
+            json={'jsonrpc': '2.0', 'method': 'call', 'params': body or {}, 'id': 1},
+            headers={'Authorization': 'Bearer ' + self.worker_key, 'Idempotency-Key': str(uuid4())})
+
+    def test_the_worker_sees_a_pending_approval_and_cannot_decide_it(self):
+        self.switch_environment(self.parts)
+        task = self.native['smb.replenishment.task'].search([('public_id', '=', self.reference)])
+        self.step(task, 'order', '12')
+        approval = task.approval_ids
+        read = self.call('read').json()['result']
+        self.assertTrue(read['ok'], read.get('error'))
+        self.assertEqual((read['data']['approval']['status'], read['data']['purchase']['state'], read['data']['reason']), ('pending', 'draft', 'approval_pending'))
+        self.assertEqual(read['data']['approval']['approval_ref'], approval.public_id)
+        with self.assertRaises(ControlError) as caught:
+            approval.with_user(self.worker)._approve()
+        self.assertEqual(caught.exception.code, 'role_forbidden')
+        self.assertEqual((approval.status, task.purchase_id.state), ('pending', 'draft'))
+
+    def test_the_response_boundary_names_the_customer_mode(self):
+        read = self.call('read').json()['result']
+        self.assertTrue(read['ok'], read.get('error'))
+        self.assertEqual((read['boundary']['mode'], read['data']['policy']['mode']), ('customer_erp', 'customer_erp'))
+        self.assertFalse(read['boundary']['external_supplier_contacted'])
+        started = self.call('start', {'sdk_versions': {'fixture': 'No actual model'}, 'execution_kind': 'stub'}).json()['result']
+        self.assertTrue(started['ok'], started.get('error'))
+        self.assertEqual(started['boundary']['mode'], 'customer_erp')
+        self.assertEqual(started['data']['profile']['prompt_version'], 'customer-replenishment@2')
+        run = self.url_open('/smb/v1/replenishment/runs/' + started['data']['run_ref'] + '/read',
+            json={'jsonrpc': '2.0', 'method': 'call', 'params': {}, 'id': 1},
+            headers={'Authorization': 'Bearer ' + self.worker_key, 'Idempotency-Key': str(uuid4())}).json()['result']
+        self.assertTrue(run['ok'], run.get('error'))
+        self.assertEqual((run['boundary']['mode'], run['data']['boundary']['mode']), ('customer_erp', 'customer_erp'))

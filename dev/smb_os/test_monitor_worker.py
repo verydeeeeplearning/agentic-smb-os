@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 import monitor_worker
 import replenishment_worker as runtime
+import tenant_runtime
 
 
 class MonitorWorkerTests(unittest.TestCase):
@@ -39,6 +40,62 @@ class MonitorWorkerTests(unittest.TestCase):
             client.api.return_value = {'active_run': None, 'status': 'active', 'ready_for_decision': True}
             monitor_worker.process_task(client, 't')
             execute.assert_called_once()
+
+    def test_one_look_scans_the_monitor_once_and_returns_the_seconds_the_monitor_asks_for(self):
+        client, lock = Mock(), Mock()
+        client.api.return_value = {'enabled': True, 'authorized': True, 'interval_seconds': 7, 'task_refs': ['a', 'b']}
+        with patch.object(monitor_worker, 'process_task') as process:
+            self.assertEqual(monitor_worker.scan_once(client, 'm', lock), 7)
+        self.assertEqual([call.args[1] for call in process.call_args_list], ['a', 'b'])
+        self.assertEqual(client.api.call_args.args, ('monitors', 'm', 'scan'))
+        self.assertEqual(lock.execute.call_count, 3)  # the ownership is checked before the scan and before each task
+
+    def test_one_look_that_the_server_cannot_answer_is_logged_and_asks_for_5_seconds(self):
+        for error, code in ((RuntimeError('monitor_worker_required'), 'monitor_worker_required'),
+                            (monitor_worker.requests.ConnectionError('refused'), 'transport_error')):
+            client = Mock()
+            client.api.side_effect = error
+            self.assertEqual(monitor_worker.scan_once(client, 'm', Mock()), 5)
+            self.assertEqual((client.log.call_args.args[0], client.log.call_args.kwargs['code']), ('monitor.scan_unavailable', code))
+
+    def test_the_loop_waits_for_the_seconds_the_look_returned_and_never_longer_than_the_time_that_is_left(self):
+        for left, waited in ((10, 3), (2, 2)):
+            with patch.object(monitor_worker, 'scan_once', return_value=3), patch.object(monitor_worker.time, 'sleep') as sleep,                     patch.object(monitor_worker.time, 'monotonic', side_effect=[0, 0, 0, 0, 20]):
+                monitor_worker.run_monitor(Mock(), 'm', Mock(), max_seconds=left)
+            sleep.assert_called_once_with(waited)
+
+    def test_the_checkpoint_tables_of_a_tenant_are_made_once_per_process_before_the_first_model_run(self):
+        monitor_worker.prepared.clear()
+        saver, opened = Mock(), []
+
+        class Source:
+            def __enter__(self):
+                return saver
+
+            def __exit__(self, *arguments):
+                return False
+        with patch('langgraph.checkpoint.postgres.PostgresSaver.from_conn_string', lambda dsn: opened.append(dsn) or Source()):
+            first = {'assignment': {'tenant_id': 'cafe1'}, 'runtime_dsn': 'postgresql://cafe1'}
+            monitor_worker.prepare_runtime(first)
+            monitor_worker.prepare_runtime(first)
+            monitor_worker.prepare_runtime({'assignment': {'tenant_id': 'shop2'}, 'runtime_dsn': 'postgresql://shop2'})
+            monitor_worker.prepare_runtime({'url': 'http://127.0.0.1:8069'})
+        self.assertEqual(opened, ['postgresql://cafe1', 'postgresql://shop2', tenant_runtime.LEGACY_RUNTIME_DSN])
+        self.assertEqual(saver.setup.call_count, 3)
+        monitor_worker.prepared.clear()
+
+    def test_a_runtime_store_that_cannot_be_prepared_is_tried_again_at_the_next_look(self):
+        monitor_worker.prepared.clear()
+        with patch('langgraph.checkpoint.postgres.PostgresSaver.from_conn_string', side_effect=monitor_worker.psycopg.OperationalError('down')):
+            with self.assertRaises(monitor_worker.psycopg.OperationalError):
+                monitor_worker.prepare_runtime({'assignment': {'tenant_id': 'cafe1'}, 'runtime_dsn': 'postgresql://cafe1'})
+        self.assertEqual(monitor_worker.prepared, set())
+
+    def test_one_look_lets_a_lost_ownership_connection_through(self):
+        lock = Mock()
+        lock.execute.side_effect = monitor_worker.psycopg.OperationalError('lost ownership connection')
+        with self.assertRaises(monitor_worker.psycopg.OperationalError):
+            monitor_worker.scan_once(Mock(), 'm', lock)
 
     def test_one_blocked_product_does_not_stop_the_other_product(self):
         client = Mock()
@@ -197,13 +254,14 @@ class MonitorWorkerTests(unittest.TestCase):
             lock.__exit__ = Mock(return_value=False)
             with patch.object(monitor_worker, 'DIRECTORY', Path(directory)), \
                     patch.object(monitor_worker.psycopg, 'connect', return_value=lock), \
-                    patch.object(monitor_worker, 'run_monitor') as run, \
+                    patch.object(monitor_worker, 'run_monitor') as run, patch.object(monitor_worker, 'prepare_runtime') as prepare, \
                     patch.object(monitor_worker, 'MonitorClient'), patch.object(monitor_worker, 'MonitorPortfolioClient'), \
                     patch.object(monitor_worker, 'RotatingFileHandler'), patch.object(monitor_worker.logging, 'getLogger'), \
                     patch('sys.argv', ['monitor_worker.py', '--monitor', monitor]), \
                     patch('builtins.print') as printed:
                 monitor_worker.main()
         run.assert_not_called()
+        prepare.assert_not_called()  # a service that does not serve the monitor leaves the store alone
         self.assertIn('already_running', printed.call_args.args[0])
 
     def run_main(self, directory, *arguments):
@@ -216,7 +274,7 @@ class MonitorWorkerTests(unittest.TestCase):
         lock.__exit__ = Mock(return_value=False)
         with patch.object(monitor_worker, 'DIRECTORY', Path(directory)), \
                 patch.object(monitor_worker.psycopg, 'connect', return_value=lock), \
-                patch.object(monitor_worker, 'run_monitor'), \
+                patch.object(monitor_worker, 'run_monitor'), patch.object(monitor_worker, 'prepare_runtime'), \
                 patch.object(monitor_worker, 'MonitorClient') as client, patch.object(monitor_worker, 'MonitorPortfolioClient'), \
                 patch.object(monitor_worker, 'RotatingFileHandler'), patch.object(monitor_worker.logging, 'getLogger'), \
                 patch('sys.argv', ['monitor_worker.py', '--monitor', monitor, *arguments]), patch('builtins.print'):
@@ -233,6 +291,29 @@ class MonitorWorkerTests(unittest.TestCase):
             other.write_text(json.dumps({'url': 'http://127.0.0.1:8069', 'which': 'other'}), encoding='utf-8')
             self.assertEqual(self.run_main(directory)['which'], 'shared')
             self.assertEqual(self.run_main(directory, '--config', str(other))['which'], 'other')
+
+    def test_the_runtime_store_is_prepared_for_the_settings_the_monitor_runs_with_before_it_looks(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        monitor = '12345678-1234-5678-1234-567812345678'
+        order = Mock()
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, 'worker-config.json').write_text(json.dumps({'url': 'http://127.0.0.1:8069'}), encoding='utf-8')
+            lock = Mock()
+            lock.execute.return_value.fetchone.return_value = (True,)  # this process owns the monitor
+            lock.__enter__ = Mock(return_value=lock)
+            lock.__exit__ = Mock(return_value=False)
+            with patch.object(monitor_worker, 'DIRECTORY', Path(directory)), \
+                    patch.object(monitor_worker.psycopg, 'connect', return_value=lock), \
+                    patch.object(monitor_worker, 'run_monitor', order.look), patch.object(monitor_worker, 'prepare_runtime', order.prepare), \
+                    patch.object(monitor_worker, 'MonitorClient') as client, patch.object(monitor_worker, 'MonitorPortfolioClient'), \
+                    patch.object(monitor_worker, 'RotatingFileHandler'), patch.object(monitor_worker.logging, 'getLogger'), \
+                    patch('sys.argv', ['monitor_worker.py', '--monitor', monitor]), patch('builtins.print'):
+                client.return_value.run_ref = 'instance-1'  # the state file of the service is written as JSON
+                monitor_worker.main()
+        self.assertEqual([item[0] for item in order.mock_calls], ['prepare', 'look'])
+        self.assertEqual(order.prepare.call_args.args, ({'url': 'http://127.0.0.1:8069'},))
 
     def test_a_named_config_file_is_still_limited_to_the_isolated_local_server(self):
         import json

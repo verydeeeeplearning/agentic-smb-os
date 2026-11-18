@@ -8,10 +8,10 @@ package, the package delivers the workflow, the day is a day, and the monthly mo
 the run. A worker executes it, because the run calls the real model."""
 
 from saas.application.dtos import ModelUsageRequest, RequestTrialRunRequest, TrialRunView
-from saas.application.errors import AcceptanceNotApplicableError, TrialRunRefusedError
+from saas.application.errors import TrialRunRefusedError
 from saas.application.model_budget import ReportModelUsage
 from saas.application.ports import BundleCatalogPort, PackageSpecPort, TenantRegistryPort, TrialRunAdminPort
-from saas.application.tenant_support import load_tenant
+from saas.application.tenant_support import load_tenant, require_applied_spec
 from saas.domain.tenant import TenantStatus
 from saas.domain.trial_run import valid_business_date
 
@@ -26,10 +26,7 @@ class RequestTrialRun:
         tenant.require(TenantStatus.ACTIVE, 'a trial run')  # a suspended tenant has its service accounts switched off
         tenant.require_package('a trial run')
         business_date = valid_business_date(request.business_date)
-        specs = self._packages.list_package_specs(tenant.tenant_id)
-        if len(specs) < tenant.package_revision:
-            raise AcceptanceNotApplicableError(f'revision {tenant.package_revision} of the package of {tenant.tenant_id} is not on record')
-        spec = specs[tenant.package_revision - 1]
+        spec = require_applied_spec(self._packages, tenant)
         if request.workflow not in self._bundles.load().resolve(spec).workflows:
             raise TrialRunRefusedError('workflow_not_in_package')
         usage = self._usage.execute(ModelUsageRequest(tenant.tenant_id))

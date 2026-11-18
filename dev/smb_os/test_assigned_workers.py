@@ -58,6 +58,7 @@ class AssignedMonitorTest(unittest.TestCase):
         with patch.object(tenant_runtime, '_control_plane', return_value=plane_for(self.w)), \
                 patch.object(monitor_worker, 'DIRECTORY', Path(self.directory.name)), \
                 patch.object(monitor_worker, 'run_monitor', side_effect=run_monitor) as run, \
+                patch.object(monitor_worker, 'prepare_runtime') as self.prepare, \
                 patch.object(monitor_worker, 'RotatingFileHandler'), patch.object(monitor_worker.logging, 'getLogger'), \
                 patch('sys.argv', ['monitor_worker.py', '--monitor', MONITOR, '--config', str(self.config)]), \
                 patch('builtins.print') as printed:
@@ -81,6 +82,8 @@ class AssignedMonitorTest(unittest.TestCase):
         self.assertEqual(seen['portfolio'], seen['settings'])
         self.assertIsInstance(seen['lock'], tenant_runtime.LeaseSession)
         self.assertTrue(seen['exclusive'], 'no other worker may serve the same monitor while this one runs')
+        # The checkpoint tables are made in the private store of this tenant, with the address its assignment carries.
+        self.assertEqual(self.prepare.call_args.args[0]['runtime_dsn'], self.w.secrets.get('cafe1', 'runtime_dsn').reveal())
 
     def test_the_worker_has_no_key_for_a_role_it_did_not_ask_for(self):
         seen = {}
@@ -96,6 +99,7 @@ class AssignedMonitorTest(unittest.TestCase):
         acquire_lease(self.w).execute(AcquireLeaseRequest('cafe1', 'monitor:' + MONITOR, 'first-worker', 60))
         run, printed = self.run_main()
         run.assert_not_called()
+        self.prepare.assert_not_called()
         self.assertIn('already_running', printed.call_args.args[0])
 
     def test_a_suspended_tenant_cannot_be_served(self):

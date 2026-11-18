@@ -10,9 +10,12 @@ class ReplenishmentController(ControlController):
     @http.route('/smb/v1/replenishment/tasks/<string:reference>/<string:command>', type='jsonrpc', auth='bearer',
                 bearer_scope='smb_replenishment', methods=['POST'])
     def replenishment_task(self, reference, command, **body):
+        boundary = dict(BOUNDARY)
+
         def execute():
             key = identifier(request.httprequest.headers.get('Idempotency-Key', ''))
             task = self._control_record('smb.replenishment.task', reference)
+            boundary.update(task._boundary())
             if command == 'read':
                 self._fields(body, ())
                 return task._as_payload()
@@ -20,14 +23,17 @@ class ReplenishmentController(ControlController):
                 self._fields(body, ('sdk_versions',), ('execution_kind',))
                 return task._start_run(body['sdk_versions'], key, body.get('execution_kind', 'real'))._as_payload()
             raise ControlError('unsupported_action', 404)
-        return self._control_call('agentic_smb_replenishment.group_replenishment_worker', execute, boundary=BOUNDARY)
+        return self._control_call('agentic_smb_replenishment.group_replenishment_worker', execute, boundary=boundary)
 
     @http.route('/smb/v1/replenishment/runs/<string:reference>/<string:command>', type='jsonrpc', auth='bearer',
                 bearer_scope='smb_replenishment', methods=['POST'])
     def replenishment_run(self, reference, command, **body):
+        boundary = dict(BOUNDARY)
+
         def execute():
             key = identifier(request.httprequest.headers.get('Idempotency-Key', ''))
             record = self._control_record('smb.replenishment.run', reference)._owned()
+            boundary.update(record.task_id._boundary())
             if command == 'read':
                 self._fields(body, ())
                 return record._as_payload()
@@ -57,4 +63,4 @@ class ReplenishmentController(ControlController):
                 self._fields(body, ())
                 return record._recover()._as_payload()
             raise ControlError('unsupported_action', 404)
-        return self._control_call('agentic_smb_replenishment.group_replenishment_worker', execute, boundary=BOUNDARY)
+        return self._control_call('agentic_smb_replenishment.group_replenishment_worker', execute, boundary=boundary)

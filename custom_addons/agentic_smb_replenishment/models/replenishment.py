@@ -1,17 +1,73 @@
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 from odoo.addons.agentic_smb.models.agent_profile import I4_PROFILE
 from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, identifier, iso, lookup, money, now, remember, role
 from odoo.addons.agentic_smb.models.tool_pack import require_pack
+
+from .. import approval_states
 
 PROFILE = dict(I4_PROFILE, version='replenishment-luna-1', prompt_version='virtual-replenishment@1',
                tool_registry_version='replenishment-readonly@1')
 PACK_ID = 'inventory.replenishment'
 BOUNDARY = {'mode': 'virtual_erp', 'native_purchase_and_stock': True, 'external_supplier_contacted': False,
             'real_payment': False, 'physical_receipt_verified': False}
+VIRTUAL, CUSTOMER = 'virtual_erp', 'customer_erp'
+MAX_UNIT_PRICE = 1000000
+VIRTUAL_DEADLINE_HOURS = 2
+APPROVAL_WINDOW_HOURS = 24  # the owner has this long to approve a purchase; a customer goal has to outlast it
+WAIT_RECHECK_SECONDS = 30  # how long after an effect a waiting goal looks at its receipts again
+DEFAULT_DEADLINE_HOURS, MAX_DEADLINE_HOURS = 168, 2160
+
+# One rule is one question about an environment (`s` holds the record and its company, warehouse, product and supplier).
+# A mode lists the rules it applies and the code that refuses it, so a new rule or mode changes this table only.
+RULES = {
+    'not_default_company': lambda s: s.company != s.env.ref('base.main_company'),
+    'warehouse_in_company': lambda s: s.warehouse.company_id == s.company,
+    'master_in_company': lambda s: s.product.company_id == s.company and s.supplier.company_id == s.company,
+    'master_in_company_or_shared': lambda s: s.product.company_id <= s.company and s.supplier.company_id <= s.company,
+    'supplier_without_email': lambda s: not s.supplier.email,
+    'storable': lambda s: s.product.is_storable,
+    'untracked': lambda s: not s.product.tracking,
+    'piece_unit': lambda s: s.product.uom_id == s.env.ref('uom.product_uom_unit'),
+    'one_step_receipt': lambda s: s.warehouse.reception_steps == 'one_step',
+    'backorder_always': lambda s: s.warehouse.in_type_id.create_backorder == 'always',
+    'periodic_valuation': lambda s: s.product.categ_id.property_valuation == 'periodic',
+    'won': lambda s: s.company.currency_id.name == 'KRW',
+    'approval_off': lambda s: not s.record.approval_required,
+    'approval_on': lambda s: s.record.approval_required,
+    'deadline_over_approval': lambda s: APPROVAL_WINDOW_HOURS < s.record.deadline_hours <= MAX_DEADLINE_HOURS,
+}
+COMMON_RULES = ('warehouse_in_company', 'storable', 'untracked', 'piece_unit', 'one_step_receipt', 'won')
+# Only an Agent that validates receipts itself needs these two: a backorder question or an accounting entry would stop it. Where
+# employees receive the goods (D19) Odoo asks them, so the customer mode does not require either.
+AGENT_RECEIPT_RULES = ('backorder_always', 'periodic_valuation')
+# What differs between the two modes besides the rules:
+#   actions: what a model decision may choose; `receive` is the Agent validating a receipt after an arrival fact.
+#   negative_stock: `refuse` stops at stock below zero; `zero_with_warning` reads it as 0 and says so in the facts (D22).
+#   wait_reason: the reason of a goal that waits, while nothing and while part of the goods has been received.
+#   waiting_for: what the effect of a wait names.
+#   open_receipts: the quantity still outstanding is at most what the open receipts of the purchase still expect, because
+#     employees may close a receipt without a backorder.
+#   deadline_hours: fixed for the mode, or None when the environment carries its own. min_deadline_hours: a goal must end later.
+MODES = {
+    VIRTUAL: {'rules': COMMON_RULES + AGENT_RECEIPT_RULES + ('not_default_company', 'master_in_company', 'supplier_without_email', 'approval_off'),
+              'refusal': 'dedicated_virtual_environment_required', 'price_refusal': 'virtual_unit_price_limit',
+              'boundary': BOUNDARY, 'profile': PROFILE,
+              'actions': ('order', 'receive', 'wait', 'complete', 'fail'), 'negative_stock': 'refuse',
+              'wait_reason': {'none': 'delivery_pending', 'partial': 'delivery_pending'}, 'waiting_for': 'virtual_delivery_fact',
+              'open_receipts': False, 'deadline_hours': VIRTUAL_DEADLINE_HOURS, 'min_deadline_hours': 0},
+    CUSTOMER: {'rules': COMMON_RULES + ('master_in_company_or_shared', 'approval_on', 'deadline_over_approval'),
+               'refusal': 'customer_environment_scope_required', 'price_refusal': 'customer_unit_price_limit',
+               'boundary': dict(BOUNDARY, mode=CUSTOMER),
+               'profile': dict(PROFILE, prompt_version='customer-replenishment@2'),
+               'actions': ('order', 'wait', 'complete', 'fail'), 'negative_stock': 'zero_with_warning',
+               'wait_reason': {'none': 'receipt_pending', 'partial': 'partial_receipt'}, 'waiting_for': 'staff_receipt',
+               'open_receipts': True, 'deadline_hours': None, 'min_deadline_hours': APPROVAL_WINDOW_HOURS},
+}
 
 
 def quantity(value, zero=False):
@@ -21,46 +77,178 @@ def quantity(value, zero=False):
     return number
 
 
+def valid_text(value, limit=120):
+    return isinstance(value, str) and 1 <= len(value.strip()) <= limit
+
+
+def valid_email(value):
+    return isinstance(value, str) and 3 <= len(value) <= 200 and '@' in value and not any(ch.isspace() for ch in value)
+
+
+def is_whole(value):
+    return abs(value - round(value)) <= 0.000001
+
+
 def whole(value):
-    if value < 0 or abs(value - round(value)) > 0.000001:
+    if value < 0 or not is_whole(value):
         raise ControlError('integer_stock_required')
     return int(round(value))
+
+
+def read_stock(product, mode):
+    """Whole pieces on hand, free and incoming of a product in the warehouse of its context.
+
+    Stock that is not a whole number is always refused. Stock below zero is refused in a mode that says `refuse`; a mode that says
+    `zero_with_warning` reads it as 0 and names it in `warnings`, because a shop may sell goods before it books them in (D22)."""
+    product.invalidate_recordset(['qty_available', 'free_qty', 'incoming_qty'])
+    zero_below = MODES[mode]['negative_stock'] == 'zero_with_warning'
+    warnings, counts = [], {}
+    for key, value in (('onhand', product.qty_available), ('free', product.free_qty)):
+        if zero_below and value < 0 and is_whole(value):
+            counts[key] = 0
+            warnings.append('negative_' + key)
+        else:
+            counts[key] = whole(value)
+    counts['incoming'] = whole(product.incoming_qty)
+    return dict(counts, warnings=warnings) if warnings else counts
 
 
 class ReplenishmentEnvironment(models.Model):
     _name = 'smb.replenishment.environment'
     _inherit = 'smb.control.record'
-    _description = 'Protected dedicated virtual company, warehouse, product and supplier binding'
+    _description = 'Protected company, warehouse, product and supplier binding of a virtual or customer environment'
     _rec_name = 'name'
 
-    name = fields.Char(required=True, readonly=True, string='가상 환경 이름')
+    name = fields.Char(required=True, readonly=True, string='환경 이름')
     warehouse_id = fields.Many2one('stock.warehouse', required=True, readonly=True, check_company=True, ondelete='restrict')
     product_id = fields.Many2one('product.product', required=True, readonly=True, check_company=True, ondelete='restrict')
     supplier_id = fields.Many2one('res.partner', required=True, readonly=True, check_company=True, ondelete='restrict')
     owner_id = fields.Many2one('res.users', required=True, readonly=True, ondelete='restrict')
     unit_price_minor = fields.Char(required=True, readonly=True, default='1000')
-    mode = fields.Selection([('virtual_erp', '가상 회사의 실제 Odoo 문서')], required=True, readonly=True, default='virtual_erp')
+    mode = fields.Selection([(VIRTUAL, '가상 회사의 실제 Odoo 문서'), (CUSTOMER, '고객 회사의 실제 Odoo 문서')],
+                            required=True, readonly=True, default=VIRTUAL)
+    approval_required = fields.Boolean(readonly=True, default=False, string='발주 전 점주 승인')
+    deadline_hours = fields.Integer(readonly=True, default=0, string='고객 업무 기한(시간)')
+    active = fields.Boolean(readonly=True, default=True, string='사용 중')
     task_ids = fields.One2many('smb.replenishment.task', 'environment_id', readonly=True)
-    _product_binding_unique = models.Constraint('UNIQUE(warehouse_id,product_id)', 'This virtual product already has a replenishment binding.')
+    _active_product_binding_unique = models.UniqueIndex(
+        '(warehouse_id, product_id) WHERE active', 'This product already has an active replenishment binding in the warehouse.')
 
-    def _validate(self):
+    def _validate(self, mode=None):
+        """Return the environment when its mode's rules hold. `mode` names the only mode the caller supports."""
         record = self._scope(active=True)
-        company = record.company_id
-        warehouse = record.warehouse_id.sudo().with_company(company)
-        product = record.product_id.sudo().with_company(company)
-        supplier = record.supplier_id.sudo()
-        if (company == self.env.ref('base.main_company') or warehouse.company_id != company or product.company_id != company
-                or supplier.company_id != company or supplier.email or not product.is_storable or product.tracking
-                or product.uom_id != self.env.ref('uom.product_uom_unit') or warehouse.reception_steps != 'one_step'
-                or warehouse.in_type_id.create_backorder != 'always' or product.categ_id.property_valuation != 'periodic'
-                or company.currency_id.name != 'KRW' or record.mode != 'virtual_erp'):
-            raise ControlError('dedicated_virtual_environment_required', 403)
-        if money(record.unit_price_minor) > 1000000:
-            raise ControlError('virtual_unit_price_limit', 422)
+        if not record.active:
+            raise ControlError('environment_archived')
+        if mode and record.mode != mode:
+            raise ControlError(MODES[mode]['refusal'], 403)
+        spec, company = MODES[record.mode], record.company_id
+        scope = SimpleNamespace(env=self.env, record=record, company=company,
+            warehouse=record.warehouse_id.sudo().with_company(company),
+            product=record.product_id.sudo().with_company(company), supplier=record.supplier_id.sudo())
+        if not all(RULES[name](scope) for name in spec['rules']):
+            raise ControlError(spec['refusal'], 403)
+        if money(record.unit_price_minor) > MAX_UNIT_PRICE:
+            raise ControlError(spec['price_refusal'], 422)
+        return record
+
+    def _spec(self):
+        """The row of `MODES` that rules this environment."""
+        return MODES[self.sudo().mode]
+
+    def _boundary(self):
+        return dict(self._spec()['boundary'])
+
+    def _profile(self):
+        return self._spec()['profile']
+
+    def _deadline_hours(self):
+        """How many hours a goal of this environment has: the mode fixes it, or the environment was registered with its own."""
+        return self._spec()['deadline_hours'] or self.sudo().deadline_hours
+
+    @atomic
+    def _archive_environment(self):
+        """Retire an environment so the same warehouse and product can be bound again with other terms."""
+        role(self.env, 'manager')
+        record = self._scope(active=True)
+        if record.owner_id != self.env.user:
+            raise ControlError('replenishment_owner_required', 403)
+        record._lock()
+        if self.env['smb.replenishment.task'].search_count([('environment_id', '=', record.id), ('status', 'in', ['active', 'waiting'])]):
+            raise ControlError('environment_has_active_goal')
+        if self.env['smb.replenishment.monitor.line'].search_count([('environment_id', '=', record.id)]):
+            raise ControlError('environment_bound_to_monitor')
+        record._set({'active': False})
+        record._event('replenishment.environment_archived', {'environment_ref': record.public_id})
         return record
 
     def _set(self, values):
-        raise ControlError('replenishment_environment_is_immutable')
+        if values != {'active': False}:
+            raise ControlError('replenishment_environment_is_immutable')
+        return super()._set(values)
+
+    @api.model
+    def _registration_counts(self, store):
+        """What a customer store has registered: active customer environments and enabled monitors that watch one.
+
+        The registration reports these and the acceptance check reads them, so both use this one reading."""
+        monitors = self.env['smb.replenishment.monitor'].sudo().search_count([
+            ('store_id', '=', store.id), ('enabled', '=', True), ('line_ids.environment_id.mode', '=', CUSTOMER)])
+        return {'environments': self.sudo().search_count([('store_id', '=', store.id), ('mode', '=', CUSTOMER)]), 'monitors': monitors}
+
+    @atomic
+    def _register_customer(self, store, *, warehouse_code, product_code, supplier_name, supplier_email, unit_price_minor, name,
+                           deadline_hours=DEFAULT_DEADLINE_HOURS):
+        """Bind a warehouse, a product and a supplier of one customer store, or return the binding that is there.
+
+        The caller is a replenishment manager who belongs to the store. The warehouse and the product must exist; the supplier
+        is found by its exact name and made, with the email when one is given, only when the store has none. Nothing is sent to
+        a supplier. `deadline_hours` is how long a goal has once the monitor starts it; it has to outlast the approval window.
+        A binding of the same warehouse and product with other terms is refused and nothing is changed."""
+        role(self.env, 'agentic_smb_replenishment.group_replenishment_manager')
+        store = store.with_env(self.env)
+        store_sudo = store.sudo()
+        if not store_sudo.active or self.env.user not in store_sudo.member_ids or store_sudo.company_id not in self.env.companies:
+            raise ControlError('store_unavailable', 403)
+        texts = (warehouse_code, product_code, supplier_name, name)
+        if not all(map(valid_text, texts)) or (supplier_email is not None and not valid_email(supplier_email)):
+            raise ControlError('invalid_registration', 422)
+        warehouse_code, product_code, supplier_name, name = (text.strip() for text in texts)
+        if type(deadline_hours) is not int or not APPROVAL_WINDOW_HOURS < deadline_hours <= MAX_DEADLINE_HOURS:
+            raise ControlError('invalid_deadline_hours', 422)
+        price = str(money(unit_price_minor))
+        company = store.company_id
+        shared = ['|', ('company_id', '=', False), ('company_id', '=', company.id)]
+        # A code that Odoo made from a company name may end in a blank, so the blanks around both codes are left out of the comparison.
+        warehouse = self.env['stock.warehouse'].sudo().search([('company_id', '=', company.id)]).filtered(
+            lambda found: (found.code or '').strip() == warehouse_code)
+        if not warehouse:
+            raise ControlError('warehouse_not_found', 404)
+        if len(warehouse) > 1:
+            raise ControlError('warehouse_ambiguous', 409)
+        products = self.env['product.product'].sudo().search([('default_code', '=', product_code)] + shared)
+        if not products:
+            raise ControlError('product_not_found', 404)
+        if len(products) > 1:
+            raise ControlError('product_ambiguous', 409)
+        suppliers = self.env['res.partner'].sudo().search([('name', '=', supplier_name), ('supplier_rank', '>', 0)] + shared)
+        if len(suppliers) > 1:
+            raise ControlError('supplier_ambiguous')
+        # Whoever made the binding, in whichever store of the company: a manager of another store cannot see it, and the unique index
+        # would still refuse a second one.
+        found = self.sudo().search([('warehouse_id', '=', warehouse.id), ('product_id', '=', products.id)])
+        if found:
+            if (found.store_id, found.mode, found.owner_id, found.unit_price_minor, found.supplier_id.sudo().name, found.deadline_hours) != (
+                    store, CUSTOMER, self.env.user, price, supplier_name, deadline_hours):
+                raise ControlError('environment_exists_with_other_terms')
+            return found.with_env(self.env)._validate(mode=CUSTOMER), False
+        supplier = suppliers or self.env['res.partner'].sudo().create({
+            'name': supplier_name, 'supplier_rank': 1, 'company_id': company.id, 'email': supplier_email or False})
+        environment = self._make(store, {'name': name, 'warehouse_id': warehouse.id, 'product_id': products.id,
+            'supplier_id': supplier.id, 'owner_id': self.env.uid, 'unit_price_minor': price, 'mode': CUSTOMER, 'approval_required': True,
+            'deadline_hours': deadline_hours})
+        environment._validate(mode=CUSTOMER)
+        environment._event('replenishment.environment_registered', {'environment_ref': environment.public_id, 'mode': CUSTOMER})
+        return environment, True
 
 
 class ReplenishmentTask(models.Model):
@@ -71,7 +259,8 @@ class ReplenishmentTask(models.Model):
     _rec_name = 'name'
 
     name = fields.Char(required=True, readonly=True, string='재고 보충 목표')
-    environment_id = fields.Many2one('smb.replenishment.environment', required=True, readonly=True, check_company=True, ondelete='restrict', string='가상 환경')
+    environment_id = fields.Many2one('smb.replenishment.environment', required=True, readonly=True, check_company=True, ondelete='restrict', string='환경')
+    environment_mode = fields.Selection(related='environment_id.mode', string='환경 종류')
     owner_id = fields.Many2one('res.users', required=True, readonly=True, ondelete='restrict', string='위임자')
     target_qty = fields.Char(required=True, readonly=True, string='목표 재고')
     budget_minor = fields.Char(required=True, readonly=True, string='발주 허용액')
@@ -80,7 +269,7 @@ class ReplenishmentTask(models.Model):
     goal_thread_ref = fields.Char(required=True, readonly=True, string='업무 연결 참조')
     status = fields.Selection([('active', '판단 중'), ('waiting', '입고·복구 대기'), ('succeeded', '목표 달성'),
                                ('failed', '목표 미달'), ('cancelled', '중지')], required=True, readonly=True)
-    reason = fields.Selection([('delivery_pending', '가상 도착 대기'), ('partial_receipt', '부분 입고 · 잔량 대기'),
+    reason = fields.Selection([('delivery_pending', '가상 도착 대기'), ('receipt_pending', '직원 입고 대기'), ('partial_receipt', '부분 입고 · 잔량 대기'),
         ('stock_target_verified', '목표 재고 확인 완료'), ('user_cancelled', '사용자가 목표 중지'),
         ('authorization_revoked', '실행 위임 철회'), ('deadline_passed', '완료 기한 경과'),
         ('budget_exhausted', '발주 허용액 부족'), ('replenishment_replan_required', '현재 발주로 목표 달성 불가'),
@@ -94,6 +283,7 @@ class ReplenishmentTask(models.Model):
     inference_epoch = fields.Integer(required=True, readonly=True, default=0)
     arrival_ids = fields.One2many('smb.replenishment.arrival', 'task_id', readonly=True)
     last_facts_hash = fields.Char(readonly=True)
+    last_basis_hash = fields.Char(readonly=True)  # the facts the Agent last saw without the stock, which a sale changes all the time
     next_action_at = fields.Datetime(readonly=True, string='다음 확인 시각')
     completed_at = fields.Datetime(readonly=True, string='완료 시각')
     completion_evidence = fields.Json(readonly=True, string='목표 달성 근거')
@@ -132,15 +322,18 @@ class ReplenishmentTask(models.Model):
         environment._lock()
         if due_at <= now(self.env):
             raise ControlError('invalid_replenishment_goal', 422)
+        window = environment._spec()['min_deadline_hours']
+        if window and due_at <= now(self.env) + timedelta(hours=window):
+            raise ControlError('customer_deadline_too_short', 422)
         if self.search_count([('active_key', '=', environment.public_id)]):
             raise ControlError('active_replenishment_exists')
         product = environment.product_id.sudo().with_company(environment.company_id).with_context(warehouse_id=environment.warehouse_id.id)
-        product.invalidate_recordset(['qty_available', 'incoming_qty'])
-        if whole(product.incoming_qty):
+        stock = read_stock(product, environment.mode)
+        if stock['incoming']:
             raise ControlError('existing_incoming_not_supported')
         task = self._make(environment.store_id, {'name': environment.name + ' · 목표 ' + str(target), 'environment_id': environment.id,
             'owner_id': self.env.uid, 'target_qty': target_qty, 'budget_minor': budget_minor, 'due_at': due_at,
-            'initial_onhand': str(whole(product.qty_available)),
+            'initial_onhand': str(stock['onhand']),
             'goal_thread_ref': str(uuid4()), 'status': 'active', 'active_key': environment.public_id,
             'next_action_at': now(self.env)})
         task._guard()
@@ -165,6 +358,12 @@ class ReplenishmentTask(models.Model):
             raise ControlError('replenishment_deadline_passed')
         return task
 
+    def _spec(self):
+        return self.environment_id._spec()
+
+    def _boundary(self):
+        return self.environment_id._boundary()
+
     def _supplier(self):
         """Supplier this goal orders from; a portfolio decision may choose another candidate."""
         return self.environment_id.supplier_id.sudo()
@@ -175,8 +374,7 @@ class ReplenishmentTask(models.Model):
     def _inventory(self):
         environment = self.environment_id._validate()
         product = environment.product_id.sudo().with_company(self.company_id).with_context(warehouse_id=environment.warehouse_id.id)
-        product.invalidate_recordset(['qty_available', 'free_qty', 'incoming_qty'])
-        return {'onhand': whole(product.qty_available), 'free': whole(product.free_qty), 'incoming': whole(product.incoming_qty)}
+        return read_stock(product, environment.mode)
 
     def _facts(self):
         task = self._scope()
@@ -184,6 +382,10 @@ class ReplenishmentTask(models.Model):
         purchase = task.purchase_id.sudo()
         ordered = sum(purchase.order_line.filtered(lambda l: l.product_id == task.environment_id.product_id).mapped('product_qty')) if purchase else 0
         received = sum(purchase.order_line.filtered(lambda l: l.product_id == task.environment_id.product_id).mapped('qty_received')) if purchase else 0
+        outstanding = max(whole(ordered) - whole(received), 0)
+        if purchase and purchase.state != 'draft' and task._spec()['open_receipts']:
+            # A draft waits for the owner's approval and has no receipt yet; its whole quantity is what the owner may still release.
+            outstanding = min(outstanding, task._open_receipt_qty(purchase))
         arrivals = [{'arrival_ref': a.public_id, 'external_ref': a.external_ref, 'quantity': a.quantity,
                      'status': a.status, 'picking_id': a.picking_id.id or None} for a in task.arrival_ids.sorted('id')]
         needed = max(int(task.target_qty) - inventory['free'] - inventory['incoming'], 0)
@@ -193,13 +395,14 @@ class ReplenishmentTask(models.Model):
             'product_ref': task.environment_id.product_id.id, 'warehouse_ref': task.environment_id.warehouse_id.id,
             'inventory': dict(inventory, target=int(task.target_qty), shortage=max(int(task.target_qty) - inventory['free'], 0), new_order_qty=needed),
             'purchase': {'id': purchase.id or None, 'name': purchase.name if purchase else None, 'state': purchase.state if purchase else None,
-                         'ordered_qty': whole(ordered), 'received_qty': whole(received), 'outstanding_qty': max(whole(ordered) - whole(received), 0),
+                         'ordered_qty': whole(ordered), 'received_qty': whole(received), 'outstanding_qty': outstanding,
                          'amount_minor': str(round(purchase.amount_total)) if purchase else '0',
                          'terms_match': task._purchase_terms_match(purchase, expected_qty) if purchase else True},
             'arrivals': arrivals,
             'policy': {'authorized': task._authorized(), 'unit_price_minor': task._unit_price(),
                 'max_purchase_minor': task.budget_minor, 'due_at': iso(task.due_at), 'deadline_passed': task.due_at <= now(self.env),
-                'mode': 'virtual_erp', 'supplier_ref': task._supplier().id, 'currency': 'KRW'}, 'boundary': dict(BOUNDARY)}
+                'mode': task.environment_id.sudo().mode, 'supplier_ref': task._supplier().id, 'currency': 'KRW'},
+            'boundary': task._boundary()}
 
     def _as_payload(self):
         task = self._scope()
@@ -214,11 +417,16 @@ class ReplenishmentTask(models.Model):
     def _inference_used(self):
         return sum(c.actual_micro_usd if c.status == 'settled' else c.reserved_micro_usd for c in self.run_ids.mapped('call_ids'))
 
+    def _basis_digest(self, facts):
+        """The facts of the order and its terms. A purchase that is on its way changes only when its quantities, its request or the
+        policy change; the stock moves with every sale, so it is left out."""
+        return digest({key: value for key, value in facts.items() if key not in ('inventory', 'monitor')})
+
     def _decision_due(self, facts):
         return self.last_facts_hash != digest(facts) or (self.reason == 'partial_receipt' and any(a['status'] == 'pending' for a in facts['arrivals']))
 
     def _runtime_profile(self):
-        return PROFILE
+        return self.environment_id._profile()
 
     @atomic
     def _start_run(self, sdk_versions, key, execution_kind='real'):
@@ -254,6 +462,8 @@ class ReplenishmentTask(models.Model):
         role(self.env, 'manager')
         task = self._scope(active=True)
         task._lock()
+        if 'receive' not in task._spec()['actions']:
+            raise ControlError('virtual_arrival_not_supported', 403)  # employees receive the goods in Odoo; there is no arrival fact to record
         identifier(external_ref)
         count = quantity(arrival_quantity)
         cached, kh, rh = lookup(self.env, 'replenishment.arrival:' + task.public_id, key, [external_ref, arrival_quantity])
@@ -280,6 +490,23 @@ class ReplenishmentTask(models.Model):
     def _owner_env(self):
         return self.with_user(self.owner_id).with_context(allowed_company_ids=[self.company_id.id]).with_company(self.company_id).env
 
+    def _open_receipt_qty(self, purchase):
+        """Pieces of this product that the open receipts of the purchase still expect. Employees decide in Odoo whether a receipt that
+        was only partly received leaves a backorder, so what is not expected by an open receipt is not outstanding."""
+        product = self.environment_id.sudo().product_id
+        moves = purchase.picking_ids.move_ids.filtered(lambda move: move.product_id == product and move.state not in ('done', 'cancel'))
+        return whole(sum(moves.mapped('product_uom_qty')))
+
+    def _awaiting_approval(self, facts):
+        """True while the owner has not decided: the goal has an open request for its purchase."""
+        return facts.get('approval', {}).get('status') == approval_states.PENDING
+
+    def _purchase_in_force(self, facts):
+        """True when the purchase of the goal can still bring goods: confirmed, or waiting for the owner to confirm it.
+
+        A draft that was cancelled by hand has no quantity left to receive (`outstanding_qty` is 0), so the Agent cannot wait for it."""
+        return facts['purchase']['state'] in ('purchase', 'done') or self._awaiting_approval(facts)
+
     def _purchase_terms_match(self, purchase, expected_qty=None):
         lines = purchase.order_line.filtered(lambda line: not line.display_type)
         environment = self.environment_id.sudo()
@@ -292,8 +519,27 @@ class ReplenishmentTask(models.Model):
             and abs(purchase.amount_total - lines.product_qty * int(self._unit_price())) < 0.000001
             and purchase.amount_total <= int(self.budget_minor))
 
+    def _commit_budget(self, count):
+        """Turn the budget a goal holds into the value of its purchase. A goal without a shared budget holds nothing."""
+
+    def _effect_scope(self):
+        """The goal as a decision about its purchase sees it, before the goal's own guard. A monitored goal adds its monitor."""
+        return self._scope(active=True)
+
+    def _after_effect(self):
+        """Close an effect on the goal: raise the revision, set the next look of a goal that waits, and record the facts the model now
+        sees. Both hashes are written together, so the effect is no news for the model. Returns the new facts."""
+        self._set({'revision': self.revision + 1,
+                   'next_action_at': now(self.env) + timedelta(seconds=WAIT_RECHECK_SECONDS) if self.status == 'waiting' else False})
+        facts = self._facts()
+        self._set({'last_facts_hash': digest(facts), 'last_basis_hash': self._basis_digest(facts)})
+        return facts
+
     def _create_purchase(self, count):
+        """Create the native purchase of the goal. Where the environment requires the owner's approval the purchase stays a draft and
+        an approval request is opened; only the owner's approval confirms it (`smb.replenishment.approval._approve`)."""
         task = self._guard()
+        approval_required = task.environment_id.sudo().approval_required
         if task.purchase_id:
             raise ControlError('purchase_already_exists')
         facts = task._facts()
@@ -312,11 +558,16 @@ class ReplenishmentTask(models.Model):
                 'uom_id': environment.product_id.uom_id.id, 'product_qty': count,
                 'price_unit': int(task._unit_price()), 'tax_ids': [(5, 0, 0)], 'date_planned': task.due_at})],
         })
+        effect = {'purchase_id': purchase.id, 'purchase_name': purchase.name, 'ordered_qty': count, 'amount_minor': str(total)}
+        if approval_required:
+            request = self.env['smb.replenishment.approval']._open(task, purchase, count, total)
+            task._set({'purchase_id': purchase.id, 'status': 'waiting', 'reason': 'approval_pending'})
+            return dict(effect, approval_ref=request.public_id, approval_status=request.status)
         purchase.button_confirm()
         if purchase.state != 'purchase' or round(purchase.amount_total) != total or purchase.invoice_ids:
             raise ControlError('native_purchase_confirmation_required')
         task._set({'purchase_id': purchase.id, 'status': 'waiting', 'reason': 'delivery_pending'})
-        return {'purchase_id': purchase.id, 'purchase_name': purchase.name, 'ordered_qty': count, 'amount_minor': str(total)}
+        return effect
 
     def _receipt_scope_matches(self, picking):
         environment = self.environment_id.sudo()
@@ -462,11 +713,13 @@ class ReplenishmentRun(models.Model):
         return {'run_ref': record.public_id, 'task_ref': record.task_id.public_id, 'goal_thread_ref': record.task_id.goal_thread_ref,
             'thread_ref': record.thread_ref, 'status': record.status, 'facts': record.facts, 'facts_hash': record.facts_hash,
             'profile': record.profile, 'sdk_versions': record.sdk_versions, 'execution_kind': record.execution_kind,
-            'result': record.result or None, 'effect_receipt': record.effect_receipt or None, 'budget': record._budget(), 'boundary': dict(BOUNDARY)}
+            'result': record.result or None, 'effect_receipt': record.effect_receipt or None, 'budget': record._budget(),
+            'boundary': record.task_id._boundary()}
 
     def _decision_ready(self, decision):
         required = {'task_ref', 'facts_hash', 'action', 'quantity', 'arrival_ref', 'summary', 'evidence_refs'}
-        if (not isinstance(decision, dict) or set(decision) != required or decision['action'] not in ('order', 'receive', 'wait', 'complete', 'fail')
+        if (not isinstance(decision, dict) or set(decision) != required
+                or decision['action'] not in self.task_id._spec()['actions']
                 or decision['task_ref'] != self.task_id.public_id or decision['facts_hash'] != self.facts_hash
                 or not isinstance(decision['summary'], str) or not 1 <= len(decision['summary']) <= 1000
                 or not isinstance(decision['evidence_refs'], list) or not all(isinstance(ref, str) for ref in decision['evidence_refs'])
@@ -519,7 +772,7 @@ class ReplenishmentRun(models.Model):
             facts = task._facts()
             cost = facts['inventory']['new_order_qty'] * int(task._unit_price())
             replan = bool(task.purchase_id and facts['inventory']['free'] < int(task.target_qty)
-                          and (facts['purchase']['state'] not in ('purchase', 'done') or not facts['purchase']['outstanding_qty']))
+                          and (not task._purchase_in_force(facts) or not facts['purchase']['outstanding_qty']))
             if (count or decision['arrival_ref'] is not None
                     or (not facts['policy']['deadline_passed'] and cost <= int(task.budget_minor) and facts['policy']['authorized'] and not replan)):
                 raise ControlError('failure_condition_missing')
@@ -532,17 +785,20 @@ class ReplenishmentRun(models.Model):
             facts = task._facts()
             if (count or decision['arrival_ref'] is not None or not task.purchase_id
                     or not facts['policy']['authorized'] or facts['policy']['deadline_passed']
-                    or facts['purchase']['state'] not in ('purchase', 'done') or not facts['purchase']['outstanding_qty']
+                    or not task._purchase_in_force(facts) or not facts['purchase']['outstanding_qty']
                     or any(a['status'] == 'pending' for a in facts['arrivals'])):
                 raise ControlError('wait_condition_missing')
-            task._set({'status': 'waiting', 'reason': 'delivery_pending'})
-            effect = {'goal_succeeded': False, 'waiting_for': 'virtual_delivery_fact'}
-        task._set({'revision': task.revision + 1, 'next_action_at': now(self.env) + timedelta(seconds=30) if task.status == 'waiting' else False})
-        post = task._facts()
-        task._set({'last_facts_hash': digest(post)})
+            if task._awaiting_approval(facts):
+                task._set({'status': 'waiting', 'reason': 'approval_pending'})
+                effect = {'goal_succeeded': False, 'waiting_for': 'owner_approval'}
+            else:
+                mode = task._spec()
+                task._set({'status': 'waiting', 'reason': mode['wait_reason']['partial' if facts['purchase']['received_qty'] else 'none']})
+                effect = {'goal_succeeded': False, 'waiting_for': mode['waiting_for']}
+        post = task._after_effect()
         receipt = {'run_ref': record.public_id, 'task_ref': task.public_id, 'action': action, 'effect': effect,
             'goal_status': task.status, 'facts_before_hash': record.facts_hash, 'facts_after_hash': digest(post), 'facts_after': post,
-            'recorded_at': iso(now(self.env)), 'boundary': dict(BOUNDARY)}
+            'recorded_at': iso(now(self.env)), 'boundary': task._boundary()}
         record._set({'result': decision, 'effect_receipt': receipt})
         record._event('replenishment.native_effect_recorded', {'run_ref': record.public_id, 'task_ref': task.public_id,
             'action': action, 'receipt_hash': digest(receipt), 'effect': effect})
@@ -555,7 +811,10 @@ class ReplenishmentRun(models.Model):
         effect = receipt['effect']
         if receipt['action'] == 'order':
             purchase = self.task_id.purchase_id.sudo()
-            if (purchase.id != effect['purchase_id'] or purchase.state not in ('purchase', 'done')
+            # An order that asked for the owner's approval is a draft with its request; the owner may decide it before this check.
+            requested = bool(effect.get('approval_ref') and self.env['smb.replenishment.approval'].sudo().search_count([
+                ('public_id', '=', effect['approval_ref']), ('purchase_id', '=', purchase.id), ('task_id', '=', self.task_id.id)]))
+            if (purchase.id != effect['purchase_id'] or (purchase.state not in ('purchase', 'done') and not requested)
                     or not self.task_id._purchase_terms_match(purchase, effect['ordered_qty'])):
                 raise ControlError('native_purchase_state_changed')
         elif receipt['action'] == 'receive':
@@ -639,11 +898,18 @@ class ReplenishmentEvent(models.Model):
 class ReplenishmentIntake(models.TransientModel):
     _name = 'smb.replenishment.intake'
     _description = 'Create one virtual replenishment target'
-    environment_id = fields.Many2one('smb.replenishment.environment', required=True, string='가상 매장 환경')
+    environment_id = fields.Many2one('smb.replenishment.environment', required=True, string='재고 보충 환경')
+    environment_mode = fields.Selection(related='environment_id.mode', string='환경 종류')
     target_qty = fields.Char(required=True, default='12', string='목표 재고')
     budget_minor = fields.Char(required=True, default='20000', string='발주 허용액(KRW)')
-    due_at = fields.Datetime(required=True, default=lambda self: fields.Datetime.now() + timedelta(hours=2), string='완료 기한')
+    due_at = fields.Datetime(required=True, default=lambda self: fields.Datetime.now() + timedelta(hours=VIRTUAL_DEADLINE_HOURS), string='완료 기한')
     request_key = fields.Char(required=True, default=lambda self: str(uuid4()))
+
+    @api.onchange('environment_id')
+    def _onchange_environment_id(self):
+        """Propose the time a goal of the chosen environment has: 2 hours for a virtual one, the registered hours for a customer one."""
+        if self.environment_id:
+            self.due_at = fields.Datetime.now() + timedelta(hours=self.environment_id._deadline_hours())
 
     def action_register(self):
         self.ensure_one()

@@ -5,7 +5,8 @@
     'version': '20.0.10.0.0',
     'license': 'LGPL-3',
     'depends': ['agentic_smb', 'purchase_stock'],
-    'data': ['security/groups.xml', 'security/ir.access.csv', 'views/replenishment_views.xml', 'views/monitor_views.xml', 'views/supply_views.xml', 'views/studio_action.xml'],
+    'data': ['security/groups.xml', 'security/ir.access.csv', 'views/replenishment_views.xml', 'views/monitor_views.xml', 'views/supply_views.xml',
+             'views/approval_views.xml', 'views/studio_action.xml', 'data/approval_cron.xml'],
     'assets': {'web.assets_backend': [
         'agentic_smb_replenishment/static/src/studio/studio.js',
         'agentic_smb_replenishment/static/src/studio/studio.xml',

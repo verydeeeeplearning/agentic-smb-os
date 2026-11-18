@@ -1,5 +1,6 @@
 from . import test_replenishment as test_replenishment
 from . import test_replenishment_http as test_replenishment_http
+from . import test_replenishment_approval as test_replenishment_approval
 from . import test_monitor as test_monitor
 from . import test_monitor_concurrency as test_monitor_concurrency
 from . import test_studio as test_studio

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- A purchase approval that waits for the owner past its time ends as expired, and the draft purchase is cancelled, even when nobody calls the server. -->
+    <record id="approval_expiry_cron" model="ir.cron">
+        <field name="name">Agentic SMB replenishment: expire purchase approvals that waited too long</field>
+        <field name="model_id" ref="model_smb_replenishment_approval"/>
+        <field name="state">code</field>
+        <field name="code">model._expire_due()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

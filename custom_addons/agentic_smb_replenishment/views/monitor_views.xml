@@ -97,7 +97,7 @@
                     </group>
                     <field name="line_ids" nolabel="1">
                         <list create="0" edit="0" delete="0" string="상품별 감시 결과"
-                              decoration-danger="state in ('failed', 'cancelled')"
+                              decoration-danger="state in ('failed', 'cancelled', 'read_failed')"
                               decoration-warning="state in ('external_task', 'external_incoming', 'limit_reached', 'shared_budget_blocked', 'awaiting_replan')">
                             <field name="environment_id" string="상품 환경"/>
                             <field name="onhand_qty" string="현재 재고"/>
@@ -113,6 +113,10 @@
                             <field name="current_supplier_id" string="고른 공급자" optional="show"/>
                             <field name="current_replan_attempt" string="재계획 횟수" optional="show"/>
                             <field name="generation" string="업무 차수" optional="hide"/>
+                            <button name="action_reopen" type="object" string="다시 열기" icon="fa-repeat"
+                                    groups="agentic_smb_replenishment.group_replenishment_manager"
+                                    invisible="state not in ('failed', 'cancelled')"
+                                    confirm="이 상품의 감시를 다시 엽니다. 재고가 여전히 부족하면 다음 확인에서 새 업무를 시작하고, 새 발주 초안과 승인 요청을 만듭니다. 계속할까요?"/>
                         </list>
                     </field>
                     <notebook>

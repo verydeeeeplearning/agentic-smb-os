@@ -1,0 +1,60 @@
+{
+  "checks": {
+    "no customer is listed for a monitor service before one exists": true,
+    "the customer is active on revision 1 with the account of the monitor": true,
+    "the control plane lists the customer for a monitor service, with the lease name monitors and the monitor account only": true,
+    "the store has the account of the monitor as its member and the owner who made it, with 10 pieces of the product in stock": true,
+    "the registration made one monitor that is on, and there is no goal, run or purchase yet": true,
+    "the first passes serve the customer and look at its monitor, and the stock is healthy so nothing starts": true,
+    "the customer database records the looks of the monitor": true,
+    "the lease of the monitors workload was taken by a process of this machine that is not this check": true,
+    "the first goal was decided by the real model: one verified real run, one draft purchase and one open request, nothing confirmed": true,
+    "the stock is the stock of the sale: nothing was received": true,
+    "the passes after the sale look at the monitor, and no new model run and no model call was made while the owner had not decided": true,
+    "the owner declined: the request is declined and the draft purchase is cancelled": true,
+    "the goal stays failed, no goal was started again by the service and no further run was made": true,
+    "the owner reopened the line": true,
+    "the next goal has generation 2, a real verified run, a new draft purchase and a new open request; the first goal stays failed": true,
+    "the owner approved: the request is confirmed and the purchase is confirmed": true,
+    "no third run and no model call followed the approval and the stock change": true,
+    "a second service for the customer is refused while another holder has the lease": true,
+    "the new service serves the customer again, looks at the same monitor and makes no new decision": true,
+    "the command monitor-assignments prints the customer": true,
+    "a suspended customer is no longer listed": true,
+    "the service passes without serving the suspended customer": true,
+    "the resumed customer is served again": true,
+    "two decisions of the real model were used and nothing is on hold": true,
+    "no service key, gateway token, provider key or password is in a log or a trace": true,
+    "none of them is in any table of the customer database": true,
+    "none of them is in any table of the control database": true,
+    "none of them is in any table of the runtime database": true
+  },
+  "timings_seconds": {
+    "provision the package": 69.0,
+    "wait for the Odoo server": 3.6,
+    "shell setup": 4.7,
+    "register the replenishment": 4.8,
+    "shell sale-1": 4.1,
+    "shell stock-read": 3.8,
+    "shell sale-2": 3.6,
+    "shell decline": 4.1,
+    "shell reopen": 3.7,
+    "shell approve": 4.7,
+    "shell count": 4.4,
+    "wait until the lease of the ended service is free": 0.0,
+    "suspend the customer": 4.8,
+    "resume the customer": 4.4,
+    "scan the customer database": 1.8,
+    "scan the control database": 0.1,
+    "scan the runtime database": 0.0
+  },
+  "numbers": {
+    "model usage": {
+      "calls": 6,
+      "used_micro_usd": 907,
+      "held_micro_usd": 0,
+      "limit_micro_usd": 2000000
+    }
+  },
+  "tenant": "ms4e9940"
+}

@@ -4,7 +4,7 @@ from odoo import api, fields, models
 
 from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, identifier, iso, lookup, now, remember, role
 from odoo.addons.agentic_smb.models.tool_pack import enabled_packs
-from .replenishment import BOUNDARY, PROFILE
+from .replenishment import BOUNDARY, PROFILE, VIRTUAL
 from .studio_compiler import COMPILER_VERSION, ERROR_MESSAGES, compile_definition, palette, template
 from .studio_control_compiler import COMPILER_VERSION as CONTROL_COMPILER_VERSION, CONTROL_PROFILE, compile_definition as compile_control_definition
 from ..inventory_control_contract import CONDITION_REGISTRY_VERSION, role_map
@@ -98,7 +98,7 @@ class StudioAgentDefinition(models.Model):
         environment = self.env['smb.replenishment.environment'].search([('public_id', '=', reference)], limit=1)
         if not environment:
             raise ControlError('studio_environment_unavailable', 404)
-        environment._validate()
+        environment._validate(mode=VIRTUAL)
         if environment.store_id != store or environment.owner_id != self.env.user:
             raise ControlError('studio_environment_scope', 403)
         worker = environment.studio_worker_id.sudo()
@@ -139,7 +139,7 @@ class StudioAgentDefinition(models.Model):
     @api.model
     def studio_bootstrap(self):
         role(self.env, MANAGER)
-        environments = self.env['smb.replenishment.environment'].search([('owner_id', '=', self.env.uid)], order='id')
+        environments = self.env['smb.replenishment.environment'].search([('owner_id', '=', self.env.uid), ('mode', '=', VIRTUAL)], order='id')
         environments = environments.filtered(lambda item: item.store_id.active)
         stores = environments.mapped('store_id')
         drafts = self.search([('store_id', 'in', stores.ids)], order='id desc', limit=100)

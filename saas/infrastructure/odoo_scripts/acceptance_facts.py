@@ -50,6 +50,22 @@ def count(model, domain):
     return env[model].sudo().search_count(domain)  # a KeyError when the module of the model is not installed: unread
 
 
+def pos_link(store):
+    """How the POS of a store and its customer replenishment environments are joined. A replenishment environment whose warehouse is
+    not the one the POS orders of the store are projected into (the first warehouse of the company, as the projection finds it)
+    is a mismatch. An environment that keeps a product the POS maps (an active mapping of the store) is a fault when the product
+    cannot hold stock or belongs to another company than the environment. Both are only read."""
+    environments = env['smb.replenishment.environment'].sudo().search([('store_id', '=', store.id), ('mode', '=', 'customer_erp')])
+    projected = env['stock.warehouse'].sudo().search([('company_id', '=', store.company_id.id)], limit=1)
+    mapped = {mapping.product_id.id for mapping in env['smb.pos.sales.mapping'].sudo().search([('store_id', '=', store.id), ('status', '=', 'active')])}
+
+    def cannot_hold(environment):
+        product = environment.product_id
+        return not product.is_storable or (bool(product.company_id) and product.company_id.id != environment.company_id.id)
+    return {'pos_warehouse_mismatches': sum(1 for environment in environments if environment.warehouse_id.id != projected.id),
+            'pos_product_faults': sum(1 for environment in environments if environment.product_id.id in mapped and cannot_hold(environment))}
+
+
 def store_facts(store):
     part = 'store %s: ' % store.public_id
     members = store.member_ids.filtered('active')
@@ -62,6 +78,11 @@ def store_facts(store):
                 delivered[workflow_id] = found
         return delivered
     here = [('store_id', '=', store.id)]
+    # What the operator registered for replenishment, counted by the module itself so that the registration and this check
+    # read the same thing. Both counts are unread together when the module is not installed or the reading failed.
+    registered = reading(part + 'replenishment registration',
+                         lambda: env['smb.replenishment.environment'].sudo()._registration_counts(store)) or {}
+    link = reading(part + 'pos link', lambda: pos_link(store)) or {}  # both counts are unread together
     return {
         'store_ref': store.public_id, 'name': store.name,
         'managers': len(members.filtered(lambda user: user.has_group('agentic_smb.group_smb_manager'))),
@@ -80,6 +101,8 @@ def store_facts(store):
         'order_collections': reading(part + 'order collections', lambda: count(
             'smb.pos.sales.sync', here + [('kind', '=', 'orders'), ('status', '=', 'complete')])),
         'reconciled_days': reading(part + 'reconciled days', lambda: count('smb.pos.sales.reconcile', here + [('source_complete', '=', True)])),
+        'replenishment_environments': registered.get('environments'), 'replenishment_monitors': registered.get('monitors'),
+        'pos_warehouse_mismatches': link.get('pos_warehouse_mismatches'), 'pos_product_faults': link.get('pos_product_faults'),
         'workflows': reading(part + 'workflows', workflows)}
 
 

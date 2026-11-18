@@ -30,7 +30,11 @@ SETUP_STEPS = ('company_currency_krw', 'warehouse')  # every step the control pl
 # Every acceptance check a bundle may declare, in the order they are reported (saas.domain.acceptance judges them). The checks
 # that follow from the modules, tool packs, setup steps and workflows of a bundle are not declared: every bundle gets them.
 ACCEPTANCE_CHECKS = ('store_ready', 'run_account_joined', 'collect_account_joined', 'connection_registered', 'catalog_collected',
-                     'orders_collected', 'day_reconciled')
+                     'orders_collected', 'day_reconciled', 'replenishment_account_joined', 'replenishment_environment_registered',
+                     'replenishment_monitor_enabled')
+# The checks that belong to two bundles together, in the order they are reported. A bundle cannot declare them; the catalog joins
+# them to the bundles they are about (`CrossCheck`), and a package is asked for them only when it carries all of those bundles.
+CROSS_CHECKS = ('pos_replenishment_same_store', 'pos_warehouse_matches_environment', 'pos_mapped_products_storable')
 MAX_TITLE = 100
 MAX_BUDGET_MICRO_USD = 2 ** 63 - 1  # the limit is kept in a bigint
 _LISTS = {'modules': MODULE_NAME, 'tool_packs': PACK_ID, 'connectors': CONNECTOR_ID, 'workflows': DOTTED_ID, 'requires': DOTTED_ID}
@@ -82,6 +86,22 @@ class BundleSpec:
         unknown = [check for check in self.checks if check not in ACCEPTANCE_CHECKS]
         if unknown:
             raise InvalidBundleError(f'{owner}: unknown acceptance check {unknown[0]!r}')
+
+
+@dataclass(frozen=True)
+class CrossCheck:
+    """An acceptance check about how two or more bundles are joined, asked of a package that carries all of them."""
+
+    check: str  # out of CROSS_CHECKS
+    bundles: tuple[str, ...]  # the bundles it is about; the catalog says which they are
+
+    def __post_init__(self):
+        if not isinstance(self.check, str) or self.check not in CROSS_CHECKS:
+            raise InvalidBundleError(f'unknown acceptance check across bundles {self.check!r}')
+        owner = f'check {self.check}'
+        _names(owner, 'bundles', self.bundles, DOTTED_ID, InvalidBundleError)
+        if len(self.bundles) < 2:
+            raise InvalidBundleError(f'{owner} is about two bundles at least')
 
 
 @dataclass(frozen=True)
@@ -176,6 +196,7 @@ class PackageContents:
 @dataclass(frozen=True)
 class BundleCatalog:
     bundles: tuple[BundleSpec, ...]
+    cross_checks: tuple[CrossCheck, ...] = ()  # the checks that belong to two bundles together
 
     def __post_init__(self):
         if not self.bundles:
@@ -193,6 +214,20 @@ class BundleCatalog:
             self._follow(bundle.bundle_id, known, [])
         if not any(bundle.required for bundle in self.bundles):
             raise RequiredBundleMissingError('a bundle catalog needs a bundle that every package carries')
+        self._check_cross_checks(known)
+
+    def _check_cross_checks(self, known: Mapping[str, BundleSpec]) -> None:
+        if not isinstance(self.cross_checks, tuple) or not all(isinstance(link, CrossCheck) for link in self.cross_checks):
+            raise InvalidBundleError('the checks across bundles are a tuple of CrossCheck')
+        declared: set[tuple[str, frozenset[str]]] = set()
+        for link in self.cross_checks:
+            for bundle_id in link.bundles:
+                if bundle_id not in known:
+                    raise UnknownBundleError(f'{link.check} is about {bundle_id}, which the catalog does not have')
+            again = (link.check, frozenset(link.bundles))  # the order the bundles are written in does not make another declaration
+            if again in declared:
+                raise InvalidBundleError(f'{link.check} is declared twice for the same bundles')
+            declared.add(again)
 
     @staticmethod
     def _follow(bundle_id: str, known: Mapping[str, BundleSpec], path: list[str]) -> None:

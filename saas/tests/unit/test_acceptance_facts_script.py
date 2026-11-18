@@ -73,16 +73,29 @@ class _Records:
     def with_context(self, **_context):
         return self
 
-    def search(self, domain, **_options):
-        return _Records(self.env, self.model, self.env.stores if self.model == 'smb.store' else [])
+    def search(self, domain, **options):
+        if self.model == 'smb.store':
+            return _Records(self.env, self.model, self.env.stores)
+        found = [types.SimpleNamespace(**row) for row in self.env.records.get(self.model, []) if _matches(domain, row)]
+        return _Records(self.env, self.model, found[:options['limit']] if options.get('limit') else found)
+
+    @property
+    def id(self):
+        if len(self.items) > 1:
+            raise ValueError('Expected singleton')  # as Odoo refuses the id of many records
+        return self.items[0].id if self.items else False  # a record set without a record has no id
 
     def search_count(self, domain):
         return sum(1 for row in self.env.rows.get(self.model, []) if _matches(domain, row))
 
+    def _registration_counts(self, store):
+        return self.env.registered[store.id]  # a KeyError for a store the fake knows nothing of, like a module that is not installed
+
 
 class _Env:
-    def __init__(self, stores, rows):
-        self.stores, self.rows, self.statements = stores, rows, []
+    def __init__(self, stores, rows, registered=None, records=None, missing=()):
+        self.stores, self.rows, self.statements, self.registered = stores, rows, [], registered or {}
+        self.records, self.missing = records or {}, tuple(missing)  # `missing`: models of a module that is not installed
         self.cr = types.SimpleNamespace(execute=self.statements.append, savepoint=self._savepoint)
 
     @staticmethod
@@ -91,12 +104,15 @@ class _Env:
         yield
 
     def __getitem__(self, model):
+        if model in self.missing:
+            raise KeyError(model)
         return _Records(self, model)
 
 
-def _store(store_id, members):
+def _store(store_id, members, company=1):
     users = [types.SimpleNamespace(login=login, active=True, has_group=lambda _group: True) for login in members]
-    return types.SimpleNamespace(id=store_id, public_id=f'store-{store_id}', name=f'Store {store_id}', member_ids=_Members(users))
+    return types.SimpleNamespace(id=store_id, public_id=f'store-{store_id}', name=f'Store {store_id}', member_ids=_Members(users),
+                                 company_id=types.SimpleNamespace(id=company))
 
 
 def _connection(store_id, provider, mode, credential_ref):
@@ -114,8 +130,9 @@ ROWS = {'smb.provider.connection': [
 ]}
 
 
-def run_script(providers):
-    env = _Env([_store(1, ['owner', 'svc']), _store(2, ['owner'])], ROWS)
+def run_script(providers, registered=None, records=None, missing=()):
+    registered = {1: {'environments': 1, 'monitors': 1}, 2: {'environments': 0, 'monitors': 0}} if registered is None else registered
+    env = _Env([_store(1, ['owner', 'svc']), _store(2, ['owner'], company=2)], ROWS, registered, records, missing)
     tool_pack = types.ModuleType('odoo.addons.agentic_smb.models.tool_pack')
     tool_pack.enabled_packs = lambda _env: types.SimpleNamespace(packs=[])
     fakes = {'odoo': types.ModuleType('odoo'), 'odoo.addons': types.ModuleType('odoo.addons'),
@@ -149,6 +166,95 @@ class AcceptanceFactsScriptTest(unittest.TestCase):
     def test_the_count_of_connections_of_any_mode_with_kept_keys_is_not_changed_by_the_live_count(self):
         _env, result = run_script(['toss_place'])
         self.assertEqual([store['connections'] for store in result['stores']], [4, 2])
+
+
+    def test_the_script_reports_for_each_store_what_the_replenishment_module_counts_and_nothing_where_it_cannot_be_read(self):
+        env, result = run_script([], registered={1: {'environments': 2, 'monitors': 1}})
+        by_store = {store['store_ref']: store for store in result['stores']}
+        self.assertEqual((by_store['store-1']['replenishment_environments'], by_store['store-1']['replenishment_monitors']), (2, 1))
+        self.assertEqual((by_store['store-2']['replenishment_environments'], by_store['store-2']['replenishment_monitors']), (None, None))
+        self.assertEqual(result['unread']['store store-2: replenishment registration'], 'KeyError')
+        self.assertNotIn('store store-1: replenishment registration', result['unread'])
+        self.assertEqual(env.statements[0], 'SET TRANSACTION READ ONLY')
+
+
+def _company(company_id):
+    return types.SimpleNamespace(id=company_id) if company_id else None
+
+
+def _product(product_id, storable=True, company=None):
+    return types.SimpleNamespace(id=product_id, is_storable=storable, company_id=_company(company))
+
+
+def _environment(store_id, warehouse, product, company=1, mode='customer_erp'):
+    return {'store_id': store_id, 'mode': mode, 'company_id': _company(company), 'warehouse_id': types.SimpleNamespace(id=warehouse), 'product_id': product}
+
+
+def _mapping(store_id, product, status='active'):
+    return {'store_id': store_id, 'status': status, 'product_id': product}
+
+
+def _link(by_store):
+    return {store['store_ref']: (store['pos_warehouse_mismatches'], store['pos_product_faults']) for store in by_store}
+
+
+# Company 1 owns the warehouses 1 and 2 (the POS projects into the first); company 2 owns the warehouse 3.
+WAREHOUSES = [{'id': 1, 'company_id': 1}, {'id': 2, 'company_id': 1}, {'id': 3, 'company_id': 2}]
+BEANS, MILK, SERVICE, SHARED = _product(10), _product(11), _product(12, storable=False), _product(13, company=1)
+FOREIGN = _product(14, company=2)
+
+
+class PosLinkFactsTest(unittest.TestCase):
+    """For each store, how many customer environments leave the warehouse the POS projects into, and how many of the products that the
+    POS maps (and an environment keeps) cannot hold stock in the company of the environment. Both are read, never changed."""
+
+    def run_link(self, records, **options):
+        env, result = run_script([], records=records, **options)
+        self.assertEqual(env.statements, ['SET TRANSACTION READ ONLY'])
+        return result, {store['store_ref']: store for store in result['stores']}
+
+    def test_a_store_whose_environments_use_the_first_warehouse_of_the_company_and_map_products_that_hold_stock_has_no_fault(self):
+        records = {'stock.warehouse': WAREHOUSES, 'smb.replenishment.environment': [_environment(1, 1, BEANS), _environment(1, 1, MILK, company=1)],
+                   'smb.pos.sales.mapping': [_mapping(1, BEANS), _mapping(1, MILK)]}
+        result, by_store = self.run_link(records)
+        self.assertEqual(_link(result['stores']), {'store-1': (0, 0), 'store-2': (0, 0)})
+        self.assertEqual(result['unread'], {})
+        self.assertEqual(set(by_store['store-1']) & {'pos_warehouse_mismatches', 'pos_product_faults'}, {'pos_warehouse_mismatches', 'pos_product_faults'})
+
+    def test_an_environment_in_another_warehouse_of_the_company_is_a_mismatch_and_only_this_store_and_this_mode_count(self):
+        records = {'stock.warehouse': WAREHOUSES,
+                   'smb.replenishment.environment': [_environment(1, 2, BEANS), _environment(1, 1, MILK), _environment(1, 2, SERVICE, mode='virtual_erp'),
+                                                     _environment(2, 3, MILK, company=2), _environment(2, 1, BEANS, company=2)]}
+        result, _by_store = self.run_link(records)
+        self.assertEqual(_link(result['stores']), {'store-1': (1, 0), 'store-2': (1, 0)})  # store 2: the first warehouse of company 2 is 3
+
+    def test_the_warehouse_the_orders_leave_is_the_first_one_of_the_company_of_the_store(self):
+        records = {'stock.warehouse': WAREHOUSES, 'smb.replenishment.environment': [_environment(1, 3, BEANS), _environment(2, 3, MILK, company=2)]}
+        self.assertEqual(_link(self.run_link(records)[0]['stores']), {'store-1': (1, 0), 'store-2': (0, 0)})  # warehouse 3 belongs to company 2 only
+
+    def test_a_company_without_a_warehouse_makes_every_environment_a_mismatch(self):
+        records = {'stock.warehouse': [{'id': 3, 'company_id': 2}], 'smb.replenishment.environment': [_environment(1, 1, BEANS)]}
+        self.assertEqual(_link(self.run_link(records)[0]['stores'])['store-1'], (1, 0))
+
+    def test_only_a_mapped_product_that_cannot_hold_stock_or_belongs_to_another_company_is_a_fault(self):
+        records = {'stock.warehouse': WAREHOUSES,
+                   'smb.replenishment.environment': [_environment(1, 1, SERVICE), _environment(1, 1, FOREIGN), _environment(1, 1, SHARED),
+                                                     _environment(1, 1, BEANS)],
+                   'smb.pos.sales.mapping': [_mapping(1, SERVICE), _mapping(1, FOREIGN), _mapping(1, SHARED), _mapping(1, BEANS)]}
+        self.assertEqual(_link(self.run_link(records)[0]['stores'])['store-1'], (0, 2))  # the service and the product of company 2
+
+    def test_a_product_nobody_maps_a_retired_mapping_and_a_mapping_of_another_store_are_not_faults(self):
+        records = {'stock.warehouse': WAREHOUSES, 'smb.replenishment.environment': [_environment(1, 1, SERVICE), _environment(1, 1, FOREIGN)],
+                   'smb.pos.sales.mapping': [_mapping(1, SERVICE, status='retired'), _mapping(2, FOREIGN)]}
+        self.assertEqual(_link(self.run_link(records)[0]['stores'])['store-1'], (0, 0))
+
+    def test_a_database_without_the_modules_reports_nothing_and_names_what_could_not_be_read(self):
+        for missing in (('smb.pos.sales.mapping',), ('smb.replenishment.environment',), ('stock.warehouse',)):
+            with self.subTest(missing=missing):
+                result, by_store = self.run_link({}, missing=missing)
+                self.assertEqual(_link(result['stores']), {'store-1': (None, None), 'store-2': (None, None)})
+                self.assertEqual(result['unread']['store store-1: pos link'], 'KeyError')
+                self.assertEqual(by_store['store-1']['connections'], 4)  # the other facts of the store are still read
 
 
 if __name__ == '__main__':

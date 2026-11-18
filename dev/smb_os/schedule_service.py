@@ -24,7 +24,6 @@ collection before a delivery: python schedule_service.py --config <file> [--tena
 import argparse
 import json
 import os
-import time
 from pathlib import Path
 
 import tenant_runtime
@@ -41,9 +40,7 @@ READY = ('matched', 'needs_review')  # the day was collected completely and reco
 ADDRESS_MESSAGE = 'Only the isolated local server is supported'
 
 
-def _error_text(error):
-    """The text of an error as it is reported: at most 200 characters, never empty."""
-    return str(error)[:200] or type(error).__name__
+_error_text = tenant_runtime.error_text
 
 
 class Preparations:
@@ -267,35 +264,19 @@ def settings_for_tenant(settings, tenant_id):
     if 'cell' in settings:
         if not tenant_id:
             raise SystemExit('a cell settings file needs --tenant')
-        shared = {key: value for key, value in settings.items() if key != 'cell'}
-        return {**shared, 'assignment': {'tenant_id': tenant_id, 'control_plane': settings['cell'].get('control_plane') or {}}}
+        return tenant_runtime.cell_tenant_settings(settings, tenant_id)
     if tenant_id and (settings.get('assignment') or {}).get('tenant_id') != tenant_id:
         raise SystemExit('the settings file does not belong to that tenant')
     return settings
 
 
 def serve_cell(settings, *, plane=None):
-    """One pass for every tenant whose package delivers a workflow. A tenant that fails is reported and the next one is served.
-
-    A lost lease does not interrupt the process here, because that would end the service for every tenant: the pass of
-    that tenant ends at its next target instead."""
-    cell = settings['cell']
-    choices = cell.get('control_plane') or {}
-    plane = plane or tenant_runtime._control_plane({'assignment': {'control_plane': choices}})
-    shared = {key: value for key, value in settings.items() if key != 'cell'}
-    tenants = []
-    for assignment in plane.schedule_assignments.execute():
-        try:
-            result = serve({**shared, 'assignment': {'tenant_id': assignment.tenant_id, 'control_plane': choices}},
-                           roles=tuple(assignment.roles), plane=plane, interrupt_on_loss=False)
-        except Exception as error:
-            result = {'status': 'error', 'error': _error_text(error), 'outcomes': []}
-        tenants.append({'tenant_id': assignment.tenant_id, **result})
-    return {'status': 'served', 'tenants': tenants}
+    """One pass for every tenant whose package delivers a workflow. The pass of a tenant that loses its lease ends at its next target."""
+    return tenant_runtime.serve_cell(settings, assignments_of=lambda control_plane: control_plane.schedule_assignments.execute(),
+                                     serve=serve, empty_outcome={'outcomes': []}, plane=plane)
 
 
-def report(result):
-    return json.dumps(result, ensure_ascii=False)
+report = tenant_runtime.report
 
 
 def main():
@@ -314,12 +295,7 @@ def main():
         result = collect_day(settings_for_tenant(settings, args.tenant), args.connection, args.collect_day)
         print(report(result), flush=True)
         raise SystemExit(0 if result.get('collection', {}).get('outcome') in READY else 2)
-    one_pass = serve_cell if 'cell' in settings else serve
-    while True:
-        print(report(one_pass(settings)), flush=True)
-        if args.once:
-            return
-        time.sleep(max(args.interval, 5))
+    tenant_runtime.run_passes(serve_cell if 'cell' in settings else serve, settings, once=args.once, interval=args.interval)
 
 
 if __name__ == '__main__':

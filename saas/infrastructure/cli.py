@@ -30,6 +30,10 @@ Usage (repo root, .venv-smb-agent):
                                                                                      (the rules for a module made for one customer; reads only; exit code 4 when one is broken)
   python -m saas.infrastructure.cli trial-run --tenant cafe1 --store <store id> --workflow pos.daily_close --connection <connection id> --date 2026-11-10
         [--owner-login <manager>]                                                  (request one trial run of a delivered workflow; a worker executes it)
+  python -m saas.infrastructure.cli replenishment-register --tenant cafe1 --store <store id> --warehouse WH --product <internal reference>
+        --supplier <name> [--supplier-email <address>] --unit-price 15000 --reorder-point 3 --target-qty 12 --budget 200000
+        [--interval-seconds 60] [--max-tasks 100] [--deadline-hours 168] [--name <text>] [--owner-login <manager>]
+                                                                                     (bind one product, supplier and warehouse of a customer store and switch on its monitor)
   python -m saas.infrastructure.cli change-plan --tenant cafe1 --plan growth
   python -m saas.infrastructure.cli suspend|resume|rotate-keys|backup|show --tenant cafe1
   python -m saas.infrastructure.cli backup --tenant cafe1 --kind dump          (pg_dump of a tenant in service; the default is a snapshot of a suspended one)
@@ -44,6 +48,7 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli list
   python -m saas.infrastructure.cli leases
   python -m saas.infrastructure.cli schedule-assignments
+  python -m saas.infrastructure.cli monitor-assignments
   python -m saas.infrastructure.cli model-usage --tenant cafe1 [--period 2026-11]
   python -m saas.infrastructure.cli set-model-budget --tenant cafe1 --micro-usd 2000000
   python -m saas.infrastructure.cli gateway [--host 127.0.0.1] [--port 8090]
@@ -70,7 +75,7 @@ from saas.application.dtos import (AcceptanceRequest, BuildTemplateRequest, Cell
                                    ChangeTenantPlanRequest, CheckCustomModuleRequest, DeleteTenantRequest, DraftPackageRequest, ExportUsageRequest, ModelUsageRequest,
                                    PackageClosureRequest, PlanClosureRequest, PlanToolPacksRequest, ProvisionPackageRequest,
                                    ProvisionTenantRequest, ProvisionTenantResult, PruneBackupsRequest, RegisterConnectorRequest,
-                                   RequestTrialRunRequest, RestoreBackupRequest, ScheduledBackupRequest, TenantRequest, UpgradeCellRequest)
+                                   RegisterReplenishmentRequest, RequestTrialRunRequest, RestoreBackupRequest, ScheduledBackupRequest, TenantRequest, UpgradeCellRequest)
 from saas.application.errors import ExternalSystemError
 from saas.application.run_acceptance import report_of
 from saas.application.tenant_support import backup_view, load_tenant, to_view
@@ -80,6 +85,8 @@ from saas.domain.backup import PG_DUMP, SNAPSHOT
 from saas.domain.cell import DEFAULT_CELL
 from saas.domain.errors import DomainError
 from saas.domain.monitoring import MonitorThresholds
+from saas.domain.replenishment import (DEFAULT_DEADLINE_HOURS, DEFAULT_INTERVAL_SECONDS, DEFAULT_MAX_TASKS, MAX_DEADLINE_HOURS,
+                                       MIN_DEADLINE_HOURS)
 from saas.domain.retention import RetentionPolicy
 from saas.domain.secret import Secret
 from saas.domain.upgrade import FAILURES, UpgradeOutcome
@@ -175,6 +182,25 @@ def _parser() -> argparse.ArgumentParser:
     trial.add_argument('--connection', required=True, help='the public id of the connection whose data the run reads')
     trial.add_argument('--date', required=True, help='the business day, YYYY-MM-DD')
     trial.add_argument('--owner-login', help='the manager in whose name the run is requested; the first manager of the store when missing')
+    replenishment = commands.add_parser('replenishment-register', help='bind one product, one supplier and one warehouse of a customer store '
+                                                                        'as a replenishment environment and switch on the monitor that watches it')
+    replenishment.add_argument('--tenant', required=True)
+    replenishment.add_argument('--store', required=True, help='the public id of the store in the customer database')
+    replenishment.add_argument('--warehouse', required=True, help='the code of the warehouse')
+    replenishment.add_argument('--product', required=True, help='the internal reference of the product')
+    replenishment.add_argument('--supplier', required=True, help='the exact name of the supplier; it is made when the customer has none of that name')
+    replenishment.add_argument('--supplier-email', help='the address of a supplier that is made; a supplier that is found keeps its own')
+    replenishment.add_argument('--unit-price', type=int, required=True, help='the price of one piece, in the smallest unit of the currency')
+    replenishment.add_argument('--reorder-point', type=int, required=True, help='start replenishing when the available stock is below this many pieces')
+    replenishment.add_argument('--target-qty', type=int, required=True, help='replenish up to this many pieces')
+    replenishment.add_argument('--budget', type=int, required=True, help='the most one purchase may cost, in the smallest unit of the currency')
+    replenishment.add_argument('--interval-seconds', type=int, default=DEFAULT_INTERVAL_SECONDS, help='how often the monitor looks at the stock')
+    replenishment.add_argument('--max-tasks', type=int, default=DEFAULT_MAX_TASKS, help='how many tasks the monitor may start in all')
+    replenishment.add_argument('--deadline-hours', type=int, default=DEFAULT_DEADLINE_HOURS,
+                               help=f'how long a goal has once the monitor starts it, from {MIN_DEADLINE_HOURS} to {MAX_DEADLINE_HOURS} hours; '
+                                    'the owner has 24 hours to approve a purchase')
+    replenishment.add_argument('--name', help='the name of the environment; made from the product when missing')
+    replenishment.add_argument('--owner-login', help='the replenishment manager who owns it; the first one of the store when missing')
     for name in TENANT_COMMANDS:
         sub = commands.add_parser(name, help=f'{name} a tenant')
         sub.add_argument('--tenant', required=True)
@@ -224,6 +250,7 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument('--format', choices=('json', 'csv'), default='json')
     commands.add_parser('leases', help='list the worker leases (who serves which tenant workload)')
     commands.add_parser('schedule-assignments', help='list the tenants whose delivered workflows a schedule service has to run')
+    commands.add_parser('monitor-assignments', help='list the tenants whose replenishment monitors a monitor service has to watch')
     usage = commands.add_parser('model-usage', help='show the model budget and use of a tenant for a month')
     usage.add_argument('--tenant', required=True)
     usage.add_argument('--period', help='YYYY-MM, the current month when missing')
@@ -300,6 +327,12 @@ def _run(args, plane):
         return plane.request_trial_run.execute(RequestTrialRunRequest(
             tenant_id=args.tenant, store_ref=args.store, workflow=args.workflow, connection_ref=args.connection, business_date=args.date,
             owner_login=args.owner_login))
+    if args.command == 'replenishment-register':
+        return plane.register_replenishment.execute(RegisterReplenishmentRequest(
+            tenant_id=args.tenant, store_ref=args.store, warehouse_code=args.warehouse, product_code=args.product, supplier_name=args.supplier,
+            unit_price_minor=args.unit_price, reorder_point=args.reorder_point, target_qty=args.target_qty, budget_minor=args.budget,
+            supplier_email=args.supplier_email, interval_seconds=args.interval_seconds, max_tasks=args.max_tasks, name=args.name,
+            owner_login=args.owner_login, deadline_hours=args.deadline_hours))
     if args.command == 'cells':
         return list(plane.list_cells.execute())
     if args.command == 'plan-closure':
@@ -355,6 +388,8 @@ def _run(args, plane):
             max_failures=args.max_failures, include_templates=not args.no_templates))
     if args.command == 'schedule-assignments':
         return list(plane.schedule_assignments.execute())
+    if args.command == 'monitor-assignments':
+        return list(plane.monitor_assignments.execute())
     if args.command == 'monitor':
         return plane.cell_health.execute(CellHealthRequest(gateway_url=args.gateway_url, period=args.period))
     if args.command == 'export-usage':

@@ -8,19 +8,22 @@ printed, because that output can contain API keys."""
 import json
 import re
 import subprocess
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TypeVar
 
-from saas.application.dtos import ConnectionRegistered, TrialRunRequested
-from saas.application.errors import ConnectorRefusedError, OdooCommandError, TrialRunRefusedError
+from saas.application.dtos import ConnectionRegistered, ReplenishmentRegistered, TrialRunRequested
+from saas.application.errors import ConnectorRefusedError, OdooCommandError, ReplenishmentRefusedError, TrialRunRefusedError
 from saas.domain.acceptance import AcceptanceFacts, StoreFacts, WorkflowFacts
+from saas.domain.replenishment import ReplenishmentTerms
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
 
 SCRIPTS = Path(__file__).with_name('odoo_scripts')
 MARKER = 'SAAS_RESULT:'
 _REFUSAL = re.compile(r'[a-z][a-z0-9_]{0,63}')
+T = TypeVar('T')
 
 
 def _utc_text(moment: datetime) -> str:
@@ -60,7 +63,8 @@ def _store_facts(item: dict) -> StoreFacts:
     if not isinstance(item['members'], list):
         raise ValueError('members is not a list')
     counts = {name: None if item[name] is None else _whole(item[name])
-              for name in ('connections', 'catalog_collections', 'order_collections', 'reconciled_days')}
+              for name in ('connections', 'catalog_collections', 'order_collections', 'reconciled_days', 'replenishment_environments',
+                           'replenishment_monitors', 'pos_warehouse_mismatches', 'pos_product_faults')}
     return StoreFacts(store_ref=_text(item['store_ref']), name=_text(item['name']), managers=_whole(item['managers']),
                       members=frozenset(_text(login) for login in item['members']), workflows=workflows,
                       live_connections=_live_connections(item['live_connections']), **counts)
@@ -97,6 +101,20 @@ def _acceptance_facts(result: dict) -> AcceptanceFacts:
         tool_packs=_packs_of(result.get('tool_packs')),
         setup={step: held for step, held in setup.items() if type(held) is bool} if isinstance(setup, dict) else None,
         stores=_stores_of(result.get('stores')))
+
+
+def _answered(result: object, refusal: type[Exception], what: str, parse: Callable[[dict], T]) -> T:
+    """The reply of a script that may refuse. A refusal carries its code and raises `refusal`. A reply that is not shaped as agreed
+    (not an object, a part missing or of the wrong kind) is an OdooCommandError that names `what` was asked."""
+    refused = result.get('refused') if isinstance(result, dict) else None
+    if isinstance(refused, str) and _REFUSAL.fullmatch(refused):
+        raise refusal(refused)
+    if refused is None:
+        try:
+            return parse(result)
+        except (KeyError, TypeError, ValueError):
+            pass
+    raise OdooCommandError(f'the tenant database did not answer {what} as agreed')
 
 
 class OdooShellTenantAdmin:
@@ -150,15 +168,8 @@ class OdooShellTenantAdmin:
         result = self._run(database, 'register_connection', {
             'store_ref': store_ref, 'provider': provider, 'merchant_ref': merchant_ref, 'name': name, 'mode': mode,
             'credential_ref': credential_ref, 'fulfilment': fulfilment, 'owner_login': owner_login})
-        refused = result.get('refused') if isinstance(result, dict) else None
-        if isinstance(refused, str) and _REFUSAL.fullmatch(refused):
-            raise ConnectorRefusedError(refused)
-        if refused is None:
-            try:
-                return ConnectionRegistered(_text(result['connection_ref']), _truth(result['created']), _text(result['owner_login']))
-            except (KeyError, TypeError, ValueError):
-                pass
-        raise OdooCommandError('the tenant database did not answer the registration of the connection as agreed')
+        return _answered(result, ConnectorRefusedError, 'the registration of the connection', lambda reply: ConnectionRegistered(
+            _text(reply['connection_ref']), _truth(reply['created']), _text(reply['owner_login'])))
 
     def request_trial_run(self, database: str, *, store_ref: str, workflow: str, connection_ref: str, business_date: str,
                           owner_login: str | None) -> TrialRunRequested:
@@ -166,15 +177,22 @@ class OdooShellTenantAdmin:
         result = self._run(database, 'trial_run', {
             'store_ref': store_ref, 'workflow': workflow, 'connection_ref': connection_ref, 'business_date': business_date,
             'owner_login': owner_login})
-        refused = result.get('refused') if isinstance(result, dict) else None
-        if isinstance(refused, str) and _REFUSAL.fullmatch(refused):
-            raise TrialRunRefusedError(refused)
-        if refused is None:
-            try:
-                return TrialRunRequested(_text(result['run_ref']), _text(result['version_ref']), _text(result['owner_login']))
-            except (KeyError, TypeError, ValueError):
-                pass
-        raise OdooCommandError('the tenant database did not answer the request of the trial run as agreed')
+        return _answered(result, TrialRunRefusedError, 'the request of the trial run', lambda reply: TrialRunRequested(
+            _text(reply['run_ref']), _text(reply['version_ref']), _text(reply['owner_login'])))
+
+    def register_replenishment(self, database: str, *, store_ref: str, terms: ReplenishmentTerms, owner_login: str | None,
+                               worker_login: str) -> ReplenishmentRegistered:
+        """Implements ReplenishmentAdminPort. Money and quantities go as text, as the module keeps them. Nothing is sent to a supplier."""
+        result = self._run(database, 'register_replenishment', {
+            'store_ref': store_ref, 'owner_login': owner_login, 'worker_login': worker_login, 'warehouse_code': terms.warehouse_code,
+            'product_code': terms.product_code, 'supplier_name': terms.supplier_name, 'supplier_email': terms.supplier_email,
+            'unit_price_minor': str(terms.unit_price_minor), 'reorder_point': str(terms.reorder_point), 'target_qty': str(terms.target_qty),
+            'budget_minor': str(terms.budget_minor), 'interval_seconds': terms.interval_seconds, 'max_tasks': terms.max_tasks,
+            'deadline_hours': terms.deadline_hours, 'name': terms.name, 'monitor_name': terms.monitor_name})
+        return _answered(result, ReplenishmentRefusedError, 'the replenishment registration', lambda reply: ReplenishmentRegistered(
+            _text(reply['environment_ref']), _text(reply['monitor_ref']), _truth(reply['environment_created']),
+            _truth(reply['monitor_created']), _truth(reply['supplier_created']), _text(reply['owner_login']),
+            _whole(reply['environments']), _whole(reply['monitors'])))
 
     def inspect(self, database: str, roles: Sequence[ServiceRole] = (), keys: Mapping[str, Secret] | None = None,
                 admin_password: Secret | None = None) -> dict:

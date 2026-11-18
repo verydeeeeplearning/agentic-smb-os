@@ -6,7 +6,7 @@ from odoo import api, fields, models
 from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, iso, lookup, money, now, remember, role
 from .. import portfolio_contract as contract
 from .budget import rule
-from .replenishment import BOUNDARY, quantity, whole
+from .replenishment import BOUNDARY, CUSTOMER, VIRTUAL, quantity, read_stock
 
 
 MANAGER = 'agentic_smb_replenishment.group_replenishment_manager'
@@ -28,7 +28,7 @@ STATES = [('not_scanned', '감시 시작 전'), ('healthy', '재고 충분'), ('
     ('external_task', '기존 별도 업무 진행 중'),
     ('external_incoming', '별도 예정 입고 확인 필요'), ('limit_reached', '자동 업무 생성 상한 도달'),
     ('shared_budget_blocked', '공동 예산 부족으로 대기'), ('awaiting_portfolio', '포트폴리오 판단 대기'),
-    ('portfolio_held', '포트폴리오 판단으로 보류'), ('awaiting_replan', '대안 공급자 판단 대기')]
+    ('portfolio_held', '포트폴리오 판단으로 보류'), ('awaiting_replan', '대안 공급자 판단 대기'), ('read_failed', '재고 읽기 실패')]
 
 
 class ReplenishmentMonitor(models.Model):
@@ -219,6 +219,8 @@ class ReplenishmentMonitor(models.Model):
             environment = environment._validate()
             if environment.owner_id != self.env.user:
                 raise ControlError('monitor_owner_required', 403)
+            if limit and environment.mode != VIRTUAL:
+                raise ControlError('invalid_monitor_policy', 422)  # a portfolio decision serves virtual environments only
             reorder, target, budget = quantity(item['reorder_point']), quantity(item['target_qty']), money(item['budget_minor'])
             if reorder > target or budget > 100000000:
                 raise ControlError('invalid_monitor_policy', 422)
@@ -227,7 +229,7 @@ class ReplenishmentMonitor(models.Model):
             environments |= environment
             policies.append((environment, item))
         first = environments[0]
-        if any(e.store_id != first.store_id or e.company_id != first.company_id for e in environments):
+        if any(e.store_id != first.store_id or e.company_id != first.company_id or e.mode != first.mode for e in environments):
             raise ControlError('monitor_environment_scope', 403)
         if worker not in first.store_id.sudo().member_ids or first.company_id not in worker.company_ids:
             raise ControlError('monitor_worker_required', 403)
@@ -255,6 +257,32 @@ class ReplenishmentMonitor(models.Model):
         return monitor
 
     @atomic
+    def _register_customer_monitor(self, environment, *, name, reorder_point, target_qty, budget_minor, interval_seconds, max_tasks, worker):
+        """Watch one customer environment and switch the monitor on, or return the monitor that is there with the same policy.
+
+        The caller owns the environment. A monitor of that environment with another policy is refused and nothing is changed."""
+        role(self.env, MANAGER)
+        environment = environment.with_env(self.env)._validate(mode=CUSTOMER)
+        if environment.owner_id != self.env.user:
+            raise ControlError('monitor_owner_required', 403)
+        line = self.env['smb.replenishment.monitor.line'].search([('environment_id', '=', environment.id)], limit=1)
+        if line:
+            monitor = line.monitor_id
+            # The owner needs no comparing: only the owner of the environment, who is the caller, can have made its monitor.
+            if (len(monitor.line_ids), monitor.worker_id, monitor.interval_seconds, monitor.max_tasks, monitor.shared_budget_minor,
+                    monitor.portfolio_cost_limit_micro, line.reorder_point, line.target_qty, line.budget_minor) != (
+                    1, worker, interval_seconds, max_tasks, '0', 0, reorder_point, target_qty, budget_minor):
+                raise ControlError('monitor_exists_with_other_policy')
+            if not monitor.enabled:
+                monitor._enable()
+            return monitor, False
+        monitor = self._create_monitor(name, [{'environment_ref': environment.public_id, 'reorder_point': reorder_point,
+            'target_qty': target_qty, 'budget_minor': budget_minor}], interval_seconds, max_tasks, worker,
+            'register:' + environment.public_id)
+        monitor._enable()
+        return monitor, True
+
+    @atomic
     def _enable(self):
         monitor = self._manager_scope()
         monitor._lock()
@@ -280,6 +308,13 @@ class ReplenishmentMonitor(models.Model):
         monitor._set({'epoch': monitor.epoch + 1})
         return monitor
 
+    @api.model
+    def _enabled_list(self):
+        """The monitors a monitor service has to scan for the calling worker: switched on and assigned to that account. Only reads."""
+        role(self.env, WORKER)
+        monitors = self.search([('enabled', '=', True), ('worker_id', '=', self.env.uid)], order='id')
+        return {'monitors': [{'monitor_ref': monitor.public_id, 'interval_seconds': monitor.interval_seconds} for monitor in monitors]}
+
     @atomic
     def _scan(self):
         monitor = self._worker_scope()
@@ -293,9 +328,14 @@ class ReplenishmentMonitor(models.Model):
         shared = int(monitor.shared_budget_minor)
         holds = monitor._hold_pairs() if shared else []
         for line in monitor.line_ids.sorted('id'):
-            row = line._product_row()
+            row = line._read_row()
             task = line.current_task_id
-            if task and task.run_ids.filtered(lambda r: r.status == 'running'):
+            if row['state'] == 'read_failed':
+                # One product that cannot be read does not stop the others; it is recorded once for as long as the reason stays the same.
+                if (line.observed or {}).get('error') != row['error']:
+                    monitor._event('replenishment.monitor_line_failed', {'monitor_ref': monitor.public_id,
+                        'monitor_thread_ref': monitor.monitor_thread_ref, 'line_ref': line.public_id, 'error': row['error']})
+            elif task and task.run_ids.filtered(lambda r: r.status == 'running'):
                 row['state'] = 'recovering'
             elif task and task.run_ids.mapped('call_ids').filtered(lambda c: c.status != 'settled' or c.overrun):
                 row['state'] = 'usage_unresolved'
@@ -332,7 +372,7 @@ class ReplenishmentMonitor(models.Model):
                 owner_env = self.with_user(monitor.owner_id).with_context(
                     allowed_company_ids=[monitor.company_id.id]).with_company(monitor.company_id).env
                 task = owner_env['smb.replenishment.task']._new(line.environment_id, line.target_qty, line.budget_minor,
-                    current + timedelta(hours=2), 'monitor:' + line.public_id + ':' + str(generation))
+                    current + timedelta(hours=line.environment_id._deadline_hours()), 'monitor:' + line.public_id + ':' + str(generation))
                 task._set({'monitor_line_id': line.id, 'monitor_generation': generation})
                 line._set({'current_task_id': task.id, 'generation': generation})
                 if shared:
@@ -365,8 +405,11 @@ class ReplenishmentMonitor(models.Model):
             'policy_revision': monitor.policy_revision,
             'maximum_model_exposure_micro_usd': monitor.max_tasks * 24000,
             'last_scan_at': iso(monitor.last_scan_at), 'next_scan_at': iso(monitor.next_scan_at),
-            'products': [line.observed or line._product_row() for line in monitor.line_ids.sorted('id')],
-            'task_refs': queue.mapped('public_id'), 'boundary': dict(BOUNDARY)}
+            'products': [line.observed or line._read_row() for line in monitor.line_ids.sorted('id')],
+            'task_refs': queue.mapped('public_id'), 'boundary': monitor._boundary()}
+
+    def _boundary(self):
+        return self.line_ids[:1].environment_id._boundary()
 
     def action_enable(self):
         self._enable()
@@ -416,16 +459,51 @@ class ReplenishmentMonitorLine(models.Model):
         needed = max(int(line.target_qty) - inventory['free'] - inventory['incoming'], 0)
         return rule(contract.reservation_amount, needed, int(line.environment_id.unit_price_minor), int(line.budget_minor))
 
+    def _row_base(self):
+        """The keys that every product row has, whether the stock of the line could be read or not. The caller has scoped the line."""
+        return {'line_ref': self.public_id, 'environment_ref': self.environment_id.public_id,
+            'reorder_point': int(self.reorder_point), 'target': int(self.target_qty), 'budget': self.budget_minor,
+            'state': 'not_scanned', 'task_ref': self.current_task_id.public_id or None, 'generation': self.generation}
+
     def _product_row(self):
         line = self._scope(active=True)
         environment = line.environment_id._validate()
         product = environment.product_id.sudo().with_company(line.company_id).with_context(warehouse_id=environment.warehouse_id.id)
-        product.invalidate_recordset(['qty_available', 'free_qty', 'incoming_qty'])
-        return {'line_ref': line.public_id, 'environment_ref': environment.public_id,
-            'product_name': product.display_name, 'inventory': {'onhand': whole(product.qty_available),
-                'free': whole(product.free_qty), 'incoming': whole(product.incoming_qty)},
-            'reorder_point': int(line.reorder_point), 'target': int(line.target_qty), 'budget': line.budget_minor,
-            'state': 'not_scanned', 'task_ref': line.current_task_id.public_id or None, 'generation': line.generation}
+        return dict(line._row_base(), product_name=product.display_name, inventory=read_stock(product, environment.mode))
+
+    def _read_row(self):
+        """The product row of this line, or a `read_failed` row that names why its stock could not be read.
+
+        A refusal of the module (stock that is not a whole number, a setup the mode does not accept) stays with this line, so the
+        other lines of the monitor are still decided. The reading writes nothing, so there is nothing to undo."""
+        line = self._scope(active=True)
+        try:
+            return line._product_row()
+        except ControlError as error:
+            return dict(line._row_base(), state='read_failed', error=error.code)
+
+    @atomic
+    def _reopen(self):
+        """The owner lets the line start a goal again after the goal it had ended as failed or cancelled.
+
+        The ended goal stays in the history. The next scan starts a new goal only if the stock is still short, so a reopened line
+        never orders by itself: an owner who declined or let a purchase expire decides here that the Agent may ask again."""
+        role(self.env, MANAGER)
+        line = self._scope(active=True)
+        monitor = line.monitor_id._manager_scope()
+        monitor._lock()
+        task = line.current_task_id
+        if task.status not in ('failed', 'cancelled'):
+            raise ControlError('monitor_line_not_reopenable', 409)
+        line._set({'current_task_id': False, 'held_reason': False})
+        monitor._set({'epoch': monitor.epoch + 1, 'next_scan_at': now(self.env)})
+        monitor._event('replenishment.monitor_line_reopened', {'monitor_ref': monitor.public_id,
+            'monitor_thread_ref': monitor.monitor_thread_ref, 'line_ref': line.public_id, 'task_ref': task.public_id,
+            'generation': line.generation})
+        return line
+
+    def action_reopen(self):
+        self._reopen()
 
 
 class MonitoredReplenishmentTask(models.Model):
@@ -453,11 +531,22 @@ class MonitoredReplenishmentTask(models.Model):
             self.budget_hold_id._settle()
         return result
 
+    def _commit_budget(self, count):
+        hold = self.budget_hold_id
+        if hold.state == 'reserved' and count:
+            hold._commit(count * int(self._unit_price()))
+
+    def _effect_scope(self):
+        task = super()._effect_scope()
+        if task.monitor_line_id:
+            task.monitor_line_id.monitor_id._effect_guard()
+        return task
+
     def _create_purchase(self, count):
         task = self._guard()
-        hold = task.budget_hold_id
-        if hold.state == 'reserved' and count:
-            hold._commit(count * int(task._unit_price()))
+        if not task.environment_id.sudo().approval_required:
+            # A purchase that waits for the owner keeps its reservation; the approval commits it (`_approve`).
+            task._commit_budget(count)
         return super()._create_purchase(count)
 
     @atomic
@@ -495,6 +584,11 @@ class MonitoredReplenishmentTask(models.Model):
                     and (facts['purchase']['state'] == 'cancel' or facts['purchase']['outstanding_qty'] == 0)
                     and facts['inventory']['free'] < int(self.target_qty)):
                 return True
+            if (self.last_basis_hash and self.environment_id.sudo().mode == CUSTOMER
+                    and self._purchase_in_force(facts) and facts['purchase']['outstanding_qty']):
+                # The purchase waits for the owner or the supplier and the Agent can only wait too, so a sale that
+                # changes the stock alone opens no decision; it would use a model call and one of the 8 runs of the goal.
+                return self.last_basis_hash != self._basis_digest(facts)
             verified = self.run_ids.filtered(lambda r: r.status == 'verified' and r.effect_receipt).sorted('id', reverse=True)[:1]
             if verified:
                 baseline = dict(verified.effect_receipt['facts_after'])

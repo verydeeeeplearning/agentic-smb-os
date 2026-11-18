@@ -1,0 +1,227 @@
+{
+  "checks": {
+    "no customer is listed for a monitor service before one exists": true,
+    "the customer is active on revision 1 with the accounts of the collection and of the monitor": true,
+    "the control plane lists the customer for a monitor service and for no schedule service": true,
+    "the store has the owner and the three service accounts as members, and each of the three products has 10 pieces on hand and free": true,
+    "the operator registered the connection of the store at the provider: its keys are kept by the control plane under a name it printed": true,
+    "the owner mapped the three provider product codes to the three products": true,
+    "before the replenishment is registered the acceptance is not reached, and the checks of the registration fail": true,
+    "the registration made three environments and three monitors that are on, with one supplier, and no goal, run or purchase yet": true,
+    "the monitor service serves the customer and looks at the three monitors, and with 10 pieces everywhere nothing starts": true,
+    "every monitor line is healthy before the sale": true,
+    "the business day was collected: two orders became confirmed sales orders, one is cancelled and one item has no product code": true,
+    "after the sale the stock on hand and the free stock fell together to 8, 9 and 9, and nothing is on its way": true,
+    "each goal was decided by the real model: one verified real run each, and every goal waits for the owner": true,
+    "each draft purchase orders the target minus the free stock (4, 3 and 3 pieces) at the registered price, and nothing is confirmed": true,
+    "while the owner has not decided the three lines are no longer healthy": true,
+    "the employee and the owner are refused when they confirm or approve a draft of the Agent by hand, and the drafts stay drafts": true,
+    "the owner sees the menu of the approvals with three open requests and can open the three decisions, the employee has no such menu": true,
+    "the job that ends requests that waited too long is on, every 15 minutes": true,
+    "the owner approved the water on the screen: the request is confirmed and the purchase is confirmed": true,
+    "the confirmed purchase brought no stock yet": true,
+    "the employee received the 4 pieces in Odoo: on hand and free are 12": true,
+    "the real model closed the goal after the receipt: the goal succeeded with the verified stock target, and no new purchase was made": true,
+    "the owner declined the ramen on the screen: the request is declined, the draft purchase is cancelled and the goal failed": true,
+    "nothing started the ramen again: still one goal and no further run": true,
+    "approving the request that waited past its time is refused and changes nothing": true,
+    "the expiry job ended exactly that request, cancelled the draft and failed the goal": true,
+    "the three goals stay as they ended, and the lines show it: no new run, no new purchase, the water line healthy again": true,
+    "the acceptance of the package is reached, the three checks that tie the POS to the replenishment included": true,
+    "stock below zero is read by the Agent as 0 with a warning, while Odoo reports the negative number": true,
+    "four decisions of the real model were used (3 calls each) and nothing is on hold": true,
+    "no service key, gateway token, provider key or password is in a log or a trace": true,
+    "none of them is in any table of the customer database": true,
+    "none of them is in any table of the control database": true,
+    "none of them is in any table of the runtime database": true
+  },
+  "timings_seconds": {
+    "provision the package": 116.2,
+    "shell setup": 6.6,
+    "register the POS connector": 5.2,
+    "shell map": 5.1,
+    "wait for the Odoo server": 0.5,
+    "register SKU-WATER-500": 4.1,
+    "register SKU-RAMEN-01": 4.8,
+    "register SKU-UMBRELLA": 5.1,
+    "shell lines": 4.2,
+    "collect the business day": 1.6,
+    "shell stock-after-sale": 4.8,
+    "shell confirm-SKU-WATER-500": 4.8,
+    "shell confirm-SKU-RAMEN-01": 4.3,
+    "shell confirm-SKU-UMBRELLA": 4.4,
+    "shell screen": 4.4,
+    "shell approve-water": 5.1,
+    "shell stock-confirmed": 3.9,
+    "shell receive": 4.2,
+    "shell decline-ramen": 4.4,
+    "shell approve-umbrella-late": 4.0,
+    "shell expire": 3.9,
+    "shell negative": 3.6,
+    "scan the customer database": 1.7,
+    "scan the control database": 0.1,
+    "scan the runtime database": 0.1
+  },
+  "numbers": {
+    "business day": {
+      "day": "2026-11-17",
+      "timezone": "Asia/Seoul"
+    },
+    "stock before and after the sale": {
+      "before": {
+        "SKU-WATER-500": {
+          "qty_available": 10.0,
+          "free_qty": 10.0,
+          "incoming_qty": 0.0
+        },
+        "SKU-RAMEN-01": {
+          "qty_available": 10.0,
+          "free_qty": 10.0,
+          "incoming_qty": 0.0
+        },
+        "SKU-UMBRELLA": {
+          "qty_available": 10.0,
+          "free_qty": 10.0,
+          "incoming_qty": 0.0
+        }
+      },
+      "after": {
+        "SKU-WATER-500": {
+          "qty_available": 8.0,
+          "free_qty": 8.0,
+          "incoming_qty": 0.0
+        },
+        "SKU-RAMEN-01": {
+          "qty_available": 9.0,
+          "free_qty": 9.0,
+          "incoming_qty": 0.0
+        },
+        "SKU-UMBRELLA": {
+          "qty_available": 9.0,
+          "free_qty": 9.0,
+          "incoming_qty": 0.0
+        }
+      }
+    },
+    "monitor lines": {
+      "before": {
+        "SKU-WATER-500": {
+          "state": "healthy",
+          "task": null,
+          "reason": null,
+          "generation": 0
+        },
+        "SKU-RAMEN-01": {
+          "state": "healthy",
+          "task": null,
+          "reason": null,
+          "generation": 0
+        },
+        "SKU-UMBRELLA": {
+          "state": "healthy",
+          "task": null,
+          "reason": null,
+          "generation": 0
+        }
+      },
+      "while waiting": {
+        "SKU-WATER-500": {
+          "state": "active",
+          "task": "waiting",
+          "reason": "approval_pending",
+          "generation": 1
+        },
+        "SKU-RAMEN-01": {
+          "state": "active",
+          "task": "waiting",
+          "reason": "approval_pending",
+          "generation": 1
+        },
+        "SKU-UMBRELLA": {
+          "state": "active",
+          "task": "waiting",
+          "reason": "approval_pending",
+          "generation": 1
+        }
+      },
+      "at the end": {
+        "SKU-WATER-500": {
+          "state": "healthy",
+          "task": "succeeded",
+          "reason": "stock_target_verified",
+          "generation": 1
+        },
+        "SKU-RAMEN-01": {
+          "state": "failed",
+          "task": "failed",
+          "reason": "approval_declined",
+          "generation": 1
+        },
+        "SKU-UMBRELLA": {
+          "state": "failed",
+          "task": "failed",
+          "reason": "approval_expired",
+          "generation": 1
+        }
+      }
+    },
+    "screen": {
+      "owner_sees_menu": true,
+      "employee_sees_menu": false,
+      "owner_rows": [
+        {
+          "product": "[SKU-WATER-500] 생수 500ml",
+          "status": "pending",
+          "quantity": "4",
+          "amount": "2800"
+        },
+        {
+          "product": "[SKU-RAMEN-01] 컵라면",
+          "status": "pending",
+          "quantity": "3",
+          "amount": "3600"
+        },
+        {
+          "product": "[SKU-UMBRELLA] 우산",
+          "status": "pending",
+          "quantity": "3",
+          "amount": "15000"
+        }
+      ],
+      "owner_buttons": {
+        "approve": "smb.replenishment.approval.decision",
+        "decline": "smb.replenishment.approval.decision",
+        "withdraw": "smb.replenishment.approval.decision"
+      },
+      "employee_rows": "AccessError",
+      "cron": [
+        [
+          true,
+          15,
+          "minutes"
+        ]
+      ]
+    },
+    "acceptance": {
+      "before": {
+        "outcome": "rejected",
+        "passed": 17,
+        "failed": 6,
+        "unknown": 0
+      },
+      "after": {
+        "outcome": "accepted",
+        "passed": 23,
+        "failed": 0,
+        "unknown": 0
+      }
+    },
+    "model usage": {
+      "calls": 12,
+      "used_micro_usd": 1832,
+      "held_micro_usd": 0,
+      "limit_micro_usd": 2000000
+    }
+  },
+  "tenant": "rp6b190e"
+}

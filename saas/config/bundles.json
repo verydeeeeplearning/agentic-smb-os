@@ -39,7 +39,13 @@
       "title": "재고 보충",
       "modules": ["agentic_smb_replenishment"],
       "tool_packs": ["inventory.replenishment"],
-      "requires": ["inventory.stock", "purchase.orders"]
+      "requires": ["inventory.stock", "purchase.orders"],
+      "checks": ["replenishment_account_joined", "replenishment_environment_registered", "replenishment_monitor_enabled"]
     }
+  ],
+  "cross_checks": [
+    {"check": "pos_replenishment_same_store", "bundles": ["pos.toss_sales", "inventory.replenishment"]},
+    {"check": "pos_warehouse_matches_environment", "bundles": ["pos.toss_sales", "inventory.replenishment"]},
+    {"check": "pos_mapped_products_storable", "bundles": ["pos.toss_sales", "inventory.replenishment"]}
   ]
 }

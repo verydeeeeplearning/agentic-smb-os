@@ -9,6 +9,9 @@ import unittest
 from datetime import timedelta
 from pathlib import Path
 import sys
+from unittest.mock import patch
+
+import requests
 
 import tenant_runtime
 
@@ -118,6 +121,63 @@ class ControlPlaneChoiceTest(unittest.TestCase):
             with self.subTest(key=key):
                 with self.assertRaises(SystemExit):
                     tenant_runtime.control_plane_settings({'tenant_id': 'cafe1', 'control_plane': {key: 'x'}})
+
+
+class ErrorCodeTest(unittest.TestCase):
+    """The code a worker logs for a failed call to the server of a tenant."""
+
+    def test_a_code_the_server_gave_is_kept_up_to_100_characters_and_any_other_error_is_only_the_fallback_so_that_no_host_name_is_logged(self):
+        self.assertEqual(tenant_runtime.error_code(RuntimeError('role_forbidden')), 'role_forbidden')
+        self.assertEqual(tenant_runtime.error_code(RuntimeError('x' * 300)), 'x' * 100)
+        self.assertEqual(tenant_runtime.error_code(requests.ConnectionError('http://secret-host.test/refused')), 'transport_error')
+        self.assertEqual(tenant_runtime.error_code(ValueError('http://secret-host.test/refused'), 'execution_error'), 'execution_error')
+
+
+class CellTenantSettingsTest(unittest.TestCase):
+    """A settings file that names a whole cell serves every tenant of the cell with the same shared settings."""
+
+    def test_a_tenant_of_a_cell_gets_the_shared_settings_and_the_control_plane_choices_of_the_cell_but_not_the_cell_itself(self):
+        cell = {'cell': {'control_plane': {'pg_port': 54329}}, 'mock_providers': {'toss_place': {'port': 18877}}}
+        settings = tenant_runtime.cell_tenant_settings(cell, 'cafe1')
+        self.assertEqual(settings, {'mock_providers': {'toss_place': {'port': 18877}},
+                                    'assignment': {'tenant_id': 'cafe1', 'control_plane': {'pg_port': 54329}}})
+        self.assertIn('cell', cell)  # the settings of the cell stay as they were
+        self.assertEqual(tenant_runtime.cell_tenant_settings({'cell': {}}, 'shop2'), {'assignment': {'tenant_id': 'shop2', 'control_plane': {}}})
+        self.assertEqual(tenant_runtime.cell_tenant_settings({'cell': {'control_plane': None}}, 'shop2')['assignment']['control_plane'], {})
+
+
+class RunPassesTest(unittest.TestCase):
+    """The loop around the passes of a service. Nothing here reads a settings file, opens a log or sleeps."""
+
+    def loop(self, *, stop_after=None, **options):
+        printed, slept, passes = [], [], []
+
+        def one_pass(settings):
+            passes.append(settings)
+            return {'status': 'served', 'tenants': []}
+
+        def sleep(seconds):
+            slept.append(seconds)
+            if stop_after is not None and len(slept) >= stop_after:
+                raise KeyboardInterrupt
+        with patch.object(tenant_runtime.time, 'sleep', sleep), patch('builtins.print', lambda *args, **kwargs: printed.append(args[0])):
+            try:
+                tenant_runtime.run_passes(one_pass, {'cell': {}}, **options)
+            except KeyboardInterrupt:
+                pass
+        return printed, slept, passes
+
+    def test_once_makes_one_pass_prints_its_outcome_as_one_json_line_and_stops_without_waiting(self):
+        printed, slept, passes = self.loop(once=True, interval=60)
+        self.assertEqual((passes, slept), ([{'cell': {}}], []))
+        self.assertEqual([json.loads(line) for line in printed], [{'status': 'served', 'tenants': []}])
+        self.assertNotIn('\n', printed[0])
+
+    def test_the_passes_follow_each_other_after_the_interval_and_never_closer_than_the_minimum(self):
+        self.assertEqual(tenant_runtime.MIN_INTERVAL_SECONDS, 5)
+        printed, slept, passes = self.loop(once=False, interval=20, stop_after=3)
+        self.assertEqual((len(printed), len(passes), slept), (3, 3, [20, 20, 20]))
+        self.assertEqual(self.loop(once=False, interval=1, stop_after=2)[1], [5, 5])
 
 
 class AssignedModeTest(unittest.TestCase):

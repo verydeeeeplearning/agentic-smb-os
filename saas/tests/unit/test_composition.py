@@ -27,9 +27,13 @@ class CompositionTest(unittest.TestCase):
                      'report_model_usage', 'show_plan_tool_packs', 'backup_dump', 'restore_backup', 'scheduled_backups', 'prune_backups',
                      'upgrade_cell', 'cell_health', 'export_usage', 'change_package', 'compute_package_closure',
                      'build_plan_template', 'run_acceptance', 'draft_package', 'list_bundles', 'register_connector', 'list_connectors',
-                     'list_cells', 'request_trial_run', 'check_custom_module'):
+                     'list_cells', 'request_trial_run', 'check_custom_module', 'register_replenishment'):
             with self.subTest(use_case=name):
                 self.assertTrue(hasattr(getattr(plane, name), 'execute'))
+
+    def test_the_replenishment_registration_knows_the_service_account_that_runs_the_monitor(self):
+        plane = ControlPlane(ControlPlaneSettings(pg_port=1))
+        self.assertEqual({role.name: role.login for role in plane.register_replenishment._roles}['replenishment_worker'], 'svc_replenishment_worker')
 
     def test_the_gateway_is_built_from_a_key_file_and_listens_where_it_is_told(self):
         with tempfile.TemporaryDirectory() as directory:

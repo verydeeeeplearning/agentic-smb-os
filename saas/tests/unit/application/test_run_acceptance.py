@@ -9,11 +9,12 @@ from saas.application.errors import AcceptanceNotApplicableError, DatabaseOperat
 from saas.domain.acceptance import ACCEPTED, FAILED, INCOMPLETE, PASSED, REJECTED, UNKNOWN, StoreFacts, WorkflowFacts
 from saas.domain.connector import InvalidConnectorError
 from saas.domain.errors import InvalidTenantStateError
-from saas.domain.package import BundleCatalog, PackageSpec
-from saas.tests.fakes import ROLES, FakeBundles, World
+from saas.domain.package import CROSS_CHECKS, BundleCatalog, CrossCheck, PackageSpec
+from saas.application.run_acceptance import RunAcceptance
+from saas.tests.fakes import REPLENISHMENT_WORKER, ROLES, FakeBundles, World
 from saas.tests.wiring import change_package, provision_tenant, run_acceptance, suspend_tenant
 
-CORE, SALES, CRM = 'platform.core', 'shop.sales', 'crm.pipeline'
+CORE, SALES, CRM, REPLENISH = 'platform.core', 'shop.sales', 'crm.pipeline', 'inventory.replenishment'
 CLOSE = 'shop.daily_close'
 INSTALLS = {'sale': {'sale', 'kr_sale'}, 'crm': {'crm'}}
 DATABASE = 'smb_os_t_cafe1'
@@ -56,6 +57,59 @@ class AcceptanceCase(unittest.TestCase):
     @staticmethod
     def verdicts(report):
         return {f'{item.owner}:{item.check}' + (f':{item.subject}' if item.subject else ''): item.verdict for item in report.items}
+
+
+class ReplenishmentAcceptanceTest(AcceptanceCase):
+    """A package with the replenishment bundle is accepted only when every store has an environment, a monitor that is on and the worker."""
+
+    ROLES = ROLES + (REPLENISHMENT_WORKER,)
+    MEMBERS = frozenset({'owner', 'svc_control_worker', 'svc_replenishment_worker'})
+    KEYS = tuple(f'{REPLENISH}:{check}' for check in ('replenishment_account_joined', 'replenishment_environment_registered',
+                                                      'replenishment_monitor_enabled'))
+
+    def setUp(self):
+        super().setUp()
+        provision_tenant(self.world, roles=self.ROLES).execute_package(
+            ProvisionPackageRequest('req-cafe1', package(bundles=(CORE, REPLENISH), workflows=())))
+
+    def accept(self):
+        w = self.world
+        return RunAcceptance(w.registry, w.registry, w.bundles, w.providers, w.databases, w.admin, w.registry, w.clock,
+                             self.ROLES).execute(AcceptanceRequest('cafe1'))
+
+    def facts(self, **changes):
+        self.world.admin.stores[DATABASE] = (store(members=self.MEMBERS, workflows={}, live_connections={}, **changes),)
+
+    def test_before_the_registration_the_environment_and_the_monitor_are_missing_and_nothing_else_fails(self):
+        self.facts(replenishment_environments=0, replenishment_monitors=0)
+        verdicts = self.verdicts(self.accept())
+        self.assertEqual([verdicts[key] for key in self.KEYS], [PASSED, FAILED, FAILED])
+        self.assertEqual(sorted(key for key, verdict in verdicts.items() if verdict != PASSED), sorted(self.KEYS[1:]))
+
+    def test_after_the_registration_the_environment_is_accepted(self):
+        self.facts(replenishment_environments=1, replenishment_monitors=1)
+        report = self.accept()
+        self.assertEqual((report.outcome, report.failed, report.unknown), (ACCEPTED, 0, 0))
+
+    def test_a_monitor_that_is_off_or_a_worker_outside_the_store_fails_only_its_own_check(self):
+        self.facts(replenishment_environments=1, replenishment_monitors=0)
+        self.assertEqual([key for key, verdict in self.verdicts(self.accept()).items() if verdict == FAILED], [self.KEYS[2]])
+        self.world.admin.stores[DATABASE] = (store(members=self.MEMBERS - {'svc_replenishment_worker'}, workflows={}, live_connections={},
+                                                   replenishment_environments=1, replenishment_monitors=1),)
+        self.assertEqual([key for key, verdict in self.verdicts(self.accept()).items() if verdict == FAILED], [self.KEYS[0]])
+
+    def test_counts_that_could_not_be_read_leave_the_two_checks_unknown(self):
+        self.facts(replenishment_environments=None, replenishment_monitors=None)
+        verdicts = self.verdicts(self.accept())
+        self.assertEqual([verdicts[key] for key in self.KEYS], [PASSED, UNKNOWN, UNKNOWN])
+
+    def test_a_package_without_the_bundle_is_not_asked(self):
+        w = World(effects=dict(INSTALLS))
+        provision_tenant(w, roles=self.ROLES).execute_package(ProvisionPackageRequest('req-cafe1', package()))
+        w.admin.stores[DATABASE] = (store(members=self.MEMBERS),)
+        report = RunAcceptance(w.registry, w.registry, w.bundles, w.providers, w.databases, w.admin, w.registry, w.clock,
+                               self.ROLES).execute(AcceptanceRequest('cafe1'))
+        self.assertFalse([item for item in report.items if 'replenishment' in item.check])
 
 
 class RunAcceptanceTest(AcceptanceCase):
@@ -242,6 +296,67 @@ class LiveConnectionRunTest(AcceptanceCase):
         self.assertEqual(len(second.items), len(first.items) + 1)
         kept = self.world.registry.list_acceptance_checks('cafe1')
         self.assertEqual([len(record.results) for record in kept], [len(first.items), len(second.items)])
+
+
+class BundlesWithAPosLink:
+    """The bundles of the fakes, with the three checks that join the sales bundle and the replenishment bundle."""
+
+    def load(self):
+        return BundleCatalog(FakeBundles().load().bundles, tuple(CrossCheck(check, (SALES, REPLENISH)) for check in CROSS_CHECKS))
+
+
+class PosReplenishmentAcceptanceTest(AcceptanceCase):
+    """A package with both bundles is accepted only when the two are joined in one store, one warehouse and products that hold stock."""
+
+    ROLES = ROLES + (REPLENISHMENT_WORKER,)
+    MEMBERS = frozenset({'owner', 'svc_control_worker', 'svc_replenishment_worker'})
+    OWNER = f'{SALES}+{REPLENISH}'
+    KEYS = tuple(map(f'{OWNER}:{{}}'.format, CROSS_CHECKS))  # a generator in a class body cannot see OWNER
+
+    def setUp(self):
+        super().setUp()
+        self.world.bundles = BundlesWithAPosLink()
+        provision_tenant(self.world, roles=self.ROLES).execute_package(
+            ProvisionPackageRequest('req-cafe1', package(bundles=(CORE, SALES, REPLENISH))))
+
+    def accept(self):
+        w = self.world
+        return RunAcceptance(w.registry, w.registry, w.bundles, w.providers, w.databases, w.admin, w.registry, w.clock,
+                             self.ROLES).execute(AcceptanceRequest('cafe1'))
+
+    def facts(self, **changes):
+        values = dict(members=self.MEMBERS, replenishment_environments=1, replenishment_monitors=1, pos_warehouse_mismatches=0, pos_product_faults=0)
+        self.world.admin.stores[DATABASE] = (store(**dict(values, **changes)),)
+
+    def test_a_store_in_which_they_are_joined_is_accepted(self):
+        self.facts()
+        report = self.accept()
+        self.assertEqual([self.verdicts(report)[key] for key in self.KEYS], [PASSED, PASSED, PASSED])
+        self.assertEqual((report.outcome, report.failed, report.unknown), (ACCEPTED, 0, 0))
+
+    def test_each_break_of_the_link_fails_its_own_check_and_rejects_the_delivery(self):
+        for changes, failing in ((dict(connections=0), self.KEYS[0]), (dict(replenishment_environments=0, replenishment_monitors=0), self.KEYS[0]),
+                                 (dict(pos_warehouse_mismatches=1), self.KEYS[1]), (dict(pos_product_faults=1), self.KEYS[2])):
+            with self.subTest(changes=changes):
+                self.facts(**changes)
+                report = self.accept()
+                self.assertEqual([key for key in self.KEYS if self.verdicts(report)[key] == FAILED], [failing])
+                self.assertEqual(report.outcome, REJECTED)
+
+    def test_a_link_that_could_not_be_read_leaves_the_delivery_incomplete_and_never_accepted(self):
+        self.facts(pos_warehouse_mismatches=None, pos_product_faults=None)
+        report = self.accept()
+        self.assertEqual([self.verdicts(report)[key] for key in self.KEYS], [PASSED, UNKNOWN, UNKNOWN])
+        self.assertEqual(report.outcome, INCOMPLETE)
+
+    def test_a_package_without_the_replenishment_bundle_is_not_asked(self):
+        w = World(effects=dict(INSTALLS))
+        w.bundles = BundlesWithAPosLink()
+        provision_tenant(w, roles=self.ROLES).execute_package(ProvisionPackageRequest('req-cafe1', package()))
+        w.admin.stores[DATABASE] = (store(members=self.MEMBERS),)
+        report = RunAcceptance(w.registry, w.registry, w.bundles, w.providers, w.databases, w.admin, w.registry, w.clock,
+                               self.ROLES).execute(AcceptanceRequest('cafe1'))
+        self.assertFalse([item for item in report.items if item.owner == self.OWNER])
 
 
 if __name__ == '__main__':

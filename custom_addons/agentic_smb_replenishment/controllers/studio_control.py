@@ -13,16 +13,19 @@ class InventoryControlController(ReplenishmentController):
     def replenishment_task(self, reference, command, **body):
         if command not in ('start', 'recheck'):
             return super().replenishment_task(reference, command, **body)
+        boundary = dict(BOUNDARY)
+
         def execute():
             self._fields(body, ('sdk_versions',), ('execution_kind',))
             key = identifier(request.httprequest.headers.get('Idempotency-Key', ''))
             task = self._control_record('smb.replenishment.task', reference)
+            boundary.update(task._boundary())
             if not controlled(task):
                 if command == 'recheck':
                     raise ControlError('inventory_control_required', 422)
                 return task._start_run(body['sdk_versions'], key, body.get('execution_kind', 'real'))._as_payload()
             return task._start_or_observe(body['sdk_versions'], key, body.get('execution_kind', 'real'))
-        return self._control_call(WORKER, execute, boundary=BOUNDARY)
+        return self._control_call(WORKER, execute, boundary=boundary)
 
     @http.route()
     def replenishment_run(self, reference, command, **body):

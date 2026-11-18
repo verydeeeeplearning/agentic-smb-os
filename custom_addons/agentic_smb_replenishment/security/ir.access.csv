@@ -41,3 +41,7 @@ replenishment_portfolio_run_store,Portfolio run store,smb.replenishment.portfoli
 replenishment_portfolio_call_read,Portfolio call read,smb.replenishment.portfolio.call,agentic_smb.group_smb_user,r,
 replenishment_portfolio_call_company,Portfolio call company,smb.replenishment.portfolio.call,,crud,"[('company_id','in',company_ids)]"
 replenishment_portfolio_call_store,Portfolio call store,smb.replenishment.portfolio.call,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_approval_read,Replenishment approval read,smb.replenishment.approval,agentic_smb.group_smb_user,r,
+replenishment_approval_company,Replenishment approval company,smb.replenishment.approval,,crud,"[('company_id','in',company_ids)]"
+replenishment_approval_store,Replenishment approval store,smb.replenishment.approval,,crud,"[('store_id.member_ids','in',[user.id])]"
+replenishment_approval_decision_manager,Replenishment approval decision,smb.replenishment.approval.decision,agentic_smb_replenishment.group_replenishment_manager,crud,
