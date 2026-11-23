@@ -95,20 +95,20 @@ CI의 정적 검사에 `smb_runtime`을 포함했고, Odoo Docker에 `agentic_sm
 | 계획 | 확인한 근거 | 남은 구현과 확인 |
 |---|---|---|
 | P0 | 사용자 정의 항목의 복제·갱신·복원과 손실 감지, 한국어 메뉴와 확인 창, 재고 보충·POS 기준 실행을 확인했습니다. [P0 기록](PLAN_reinforce-p0-foundation.md#10-메모와-배운-점) | 매입 현황과 채팅의 일부 Odoo 기본 문구는 영문입니다. 설치 모듈 전반의 번역 범위는 확인하지 않았습니다. |
-| P1 | 결정 알림과 만료, 업무 진단 및 가상 발주·정산의 실제 모델 출력과 저장 결과를 대조했습니다. [P1 기록](PLAN_reinforce-p1-quick-fixes.md#10-메모와-배운-점) | 기존 결정 양식은 직렬화기에서 읽었습니다. 업그레이드 전 PostgreSQL에 남긴 실제 실행을 새 worker로 재개하는 결과는 확인하지 못했습니다. |
+| P1 | 결정 알림과 만료, 업무 진단 및 가상 발주·정산의 실제 모델 출력과 저장 결과를 대조했습니다. 이전 worker가 PostgreSQL에 남긴 규약 1 체크포인트를 새 worker가 재개했습니다. [P1 기록](PLAN_reinforce-p1-quick-fixes.md#10-메모와-배운-점) | — |
 | P2 | 실험 모듈 없는 템플릿 4개, 기존 DB 복제본의 자료 보존, 가상 대표의 역할과 발주 승인·입고를 확인했습니다. [P2 기록](PLAN_reinforce-p2-core-split-roles.md#10-메모와-배운-점) | 실제 대표 계정의 초대와 비밀번호 전달은 가상 계정 검증으로 대체했습니다. 실고객 전달 절차는 결정이 남았습니다. |
 | P3 | 위임 금액과 동시 승인, 만료, 이전 POS 대응 보존, ‘오늘’의 네 영역과 휴대폰 세 번 터치로 결정을 확인했습니다. P3에서 후속으로 넘긴 레시피 계산은 P5에서 구현하고 검증했습니다. [P3 기록](PLAN_reinforce-p3-decisions-rules.md#10-메모와-배운-점) | 운영 셀의 예약 알림 지연과 다량의 규칙 기록을 조회할 때의 성능 측정이 남았습니다. |
 | P4 | 실제 모델 자료 제안 4건을 확인했습니다. 보완 뒤 비관리자의 브라우저에서 128개 자료 가져오기, 형식 재사용, 빈 행 3개와 오류 30개의 원래 엑셀 행 번호를 확인했습니다. 제안 비용과 요청 거절도 확인했습니다. [P4 기록](PLAN_reinforce-p4-data-format.md#10-메모와-배운-점) | 실제 고객의 자료는 첫 고객 적용 때 확인합니다. |
 | P5 | 확정한 상품 레시피의 소요량을 workflow 시험과 운영 실행에서 계산했습니다. 실제 모델로 제안한 21시 업무를 게시해 132,000원 발주 초안을 확인했습니다. [계산 코드](../../custom_addons/agentic_smb_flow/models/flow_reads.py) | 가상 전송함에서 승인 경계와 중복 방지를 확인했습니다. 실제 외부 전송은 운영 검증 범위에 남아 있습니다. |
 | P6 | 가상 재고·POS의 한국 장부, 세무사 ZIP과 접근 제한을 확인했습니다. 휴대폰 폭 375px에서 붙여넣은 날짜·금액을 확인하고 질문에 답한 뒤 판매 초안 한 건에 상품 다섯 줄을 저장했습니다. [P6 기록](PLAN_reinforce-p6-input-money.md#10-메모와-배운-점) | 실제 고객의 주문 형식과 회계 프로그램의 가져오기는 고객 자료로 확인합니다. |
-| P7 | 외부 MCP 클라이언트, 실제 모델 운영 대화와 POS 반복 실행, 비관리자 입고, SaaS·Odoo 12개를 확인했습니다. 보완 뒤 재고 보충 38개와 P5 workflow 제작부터 운영까지 재실행했습니다. [외부 MCP](../implementation/b2b-custom-package/stage-p7/result-external-mcp.json) [실제 모델·입고·통합 검사](../implementation/b2b-custom-package/stage-p7/result-e2e-agent-capabilities.json) | 이전 POS 게시본 1건에서 모델이 요청한 선택 조회를 건너뛰었습니다. 빠른 답의 별도 HOOT 실행 근거는 확인하지 못했습니다. |
+| P7 | 외부 MCP, 실제 모델 운영 대화와 POS 반복 실행, 비관리자 입고, SaaS·Odoo 통합 검사 12개를 확인했습니다. 보완 뒤 재고 보충 38개, P5 workflow 전체, 빠른 답 HOOT를 실행했습니다. [외부 MCP](../implementation/b2b-custom-package/stage-p7/result-external-mcp.json) [실제 모델·입고·통합 검사](../implementation/b2b-custom-package/stage-p7/result-e2e-agent-capabilities.json) | 이전 POS 게시본에서 발생한 선택 조회 누락은 후속 실제 모델 실행 3건에서 재현되지 않았습니다. |
 | P8a | 새 선언 한 개로 패키지·인수·service·갱신에 연결하는 시험, 1,512개 패키지와 7개 상태의 호환 비교, 가상 고객의 세무사 묶음 실제 인수를 확인했습니다. [선언 시험](../../saas/tests/integration/test_real_bundles.py) [P8a 기록](PLAN_reinforce-p8a-bundle-declarations.md#10-메모와-배운-점) | 이전 형식의 목록을 사용하는 경로와 상수 일부가 호환용으로 남아 있습니다. 전용 셀과 실제 고객의 이전 인수 기록 대조는 환경이 생긴 뒤 확인합니다. |
 | P8b | 버전·이전 검사, 양쪽 운영체제의 service 정의, 구성 기록과 롤백·백업 복구를 포함한 59개 점검을 확인했습니다. [P8b 기록](PLAN_reinforce-p8b-deploy-config-versions.md#10-메모와-배운-점) | 실제 운영체제 선정, service 등록·시작, 운영 감시와 경보 수신은 U15와 배포 승인 뒤 확인합니다. |
 | P8c | 가상 고객의 납품 화면과 패키지 내려받기, 실제 Studio 요청 1건의 중복 방지와 상태 이력을 확인했습니다. Windows에서 `127.0.0.1`, `localhost`, `::1`의 로그인 화면이 모두 HTTP 200을 반환했습니다. [P8c 기록](PLAN_reinforce-p8c-delivery-screen.md#10-메모와-배운-점) | 고객 환경 생성·연결 등록은 계획대로 CLI에서 합니다. 실제 고객의 기능 요청 수집 시간과 개인정보 형태는 측정하지 않았습니다. |
 
 ### 2026-11-23 보완 뒤 로컬 검증
 
-검증 브랜치의 `763bafa6` 위에 P4~P6 보완을 적용했습니다. Windows 로컬 Odoo 20의 복제 DB와 가상 계정, 가상 POS·공급 자료를 사용했습니다. 사용자 요청에 따라 이번 변경의 GitHub Actions, 원격 push, 운영 배포를 보류했습니다. 근거는 `.local/smb-os/reinforce-completion-20261123/`에 있습니다.
+검증 브랜치의 `763bafa6` 위에 P4~P6 보완을 적용했습니다. Windows 로컬 Odoo 20의 복제 DB와 가상 계정, 가상 POS·공급 자료를 사용했습니다. 이 검증 시점에는 GitHub Actions, 원격 push, 운영 배포를 보류했습니다. 근거는 `.local/smb-os/reinforce-completion-20261123/`에 있습니다.
 
 실제 모델 실행에는 LangChain 1.4.9, LangGraph 1.2.20, `langchain-openai` 1.7.4를 사용했습니다. 재고 보충은 별도 SaaS gateway를 거쳤고, workflow 제작은 로컬 Odoo의 제작 요청 API와 실제 모델을 연결했습니다. 관련 Odoo 시험 4개, 순수 계약·권한 경계 시험 7개와 Ruff 검사가 통과했습니다.
 
@@ -118,14 +118,24 @@ CI의 정적 검사에 `smb_runtime`을 포함했고, Odoo Docker에 `agentic_sm
 - **P7 재고 보충** 점검 38개가 통과했습니다. 실제 `gpt-6-luna` 호출 12회와 정산 1,768마이크로달러를 확인했습니다. 실행 4건의 수신 확인을 받은 trace 이벤트 84개를 Odoo 이벤트와 대조했습니다. 재고·정책 조회 뒤의 발주 수량은 4·3·3개였고, 승인·입고 뒤 생수 재고 12개와 목표 종료, 거절·만료 뒤 초안 취소를 확인했습니다. `stage8-result.json`, `stage8-traces/`.
 - **P7 workflow** 실제 `gpt-6-luna` 요청 3건의 Odoo 수신 이벤트 42개를 대조했습니다. 모델은 금액 범위를 질문했고, 다음 제안에 답변 대기 단계를 중복으로 넣어 서버 검증이 거절했습니다. 질문 단계 자체가 답을 기다린다는 조건을 제작 지시에 추가한 뒤 유효한 제안을 받았습니다. 가상 품목 2개와 세금이 포함된 132,000원 발주 초안을 시험에서 계산했습니다. 대표가 게시한 뒤 운영 실행에 초안 한 건이 생겼고, 대표가 질문에 답하자 같은 실행이 완료됐습니다. 초안 상태와 입고 없음도 확인했습니다. 제작 요청 3회의 Odoo 정산 합계는 966마이크로달러입니다. 임시 제작 키를 철회했습니다. `workflow-live-result.json`, `workflow-traces/`.
 
+### `ee1ac750` 후속 로컬 검증
+
+Windows 로컬 Odoo 20과 PostgreSQL의 시험 DB에서 가상 계정과 가상 POS 자료를 사용했습니다. 근거 파일은 `.local/smb-os/ee1ac750-release-20261123/`에 있습니다.
+
+- **Odoo 전체 회귀.** Windows와 Docker의 빈 시험 DB에서 각각 1,085개가 통과했습니다. 두 실행에서 모듈 9개의 검사 수가 일치했고 실패와 오류는 각각 0건입니다. 첫 Windows 복제 DB에는 시험 전에 이미 기한이 지난 기록 두 건이 있어 만료 검사 건수가 달랐습니다. 빈 DB에서 다시 실행했습니다. 기존 요약기는 정해진 시험 DB 이름만 읽어 이번 Windows 결과는 원본 Odoo 로그와 모듈별 집계를 대조했습니다. `windows-clean-odoo.verified.json`, `.local/smb-os/i5/docker-output/20261123T061600Z-b2dd9e98.summary.json`.
+- **개발 도구·런타임·SaaS 전체 회귀.** `dev/smb_os` 660개, `smb_runtime` 213개, SaaS 1,449개가 통과했습니다. SaaS는 `SAAS_RUN_ODOO=1`로 실행해 실제 Odoo 통합 검사 12개를 포함했으며 건너뛴 검사는 0개입니다. `dev.log`, `runtime.log`, `saas.log`.
+- **이전 PostgreSQL 실행 재개.** 시험 DB에 진행 중인 규약 1 실행을 준비했습니다. 현재 HTTP 서버가 규약 1의 신규 시작을 거절하는 것을 먼저 확인했습니다. `de8cd22e`의 worker는 실제 모델을 세 번 호출해 재고·정책을 읽고, `ReplenishmentDecision`을 PostgreSQL에 저장한 직후 종료했습니다. `ee1ac750`의 worker가 같은 thread와 체크포인트를 읽어 발주 수량 4개의 초안 한 건을 만들고 실행을 검증 상태로 바꿨습니다. 복구를 반복해도 같은 초안이 남았고 추가 모델 호출은 0회였습니다. 이전 worker 19개와 복구 worker 8개의 trace 이벤트를 Odoo 수신 기록과 대조했습니다. `legacy-recovery-result.json`.
+- **P7 POS 선택 조회.** 평가 후보 한 건과 게시본 두 건을 실제 모델로 실행해 31개 점검을 통과했습니다. 세 실행 모두 도구를 호출해 생수 가용 재고 8개를 읽었습니다. 게시본 한 건은 요약에서 재고를 언급하지 않았고, 수신 trace에 재고 조회와 결과가 기록됐습니다. 세 실행의 수신 이벤트 129개와 초안의 매출 9,800원·대사 차이 2,000원을 대조했습니다. 이전 선택 조회 누락은 이번 표본에서 재현되지 않았습니다. `pos-repeat.log`, `.local/smb-os/pos-sales-e2e/e23c72-result-scoped-reads.json`.
+- **P7 빠른 답.** Edge 데스크톱과 375px 모바일에서 HOOT 시험을 각각 한 건 실행했습니다. 두 환경에서 메시지에 버튼이 표시되고, ‘하루 합계’를 누르면 해당 버튼 ID가 전달되며 버튼이 사라지는 것을 확인했습니다. 각 실행의 검사 10개가 통과했습니다. 별도 실제 Odoo 시험에서 답변 등록과 대기열 요청 생성, 중복 클릭 거절, 기능을 끈 상태의 메시지 표시를 확인했습니다. `hoot-desktop.log`, `hoot-mobile.log`, `quick-reply-native.json`.
+
 ### 남은 항목
 
 계획 11개의 69단계에서 대표 경로를 확인했습니다. P4의 128행 가져오기, P5의 레시피 계산, P6의 5줄 주문, P7 작업 7.4의 재고 보충과 workflow 재실행을 완료했습니다.
 
 | 구분 | 남은 항목 |
 |---|---|
-| 보완 코드의 전체 회귀 | P4~P7 보완 이후에는 위의 관련 시험과 실제 업무 경로를 실행했습니다. 전체 회귀와 GitHub Actions의 마지막 결과는 `763bafa6` 기준입니다. 보완 코드는 원격 push와 GitHub Actions 재실행을 보류했습니다. |
-| 추가 검증 | P0에서 매입 현황과 채팅에 남은 영문 기본 문구와 다른 설치 모듈의 번역 범위를 확인합니다. P1은 이전 버전이 PostgreSQL에 남긴 실행을 새 worker에서 재개하는 시험이 남았습니다. P7은 POS 게시본 한 건에서 모델이 건너뛴 선택 조회의 재현 여부와 빠른 답의 별도 HOOT 검증이 남았습니다. |
+| GitHub Actions | `ee1ac750`의 전체 회귀를 로컬에서 통과했습니다. GitHub Actions의 마지막 실행 결과는 `763bafa6` 기준입니다. 사용자 요청에 따라 Actions 재실행은 계속 보류합니다. |
+| 추가 검증 | P0에서 매입 현황과 채팅에 남은 영문 기본 문구와 다른 설치 모듈의 번역 범위를 확인합니다. P7에서 한 차례 관측한 POS 선택 조회 누락은 최신 로컬 검증에서 재현되지 않았습니다. |
 | 후속 기능 | P3에서 넘긴 상품 이름·바코드 기반 POS 대응은 상품 코드만 쓰는 계약을 변경해야 합니다. P7에서 넘긴 workflow Agent 단계의 선택 읽기는 다음 계약인 `flow-steps@2`가 필요합니다. 두 기능의 착수 범위는 아직 정하지 않았습니다. [P3 계획](PLAN_reinforce-p3-decisions-rules.md#12-설계-문서와-다른-점) [P7 계획](PLAN_reinforce-p7-agent-capabilities.md) |
 | 외부 서비스 조사 | 국내 외부 서비스 조사(I23) 결과를 문서로 정리하는 작업이 남았습니다. [구현 설계](../design/b2b-custom-package/implementation-design-20261120.md#6-단계별-진행-계획) |
 | 첫 고객 적용 | 실제 고객 회사 적용(기존 계획 8.8)은 고객 환경이 필요합니다. 해당 고객의 대표 계정 초대와 비밀번호 전달, 엑셀과 주문 형식, 세무사 회계 프로그램 가져오기, 기능 요청 수집 시간과 실제 요청에 들어오는 개인정보의 형태를 확인합니다. 전용 셀을 쓰는 경우 이전 인수 기록과 새 결과를 대조합니다. [기존 납품 계획](PLAN_b2b-custom-package.md) |
