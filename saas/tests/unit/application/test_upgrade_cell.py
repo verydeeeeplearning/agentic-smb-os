@@ -5,12 +5,16 @@ import unittest
 
 from dataclasses import replace
 
-from saas.application.dtos import ProvisionTenantRequest, UpgradeCellRequest
+from saas.application.delivery_snapshots import DeliverySnapshots
+from saas.application.dtos import ProvisionTenantRequest, TenantRequest, UpgradeCellRequest, upgrade_plan_payload
 from saas.application.errors import (BackupRestoreError, DatabaseOperationError, OdooCommandError, TenantInOtherCellError,
                                      TenantNotFoundError)
 from saas.application.upgrade_cell import UpgradeCell
+from saas.application.plan_upgrade import PlanUpgrade
 from saas.domain.backup import PG_DUMP
+from saas.domain.config_summary import ConfigIssue, ConfigSummary
 from saas.domain.errors import CellDoesNotOwnTemplatesError
+from saas.domain.module_version import ModuleChange
 from saas.domain.package import PackageSpec
 from saas.domain.upgrade import UpgradeOutcome as O
 from saas.tests.fakes import DEDICATED_CELL, SHARED_CELL
@@ -41,6 +45,67 @@ class UpgradeCase(OpsCase):
 
 
 class ApplyTest(UpgradeCase):
+    def test_invalid_configuration_alone_rolls_back_that_customer(self):
+        view = ConfigSummary({'workflow': 1}, 1, 'a' * 64, (), 0, 0, {}, {})
+
+        class Reader:
+            reports = iter((view, replace(view, invalid=(ConfigIssue('workflow', 'source', 'workflow_pack_unavailable'),))))
+
+            def read_config_summary(self, _database):
+                return next(self.reports)
+
+        snapshots = DeliverySnapshots(Reader(), self.w.registry, self.w.clock, 'release1')
+        cell = upgrade_cell(self.w, snapshots=snapshots)
+        report = cell.execute(UpgradeCellRequest(modules=MODULES, tenants=('cafe1',), include_templates=False))
+        row = report.tenants[0]
+        self.assertEqual((row.outcome, row.differences, self.status('cafe1')),
+                         ('rolled_back', ('config: workflow invalid 0 -> 1',), 'suspended'))
+        self.assertEqual([(record.event, record.error) for record in self.w.registry.list_delivery_snapshots('cafe1')],
+                         [('upgrade_before', None), ('upgrade_after', 'DataLost')])
+
+    def test_a_reviewed_plan_checks_guards_before_mutation_then_uses_installed_modules(self):
+        w = self.w
+        for database in (self.d1, self.d3, 'smb_os_tpl_starter', 'smb_os_tpl_growth'):
+            w.databases.databases[database].add('agentic_smb_example')
+        w.databases.databases[self.d3].add('website')
+        self.add_raw_tenant('unfinished', 'provisioning')
+        change = ModuleChange('agentic_smb_example', '20.0.1.0.0', '20.0.1.1.0', (),
+                              new_storage=frozenset({('res.users', 'smb_example', 'Char')}), new_views=('operator_form',))
+
+        class Reader:
+            row = change
+
+            def read(self, base, head):
+                return base, head, (self.row,)
+
+        reader = Reader()
+        planner = PlanUpgrade(reader, w.databases, w.registry, w.catalog, cell=SHARED_CELL, template_prefix='smb_os_tpl_')
+        run = upgrade_cell(w, planner=planner).execute
+
+        def reviewed():
+            return upgrade_plan_payload(planner.execute('older', 'newer'))
+
+        payload = reviewed()
+        mark = len(w.journal)
+        cases = ((UpgradeCellRequest(plan=payload), 'before switching'),
+                 (UpgradeCellRequest(plan=payload, include_templates=False), 'templates first'),
+                 (UpgradeCellRequest(plan={**payload, 'unknown': True}), 'has changed'))
+        for request, reason in cases:
+            with self.assertRaisesRegex(ValueError, reason):
+                run(request)
+        reader.row = replace(change, old_storage=frozenset({('res.users', 'old_note', 'Char')}))
+        with self.assertRaisesRegex(ValueError, 'has blockers'):
+            run(UpgradeCellRequest(plan=reviewed()))
+        self.assertEqual(len(w.journal), mark)
+
+        reader.row = change
+        suspend_tenant(w).execute(TenantRequest('cafe1'))
+        report = run(UpgradeCellRequest(plan=payload))
+        self.assertEqual(self.outcomes(report), {'cafe1': 'upgraded', 'cafe2': 'skipped', 'cafe3': 'upgraded', 'unfinished': 'skipped'})
+        self.assertIn(('upgrade', self.d1, ('agentic_smb_example',)), w.journal)
+        self.assertIn(('upgrade', self.d3, ('base',)), w.journal)
+        self.assertEqual([self.status(name) for name in ('cafe1', 'cafe2', 'cafe3')], ['suspended', 'active', 'suspended'])
+
     def test_every_tenant_in_service_is_upgraded_and_ends_in_the_status_it_started_in(self):
         report = self.run_upgrade()
         self.assertEqual(self.outcomes(report), {'cafe1': O.UPGRADED.value, 'cafe2': O.UPGRADED.value, 'cafe3': O.UPGRADED.value})
@@ -88,6 +153,53 @@ class ApplyTest(UpgradeCase):
         for options in ({'modules': ()}, {'max_failures': 0}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 self.run_upgrade(**options)
+
+
+class RequiredModuleInstallTest(UpgradeCase):
+    addon = 'agentic_smb_workspace'
+
+    def setUp(self):
+        super().setUp()
+        self.w.databases.databases[self.d1].add('agentic_smb')
+        self.w.runner.effects[self.addon] = {self.addon}
+
+    def update(self, *, rehearsal=False):
+        w = self.w
+        cell = UpgradeCell(w.registry, w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w),
+                           resume_tenant(w), w.catalog, w.clock, cell=SHARED_CELL, packages=w.registry, template_prefix='smb_os_tpl_',
+                           required_modules=('agentic_smb', self.addon))
+        self.mark = len(w.journal)
+        return cell.execute(UpgradeCellRequest(modules=('base',), tenants=('cafe1',), rehearse=rehearsal, include_templates=False))
+
+    def test_missing_required_modules_are_installed_before_upgrade_and_are_not_reinstalled(self):
+        report = self.update()
+        self.assertEqual(report.tenants[0].outcome, O.UPGRADED.value)
+        self.assertEqual(self.trail(self.d1, self.mark, {'install', 'upgrade'}), ['install', 'upgrade'])
+        self.assertIn(('install', self.d1, (self.addon,)), self.w.journal)
+        self.assertIn(self.addon, self.w.databases.installed_modules(self.d1))
+        self.update()
+        self.assertEqual(self.trail(self.d1, self.mark, {'install', 'upgrade'}), ['upgrade'])
+
+    def test_install_failure_restores_the_dump_and_keeps_the_tenant_suspended(self):
+        self.w.journal.fail_at['install'] = OdooCommandError('install failed')
+        report = self.update()
+        self.assertEqual((report.tenants[0].outcome, self.status('cafe1')), (O.ROLLED_BACK.value, 'suspended'))
+        self.assertEqual(self.trail(self.d1, self.mark, {'backup', 'install', 'upgrade', 'restore'}), ['backup', 'install', 'restore'])
+        self.assertNotIn(self.addon, self.w.databases.installed_modules(self.d1))
+
+    def test_uninstalled_modules_after_a_successful_command_fail_the_upgrade(self):
+        self.w.runner.effects.clear()
+        report = self.update()
+        self.assertEqual((report.tenants[0].outcome, self.status('cafe1')), (O.ROLLED_BACK.value, 'suspended'))
+        self.assertIn(self.addon, report.tenants[0].detail)
+
+    def test_rehearsal_installs_only_in_the_scratch_database(self):
+        report = self.update(rehearsal=True)
+        self.assertEqual(report.tenants[0].outcome, O.REHEARSAL_PASSED.value)
+        scratch = f'smb_os_bk_rh_cafe1_{STAMP}'
+        self.assertEqual(self.trail(scratch, self.mark, {'install', 'upgrade'}), ['install', 'upgrade'])
+        self.assertEqual(self.trail(self.d1, self.mark, {'install', 'upgrade'}), [])
+        self.assertNotIn(self.addon, self.w.databases.installed_modules(self.d1))
 
 
 LOYALTY, BOOKING = 'customer_cafe1_loyalty', 'customer_cafe1_booking'

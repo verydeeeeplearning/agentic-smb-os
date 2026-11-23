@@ -5,7 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from odoo import Command
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 from odoo.addons.base.tests.common import BaseCommon
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
@@ -180,6 +180,8 @@ class TestProjection(ProjectionCommon):
         self.assertFalse(self.sales())
 
     def test_the_sales_order_uses_the_warehouse_of_the_store_company(self):
+        connection_model = self.env['smb.provider.connection']
+        self.assertEqual(connection_model._pos_projection_warehouse(self.shop), self.warehouse)
         self.prepare()
         self.assertEqual(self.project('001').sudo().sale_order_id.warehouse_id, self.warehouse)
 

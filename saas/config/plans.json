@@ -2,8 +2,8 @@
   "plans": [
     {
       "name": "starter",
-      "apps": ["contacts", "mail", "calendar", "project_todo", "project", "sale_management", "purchase", "stock", "account", "point_of_sale", "agentic_smb", "agentic_smb_replenishment"],
-      "tool_packs": ["inventory.replenishment", "sales.settlement"]
+      "apps": ["contacts", "mail", "calendar", "project_todo", "project", "sale_management", "purchase", "stock", "account", "point_of_sale", "agentic_smb", "agentic_smb_replenishment", "agentic_smb_workspace", "agentic_smb_data_format", "agentic_smb_flow"],
+      "tool_packs": ["inventory.replenishment"]
     },
     {
       "name": "growth",

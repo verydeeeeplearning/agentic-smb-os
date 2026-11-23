@@ -37,6 +37,10 @@ class TenantNotFoundError(DomainError):
     pass
 
 
+class FeatureRequestNotFoundError(DomainError):
+    pass
+
+
 class TenantAlreadyExistsError(DomainError):
     """The tenant id is taken by a tenant that has not failed. Ids of deleted tenants are never reused."""
 

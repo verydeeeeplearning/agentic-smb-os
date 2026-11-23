@@ -9,7 +9,7 @@ from odoo.exceptions import AccessError, ConcurrencyError
 from odoo.tests import new_test_user, tagged
 from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, digest, now
+from odoo.addons.agentic_smb.api.records import ControlError, digest, now
 
 from .common import ReplenishmentCommon, ReplenishmentFixture
 

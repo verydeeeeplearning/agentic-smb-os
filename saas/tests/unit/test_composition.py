@@ -9,7 +9,9 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
+from saas.application.dtos import RenderServicesRequest
 from saas.application.errors import MissingSecretError, SecretStoreError
 from saas.domain.errors import InvalidCellError, UnknownCellError
 from saas.domain.secret import Secret
@@ -21,15 +23,36 @@ from saas.infrastructure.file_secret_store import FileSecretStore
 
 class CompositionTest(unittest.TestCase):
     def test_every_use_case_can_be_built_without_connecting_to_anything(self):
-        plane = ControlPlane(ControlPlaneSettings(pg_port=1))  # nothing listens there: building must not connect
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        plane = ControlPlane(ControlPlaneSettings(pg_port=1, secrets_dir=Path(folder.name)))  # no database or deployment secrets
         for name in ('provision_tenant', 'change_plan', 'suspend_tenant', 'resume_tenant', 'rotate_service_keys', 'backup_tenant',
                      'delete_tenant', 'acquire_lease', 'renew_lease', 'release_lease', 'assign_worker', 'change_model_budget',
                      'report_model_usage', 'show_plan_tool_packs', 'backup_dump', 'restore_backup', 'scheduled_backups', 'prune_backups',
                      'upgrade_cell', 'cell_health', 'export_usage', 'change_package', 'compute_package_closure',
                      'build_plan_template', 'run_acceptance', 'draft_package', 'list_bundles', 'register_connector', 'list_connectors',
-                     'list_cells', 'request_trial_run', 'check_custom_module', 'register_replenishment'):
+                     'list_cells', 'request_trial_run', 'check_custom_module', 'register_replenishment', 'render_services',
+                     'upgrade_planner'):
             with self.subTest(use_case=name):
                 self.assertTrue(hasattr(getattr(plane, name), 'execute'))
+
+    def test_service_files_are_local_and_existing_definitions_are_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            render = ControlPlane(ControlPlaneSettings(pg_port=1)).render_services.execute
+            linux = RenderServicesRequest('shared', 'systemd', folder / 'linux', '/srv/Store OS', '/usr/bin/python3',
+                                          'store-os', 'control', 'runtime', 54330)
+            windows = replace(linux, target='windows', out=folder / 'windows', root=r'C:\Store OS',
+                              python=r'C:\Store OS\python.exe', run_as=r'STOREOS\store-os')
+            self.assertEqual((len(render(linux)), len(render(windows))), (10, 7))
+            backup = (linux.out / 'smb-shared-backups.service').read_text(encoding='utf-8')
+            self.assertIn('WorkingDirectory=/srv/Store OS', backup)
+            self.assertIn('"scheduled-backups" "--interval-hours" "24" "--verify"', backup)
+            health = ElementTree.parse(windows.out / 'smb-shared-health.xml')
+            self.assertEqual(health.findtext('.//{*}Repetition/{*}Interval'), 'PT5M')
+            with self.assertRaisesRegex(ValueError, 'already exists'):
+                render(linux)
+            self.assertEqual((linux.out / 'smb-shared-backups.service').read_text(encoding='utf-8'), backup)
 
     def test_the_replenishment_registration_knows_the_service_account_that_runs_the_monitor(self):
         plane = ControlPlane(ControlPlaneSettings(pg_port=1))
@@ -70,7 +93,11 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual((settings.retention.keep_last, settings.retention.keep_days, settings.retention.deleted_tenant_days), (7, 14, 30))
         self.assertEqual((settings.thresholds.provisioning_minutes, settings.thresholds.lease_grace_seconds, settings.thresholds.budget_warn_ratio,
                           settings.thresholds.backup_max_age_hours, settings.thresholds.restore_check_max_age_days), (30, 60, 0.8, 36, 7))
-        self.assertEqual(settings.upgrade_modules, ('agentic_smb', 'agentic_smb_replenishment'))
+        plane = ControlPlane(settings)
+        self.assertTrue({'agentic_smb', 'agentic_smb_workspace', 'agentic_smb_rules', 'agentic_smb_pos_sales',
+                         'agentic_smb_replenishment', 'agentic_smb_accountant', 'hr_attendance'}
+                        <= set(plane.upgrade_cell._catalog_modules))
+        self.assertIn('smb_os_tpl_base', plane._package_templates)
 
     def test_the_default_budget_is_the_documented_development_value(self):
         self.assertEqual(ControlPlaneSettings().model_budget_micro_usd, 2_000_000)
@@ -97,7 +124,7 @@ class CellWiringTest(unittest.TestCase):
         (self.root / folder / name / '__manifest__.py').write_text("{'name': 'x', 'depends': ['base']}", encoding='utf-8')
 
     def plane(self, **changes):
-        return ControlPlane(ControlPlaneSettings(root=self.root, pg_port=1, **changes))
+        return ControlPlane(ControlPlaneSettings(root=self.root, pg_port=1, secrets_dir=self.root / 'secrets', **changes))
 
     def test_the_default_is_the_shared_cell_and_its_registry_is_scoped_to_it(self):
         plane = ControlPlane(ControlPlaneSettings(pg_port=1))

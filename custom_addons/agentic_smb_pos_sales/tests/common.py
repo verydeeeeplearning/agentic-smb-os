@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from odoo import Command
-from odoo.addons.agentic_smb.models.control_record import digest
+from odoo.addons.agentic_smb.api.records import digest
 from odoo.addons.base.tests.common import BaseCommon
 from odoo.tests import new_test_user
 

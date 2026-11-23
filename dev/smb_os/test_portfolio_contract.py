@@ -7,6 +7,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'custom_addons/agentic_smb_replenishment'))
 
 import portfolio_contract as contract
+from platform_contract import LIMITS
+
+MAX_UNIT_PRICE = LIMITS['replenishment.max_unit_price_minor']
 
 
 class RemainingBudgetTests(unittest.TestCase):
@@ -115,14 +118,14 @@ class TerminalSettlementTests(unittest.TestCase):
 
 class SupplierOptionTests(unittest.TestCase):
     def test_valid_option_is_accepted(self):
-        contract.check_option(1000, 3)
-        contract.check_option(1000000, 60)
+        contract.check_option(1000, 3, MAX_UNIT_PRICE)
+        contract.check_option(MAX_UNIT_PRICE, 60, MAX_UNIT_PRICE)
 
     def test_price_and_lead_time_limits_are_enforced(self):
         for price, days in ((0, 3), (-1, 3), (1000001, 3), (True, 3), ('1000', 3), (1000.5, 3),
                             (1000, 0), (1000, 61), (1000, -1), (1000, True), (1000, '3'), (1000, None)):
             with self.assertRaises(ValueError) as caught:
-                contract.check_option(price, days)
+                contract.check_option(price, days, MAX_UNIT_PRICE)
             self.assertEqual(str(caught.exception), 'invalid_supplier_option')
 
 

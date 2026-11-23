@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="decision_notice_list" model="ir.ui.view">
+        <field name="name">smb.decision.notice.list</field>
+        <field name="model">smb.decision.notice</field>
+        <field name="arch" type="xml">
+            <list string="결정 알림" create="0" edit="0" delete="0">
+                <field name="name" string="알림"/>
+                <field name="source_kind"/>
+                <field name="store_id"/>
+                <field name="create_date" string="받은 시각"/>
+                <field name="expiry_notified_at" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="decision_notice_form" model="ir.ui.view">
+        <field name="name">smb.decision.notice.form</field>
+        <field name="model">smb.decision.notice</field>
+        <field name="arch" type="xml">
+            <form string="결정 알림" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_open_source" type="object" string="원본 열기" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <group>
+                        <field name="store_id"/>
+                        <field name="source_kind"/>
+                        <field name="recipient_reason"/>
+                        <field name="create_date" string="받은 시각"/>
+                        <field name="reminded_at" invisible="not reminded_at"/>
+                        <field name="expiry_notified_at" invisible="not expiry_notified_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="decision_notice_search" model="ir.ui.view">
+        <field name="name">smb.decision.notice.search</field>
+        <field name="model">smb.decision.notice</field>
+        <field name="arch" type="xml">
+            <search string="결정 알림">
+                <field name="store_id"/>
+                <field name="source_kind"/>
+                <filter name="expired" string="기한 지남" domain="[('expiry_notified_at', '!=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="decision_notice_action" model="ir.actions.act_window">
+        <field name="name">결정 알림</field>
+        <field name="res_model">smb.decision.notice</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="decision_notice_search"/>
+    </record>
+    <menuitem id="decision_notice_menu" name="결정 알림" parent="agentic_smb.menu_decisions"
+              action="decision_notice_action" sequence="40" groups="agentic_smb.group_smb_user"/>
+</odoo>

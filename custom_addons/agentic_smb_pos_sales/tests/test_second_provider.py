@@ -4,7 +4,7 @@ become sales orders through the same rules. The provider is registered by the te
 import copy
 from uuid import uuid4
 
-from odoo.addons.agentic_smb.provider_registry import REGISTRY, Provider
+from odoo.addons.agentic_smb.api.providers import REGISTRY, Provider
 from odoo.addons.agentic_smb.tests.test_provider_registry import SAMPLE, entry, registered
 from odoo.tests import tagged
 

@@ -52,7 +52,7 @@ TENANT, DATABASE, WORK = s2.TENANT, s2.DATABASE, s2.WORK
 OUT = HERE / 'result-e2e-delivery-rehearsal.json'
 MAPPING = HERE / 'rehearsal' / 'mapping.json'
 WORKFLOW = 'pos.daily_close'
-CONTROL_PART = ['platform.core:modules_installed', 'sales.orders:modules_installed', 'inventory.stock:modules_installed',
+CONTROL_PART = ['platform.core:modules_installed', 'platform.core:setup_done', 'sales.orders:modules_installed', 'inventory.stock:modules_installed',
                 'inventory.stock:setup_done', 'pos.toss_sales:modules_installed', 'pos.toss_sales:tool_packs_enabled',
                 'pos.toss_sales:setup_done']
 STORE_PART = ['platform.core:store_ready', 'platform.core:run_account_joined', 'pos.toss_sales:collect_account_joined',
@@ -85,10 +85,10 @@ def shell3(action, payload, name=None):
     name = name or action
     source = (f'PAYLOAD = {json.dumps(json.dumps(dict(payload, action=action)))}\n' + s2.PRELUDE.read_text(encoding='utf-8') + '\n'
               + (HERE / 'shell_rehearsal.py').read_text(encoding='utf-8'))
-    command = [s2.PY_ODOO, str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', DATABASE,
+    command = [s2.PY_ODOO, '-X', 'utf8', str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', DATABASE,
                '--db-filter', f'^{DATABASE}$', '--no-http', '--logfile', str(WORK / f'shell-{name}.log')]
     with open(WORK / f'shell-{name}.stderr.log', 'ab') as stderr:
-        done = subprocess.run(command, input=source, text=True, encoding='ascii', stdout=subprocess.PIPE, stderr=stderr, cwd=ROOT, timeout=1800)
+        done = subprocess.run(command, input=source, text=True, encoding='utf-8', stdout=subprocess.PIPE, stderr=stderr, cwd=ROOT, timeout=1800)
     lines = [line for line in done.stdout.splitlines() if line.startswith(s2.MARKER)]
     if done.returncode or not lines:
         raise SystemExit(f'odoo shell {name} failed (exit {done.returncode}); see {WORK / f"shell-{name}.stderr.log"}')
@@ -147,8 +147,9 @@ def main():
         cli('package-draft', '--tenant', TENANT, '--bundles', ','.join(asked), '--out', str(package_file), expect=2)
         check('drafting again never replaces the package file', json.loads(package_file.read_text(encoding='utf-8')) == draft['package'])
         closure = cli('package-validate', '--file', str(package_file))
-        check('the package file validates: the POS tool pack, both setup steps and the workflow',
-              (closure['tool_packs'], closure['setup'], closure['workflows']) == (['pos.sales'], ['company_currency_krw', 'warehouse'], [WORKFLOW])
+        check('the package file validates: the POS tool pack, setup steps and the workflow',
+              (closure['tool_packs'], closure['setup'], closure['workflows']) ==
+              (['pos.sales'], ['company_currency_krw', 'warehouse', 'korean_language', 'owner_role'], [WORKFLOW])
               and closure['module_count'] > 20, closure['module_count'])
         numbers['package'] = {'bundles': draft['package']['bundles'], 'module_count': closure['module_count']}
 
@@ -262,8 +263,9 @@ def main():
         before = timed('fingerprint before', lambda: plane.databases.fingerprint(DATABASE).to_dict())
         verdicts, report, open_checks = accept('after the schedule was switched on', 0)
         after = timed('fingerprint after', lambda: plane.databases.fingerprint(DATABASE).to_dict())
-        check('with the schedule on, the acceptance command exits 0: all 17 checks passed and the environment is accepted',
-              (report['outcome'], report['passed'], report['failed'], report['unknown'], open_checks) == ('accepted', 17, 0, 0, []), open_checks)
+        check('with the schedule on, all acceptance checks pass and the environment is accepted',
+              (report['outcome'], report['passed'], report['failed'], report['unknown'], open_checks)
+              == ('accepted', len(EVERYTHING), 0, 0, []), report)
         differing = sorted(table for table in after['table_counts'] if after['table_counts'][table] != before['table_counts'].get(table))
         check('reading the facts changed nothing in the customer database: every table has the same rows, the checked tables the same content',
               after == before and len(before['table_counts']) > 300 and len(before['checksums']) > 20,
@@ -276,7 +278,8 @@ def main():
         shown = cli('package-show', '--tenant', TENANT)
         check('every run was kept, oldest first, each for revision 1 of the package that was applied',
               [(item['outcome'], item['failed'], item['unknown']) for item in history]
-              == [('rejected', 10, 0), ('rejected', 5, 0), ('rejected', 7, 0), ('rejected', 2, 0), ('rejected', 1, 0), ('incomplete', 0, 13),
+              == [('rejected', 10, 0), ('rejected', 5, 0), ('rejected', 7, 0), ('rejected', 2, 0), ('rejected', 1, 0),
+                  ('incomplete', 0, len(EVERYTHING) - 4),
                   ('accepted', 0, 0)]
               and {(item['revision'], item['digest']) for item in history} == {(1, shown['revisions'][0]['digest'])}
               and [item['checked_at'] for item in history] == sorted(item['checked_at'] for item in history),

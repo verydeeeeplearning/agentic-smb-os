@@ -3,8 +3,9 @@
 import math
 import re
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, digest, money
-from odoo.addons.agentic_smb.models.tool_pack import pack_for_compiler
+from odoo.addons.agentic_smb.api.records import ControlError, digest, money
+from odoo.addons.agentic_smb.api.registries import pack_for_compiler
+from odoo.addons.agentic_smb.api.records import LIMITS
 from .replenishment import PACK_ID, quantity
 
 COMPILER_VERSION = 'native-inventory-1'
@@ -88,7 +89,7 @@ def compile_definition(definition, packs=None):
                 fail('inventory_node_config', key)
             try:
                 quantity(config['target_qty'])
-                if money(config['budget_minor']) > 100000000:
+                if money(config['budget_minor']) > LIMITS['replenishment.max_budget_minor']:
                     fail('inventory_node_config', key)
             except ControlError:
                 fail('inventory_node_config', key)

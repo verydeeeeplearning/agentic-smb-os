@@ -13,28 +13,39 @@ from saas.application.cell_health import ReportCellHealth
 from saas.application.change_package import ChangePackage
 from saas.application.change_plan import ChangePlan
 from saas.application.check_custom_module import CheckCustomModule
+from saas.application.check_module_versions import CheckModuleVersions
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.compute_plan_closure import ComputePlanClosure
 from saas.application.delete_tenant import DeleteTenant
+from saas.application.delivery_snapshots import DeliverySnapshots
 from saas.application.draft_package import DraftPackage, ListBundles
+from saas.application.validate_intake import INTAKE_DECISIONS, ReviewIntake, ValidateIntake
+from saas.application.build_access import IssueBuildToken, SetBuildLimits
+from saas.application.build_assignments import ListBuildAssignments
+from saas.application.feature_requests import CollectFeatureRequests, ListFeatureRequests, ShowFeatureRequest, ChangeFeatureRequestStatus
 from saas.application.errors import SecretStoreError
 from saas.application.list_cells import ListCells
 from saas.application.model_budget import ChangeModelBudget, ReportModelUsage
 from saas.application.monitor_assignments import ListMonitorAssignments
 from saas.application.plan_tool_packs import ShowPlanToolPacks
+from saas.application.plan_upgrade import PlanUpgrade
 from saas.application.provision_tenant import ProvisionTenant
 from saas.application.prune_backups import PruneBackups
 from saas.application.register_connector import ListConnectors, RegisterConnector
 from saas.application.register_replenishment import RegisterReplenishment
+from saas.application.render_services import RenderServices
 from saas.application.relay_model_call import RelayModelCall
+from saas.application.confirm_model_responses import ConfirmModelResponses
 from saas.application.request_trial_run import RequestTrialRun
 from saas.application.restore_backup import RestoreBackup
 from saas.application.rotate_service_keys import RotateServiceKeys
 from saas.application.run_acceptance import RunAcceptance
 from saas.application.schedule_assignments import ListScheduleAssignments
+from saas.application.service_assignments import ListServiceAssignments
 from saas.application.scheduled_backups import RunScheduledBackups
 from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
 from saas.application.tenant_lease import AcquireTenantLease, AssignWorker, ReleaseTenantLease, RenewTenantLease
+from saas.application.tenant_queries import ListAcceptanceRuns, ListBackups, ListTenants, ShowPackageRevisions, ShowTenant
 from saas.application.upgrade_cell import UpgradeCell
 from saas.application.usage_export import ExportUsage
 from saas.domain.backup import PG_DUMP, SNAPSHOT
@@ -44,7 +55,10 @@ from saas.domain.monitoring import MonitorThresholds
 from saas.domain.package import PackageSpec
 from saas.domain.retention import RetentionPolicy
 from saas.domain.tenant import TenantStatus
-from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec, write_package_spec
+from saas.infrastructure.addon_bundle_declarations import AddonBundleDeclarationReader
+from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, format_package_spec, read_package_spec, write_package_spec
+from saas.infrastructure.intake_json import JsonIntakeReader
+from saas.infrastructure.platform_limits_json import read_replenishment_limits
 from saas.infrastructure.cell_catalog_json import JsonCellCatalogReader
 from saas.infrastructure.cell_registry import CellRegistry
 from saas.infrastructure.cluster_snapshot_backup import ClusterSnapshotBackup
@@ -52,8 +66,11 @@ from saas.infrastructure.custom_module_check import CustomModuleFolderReader
 from saas.infrastructure.encrypted_secret_store import SUFFIX as ENCRYPTED_SUFFIX
 from saas.infrastructure.encrypted_secret_store import EncryptedFileSecretStore, new_key_file, read_key_file
 from saas.infrastructure.file_secret_store import FileSecretStore
+from saas.infrastructure.git_module_changes import GitModuleChangeReader
 from saas.infrastructure.manifest_reader import OdooManifestReader
 from saas.infrastructure.model_gateway_server import ModelGatewayServer
+from saas.infrastructure.delivery_console.server import DeliveryConsoleServer
+from saas.infrastructure.delivery_console.use_cases import DeliveryConsoleUseCases
 from saas.infrastructure.model_prices_json import load_model_prices
 from saas.infrastructure.odoo_config import addons_path_of
 from saas.infrastructure.odoo_runner import SubprocessOdooRunner
@@ -63,6 +80,7 @@ from saas.infrastructure.pg_dump_backup import PgDumpBackup
 from saas.infrastructure.plan_catalog_json import JsonPlanCatalogReader
 from saas.infrastructure.postgres_admin import PostgresDatabaseAdmin
 from saas.infrastructure.postgres_gateway import PostgresGatewayAccounts, PostgresUsageLedger
+from saas.infrastructure.postgres_feature_requests import PostgresFeatureRequests
 from saas.infrastructure.postgres_registry import PostgresTenantRegistry
 from saas.infrastructure.postgres_runtime_store import PostgresRuntimeStore
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase
@@ -71,10 +89,18 @@ from saas.infrastructure.provider_catalog_json import AddonProviderCatalogReader
 from saas.infrastructure.secret_rekey import rekey
 from saas.infrastructure.service_probe import TcpServiceProbe
 from saas.infrastructure.service_roles_json import load_service_roles
+from saas.infrastructure.service_units import ServiceUnitWriter
 from saas.infrastructure.system_services import RandomSecretGenerator, SystemClock, UuidGenerator
-from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader
+from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader, render_tool_pack_catalog
+from saas.infrastructure.upgrade_plan_json import read_upgrade_plan as read_upgrade_plan, write_upgrade_plan as write_upgrade_plan
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def module_versions_checker(root=ROOT):
+    return CheckModuleVersions(GitModuleChangeReader(root))
+
+
 # The environment variable that names the key file of the encrypted secret store. A deployment that sets it keeps every
 # secret encrypted. It is read from the environment of the process and from nowhere else: no settings file and no
 # command line option can point a process at another key.
@@ -105,6 +131,7 @@ class ControlPlaneSettings:
     http_port: int = 8070
     template_prefix: str = 'smb_os_tpl_'
     core_template: str = 'smb_os_tpl_core'  # built from the bundles every package carries; the smallest database a package copies
+    base_template: str = 'smb_os_tpl_base'
     template_log_dir: Path = ROOT / '.local' / 'smb-os' / 'templates'
     key_lifetime: timedelta = field(default=timedelta(days=90))
     runtime_database: str = 'smb_os_runtime_dev'
@@ -119,7 +146,6 @@ class ControlPlaneSettings:
     pg_bin_dir: Path | None = ROOT / '.local' / 'smb-os' / 'pg-client'  # the folder with pg_dump and pg_restore; the PATH when missing
     retention: RetentionPolicy = RetentionPolicy()
     thresholds: MonitorThresholds = MonitorThresholds()
-    upgrade_modules: tuple[str, ...] = ('agentic_smb', 'agentic_smb_replenishment')
 
 
 class ControlPlane:
@@ -162,6 +188,66 @@ class ControlPlane:
     @cached_property
     def list_cells(self) -> ListCells:
         return ListCells(self._cell_catalog, self.all_tenants)
+
+    @cached_property
+    def list_tenants(self) -> ListTenants:
+        return ListTenants(self.registry)
+
+    @cached_property
+    def show_tenant(self) -> ShowTenant:
+        return ShowTenant(self.registry)
+
+    @cached_property
+    def show_package_revisions(self) -> ShowPackageRevisions:
+        return ShowPackageRevisions(self.registry, self.registry, self.registry)
+
+    @cached_property
+    def list_acceptance_runs(self) -> ListAcceptanceRuns:
+        return ListAcceptanceRuns(self.registry, self.registry)
+
+    @cached_property
+    def list_backups(self) -> ListBackups:
+        return ListBackups(self.registry)
+
+    def delivery_console(self, host: str, port: int) -> DeliveryConsoleServer:
+        return DeliveryConsoleServer(host, port, DeliveryConsoleUseCases(
+            list_tenants=self.list_tenants, show_tenant=self.show_tenant,
+            show_package_revisions=self.show_package_revisions, list_acceptance_runs=self.list_acceptance_runs,
+            list_backups=self.list_backups, list_connectors=self.list_connectors, report_model_usage=self.report_model_usage,
+            run_acceptance=self.run_acceptance, list_bundles=self.list_bundles, cell_health=self.cell_health,
+            review_intake=ReviewIntake(JsonIntakeReader.parse, self._bundles), draft_package=self.draft_package,
+            compute_package_closure=self.compute_package_closure, format_package=format_package_spec,
+            intake_decisions=INTAKE_DECISIONS, collect_feature_requests=self.collect_feature_requests,
+            list_feature_requests=self.list_feature_requests, show_feature_request=self.show_feature_request,
+            change_feature_request_status=self.change_feature_request_status))
+
+    @cached_property
+    def _feature_requests(self) -> PostgresFeatureRequests:
+        s = self.settings
+        return PostgresFeatureRequests(database=s.control_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
+
+    @cached_property
+    def collect_feature_requests(self) -> CollectFeatureRequests:
+        return CollectFeatureRequests(self.registry, self._admin, self._feature_requests)
+
+    @cached_property
+    def list_feature_requests(self) -> ListFeatureRequests:
+        return ListFeatureRequests(self.registry, self._feature_requests)
+
+    @cached_property
+    def show_feature_request(self) -> ShowFeatureRequest:
+        return ShowFeatureRequest(self.registry, self._feature_requests)
+
+    @cached_property
+    def change_feature_request_status(self) -> ChangeFeatureRequestStatus:
+        return ChangeFeatureRequestStatus(self.show_feature_request, self._feature_requests, self._clock)
+
+    @cached_property
+    def render_services(self) -> RenderServices:
+        return RenderServices(self._cell_catalog, ServiceUnitWriter())
+
+    def render_tool_packs(self, *, check: bool):
+        return render_tool_pack_catalog(self.settings.provider_addon_dirs, self.settings.root / 'saas/config/tool_packs.json', check=check)
 
     @cached_property
     def databases(self) -> PostgresTenantDatabase:
@@ -254,21 +340,26 @@ class ControlPlane:
 
     @cached_property
     def _bundles(self) -> JsonBundleCatalogReader:
-        return JsonBundleCatalogReader(self.settings.root / 'saas' / 'config' / 'bundles.json')
+        reader = AddonBundleDeclarationReader(self.settings.provider_addon_dirs)
+        return JsonBundleCatalogReader(self.settings.root / 'saas' / 'config' / 'bundles.json', reader.load)
 
     @cached_property
     def _package_templates(self) -> tuple[str, ...]:
         """The databases a package may be copied from: the core template and the template of every plan."""
-        return (self.settings.core_template, *(self.settings.template_prefix + name for name in self._catalog.load().names()))
+        return (self.settings.core_template, self.settings.base_template,
+                *(self.settings.template_prefix + name for name in self._catalog.load().names()))
 
     @cached_property
     def _roles(self):
-        return load_service_roles(self.settings.root / 'saas' / 'config' / 'service_roles.json')
+        catalog = self._bundles.load()
+        declared = tuple(role for entry in catalog.declarations.values() for role in entry.service_roles)
+        return load_service_roles(self.settings.root / 'saas' / 'config' / 'service_roles.json', declared)
 
     @cached_property
     def _admin(self) -> OdooShellTenantAdmin:
         s = self.settings
-        return OdooShellTenantAdmin(root=s.root, python=s.odoo_python, config=self._odoo_config, log_dir=s.log_dir)
+        return OdooShellTenantAdmin(root=s.root, python=s.odoo_python, config=self._odoo_config, log_dir=s.log_dir,
+                                    declared_setup=bool(self._bundles.load().declarations))
 
     @cached_property
     def _runner(self) -> SubprocessOdooRunner:
@@ -294,6 +385,10 @@ class ControlPlane:
         return DraftPackage(self._bundles)
 
     @cached_property
+    def validate_intake(self) -> ValidateIntake:
+        return ValidateIntake(JsonIntakeReader())
+
+    @cached_property
     def list_bundles(self) -> ListBundles:
         return ListBundles(self._bundles)
 
@@ -309,7 +404,7 @@ class ControlPlane:
     def build_plan_template(self) -> BuildPlanTemplate:
         s = self.settings
         runner = SubprocessOdooRunner(root=s.root, python=s.odoo_python, config=self._odoo_config, log_dir=s.template_log_dir,
-                                      port=s.http_port)
+                                      port=s.http_port, language='ko_KR')
         admin = PostgresDatabaseAdmin(host=s.pg_host, port=s.pg_port, user=s.pg_user)
         return BuildPlanTemplate(self._manifests, self._catalog, admin, runner, allowed_prefix=s.template_prefix, bundles=self._bundles)
 
@@ -338,13 +433,17 @@ class ControlPlane:
         return PostgresUsageLedger(database=s.control_database, host=s.pg_host, port=s.pg_port, user=s.pg_user)
 
     @cached_property
+    def delivery_snapshots(self) -> DeliverySnapshots:
+        return DeliverySnapshots(self._admin, self.registry, self._clock, self.cell.code_version)
+
+    @cached_property
     def provision_tenant(self) -> ProvisionTenant:
         return ProvisionTenant(self.registry, self.databases, self._admin, self.secrets, RandomSecretGenerator(), self._clock,
                                self._manifests, self._catalog, self._roles, template_prefix=self.settings.template_prefix,
                                cell=self.cell, key_lifetime=self.settings.key_lifetime, runtime=self.runtime_store,
                                gateway=self.gateway_accounts, model_budget_micro_usd=self.settings.model_budget_micro_usd,
                                tool_packs=self._tool_pack_catalog, runner=self._runner, bundles=self._bundles,
-                               packages=self.registry, package_templates=self._package_templates)
+                               packages=self.registry, package_templates=self._package_templates, snapshots=self.delivery_snapshots)
 
     @cached_property
     def change_plan(self) -> ChangePlan:
@@ -355,7 +454,7 @@ class ControlPlane:
         return ChangePackage(self.registry, self.databases, self._runner, self._admin, self.secrets, self._manifests, self._bundles,
                              self._tool_pack_catalog, self.registry, self.gateway_accounts, self._clock, self._roles, self.backup_dump,
                              self.restore_backup, self.suspend_tenant, self.resume_tenant,
-                             cell=self.cell, model_budget_micro_usd=self.settings.model_budget_micro_usd)
+                             cell=self.cell, model_budget_micro_usd=self.settings.model_budget_micro_usd, snapshots=self.delivery_snapshots)
 
     @cached_property
     def run_acceptance(self) -> RunAcceptance:
@@ -372,7 +471,8 @@ class ControlPlane:
 
     @cached_property
     def register_replenishment(self) -> RegisterReplenishment:
-        return RegisterReplenishment(self.registry, self.registry, self._admin, self._roles)
+        limits = read_replenishment_limits(self.settings.root)
+        return RegisterReplenishment(self.registry, self.registry, self._admin, self._roles, limits)
 
     @cached_property
     def register_connector(self) -> RegisterConnector:
@@ -439,10 +539,24 @@ class ControlPlane:
         return PruneBackups(self.registry, self._backup_ports, self._clock, self.settings.retention)
 
     @cached_property
+    def upgrade_planner(self) -> PlanUpgrade:
+        bundles = self._bundles.load()
+        return PlanUpgrade(GitModuleChangeReader(self.settings.root), self.databases, self.registry, self._catalog,
+                           cell=self.cell, template_prefix=self.settings.template_prefix,
+                           extra_templates=(self.settings.core_template, self.settings.base_template),
+                           required_modules=bundles.modules_of(bundles.required()))
+
+    @cached_property
     def upgrade_cell(self) -> UpgradeCell:
+        bundles = self._bundles.load()
+        addon_modules = tuple(dict.fromkeys(module for bundle in bundles.bundles
+                                           for module in bundle.modules if bundle.declared_by or module.startswith('agentic_smb')))
         return UpgradeCell(self.registry, self.databases, self._runner, self.backup_dump, self.restore_backup, self.suspend_tenant,
                            self.resume_tenant, self._catalog, self._clock, cell=self.cell, packages=self.registry,
-                           template_prefix=self.settings.template_prefix, extra_templates=(self.settings.core_template,))
+                           template_prefix=self.settings.template_prefix,
+                           extra_templates=(self.settings.core_template, self.settings.base_template),
+                           required_modules=bundles.modules_of(bundles.required()), planner=self.upgrade_planner,
+                           snapshots=self.delivery_snapshots, catalog_modules=addon_modules)
 
     @cached_property
     def cell_health(self) -> ReportCellHealth:
@@ -450,12 +564,18 @@ class ControlPlane:
                                 self._clock, self.settings.thresholds)
 
     @cached_property
+    def _declared_assignments(self) -> ListServiceAssignments | None:
+        if self._bundles.load().declarations:
+            return ListServiceAssignments(self.registry, self.registry, self._bundles)
+        return None
+
+    @cached_property
     def schedule_assignments(self) -> ListScheduleAssignments:
-        return ListScheduleAssignments(self.registry, self.registry)
+        return ListScheduleAssignments(self.registry, self.registry, declared=self._declared_assignments)
 
     @cached_property
     def monitor_assignments(self) -> ListMonitorAssignments:
-        return ListMonitorAssignments(self.registry, self.registry)
+        return ListMonitorAssignments(self.registry, self.registry, declared=self._declared_assignments)
 
     @cached_property
     def export_usage(self) -> ExportUsage:
@@ -488,8 +608,25 @@ class ControlPlane:
         return ChangeModelBudget(self.registry, self.gateway_accounts)
 
     @cached_property
+    def issue_build_token(self) -> IssueBuildToken:
+        build = next(role for role in self._roles if role.name == 'build_worker')
+        return IssueBuildToken(self.registry, self.gateway_accounts, self.secrets, RandomSecretGenerator(), self._admin, build)
+
+    @cached_property
+    def build_assignments(self) -> ListBuildAssignments:
+        return ListBuildAssignments(self.registry, self.gateway_accounts)
+
+    @cached_property
+    def set_build_limits(self) -> SetBuildLimits:
+        return SetBuildLimits(self.registry, self.gateway_accounts)
+
+    @cached_property
     def report_model_usage(self) -> ReportModelUsage:
         return ReportModelUsage(self.registry, self.gateway_accounts, self.usage_ledger, self._clock)
+
+    @property
+    def confirm_model_responses(self) -> ConfirmModelResponses:
+        return ConfirmModelResponses(self.usage_ledger)
 
     def model_gateway_server(self, host: str, port: int) -> ModelGatewayServer:
         """The gateway process. It is the only one that reads the provider key, and only when it is built."""

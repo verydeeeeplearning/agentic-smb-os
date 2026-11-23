@@ -105,7 +105,7 @@ def timed(name, action, *arguments):
 
 def shell(database, script, payload, name):
     source = f'PAYLOAD = {json.dumps(json.dumps(payload))}\n' + PRELUDE.read_text(encoding='utf-8') + '\n' + (HERE / script).read_text(encoding='utf-8')
-    command = [PY_ODOO, str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', database,
+    command = [PY_ODOO, '-X', 'utf8', str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', database,
                '--db-filter', f'^{database}$', '--no-http', '--logfile', str(WORK / f'shell-{name}.log')]
     started = time.monotonic()
     with open(WORK / f'shell-{name}.stderr.log', 'ab') as stderr:
@@ -119,7 +119,8 @@ def shell(database, script, payload, name):
 
 def cli(*arguments):
     """The real command line of this repository against the scratch databases: (exit code, stdout, stderr)."""
-    command = [PY_AGENT, '-m', 'saas.infrastructure.cli', '--control-database', CONTROL, '--runtime-database', RUNTIME, '--backup-dir', str(BACKUPS), *arguments]
+    command = [PY_AGENT, '-X', 'utf8', '-m', 'saas.infrastructure.cli', '--control-database', CONTROL, '--runtime-database', RUNTIME,
+               '--backup-dir', str(BACKUPS), *arguments]
     completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=3600)
     captured.extend([completed.stdout, completed.stderr])
     return completed.returncode, completed.stdout, completed.stderr
@@ -161,6 +162,7 @@ class LosingRunner:
         self._inner.upgrade_modules(name, modules)
         if name == self._database:
             sql(name, 'DELETE FROM res_partner WHERE id IN (SELECT id FROM res_partner WHERE name LIKE %s ORDER BY id LIMIT 2)', f'p6 {B} %')
+            sql(name, "UPDATE smb_config_item SET source_id = 0 WHERE kind = 'role_assignment'")
 
     def __getattr__(self, attribute):
         return getattr(self._inner, attribute)
@@ -186,13 +188,14 @@ def main():
         for tenant in TENANTS:
             created = timed(f'provision {tenant}', plane.provision_tenant.execute, ProvisionTenantRequest(f'e2e6-{tenant}', tenant, 'starter'))
             check(f'{tenant} is active', created.created and created.tenant.status == 'active')
+            snapshot = plane.registry.latest_delivery_snapshot(tenant)
+            check(f'{tenant} has a readable provision snapshot', snapshot and snapshot.event == 'provision' and not snapshot.error)
         seeded = {tenant: shell(DB[tenant], 'shell_seed.py', {'tag': tenant, 'partners': SEED[tenant][0], 'file_repeat': SEED[tenant][1]}, f'seed-{tenant}')
                   for tenant in TENANTS}
         base = {tenant: facts(tenant) for tenant in TENANTS}
         numbers['base'] = base
         check('every tenant holds its own seeded partners and a stored file', all(
             base[t]['partners'] == SEED[t][0] and base[t]['attachments'] == 1 and base[t]['files'] >= 1 and seeded[t]['stored_in_file_store'] for t in TENANTS), base)
-        check('the tenants come from a template that lacks the Phase 5 tables', not any(base[t]['phase5_tables'] for t in TENANTS))
         before_fingerprint = {tenant: databases.fingerprint(DB[tenant]) for tenant in TENANTS}
 
         # ---- a backup of a tenant in service, restored and read by Odoo
@@ -305,14 +308,22 @@ def main():
 
         # ---- upgrade: a rehearsal first, which changes nothing real
         stamp = {tenant: (facts(tenant), sql(DB[tenant], "SELECT latest_version FROM ir_module_module WHERE name = 'agentic_smb'")[0][0]) for tenant in TENANTS}
-        rehearsal = timed('rehearsal (3 template copies and 3 tenant copies)', plane.upgrade_cell.execute, UpgradeCellRequest(modules=MODULES, rehearse=True, max_failures=3))
+        templates = ('smb_os_tpl_starter', 'smb_os_tpl_growth', 'smb_os_tpl_full', settings.core_template)
+        template_before = {name: databases.fingerprint(name) for name in templates}
+        scratch_before = {name for name, in sql('postgres', "SELECT datname FROM pg_database WHERE datname LIKE 'smb\\_os\\_bk\\_tpl\\_%'")}
+        rehearsal = timed('rehearsal of templates and tenants', plane.upgrade_cell.execute,
+                          UpgradeCellRequest(modules=MODULES, rehearse=True, max_failures=3))
         numbers['rehearsal'] = {'templates': [(item.database, item.outcome) for item in rehearsal.templates], 'tenants': [(item.tenant_id, item.outcome, round(item.seconds, 1)) for item in rehearsal.tenants]}
-        check('the rehearsal passed for every template copy and every tenant copy', rehearsal.rehearsal and [item.outcome for item in rehearsal.templates] == ['rehearsal_passed'] * 3
+        check('the rehearsal passed for every template copy and every tenant copy', rehearsal.rehearsal and [item.outcome for item in rehearsal.templates] == ['rehearsal_passed'] * len(templates)
               and [item.outcome for item in rehearsal.tenants] == ['rehearsal_passed'] * 3 and not rehearsal.stopped, numbers['rehearsal'])
         check('it changed no real tenant (data, tables, version, status)', all((facts(t), sql(DB[t], "SELECT latest_version FROM ir_module_module WHERE name = 'agentic_smb'")[0][0]) == stamp[t] for t in TENANTS)
               and {plane.registry.get(t).status.value for t in TENANTS} == {'active'})
-        check('it changed no template', not any(has_table(f'smb_os_tpl_{plan}', 'smb_pack_effect') for plan in ('starter', 'growth', 'full')))
-        check('it left no scratch copy', ours() == sorted([*DB.values(), CONTROL, RUNTIME]) and not [name for (name,) in sql('postgres', "SELECT datname FROM pg_database WHERE datname LIKE 'smb\\_os\\_bk\\_tpl\\_%'")], ours())
+        check('it changed no template', all(databases.fingerprint(name) == before for name, before in template_before.items()))
+        scratch_after = {name for name, in sql('postgres', "SELECT datname FROM pg_database WHERE datname LIKE 'smb\\_os\\_bk\\_tpl\\_%'")}
+        check('it left no scratch copy', ours() == sorted([*DB.values(), CONTROL, RUNTIME]) and scratch_before == scratch_after, ours())
+        check('each rehearsal stored a readable before and after summary', all(
+            [(row.event, row.error) for row in plane.registry.list_delivery_snapshots(t)[-2:]]
+            == [('rehearsal_before', None), ('rehearsal_after', None)] for t in TENANTS))
 
         # ---- upgrade: a rollout in which the update of B loses rows
         faulty = ControlPlane(settings)
@@ -322,14 +333,19 @@ def main():
         numbers['rollout'] = {t: (item.outcome, round(item.seconds, 1), item.differences) for t, item in outcomes.items()}
         check('A and C are upgraded, B is rolled back, and the rollout was not stopped', [outcomes[t].outcome for t in TENANTS] == ['upgraded', 'rolled_back', 'upgraded'] and not rollout.stopped, numbers['rollout'])
         check('the loss was found by name', any('res_partner' in difference for difference in outcomes[B].differences), outcomes[B].differences)
+        failed_snapshot = plane.registry.latest_delivery_snapshot(B)
+        check('the invalid role was recorded with the failed upgrade', 'config: role_assignment invalid 0 -> 1' in outcomes[B].differences
+              and failed_snapshot.event == 'upgrade_after' and failed_snapshot.error == 'DataLost'
+              and any(issue.code == 'role_source_missing' for issue in failed_snapshot.summary.invalid), outcomes[B].differences)
         after = {tenant: facts(tenant) for tenant in TENANTS}
         check('A and C now have the Phase 5 tables, their data is complete and they are in service again', all(after[t]['phase5_tables'] for t in (A, C))
               and all(after[t]['partners'] == base[t]['partners'] and after[t]['attachments'] == 1 and after[t]['files'] >= base[t]['files'] for t in (A, C))
               and plane.registry.get(A).status.value == plane.registry.get(C).status.value == 'active')
         check('A and C lost no row and no module', all(not loss_differences(before_fingerprint[t], databases.fingerprint(DB[t])) for t in (A, C)))
         record = next(item for item in plane.registry.list_backups(B) if item.location == outcomes[B].backup)
-        check('B is exactly what its dump says, without the Phase 5 tables, and it stays suspended', not restore_differences(plane._dump_backup.expected_fingerprint(record), databases.fingerprint(DB[B]))
-              and not after[B]['phase5_tables'] and after[B]['partners'] == base[B]['partners'] and plane.registry.get(B).status.value == 'suspended')
+        check('B is exactly what its dump says and it stays suspended', not restore_differences(plane._dump_backup.expected_fingerprint(record), databases.fingerprint(DB[B]))
+              and after[B]['phase5_tables'] == base[B]['phase5_tables']
+              and after[B]['partners'] == base[B]['partners'] and plane.registry.get(B).status.value == 'suspended')
         read = shell(DB[B], 'shell_read.py', {'tag': B}, 'read-b-after-rollback')
         check('Odoo reads B after the rollback: all partners and the stored file', read['partners'] == base[B]['partners'] and read['sha256'] == seeded[B]['sha256'], read)
         code, out, _ = cli('upgrade-cell', '--tenants', B, '--no-templates')

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "bundle_id": "inventory.replenishment",
+  "title": "재고 보충",
+  "version": 1,
+  "core_api": 1,
+  "modules": [
+    "agentic_smb_replenishment"
+  ],
+  "covers": [
+    "replenishment"
+  ],
+  "tool_packs": [
+    "inventory.replenishment"
+  ],
+  "requires": [
+    "inventory.stock",
+    "purchase.orders"
+  ],
+  "facts": [
+    "replenishment_environments",
+    "replenishment_monitors",
+    "pos_warehouse_mismatches",
+    "pos_product_faults"
+  ],
+  "services": [
+    {
+      "workload": "monitors",
+      "role": "replenishment_worker"
+    }
+  ],
+  "service_roles": [
+    {
+      "name": "replenishment_worker",
+      "groups": [
+        "agentic_smb_replenishment.group_replenishment_worker"
+      ],
+      "scope": "smb_replenishment",
+      "required_module": "agentic_smb_replenishment"
+    }
+  ],
+  "decision_sources": [
+    "replenishment.purchase",
+    "replenishment.goal_failed"
+  ],
+  "cross_checks": [
+    {
+      "name": "pos_replenishment_same_store",
+      "rule": "both_or_neither",
+      "facts": [
+        "connections",
+        "replenishment_environments"
+      ],
+      "lacking": "the POS connection and the replenishment environment are not in the same store, as in",
+      "with": [
+        "pos.toss_sales"
+      ]
+    },
+    {
+      "name": "pos_warehouse_matches_environment",
+      "rule": "at_most",
+      "fact": "pos_warehouse_mismatches",
+      "value": 0,
+      "lacking": "a replenishment environment keeps another warehouse than the POS orders leave, in",
+      "with": [
+        "pos.toss_sales"
+      ]
+    },
+    {
+      "name": "pos_mapped_products_storable",
+      "rule": "at_most",
+      "fact": "pos_product_faults",
+      "value": 0,
+      "lacking": "a product the POS maps and an environment keeps cannot hold stock in its company, in",
+      "with": [
+        "pos.toss_sales"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "replenishment_account_joined",
+      "rule": "role_member",
+      "role": "replenishment_worker",
+      "lacking": "{login} is not a member of"
+    },
+    {
+      "name": "replenishment_environment_registered",
+      "rule": "at_least",
+      "fact": "replenishment_environments",
+      "value": 1,
+      "lacking": "no replenishment environment registered by the operator in"
+    },
+    {
+      "name": "replenishment_monitor_enabled",
+      "rule": "at_least",
+      "fact": "replenishment_monitors",
+      "value": 1,
+      "lacking": "no replenishment monitor switched on in"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from odoo.tests import tagged
-from odoo.addons.agentic_smb.models.control_record import ControlError, now
+from odoo.addons.agentic_smb.api.records import ControlError, now
 from ..inventory_expression_contract import evaluate_condition, template
 from ..models.studio_expression_compiler import compile_definition
 from ..models.studio_authoring import INVENTORY_AUTHORING_PROFILE_V2

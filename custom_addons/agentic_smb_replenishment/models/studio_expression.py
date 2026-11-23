@@ -4,7 +4,7 @@ from datetime import timedelta
 import math
 
 from odoo import api, fields, models
-from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, iso, lookup, now, remember, role
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, digest, iso, lookup, now, remember, role
 from ..inventory_control_contract import PREDICATES, wait_port
 from ..inventory_expression_contract import (FIELDS, REGISTRY_VERSION, evaluate_condition, expression_tree,
     initial_context, role_map, route_to_agent, template)
@@ -181,11 +181,12 @@ class ExpressionRun(models.Model):
     _inherit = 'smb.replenishment.run'
 
     def _decision_ready(self, decision):
-        super()._decision_ready(decision)
+        decision = super()._decision_ready(decision)
         if nested(self.task_id):
             _definition, roles, _config, route = self._control_snapshot()
             if route['agent_ref'] == roles['complete_agent'] and decision['action'] not in ('complete', 'fail'):
                 raise ControlError('workflow_branch_action_mismatch')
+        return decision
 
     def _workflow_condition_output(self, branch, definition):
         if nested(self.task_id):

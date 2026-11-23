@@ -38,7 +38,7 @@ from saas.application.errors import ReplenishmentRefusedError  # noqa: E402
 from saas.domain.acceptance import acceptance_items, judge  # noqa: E402
 from saas.domain.replenishment import check_terms  # noqa: E402
 from saas.domain.service_role import ServiceRole  # noqa: E402
-from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader  # noqa: E402
+from saas.infrastructure.composition import ControlPlane  # noqa: E402
 from saas.infrastructure.odoo_shell_admin import OdooShellTenantAdmin  # noqa: E402
 
 options = configparser.ConfigParser()
@@ -131,7 +131,7 @@ def main(keep):
                 check(f'refused {code}', False, 'it was accepted')
             check(f'  nothing changed after {code}', snapshot() == before, f'{before} -> {snapshot()}')
 
-        catalog = JsonBundleCatalogReader(ROOT / 'saas' / 'config' / 'bundles.json').load()
+        catalog = ControlPlane()._bundles.load()
         items = acceptance_items(catalog, catalog.draft('cafe1', ['inventory.replenishment']))
         logins = {'control_worker': 'svc_control_worker', 'replenishment_worker': worker.login}
 
@@ -143,8 +143,8 @@ def main(keep):
 
         facts, verdicts = acceptance()
         store_facts = next(item for item in facts.stores if item.store_ref == store)
-        check('before: the store reports 0 environments and 0 monitors', (store_facts.replenishment_environments, store_facts.replenishment_monitors) == (0, 0),
-              str((store_facts.replenishment_environments, store_facts.replenishment_monitors)))
+        counts = (store_facts.count('replenishment_environments'), store_facts.count('replenishment_monitors'))
+        check('before: the store reports 0 environments and 0 monitors', counts == (0, 0), str(counts))
         check('before: the acceptance checks fail for the environment and the monitor and pass for the account',
               verdicts == {'replenishment_account_joined': 'passed', 'replenishment_environment_registered': 'failed',
                            'replenishment_monitor_enabled': 'failed'}, str(verdicts))
@@ -174,7 +174,8 @@ def main(keep):
 
         facts, verdicts = acceptance()
         store_facts = next(item for item in facts.stores if item.store_ref == store)
-        check('after: the store reports 1 environment and 1 monitor', (store_facts.replenishment_environments, store_facts.replenishment_monitors) == (1, 1))
+        check('after: the store reports 1 environment and 1 monitor',
+              (store_facts.count('replenishment_environments'), store_facts.count('replenishment_monitors')) == (1, 1))
         check('after: the three acceptance checks pass', set(verdicts.values()) == {'passed'}, str(verdicts))
 
         refused('environment_exists_with_other_terms', unit_price_minor=16000)

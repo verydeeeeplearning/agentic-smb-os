@@ -36,13 +36,14 @@ class ProvisionTenantTest(unittest.TestCase):
         self.assertEqual((tenant.tenant_id, tenant.plan_name, tenant.status, tenant.database_name),
                          ('cafe1', 'starter', 'active', 'smb_os_t_cafe1'))
         self.assertEqual(self.world.journal.names(), ['clone', 'initialize', 'tool_packs', 'secret_put', 'secret_put', 'runtime_create',
-                                                      'secret_put', 'gateway_open', 'secret_put'])
+                                                      'secret_put', 'gateway_open', 'secret_put', 'secret_put'])
         self.assertEqual(self.world.journal[0], ('clone', 'smb_os_tpl_starter', 'smb_os_t_cafe1'))
         self.assertEqual(self.world.registry.get('cafe1').status, TenantStatus.ACTIVE)
 
     def test_the_admin_password_and_one_key_per_allowed_role_are_stored_by_name(self):
         self.use_case.execute(request())
-        self.assertEqual(self.world.secrets.names('cafe1'), ['admin_password', 'gateway_token', 'runtime_dsn', 'service/control_worker'])
+        self.assertEqual(self.world.secrets.names('cafe1'),
+                         ['admin_password', 'build_gateway_token', 'gateway_token', 'runtime_dsn', 'service/control_worker'])
 
     def test_a_role_is_only_created_when_its_module_is_installed(self):
         starter = self.use_case.execute(request('k1', 'cafestarter', 'starter')).tenant
@@ -50,7 +51,7 @@ class ProvisionTenantTest(unittest.TestCase):
         self.assertEqual(starter.service_roles, ('control_worker',))
         self.assertEqual(growth.service_roles, ('control_worker', 'crm_worker'))
         self.assertEqual(self.world.secrets.names('cafegrowth'),
-                         ['admin_password', 'gateway_token', 'runtime_dsn', 'service/control_worker', 'service/crm_worker'])
+                         ['admin_password', 'build_gateway_token', 'gateway_token', 'runtime_dsn', 'service/control_worker', 'service/crm_worker'])
 
     def test_keys_expire_after_the_configured_lifetime(self):
         result = self.use_case.execute(request())

@@ -6,9 +6,9 @@ from uuid import uuid4
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
 
-from odoo.addons.agentic_smb.models.agent_profile import cost_micro
-from odoo.addons.agentic_smb.models.authoring import AUTHORING_PROFILE
-from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, canonical, digest, identifier, iso, lookup, now, remember, role
+from odoo.addons.agentic_smb.api.profiles import cost_micro
+from odoo.addons.agentic_smb.api.profiles import AUTHORING_PROFILE
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, canonical, digest, identifier, iso, lookup, now, remember, role
 from .studio import MANAGER, WORKER, native_bundle
 from .studio_compiler import COMPILER_VERSION, ERROR_MESSAGES, palette, template
 from .studio_control_compiler import COMPILER_VERSION as CONTROL_COMPILER_VERSION
@@ -197,6 +197,14 @@ class InventoryAuthoringRequest(models.Model):
         return {'operations': False, 'explanation': proposal['explanation'], 'status': 'proposed',
                 'proposal_kind': 'inventory_graph', 'proposed_definition': proposal['definition'] or False,
                 'proposal_outcome': proposal['outcome']}
+
+    @atomic
+    def _propose(self, proposal, epoch, lease_token):
+        patch = super()._propose(proposal, epoch, lease_token)
+        if patch and patch.proposal_outcome == 'unsupported' and inventory_request(self):
+            self.env['smb.feature.request']._record_unsupported(self.store_id, 'studio_authoring', self.public_id,
+                                                               self.request_text, patch.explanation)
+        return patch
 
     def _payload(self):
         result = super()._payload()

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="decision_notice_cron" model="ir.cron">
+        <field name="name">결정 알림과 할 일 확인</field>
+        <field name="model_id" ref="model_smb_decision_notice"/>
+        <field name="state">code</field>
+        <field name="code">model._reconcile()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

@@ -1,0 +1,5 @@
+<templates xml:space="preserve">
+    <t t-name="agentic_smb.BuildRequestStatus">
+        <span role="status"><t t-esc="this.statusLabel"/><span class="text-muted ms-2"><t t-esc="this.allowanceLabel"/></span></span>
+    </t>
+</templates>

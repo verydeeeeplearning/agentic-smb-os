@@ -3,7 +3,7 @@
 import copy
 from uuid import uuid4
 
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tools import mute_logger
@@ -76,8 +76,10 @@ class TestCatalog(PosSalesCommon):
 @tagged('-at_install', 'post_install')
 class TestMapping(PosSalesCommon):
     def mappings(self, code=None):
-        domain = [('connection_id', '=', self.connection.id)] + ([('code', '=', code)] if code else [])
-        return self.env['smb.pos.sales.mapping'].sudo().search(domain, order='revision')
+        domain = [('source_kind', '=', 'pos_item_code'), ('source_ref', '=', self.connection.sudo().public_id)]
+        if code:
+            domain.append(('raw_term', '=', code))
+        return self.env['smb.rule.alias'].sudo().search(domain, order='revision')
 
     def test_mapping_the_codes_of_an_order_makes_it_ready(self):
         self.ingest_orders()
@@ -99,12 +101,12 @@ class TestMapping(PosSalesCommon):
         first = self.map_code('SKU-WATER-500', key=key)
         self.assertEqual(self.map_code('SKU-WATER-500', key=key), first)
         self.assertEqual(self.map_code('SKU-WATER-500'), first)                      # the same product again changes nothing
-        self.assertEqual((first.revision, first.status, first.product_id), (1, 'active', self.products['SKU-WATER-500']))
+        self.assertEqual((first.revision, first.status, first.product_id), (1, 'confirmed', self.products['SKU-WATER-500']))
         second = self.map_code('SKU-WATER-500', self.products['SKU-RAMEN-01'])
-        self.assertEqual((second.revision, second.status), (2, 'active'))
+        self.assertEqual((second.revision, second.status), (2, 'confirmed'))
         self.assertEqual((first.status, bool(first.retired_at)), ('retired', True))
         self.assertEqual(len(self.mappings('SKU-WATER-500')), 2)
-        self.assertEqual(second.created_by_id, self.owner)
+        self.assertEqual(second.proposed_by_id, self.owner)
 
     def test_removing_a_mapping_makes_its_orders_wait_again(self):
         self.ingest_orders()
@@ -145,14 +147,16 @@ class TestMapping(PosSalesCommon):
         with self.assertRaises(AccessError):
             mapping.with_user(self.owner).write({'product_id': self.products['SKU-RAMEN-01'].id})
         with self.assertRaises(AccessError):
-            self.env['smb.pos.sales.mapping'].with_user(self.owner).create({'code': 'X'})
+            self.env['smb.rule.alias'].with_user(self.owner).create({'raw_term': 'X'})
 
     def test_two_active_mappings_of_one_code_cannot_exist(self):
         first = self.map_code('SKU-WATER-500')
         with self.assertRaises(Exception), mute_logger('odoo.sql_db'), self.env.cr.savepoint():
-            self.env['smb.pos.sales.mapping']._make(self.store, {
-                'connection_id': self.connection.id, 'code': 'SKU-WATER-500', 'product_id': first.product_id.id,
-                'status': 'active', 'revision': 9, 'created_by_id': self.owner.id})
+            self.env['smb.rule.alias']._make(self.store, {
+                'rule_key': first.rule_key, 'source_kind': 'pos_item_code', 'source_ref': self.connection.public_id,
+                'raw_term': first.raw_term, 'normalized_term': first.normalized_term, 'match_kind': 'code',
+                'product_id': first.product_id.id, 'status': 'confirmed', 'revision': 9,
+                'proposed_by_id': self.owner.id, 'proposed_via': 'owner'})
 
     def test_the_item_shows_its_current_product_and_the_dialog_maps_it(self):
         self.ingest_catalog()

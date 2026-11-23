@@ -41,7 +41,9 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli restore --tenant cafe1 [--as smb_os_bk_copy1] [--location cafe1/20261201093015] [--test]
   python -m saas.infrastructure.cli scheduled-backups [--interval-hours 24] [--verify]
   python -m saas.infrastructure.cli prune-backups [--dry-run] [--keep-last 7] [--keep-days 14] [--deleted-days 30]
-  python -m saas.infrastructure.cli upgrade-cell [--module agentic_smb] [--tenants a,b] [--rehearse] [--max-failures 1] [--no-templates]
+  python -m saas.infrastructure.cli upgrade-plan --from <ref> --to <ref> [--out <file>]
+  python -m saas.infrastructure.cli upgrade-cell [--plan <file> | --module agentic_smb] [--tenants a,b] [--rehearse] [--max-failures 1] [--no-templates]
+  python -m saas.infrastructure.cli services-render --cell shared --target systemd|windows --out <folder> --root <path> --python <path> --run-as <user>
   python -m saas.infrastructure.cli monitor [--gateway-url http://127.0.0.1:8090] [--format json|prometheus]
   python -m saas.infrastructure.cli export-usage [--period 2026-11] [--format json|csv]
   python -m saas.infrastructure.cli delete --tenant cafe1 --confirm cafe1
@@ -50,8 +52,11 @@ Usage (repo root, .venv-smb-agent):
   python -m saas.infrastructure.cli schedule-assignments
   python -m saas.infrastructure.cli monitor-assignments
   python -m saas.infrastructure.cli model-usage --tenant cafe1 [--period 2026-11]
+  python -m saas.infrastructure.cli issue-build-token --tenant cafe1
+  python -m saas.infrastructure.cli set-build-limits --tenant cafe1 --allowance 1000000 --cap 2000000
   python -m saas.infrastructure.cli set-model-budget --tenant cafe1 --micro-usd 2000000
   python -m saas.infrastructure.cli gateway [--host 127.0.0.1] [--port 8090]
+  python -m saas.infrastructure.cli delivery-console [--host 127.0.0.1] [--port 8095]
   python -m saas.infrastructure.cli reveal-secret --tenant cafe1 --name admin_password
 
 Exit codes: 0 done, 1 a database or Odoo process failed, 2 a rule refused the request, 3 secret not found,
@@ -61,6 +66,7 @@ Tenant commands print the tenant as JSON. They never print a secret; only reveal
 connector-register reads one JSON object from standard input, for example {"access_key": "...", "secret_key": "..."}: the
 credential fields of the provider. It is refused while the secret store is not encrypted (SMB_OS_SECRET_KEY_FILE is not set).
 The gateway command serves model calls for the tenants until it is interrupted; it is the only process that reads the provider key.
+The delivery-console command prints its temporary login token once to the starting terminal.
 """
 
 import argparse
@@ -71,26 +77,28 @@ from pathlib import Path
 from typing import TextIO
 
 from saas.application.cell_health import prometheus_text
-from saas.application.dtos import (AcceptanceRequest, BuildTemplateRequest, CellHealthRequest, ChangeModelBudgetRequest, ChangePackageRequest,
-                                   ChangeTenantPlanRequest, CheckCustomModuleRequest, DeleteTenantRequest, DraftPackageRequest, ExportUsageRequest, ModelUsageRequest,
+from saas.application.dtos import (AcceptanceRequest, BuildTemplateRequest, CellHealthRequest, ChangeFeatureRequestStatusRequest,
+                                   CollectFeatureRequestsRequest, ListFeatureRequestsRequest, ShowFeatureRequestRequest,
+                                   ChangeModelBudgetRequest, ChangePackageRequest,
+                                   ChangeTenantPlanRequest, CheckCustomModuleRequest, DeleteTenantRequest, DraftPackageRequest, ExportUsageRequest, ModelUsageRequest, ModuleVersionsRequest,
                                    PackageClosureRequest, PlanClosureRequest, PlanToolPacksRequest, ProvisionPackageRequest,
                                    ProvisionTenantRequest, ProvisionTenantResult, PruneBackupsRequest, RegisterConnectorRequest,
-                                   RegisterReplenishmentRequest, RequestTrialRunRequest, RestoreBackupRequest, ScheduledBackupRequest, TenantRequest, UpgradeCellRequest)
+                                   RegisterReplenishmentRequest, RenderServicesRequest, RequestTrialRunRequest, RestoreBackupRequest, ScheduledBackupRequest, TenantRequest, UpgradeCellRequest,
+                                   SetBuildLimitsRequest, upgrade_plan_payload)
 from saas.application.errors import ExternalSystemError
-from saas.application.run_acceptance import report_of
-from saas.application.tenant_support import backup_view, load_tenant, to_view
 from saas.application.usage_export import usage_csv
 from saas.domain.acceptance import ACCEPTED
 from saas.domain.backup import PG_DUMP, SNAPSHOT
 from saas.domain.cell import DEFAULT_CELL
 from saas.domain.errors import DomainError
+from saas.domain.intake import InvalidIntakeError, baseline
 from saas.domain.monitoring import MonitorThresholds
-from saas.domain.replenishment import (DEFAULT_DEADLINE_HOURS, DEFAULT_INTERVAL_SECONDS, DEFAULT_MAX_TASKS, MAX_DEADLINE_HOURS,
-                                       MIN_DEADLINE_HOURS)
+from saas.domain.replenishment import DEFAULT_INTERVAL_SECONDS
 from saas.domain.retention import RetentionPolicy
 from saas.domain.secret import Secret
 from saas.domain.upgrade import FAILURES, UpgradeOutcome
-from saas.infrastructure.composition import KEY_FILE_VARIABLE, ROOT, ControlPlane, ControlPlaneSettings
+from saas.infrastructure.composition import (KEY_FILE_VARIABLE, ROOT, ControlPlane, ControlPlaneSettings, module_versions_checker,
+                                             read_upgrade_plan, write_upgrade_plan)
 
 TENANT_COMMANDS = ('change-plan', 'suspend', 'resume', 'rotate-keys', 'backup', 'delete', 'show')
 KINDS = {'snapshot': SNAPSHOT, 'dump': PG_DUMP}
@@ -112,10 +120,15 @@ def _parser() -> argparse.ArgumentParser:
                         help='one more folder of Odoo addons whose providers may be registered (a test provider), repeatable')
     parser.add_argument('--cells-file', type=Path, help='the file that lists the cells; saas/config/cells.json when missing')
     commands = parser.add_subparsers(dest='command', required=True)
+    version_check = commands.add_parser('module-versions-check', help='check addon versions and migration files between Git revisions')
+    version_check.add_argument('--base', required=True)
+    version_check.add_argument('--head', default='HEAD')
     closure = commands.add_parser('plan-closure', help='print the modules a plan installs')
     closure.add_argument('--plan', required=True)
     closure.add_argument('--country', action='append', default=[], help='company country code, repeatable')
     packs = commands.add_parser('plan-tool-packs', help='print the tool packs a plan switches on')
+    render_packs = commands.add_parser('tool-packs-render', help='render the control-plane catalog from addon declarations')
+    render_packs.add_argument('--check', action='store_true')
     packs.add_argument('--plan', required=True)
     packs.add_argument('--country', action='append', default=[], help='company country code, repeatable')
     build = commands.add_parser('build-template', help='install a plan or a set of bundles into a new database and warm its assets')
@@ -134,9 +147,12 @@ def _parser() -> argparse.ArgumentParser:
     provision.add_argument('--package', type=Path, help='a package file (JSON) at revision 1, instead of --plan')
     provision.add_argument('--request-key', required=True, help='any text; the same key returns the same result')
     commands.add_parser('bundles', help='list the feature bundles a package may hold')
+    intake = commands.add_parser('intake-validate', help='업무 진단 양식을 검사합니다.')
+    intake.add_argument('--file', type=Path, required=True)
     draft = commands.add_parser('package-draft', help='draft the package of a customer from the bundles asked for; changes nothing')
     draft.add_argument('--tenant', required=True)
     draft.add_argument('--bundles', type=_comma_separated, default=(), help='comma separated bundle ids; what they require is added')
+    draft.add_argument('--intake', type=Path, help='업무 진단 양식에서 제안한 묶음을 추가합니다.')
     draft.add_argument('--revision', type=int, default=1, help='1 for a new customer; the applied revision plus 1 for a change')
     draft.add_argument('--model-budget-micro-usd', type=int, help='monthly model budget; the default of the deployment when missing')
     draft.add_argument('--out', type=Path, help='write the draft to this new file; an existing file is never replaced')
@@ -195,10 +211,8 @@ def _parser() -> argparse.ArgumentParser:
     replenishment.add_argument('--target-qty', type=int, required=True, help='replenish up to this many pieces')
     replenishment.add_argument('--budget', type=int, required=True, help='the most one purchase may cost, in the smallest unit of the currency')
     replenishment.add_argument('--interval-seconds', type=int, default=DEFAULT_INTERVAL_SECONDS, help='how often the monitor looks at the stock')
-    replenishment.add_argument('--max-tasks', type=int, default=DEFAULT_MAX_TASKS, help='how many tasks the monitor may start in all')
-    replenishment.add_argument('--deadline-hours', type=int, default=DEFAULT_DEADLINE_HOURS,
-                               help=f'how long a goal has once the monitor starts it, from {MIN_DEADLINE_HOURS} to {MAX_DEADLINE_HOURS} hours; '
-                                    'the owner has 24 hours to approve a purchase')
+    replenishment.add_argument('--max-tasks', type=int, help='how many tasks the monitor may start in all')
+    replenishment.add_argument('--deadline-hours', type=int, help='how long a goal has once the monitor starts it; must outlast approval')
     replenishment.add_argument('--name', help='the name of the environment; made from the product when missing')
     replenishment.add_argument('--owner-login', help='the replenishment manager who owns it; the first one of the store when missing')
     for name in TENANT_COMMANDS:
@@ -228,14 +242,27 @@ def _parser() -> argparse.ArgumentParser:
     prune.add_argument('--keep-last', type=int)
     prune.add_argument('--keep-days', type=int)
     prune.add_argument('--deleted-days', type=int, help='days the backups of a deleted tenant are kept')
+    upgrade_plan = commands.add_parser('upgrade-plan', help='compare deployed revisions and plan database updates for this cell')
+    upgrade_plan.add_argument('--from', dest='base', required=True)
+    upgrade_plan.add_argument('--to', dest='head', required=True)
+    upgrade_plan.add_argument('--out', type=Path, help='write the plan to a new file')
     upgrade = commands.add_parser('upgrade-cell', help='update the Odoo modules of the templates and of every tenant of the cell; a tenant of a '
                                   'package also gets the modules made for it that its package lists')
-    upgrade.add_argument('--module', action='append', default=[], help='an Odoo module to update, repeatable; the product modules when missing')
+    upgrade_source = upgrade.add_mutually_exclusive_group()
+    upgrade_source.add_argument('--module', action='append', default=[], help='an Odoo module to update, repeatable; the product modules when missing')
+    upgrade_source.add_argument('--plan', type=Path, help='apply a reviewed plan from upgrade-plan')
     upgrade.add_argument('--tenants', type=_comma_separated, default=(), help='comma separated tenant ids; every tenant when missing')
     upgrade.add_argument('--rehearse', action='store_true', help='update restored copies only; nothing real is changed')
     upgrade.add_argument('--max-failures', type=int, default=1, help='stop the rollout when this many tenants failed')
     upgrade.add_argument('--no-templates', action='store_true',
                          help='leave the templates alone; a dedicated cell must say so, because every cell copies the templates')
+    services = commands.add_parser('services-render', help='write service definitions for the cell')
+    services.add_argument('--cell', dest='render_cell')
+    services.add_argument('--target', choices=('systemd', 'windows'), required=True)
+    services.add_argument('--out', type=Path, required=True)
+    services.add_argument('--root', required=True, help='absolute project path on the destination machine')
+    services.add_argument('--python', required=True, help='absolute Python executable path on the destination machine')
+    services.add_argument('--run-as', required=True)
     monitor = commands.add_parser('monitor', help='the state of the cell and its alerts; exit code 4 when one is critical')
     monitor.add_argument('--gateway-url', help='check that the model gateway accepts connections at this address')
     monitor.add_argument('--period', help='YYYY-MM, the month whose model budget is read')
@@ -252,6 +279,12 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser('schedule-assignments', help='list the tenants whose delivered workflows a schedule service has to run')
     commands.add_parser('monitor-assignments', help='list the tenants whose replenishment monitors a monitor service has to watch')
     usage = commands.add_parser('model-usage', help='show the model budget and use of a tenant for a month')
+    issue_build = commands.add_parser('issue-build-token', help='issue a build token for an existing tenant without displaying it')
+    issue_build.add_argument('--tenant', required=True)
+    build_limits = commands.add_parser('set-build-limits', help='set the included build allowance and hard cap in micro USD')
+    build_limits.add_argument('--tenant', required=True)
+    build_limits.add_argument('--allowance', type=int, required=True)
+    build_limits.add_argument('--cap', type=int, required=True)
     usage.add_argument('--tenant', required=True)
     usage.add_argument('--period', help='YYYY-MM, the current month when missing')
     budget = commands.add_parser('set-model-budget', help='set the monthly model budget of a tenant, in micro USD')
@@ -262,6 +295,22 @@ def _parser() -> argparse.ArgumentParser:
     gateway.add_argument('--port', type=int, default=8090)
     gateway.add_argument('--provider-url', default='https://api.openai.com/v1')
     gateway.add_argument('--key-file', type=Path, default=ROOT / '.local' / 'smb-os' / 'i3' / 'model.env')
+    console = commands.add_parser('delivery-console', help='이 컴퓨터에서 납품 화면을 시작하고 로그인 토큰을 한 번 표시합니다.')
+    console.add_argument('--host', default='127.0.0.1')
+    console.add_argument('--port', type=int, default=8095)
+    feature_collect = commands.add_parser('feature-requests-collect', help='수집한 고객 기능 요청을 제어 DB에 저장합니다.')
+    feature_collect.add_argument('--tenant')
+    feature_list = commands.add_parser('feature-requests', help='기능 요청 목록을 봅니다.')
+    feature_list.add_argument('--tenant')
+    feature_list.add_argument('--status')
+    feature_show = commands.add_parser('feature-request-show', help='기능 요청과 변경 이력을 봅니다.')
+    feature_show.add_argument('--id', type=int, required=True)
+    feature_status = commands.add_parser('feature-request-status', help='기능 요청의 처리 상태를 바꿉니다.')
+    feature_status.add_argument('--id', type=int, required=True)
+    for field in ('status', 'expected', 'request-key'):
+        feature_status.add_argument(f'--{field}', required=True)
+    feature_status.add_argument('--note', default='')
+    feature_status.add_argument('--resolved-by', default='')
     reveal = commands.add_parser('reveal-secret', help='print one stored secret of a tenant (the only command that does)')
     reveal.add_argument('--tenant', required=True)
     reveal.add_argument('--name', required=True, help='admin_password or service/<role>')
@@ -337,31 +386,37 @@ def _run(args, plane):
         return list(plane.list_cells.execute())
     if args.command == 'plan-closure':
         return plane.compute_plan_closure.execute(PlanClosureRequest(args.plan, frozenset(args.country)))
+    if args.command == 'tool-packs-render':
+        return plane.render_tool_packs(check=args.check)
     if args.command == 'plan-tool-packs':
         return plane.show_plan_tool_packs.execute(PlanToolPacksRequest(args.plan, frozenset(args.country)))
     if args.command == 'build-template':
         return plane.build_plan_template.execute(BuildTemplateRequest(args.plan, args.database, args.country, args.bundles))
     if args.command == 'bundles':
         return list(plane.list_bundles.execute())
+    if args.command == 'intake-validate':
+        intake = _validated_intake(plane, args.file)
+        return {'valid': True, 'weekly_baseline_minutes': baseline(intake)}
     if args.command == 'package-draft':
-        draft = plane.draft_package.execute(DraftPackageRequest(args.tenant, args.bundles, args.revision, args.model_budget_micro_usd))
+        intake = _validated_intake(plane, args.intake) if args.intake else None
+        draft = plane.draft_package.execute(DraftPackageRequest(args.tenant, args.bundles, args.revision, args.model_budget_micro_usd,
+                                                               intake=intake))
         if args.out:
             plane.write_package(args.out, draft.spec)
-        return {'file': str(args.out) if args.out else None, 'added_bundles': list(draft.added_bundles), 'package': draft.spec.as_record()}
+        result = {'file': str(args.out) if args.out else None, 'added_bundles': list(draft.added_bundles), 'package': draft.spec.as_record()}
+        if draft.intake_suggestion:
+            result['intake'] = asdict(draft.intake_suggestion)
+        return result
     if args.command == 'package-validate':
         return plane.compute_package_closure.execute(PackageClosureRequest(plane.read_package(args.file), frozenset({args.country})))
     if args.command == 'package-apply':
         return plane.change_package.execute(ChangePackageRequest(plane.read_package(args.file)))
     if args.command == 'package-show':
-        tenant = load_tenant(plane.registry, args.tenant)
-        revisions = [{'revision': spec.revision, 'digest': spec.digest(), 'package': spec.as_record()}
-                     for spec in plane.registry.list_package_specs(args.tenant)]
-        return {'tenant_id': tenant.tenant_id, 'applied_revision': tenant.package_revision, 'revisions': revisions}
+        return plane.show_package_revisions.execute(TenantRequest(args.tenant)).as_payload()
     if args.command == 'acceptance':
         return plane.run_acceptance.execute(AcceptanceRequest(args.tenant))
     if args.command == 'acceptances':
-        load_tenant(plane.registry, args.tenant)
-        return [report_of(record) for record in plane.registry.list_acceptance_checks(args.tenant)]
+        return list(plane.list_acceptance_runs.execute(TenantRequest(args.tenant)))
     if args.command == 'init-control':
         plane.registry.ensure_schema()
         plane.runtime_store.ensure_database()
@@ -370,22 +425,52 @@ def _run(args, plane):
         return list(plane.leases.list_all())
     if args.command == 'model-usage':
         return plane.report_model_usage.execute(ModelUsageRequest(args.tenant, args.period))
+    if args.command == 'issue-build-token':
+        return {'tenant_id': args.tenant, 'created': plane.issue_build_token.execute(TenantRequest(args.tenant))}
+    if args.command == 'set-build-limits':
+        return plane.set_build_limits.execute(SetBuildLimitsRequest(args.tenant, args.allowance, args.cap))
+    if args.command == 'feature-requests-collect':
+        return list(plane.collect_feature_requests.execute(CollectFeatureRequestsRequest(args.tenant)))
+    if args.command == 'feature-requests':
+        return list(plane.list_feature_requests.execute(ListFeatureRequestsRequest(args.tenant, args.status)))
+    if args.command == 'feature-request-show':
+        return plane.show_feature_request.execute(ShowFeatureRequestRequest(args.id))
+    if args.command == 'feature-request-status':
+        return plane.change_feature_request_status.execute(ChangeFeatureRequestStatusRequest(
+            args.id, args.status, args.expected, args.request_key, args.note, args.resolved_by))
     if args.command == 'set-model-budget':
         return plane.change_model_budget.execute(ChangeModelBudgetRequest(args.tenant, args.micro_usd))
     if args.command == 'gateway':
         return _serve_gateway(plane, args)
+    if args.command == 'delivery-console':
+        server = plane.delivery_console(args.host, args.port)
+        host, port = server.address
+        address = f'[{host}]' if ':' in host else host
+        print(json.dumps({'listening': f'http://{address}:{port}', 'login_token': server.login_token}), flush=True)
+        return _serve(server)
     if args.command == 'provision':
         return _provision(args, plane)
     if args.command == 'list':
-        return [to_view(tenant) for tenant in plane.registry.list_all()]
+        return list(plane.list_tenants.execute())
     if args.command == 'scheduled-backups':
         return plane.scheduled_backups.execute(ScheduledBackupRequest(args.interval_hours, args.verify))
     if args.command == 'prune-backups':
         return plane.prune_backups.execute(PruneBackupsRequest(args.dry_run))
+    if args.command == 'upgrade-plan':
+        payload = upgrade_plan_payload(plane.upgrade_planner.execute(args.base, args.head))
+        if args.out:
+            write_upgrade_plan(args.out, payload)
+        return payload
     if args.command == 'upgrade-cell':
+        plan = read_upgrade_plan(args.plan) if args.plan else None
         return plane.upgrade_cell.execute(UpgradeCellRequest(
-            modules=tuple(args.module) or plane.settings.upgrade_modules, tenants=args.tenants, rehearse=args.rehearse,
-            max_failures=args.max_failures, include_templates=not args.no_templates))
+            modules=tuple(args.module),
+            tenants=args.tenants, rehearse=args.rehearse, max_failures=args.max_failures, include_templates=not args.no_templates,
+            plan=plan, use_catalog=plan is None and not args.module))
+    if args.command == 'services-render':
+        request = RenderServicesRequest(args.render_cell or args.cell, args.target, args.out, args.root, args.python,
+                                        args.run_as, args.control_database, args.runtime_database, args.pg_port)
+        return {'cell': request.cell, 'target': request.target, 'files': plane.render_services.execute(request)}
     if args.command == 'schedule-assignments':
         return list(plane.schedule_assignments.execute())
     if args.command == 'monitor-assignments':
@@ -401,11 +486,11 @@ def _run(args, plane):
         'resume': lambda: plane.resume_tenant.execute(request),
         'rotate-keys': lambda: plane.rotate_service_keys.execute(request),
         'backup': lambda: (plane.backup_dump if args.kind == 'dump' else plane.backup_tenant).execute(request),
-        'backups': lambda: [backup_view(record) for record in (load_tenant(plane.registry, args.tenant), plane.registry.list_backups(args.tenant))[1]],
+        'backups': lambda: list(plane.list_backups.execute(request)),
         'restore': lambda: plane.restore_backup.execute(RestoreBackupRequest(
             args.tenant, location=args.location, kind=KINDS[args.kind], target_database=args.target, keep=not args.test)),
         'delete': lambda: plane.delete_tenant.execute(DeleteTenantRequest(args.tenant, getattr(args, 'confirm', ''))),
-        'show': lambda: to_view(load_tenant(plane.registry, args.tenant)),
+        'show': lambda: plane.show_tenant.execute(request),
     }[args.command]()
 
 
@@ -422,9 +507,20 @@ def _provision(args: argparse.Namespace, plane: ControlPlane) -> ProvisionTenant
     return plane.provision_tenant.execute(ProvisionTenantRequest(args.request_key, args.tenant, args.plan))
 
 
+def _validated_intake(plane, path):
+    validation = plane.validate_intake.execute(path)
+    if validation.intake is None:
+        raise InvalidIntakeError(validation.errors)
+    return validation.intake
+
+
 def _serve_gateway(plane, args) -> None:
     server = plane.model_gateway_server(args.host, args.port)
     print(json.dumps({'listening': f'{server.address[0]}:{server.address[1]}'}), flush=True)
+    return _serve(server)
+
+
+def _serve(server) -> None:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -442,11 +538,15 @@ def _needs_attention(command: str, result) -> bool:
         return any(item.error for item in result)
     if command == 'upgrade-cell':
         return result.stopped or any(UpgradeOutcome(item.outcome) in FAILURES for item in (*result.templates, *result.tenants))
+    if command == 'upgrade-plan':
+        return not result['ok']
+    if command == 'tool-packs-render':
+        return not result['matches']
     if command == 'monitor':
         return any(alert.severity == 'critical' for alert in result.alerts)
     if command == 'acceptance':
         return result.outcome != ACCEPTED
-    if command == 'custom-module-check':
+    if command in ('custom-module-check', 'module-versions-check'):
         return not result.passed
     return False
 
@@ -454,15 +554,21 @@ def _needs_attention(command: str, result) -> bool:
 def main(argv=None, plane_factory=ControlPlane) -> int:
     args = _parser().parse_args(argv)
     try:
-        plane = plane_factory(_settings(args))
-        if args.command == 'reveal-secret':
-            secret = plane.secrets.get(args.tenant, args.name)
-            if secret is None:
-                print(json.dumps({'error': 'SecretNotFound', 'message': f'{args.tenant}/{args.name}'}), file=sys.stderr)
-                return 3
-            print(secret.reveal())
-            return 0
-        result = _run(args, plane)
+        if args.command == 'module-versions-check':
+            result = module_versions_checker().execute(ModuleVersionsRequest(args.base, args.head))
+        else:
+            plane = plane_factory(_settings(args))
+            if args.command == 'reveal-secret':
+                secret = plane.secrets.get(args.tenant, args.name)
+                if secret is None:
+                    print(json.dumps({'error': 'SecretNotFound', 'message': f'{args.tenant}/{args.name}'}), file=sys.stderr)
+                    return 3
+                print(secret.reveal())
+                return 0
+            result = _run(args, plane)
+    except InvalidIntakeError as error:
+        print(json.dumps({'error': type(error).__name__, 'message': str(error), 'errors': error.errors}, ensure_ascii=False), file=sys.stderr)
+        return 2
     except (DomainError, ValueError) as error:  # a rule refused the request, or a value was out of range
         print(json.dumps({'error': type(error).__name__, 'message': str(error)}, ensure_ascii=False), file=sys.stderr)
         return 2
@@ -478,6 +584,8 @@ def main(argv=None, plane_factory=ControlPlane) -> int:
     else:
         payload = [asdict(item) for item in result] if isinstance(result, list) else (asdict(result) if hasattr(result, '__dataclass_fields__') else result)
         print(json.dumps(payload, ensure_ascii=False, default=str))
+    if args.command == 'feature-requests-collect' and any(item.error for item in result):
+        return 1 if all(item.error for item in result) else 4
     return 4 if _needs_attention(args.command, result) else 0
 
 

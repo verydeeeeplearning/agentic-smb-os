@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "pack_id": "purchase.read",
+  "version": 1,
+  "title": "구매 발주 조회",
+  "requires_modules": [
+    "purchase"
+  ],
+  "always_on": true,
+  "runtime": "own",
+  "kind": "reads",
+  "tools": [
+    {
+      "key": "read_purchase_orders",
+      "kind": "read",
+      "effect": "none",
+      "summary": "기간과 상태로 구매 발주를 조회합니다.",
+      "function": "purchasing",
+      "arguments": {
+        "period": {
+          "type": "period",
+          "days": 31
+        },
+        "state": {
+          "type": "choice",
+          "choices": [
+            "draft",
+            "sent",
+            "to_approve",
+            "purchase",
+            "done",
+            "cancel"
+          ]
+        }
+      },
+      "limits": {
+        "max_rows": 50
+      }
+    }
+  ],
+  "evaluators": []
+}

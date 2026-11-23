@@ -2,8 +2,8 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, identifier, iso, lookup, now, remember, role
-from odoo.addons.agentic_smb.models.tool_pack import enabled_packs
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, digest, identifier, iso, lookup, now, remember, role
+from odoo.addons.agentic_smb.api.registries import enabled_packs
 from .replenishment import BOUNDARY, PROFILE, VIRTUAL
 from .studio_compiler import COMPILER_VERSION, ERROR_MESSAGES, compile_definition, palette, template
 from .studio_control_compiler import COMPILER_VERSION as CONTROL_COMPILER_VERSION, CONTROL_PROFILE, compile_definition as compile_control_definition
@@ -310,7 +310,7 @@ class StudioCompilation(models.Model):
 class StudioVersion(models.Model):
     _inherit = 'smb.agent.version'
 
-    execution_mode = fields.Selection(selection_add=[('virtual_erp', '가상 매장 Odoo 실행')],
+    execution_mode = fields.Selection(selection_add=[('virtual_erp', '가상 환경에서 Odoo 실행')],
                                       ondelete={'virtual_erp': forbid_native_uninstall})
     native_evaluation_task_id = fields.Many2one('smb.replenishment.task', readonly=True, check_company=True, ondelete='restrict')
 
@@ -434,7 +434,7 @@ class StudioInventoryTask(models.Model):
             raise ControlError('exact_candidate_real_inventory_evaluation_required')
         actions = set()
         for run in task.run_ids:
-            run._decision_ready(run.result)
+            run._decision_ready(run._submitted_result())
             run._verify_effect()
             frozen = run.facts.get('workflow_asset', {})
             if frozen.get('version_ref') != version.public_id or frozen.get('definition_hash') != report.manifest['definition_hash']:

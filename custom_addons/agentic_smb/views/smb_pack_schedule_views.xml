@@ -6,7 +6,7 @@
         <field name="arch" type="xml">
             <list string="Agent 실행 예약" create="0" edit="0" delete="0" decoration-success="enabled" decoration-muted="not enabled">
                 <field name="name" string="Workflow"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <field name="subject_text" string="대상"/>
                 <field name="rule_text" string="실행 시점"/>
                 <field name="enabled" string="예약 켜짐" widget="boolean"/>
@@ -27,7 +27,7 @@
                 </header>
                 <sheet>
                     <div class="alert alert-warning" role="status" invisible="enabled">
-                        이 예약은 꺼져 있어 아무것도 실행하지 않습니다. 매장 관리자가 '예약 실행 시작'을 누른 뒤부터 실행됩니다.
+                        이 예약은 꺼져 있어 아무것도 실행하지 않습니다. 사업장 관리자가 '예약 실행 시작'을 누른 뒤부터 실행됩니다.
                     </div>
                     <div class="alert alert-info" role="status" invisible="not enabled">
                         이 예약은 켜져 있습니다. 실행 시점이 되면 사람의 실행 없이 실행되며, 결과는 아래 목록과 'Agent 실행 기록'에서 확인할 수 있습니다.
@@ -35,7 +35,7 @@
                     <group>
                         <group string="예약">
                             <field name="name" string="Workflow"/>
-                            <field name="store_id" string="매장"/>
+                            <field name="store_id" string="사업장"/>
                             <field name="version_id" string="게시 버전 식별자"/>
                             <field name="subject_text" string="대상"/>
                         </group>
@@ -70,7 +70,7 @@
         <field name="arch" type="xml">
             <search string="Agent 실행 예약">
                 <field name="name" string="Workflow"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <filter name="enabled" string="켜짐" domain="[('enabled', '=', True)]"/>
                 <filter name="disabled" string="꺼짐" domain="[('enabled', '=', False)]"/>
             </search>
@@ -82,8 +82,8 @@
         <field name="view_mode">list,form</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">실행 예약이 없습니다.</p>
-            <p>제공 workflow를 게시하면 실행 예약이 꺼진 상태로 만들어집니다. 매장 관리자가 예약을 시작해야 실행됩니다.</p>
+            <p>제공 workflow를 게시하면 실행 예약이 꺼진 상태로 만들어집니다. 사업장 관리자가 예약을 시작해야 실행됩니다.</p>
         </field>
     </record>
-    <menuitem id="smb_pack_schedule_menu" name="Agent 실행 예약" parent="agentic_smb_menu_root" action="smb_pack_schedule_action" sequence="18"/>
+    <menuitem id="smb_pack_schedule_menu" name="정해진 시간에 하는 일" parent="menu_tasks" action="smb_pack_schedule_action" sequence="50"/>
 </odoo>

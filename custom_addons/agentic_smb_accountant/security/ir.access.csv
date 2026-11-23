@@ -1,0 +1,16 @@
+id,name,model_id,group_id/id,operation,domain
+accountant_export_owner,Owner accounting export,smb.accountant.export,agentic_smb.group_fn_owner,r,
+accountant_export_accounting,Bookkeeping export,smb.accountant.export,agentic_smb.group_fn_accounting,r,
+accountant_export_company,Accounting export company,smb.accountant.export,,crud,"[('company_id','in',company_ids)]"
+accountant_export_store,Accounting export store,smb.accountant.export,,crud,"[('store_id.member_ids','in',[user.id])]"
+accountant_grant_owner,Grant accounting access,smb.accountant.grant,agentic_smb.group_fn_owner,r,
+accountant_grant_company,Accounting grant company,smb.accountant.grant,,crud,"[('company_id','in',company_ids)]"
+accountant_grant_store,Accounting grant store,smb.accountant.grant,,crud,"[('store_id.member_ids','in',[user.id])]"
+accountant_export_wizard_owner,Export accounting wizard owner,smb.accountant.export.wizard,agentic_smb.group_fn_owner,crud,
+accountant_export_wizard_accounting,Export accounting wizard bookkeeper,smb.accountant.export.wizard,agentic_smb.group_fn_accounting,crud,
+accountant_grant_wizard,Grant accounting wizard,smb.accountant.grant.wizard,agentic_smb.group_fn_owner,crud,
+accountant_revoke_wizard,Revoke accounting wizard,smb.accountant.revoke.wizard,agentic_smb.group_fn_owner,crud,
+accountant_layout_owner,Accounting layout owner,smb.accountant.format.wizard,agentic_smb.group_fn_owner,crud,
+accountant_layout_accounting,Accounting layout bookkeeper,smb.accountant.format.wizard,agentic_smb.group_fn_accounting,crud,
+accountant_layout_line_owner,Accounting layout row owner,smb.accountant.format.line,agentic_smb.group_fn_owner,crud,
+accountant_layout_line_accounting,Accounting layout row bookkeeper,smb.accountant.format.line,agentic_smb.group_fn_accounting,crud,

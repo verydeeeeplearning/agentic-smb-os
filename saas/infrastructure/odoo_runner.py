@@ -19,9 +19,10 @@ from saas.application.errors import OdooCommandError
 
 class SubprocessOdooRunner:
     def __init__(self, *, root: Path, python: Path, config: Path, log_dir: Path, port: int = 8070,
-                 startup_timeout: int = 180, request_timeout: int = 900):
+                 startup_timeout: int = 180, request_timeout: int = 900, language: str | None = None):
         self._root, self._python, self._config, self._log_dir = Path(root), Path(python), Path(config), Path(log_dir)
         self._port, self._startup_timeout, self._request_timeout = port, startup_timeout, request_timeout
+        self._language = language
 
     def _command(self, name: str, extra: Sequence[str]) -> list[str]:
         return [str(self._python), str(self._root / 'odoo-bin'), '-c', str(self._config), '-d', name,
@@ -35,7 +36,10 @@ class SubprocessOdooRunner:
             raise OdooCommandError(f'odoo {label} exited with {result.returncode}; see {log}')
 
     def initialize_base(self, name: str) -> None:
-        self._run(name, ['-i', 'base'], 'base')
+        options = ['-i', 'base']
+        if self._language:
+            options.append(f'--load-language={self._language}')
+        self._run(name, options, 'base')
 
     def install_modules(self, name: str, modules: Sequence[str]) -> None:
         self._run(name, ['-i', ','.join(modules)], 'install')

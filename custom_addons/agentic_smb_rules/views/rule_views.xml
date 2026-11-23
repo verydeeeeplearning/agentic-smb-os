@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_draft_form" model="ir.ui.view">
+        <field name="model">smb.rule.draft.wizard</field>
+        <field name="arch" type="xml">
+            <form string="규칙 제안">
+                <group>
+                    <field name="store_id" options="{'no_create': True}"/>
+                    <field name="kind"/>
+                    <field name="reason"/>
+                </group>
+                <group invisible="kind != 'alias'">
+                    <field name="source_kind" required="kind == 'alias'"/>
+                    <field name="source_ref"/>
+                    <field name="match_kind" required="kind == 'alias'"/>
+                    <field name="raw_term" required="kind == 'alias'"/>
+                    <field name="product_id"/>
+                    <field name="partner_id"/>
+                    <field name="uom_id"/>
+                </group>
+                <group invisible="kind != 'unit'">
+                    <field name="from_uom_id" required="kind == 'unit'"/>
+                    <field name="to_uom_id" required="kind == 'unit'"/>
+                </group>
+                <group invisible="kind == 'value'">
+                    <field name="rate" required="kind == 'unit'"/>
+                </group>
+                <group invisible="kind != 'value'">
+                    <field name="value_key" required="kind == 'value'"/>
+                    <field name="scope_ref"/>
+                    <field name="value_text" required="kind == 'value'"/>
+                </group>
+                <footer>
+                    <button name="action_propose" type="object" string="제안 저장" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="rule_money_confirm_form" model="ir.ui.view">
+        <field name="model">smb.rule.money.confirm</field>
+        <field name="arch" type="xml">
+            <form string="금액 규칙 확인">
+                <group>
+                    <field name="previous_value"/>
+                    <field name="proposed_value"/>
+                    <field name="impact"/>
+                    <field name="confirm_change"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="확정" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="rule_draft_action" model="ir.actions.act_window">
+        <field name="name">규칙 제안</field>
+        <field name="res_model">smb.rule.draft.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="rule_alias_list" model="ir.ui.view">
+        <field name="model">smb.rule.alias</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="%(rule_draft_action)d" type="action" string="대응 제안" display="always"
+                            context="{'default_kind': 'alias'}"/>
+                </header>
+                <field name="raw_term"/>
+                <field name="product_id"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="uom_id" optional="hide"/>
+                <field name="rate" optional="show"/>
+                <field name="status"/>
+                <field name="store_id"/>
+                <field name="last_used_at"/>
+                <field name="application_count"/>
+            </list>
+        </field>
+    </record>
+    <record id="rule_alias_form" model="ir.ui.view">
+        <field name="model">smb.rule.alias</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_confirm" type="object" string="확정" class="btn-primary"
+                            groups="agentic_smb.group_smb_manager" invisible="status != 'proposed'"/>
+                    <button name="action_retire" type="object" string="끝내기" groups="agentic_smb.group_smb_manager"
+                            invisible="status == 'retired'" confirm="이 대응을 끝내시겠습니까?"
+                            confirm-title="대응 끝내기" confirm-label="끝내기" cancel-label="취소"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <button name="action_choose_target" type="object" string="다른 대상 고르기" class="btn btn-secondary mb-3"
+                            invisible="status == 'retired'"/>
+                    <group>
+                        <field name="store_id"/>
+                        <field name="raw_term"/>
+                        <field name="source_kind"/>
+                        <field name="source_ref"/>
+                        <field name="product_id" invisible="not product_id"/>
+                        <field name="partner_id" invisible="not partner_id"/>
+                        <field name="uom_id" invisible="not uom_id"/>
+                        <field name="rate" invisible="not rate"/>
+                    </group>
+                    <group string="변경 기록">
+                        <field name="revision"/>
+                        <field name="proposed_by_id"/>
+                        <field name="proposed_via"/>
+                        <field name="confirmed_by_id"/>
+                        <field name="reason"/>
+                        <field name="effective_from"/>
+                        <field name="retired_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="rule_unit_list" model="ir.ui.view">
+        <field name="model">smb.rule.unit</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="%(rule_draft_action)d" type="action" string="단위 환산 제안" display="always"
+                            context="{'default_kind': 'unit'}"/>
+                </header>
+                <field name="from_uom_id"/>
+                <field name="to_uom_id"/>
+                <field name="rate"/>
+                <field name="status"/>
+                <field name="store_id"/>
+                <field name="last_used_at"/>
+                <field name="application_count"/>
+            </list>
+        </field>
+    </record>
+    <record id="rule_unit_form" model="ir.ui.view">
+        <field name="model">smb.rule.unit</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_confirm" type="object" string="확정" class="btn-primary"
+                            groups="agentic_smb.group_smb_manager" invisible="status != 'proposed'"/>
+                    <button name="action_retire" type="object" string="끝내기"
+                            groups="agentic_smb.group_smb_manager" invisible="status == 'retired'"
+                            confirm="이 단위 환산을 끝내시겠습니까?"
+                            confirm-title="단위 환산 끝내기" confirm-label="끝내기" cancel-label="취소"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="store_id"/>
+                        <field name="from_uom_id"/>
+                        <field name="to_uom_id"/>
+                        <field name="rate"/>
+                    </group>
+                    <group string="변경 기록">
+                        <field name="revision"/>
+                        <field name="proposed_by_id"/>
+                        <field name="proposed_via"/>
+                        <field name="confirmed_by_id"/>
+                        <field name="reason"/>
+                        <field name="effective_from"/>
+                        <field name="retired_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="rule_value_list" model="ir.ui.view">
+        <field name="model">smb.rule.value</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="%(rule_draft_action)d" type="action" string="규칙 값 제안" display="always"
+                            context="{'default_kind': 'value'}"/>
+                </header>
+                <field name="value_key"/>
+                <field name="scope_ref"/>
+                <field name="status"/>
+                <field name="store_id"/>
+                <field name="effective_from"/>
+                <field name="application_count"/>
+            </list>
+        </field>
+    </record>
+    <record id="rule_value_form" model="ir.ui.view">
+        <field name="model">smb.rule.value</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_confirm" type="object" string="확정" class="btn-primary"
+                            groups="agentic_smb.group_smb_manager" invisible="not can_confirm"/>
+                    <field name="can_confirm" invisible="1"/>
+                    <button name="action_retire" type="object" string="끝내기"
+                            groups="agentic_smb.group_smb_manager" invisible="status == 'retired'"
+                            confirm="이 규칙을 끝내시겠습니까?"
+                            confirm-title="규칙 끝내기" confirm-label="끝내기" cancel-label="취소"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="store_id"/>
+                        <field name="value_key"/>
+                        <field name="scope_ref"/>
+                        <field name="value_data"/>
+                    </group>
+                    <group string="변경 기록">
+                        <field name="revision"/>
+                        <field name="proposed_by_id"/>
+                        <field name="proposed_via"/>
+                        <field name="confirmed_by_id"/>
+                        <field name="reason"/>
+                        <field name="effective_from"/>
+                        <field name="retired_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="rule_alias_action" model="ir.actions.act_window">
+        <field name="name">대응</field>
+        <field name="res_model">smb.rule.alias</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="rule_unit_action" model="ir.actions.act_window">
+        <field name="name">단위 환산</field>
+        <field name="res_model">smb.rule.unit</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="rule_value_action" model="ir.actions.act_window">
+        <field name="name">규칙 값</field>
+        <field name="res_model">smb.rule.value</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="rule_menu" name="규칙표" parent="agentic_smb.menu_data" sequence="35" groups="agentic_smb.group_smb_user"/>
+    <menuitem id="rule_alias_menu" name="대응" parent="rule_menu" action="rule_alias_action" sequence="10"/>
+    <menuitem id="rule_unit_menu" name="단위 환산" parent="rule_menu" action="rule_unit_action" sequence="20"/>
+    <menuitem id="rule_value_menu" name="규칙 값" parent="rule_menu" action="rule_value_action" sequence="30"/>
+</odoo>

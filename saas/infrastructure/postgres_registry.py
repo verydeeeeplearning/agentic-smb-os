@@ -12,6 +12,7 @@ from saas.application.errors import (IdempotencyConflictError, PackageRevisionCo
                                      TenantAlreadyExistsError, TenantNotFoundError)
 from saas.domain.acceptance import AcceptanceRecord, CheckResult
 from saas.domain.backup import BackupRecord, RestoreCheck
+from saas.domain.config_summary import ConfigSummary, DeliverySnapshot
 from saas.domain.package import PackageSpec
 from saas.domain.tenant import Tenant
 from saas.infrastructure.postgres_errors import translate_database_errors
@@ -19,6 +20,7 @@ from saas.infrastructure.postgres_support import (CONTROL_SCHEMA, TENANT_COLUMNS
                                                   tenant_from_row, tenant_values)
 
 _ATTEMPTS = 3
+_SNAPSHOT_COLUMNS = 'event, package_revision, code_version, module_versions, summary, error, recorded_at'
 
 
 @translate_database_errors
@@ -176,6 +178,38 @@ class PostgresTenantRegistry:
     def latest_acceptance_check(self, tenant_id: str) -> AcceptanceRecord | None:
         records = self.list_acceptance_checks(tenant_id)
         return records[-1] if records else None
+
+    def add_delivery_snapshot(self, record: DeliverySnapshot) -> None:
+        summary = record.summary.as_payload() if record.summary else None
+        modules = summary.pop('module_versions') if summary is not None else {}
+        with self._connect() as connection:
+            connection.execute(f'INSERT INTO delivery_snapshots (tenant_id, {_SNAPSHOT_COLUMNS}) '
+                               'VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING',
+                               [record.tenant_id, record.event, record.package_revision, record.code_version, Jsonb(modules),
+                                Jsonb(summary) if summary is not None else None, record.error, record.recorded_at])
+
+    @staticmethod
+    def _delivery_snapshot(tenant_id, row):
+        event, revision, code_version, modules, summary, error, recorded_at = row
+        view = ConfigSummary.from_payload({**summary, 'module_versions': modules}) if summary is not None else None
+        return DeliverySnapshot(tenant_id, event, revision, code_version, view, error, recorded_at)
+
+    def list_delivery_snapshots(self, tenant_id: str) -> tuple[DeliverySnapshot, ...]:
+        with self._connect() as connection:
+            rows = connection.execute(f'SELECT {_SNAPSHOT_COLUMNS} FROM delivery_snapshots WHERE tenant_id = %s ORDER BY id',
+                                      [tenant_id]).fetchall()
+        return tuple(self._delivery_snapshot(tenant_id, row) for row in rows)
+
+    def latest_delivery_snapshot(self, tenant_id: str, *, baseline: bool = False) -> DeliverySnapshot | None:
+        trusted = (" AND event NOT LIKE 'rehearsal_%' AND error IS NULL AND summary IS NOT NULL "
+                   "AND NOT (summary->'unread' ? 'configuration')") if baseline else ''
+        try:
+            with self._connect() as connection:
+                row = connection.execute(f'SELECT {_SNAPSHOT_COLUMNS} FROM delivery_snapshots WHERE tenant_id = %s{trusted} '
+                                         'ORDER BY id DESC LIMIT 1', [tenant_id]).fetchone()
+        except errors.UndefinedTable:
+            return None
+        return self._delivery_snapshot(tenant_id, row) if row else None
 
     def latest_package_spec(self, tenant_id: str) -> PackageSpec | None:
         with self._connect() as connection:

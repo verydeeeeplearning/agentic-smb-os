@@ -3,10 +3,11 @@
 import json
 from pathlib import Path
 
-from saas.domain.cell import Cell, CellCatalog
+from saas.domain.cell import Cell, CellCatalog, ServiceDefinition
 from saas.domain.errors import InvalidCellError
 
 _KEYS = {'name', 'title', 'odoo_config', 'odoo_url_template', 'code_version', 'custom_modules_allowed'}
+_SERVICE_KEYS = {'name', 'run', 'at', 'every_minutes', 'interval_seconds'}
 
 
 class JsonCellCatalogReader:
@@ -15,7 +16,7 @@ class JsonCellCatalogReader:
     {"cells": [{"name": "shared", "title": "...", "odoo_config": ".local/smb-os/odoo.conf",
                 "odoo_url_template": "http://{tenant_id}.localhost:8069", "code_version": "main", "custom_modules_allowed": false}]}
 
-    Every item is needed, and an item the reader does not know is an error, so a misspelled key cannot be ignored."""
+    A cell may include a services list. Unknown keys are errors."""
 
     def __init__(self, path: Path):
         self._path = Path(path)
@@ -31,6 +32,14 @@ class JsonCellCatalogReader:
 
     @staticmethod
     def _cell(item: object) -> Cell:
-        if not isinstance(item, dict) or set(item) != _KEYS:
-            raise InvalidCellError(f'a cell holds exactly {sorted(_KEYS)}: {item!r}')
-        return Cell(**item)
+        if not isinstance(item, dict) or set(item) - {'services'} != _KEYS:
+            raise InvalidCellError(f'a cell requires {sorted(_KEYS)} and may have services')
+        services = item.get('services', [])
+        if not isinstance(services, list):
+            raise InvalidCellError('services must be a list')
+        definitions = []
+        for service in services:
+            if not isinstance(service, dict) or not {'name', 'run'} <= set(service) <= _SERVICE_KEYS:
+                raise InvalidCellError(f'a service requires name and run and allows {sorted(_SERVICE_KEYS)}')
+            definitions.append(ServiceDefinition(**service))
+        return Cell(**{name: item[name] for name in _KEYS}, services=tuple(definitions))

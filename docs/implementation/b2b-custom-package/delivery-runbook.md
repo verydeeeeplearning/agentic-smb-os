@@ -120,14 +120,18 @@
 3. `upgrade-cell --module agentic_smb --no-templates --tenants <고객>`을 실행합니다. 이미 정지한 고객은 정지 단계를 건너뛰고 덤프, 업데이트, 비교를 진행하며, 정지 상태로 남습니다.
 4. `resume --tenant <고객>`으로 서비스를 재개합니다.
 
+제품 모듈 갱신은 [배포 계획 절차](../saas-agent-platform/operations-runbook.md#51-순서)를 따릅니다. `upgrade-plan`의 `suspend_first`에서 새 코드를 두기 전에 정지할 고객을 확인합니다.
+
 ## 4. 고객 환경의 준비 (순서 6)
+
+새 고객 환경에서는 결정 위임과 발주 자동 승인이 꺼져 있습니다. 대표가 사업장과 기간을 정해 위임을 만들거나, 해당 재고 보충 환경의 금액 기준을 확정하면 적용됩니다. 가상 매장에서 확인한 동작은 [결정함, 위임, 업무 규칙과 오늘 화면](09-decisions-rules.md)에 있습니다.
 
 고객 환경을 만든 직후에 인수 점검을 실행하면, 제어면이 처리한 항목(모듈 설치, 도구 묶음, 준비 단계)만 통과하고 나머지는 '매장 없음'으로 실패합니다. 나머지 항목은 아래 작업을 마쳐야 통과합니다.
 
 | 작업 | 담당 | 현재 가능한 방법 | 작업 뒤에 통과하는 점검 항목 |
 |---|---|---|---|
-| 매장 생성 | 매장 관리자 | Odoo의 '우리 매장' 화면에서 매장을 만듭니다. 매장을 만든 사람이 관리자 권한을 가진 구성원이어야 합니다. 매장을 만드는 시점에 제공 workflow의 정의와 시험 후보가 만들어집니다. | `store_ready`, `workflow_installed` |
-| 서비스 계정을 매장 구성원으로 추가 | 매장 관리자 | '우리 매장' 화면의 '접근할 사용자'에 서비스 계정 2개를 추가합니다. 선택 목록에는 로그인이 아니라 이름으로 표시됩니다. `svc_control_worker`의 이름은 'Service account control_worker'이고, `svc_operations_worker`의 이름은 'Service account operations_worker'입니다. 매장을 만들 때 함께 추가할 수 있습니다. | `run_account_joined`, `collect_account_joined` |
+| 사업장 생성 | 사업장 관리자 | Odoo의 '우리 사업장' 화면에서 사업장을 만듭니다. 만든 사람은 관리자 권한을 가진 구성원이어야 합니다. 사업장을 만들면 제공 workflow의 정의와 시험 후보가 함께 만들어집니다. | `store_ready`, `workflow_installed` |
+| 서비스 계정을 사업장 구성원으로 추가 | 사업장 관리자 | '우리 사업장' 화면에서 '접근할 사용자'에 '자동 실행 계정: 실행 제어'(`svc_control_worker`)와 '자동 실행 계정: 운영 조회'(`svc_operations_worker`)를 추가합니다. 사업장을 만들 때 함께 추가할 수 있습니다. | `run_account_joined`, `collect_account_joined` |
 | POS 연결 등록 | 공급사 | `cli connector-register`로 연결을 등록합니다(4.2절). 공급자의 인증 정보는 제어면의 암호화 비밀 저장소에 저장하고, 고객 DB에는 저장 이름만 기록합니다. 매장 관리자가 화면에서 등록한 공개 가상 매장 연결은 이 점검 항목에 포함하지 않습니다. | `connection_registered` (공급자가 실제 계정으로 검증된 뒤에는 `live_connection_registered`도 포함) |
 | 첫 수집과 대조 | 공급사 | `schedule_service.py --collect-day`로 영업일 1개의 상품 목록과 주문을 수집하고, 판매 주문으로 반영하고, 대조합니다(4.3절). | `catalog_collected`, `orders_collected`, `day_reconciled` |
 | 상품 대응 | 매장 관리자 | 'POS 상품과 대응' 화면에서 POS의 상품 코드마다 Odoo 상품을 지정합니다. 상품 목록을 1회 수집한 뒤에 가능합니다. 대응을 마치면 공급사가 첫 수집 명령을 다시 실행해 대응된 주문을 판매 주문으로 반영합니다. | (점검 항목 없음. 대응하지 않은 상품의 주문은 판매 주문으로 반영되지 않습니다.) |
@@ -392,7 +396,7 @@ service는 다음과 같이 동작합니다.
 7. 확인할 때마다 표준 출력에 JSON 1줄을 냅니다. 고객별 `status`는 `served`(확인함), `already_served`(다른 service가 담당함), `error`(실패함)입니다. 사건별 기록은 `.local/smb-os/monitor-service/service.jsonl`에 남으며, 파일당 1MB이고 4개를 번갈아 씁니다.
 8. 이 service가 담당하는 고객에게 `monitor_worker.py`를 따로 실행하지 않습니다. 두 프로세스를 서로 막는 장치가 없기 때문입니다.
 9. 고객의 모델 판단은 고객의 runtime 저장소에 checkpoint를 기록합니다. service는 고객의 첫 확인 전에 이 저장소의 checkpoint 테이블을 만들고(이미 있으면 그대로 둡니다), 저장소에 접속하지 못하면 그 고객의 확인을 `status: error`로 보고하고 다음 확인에서 다시 시도합니다. 새 고객에서 이 테이블이 없으면 첫 모델 판단이 `replenishment_step_failed`로 실패합니다. 한 작업을 직접 실행하는 `replenishment_worker.py --task`도 작업을 실행하기 전에 같은 테이블을 만들고, 만들지 못하면 작업을 실행하지 않습니다.
-10. service를 시작하는 일과, service가 끝났을 때 다시 시작하는 일은 운영 환경의 서비스 관리자(예: Windows 서비스, systemd)가 맡습니다. 이 저장소에는 그 정의가 없습니다. service가 상태를 저장하지 않으므로 어느 시점에 다시 시작해도 안전합니다.
+10. `services-render`로 systemd 또는 Windows 작업 스케줄러 정의를 만들고 U15 승인 뒤 설치합니다. 감시 설정은 배포할 저장소의 `.local/smb-os/monitor-service/<셀>.json`에 두고, 예약 실행 설정은 `.local/smb-os/schedules/<셀>.json`에 둡니다. 각 파일의 `cell`에 운영 대상과 제어 DB를 지정합니다. 암호화 저장소를 쓰면 서비스 계정 환경의 `SMB_OS_SECRET_KEY_FILE`에 키 파일 경로를 설정합니다. systemd에서는 `.local/smb-os/service-<셀>.env`에 그 경로를 넣을 수 있습니다.
 
 service는 고객 DB에서 켜진 감시만 확인하고, 모델 호출은 고객의 월 모델 예산 안에서만 일어납니다. 이 절의 동작은 실제 모델과 실제 Odoo 서버로 점검했으며, 결과는 [구현 기록](08-customer-replenishment.md)의 7.6절에 있습니다. 이미 만들어 둔 고객 DB는 service를 실행하기 전에 `agentic_smb_replenishment` 모듈을 이 버전으로 갱신해야 합니다(4.6절).
 
@@ -410,6 +414,30 @@ service는 고객 DB에서 켜진 감시만 확인하고, 모델 호출은 고�
 2. 템플릿 DB가 현재 모듈 버전입니다. 모듈의 모델이나 화면을 바꾼 뒤에는 `upgrade-cell --module base`로 템플릿을 갱신해야 하며, 갱신하지 않으면 새 고객의 DB에 열과 테이블이 없습니다. 제어 DB가 없는 개발 환경에서는 임시 제어 DB를 만들어 이 명령을 실행합니다. 작업 8.7에서 템플릿 4개를 갱신하는 데 약 17분이 걸렸습니다.
 3. 포트 8071(Odoo), 8191(모델 gateway), 18877(가상 토스 매장)이 비어 있습니다.
 4. 모델 공급자의 키 파일 `.local/smb-os/i3/model.env`가 있습니다. 실제 모델 결정 4회(호출 12회, 약 1,800 마이크로 달러)를 씁니다.
+
+새 템플릿은 생성할 때 한국어를 불러옵니다. 기존 템플릿에 한국어를 추가할 때는 `core`, `starter`, `growth`, `full`을 각각 백업한 뒤 언어를 불러옵니다. 아래는 Starter의 예입니다. 백업이 성공한 뒤에만 Odoo 명령을 실행합니다.
+
+```powershell
+$template = 'smb_os_tpl_starter'
+$stamp = Get-Date -Format 'yyyyMMddTHHmmss'
+$dump = ".local/smb-os/backups/templates/$template-p0-$stamp.dump"
+& .local/smb-os/pg-client/pg_dump.exe -h 127.0.0.1 -p 54329 -U smb_os --no-password -Fc -f $dump $template
+if ($LASTEXITCODE -ne 0) { throw '템플릿 백업 실패' }
+& .venv-smb/Scripts/python.exe odoo-bin -c .local/smb-os/odoo.conf -d $template --db-filter "^$template$" --without-demo=true --load-language=ko_KR --stop-after-init --logfile ".local/smb-os/templates/$template-ko.log"
+if ($LASTEXITCODE -ne 0) { throw '한국어 번역 불러오기 실패' }
+```
+
+해당 DB에서 아래 쿼리를 실행해 `ko_KR`이 활성인지와 한국어 메뉴 이름이 있는지 확인합니다. Core는 `base.menu_administration`을 확인합니다. 판매 앱이 있는 Starter, Growth, Full은 `sale.sale_menu_root`도 확인합니다.
+
+```sql
+SELECT active FROM res_lang WHERE code = 'ko_KR';
+SELECT data.module, data.name, menu.name ->> 'ko_KR' AS name_ko
+FROM ir_ui_menu menu
+JOIN ir_model_data data ON data.model = 'ir.ui.menu' AND data.res_id = menu.id
+WHERE (data.module, data.name) IN (('base', 'menu_administration'), ('sale', 'sale_menu_root'));
+```
+
+2026-11-20 로컬 실행에서 한국어를 불러오는 데 Core 4.4초, Starter 8.0초, Growth 11.3초, Full 23.0초가 걸렸습니다. 템플릿 4개에서 `설정`을, 판매 앱이 있는 3개에서 `판매`를 확인했습니다.
 
 옵션 `--keep`은 점검이 통과하면 고객 DB를 남깁니다. 점주의 로그인과 비밀번호는 `.local/smb-os/e2e-replenishment/kept.json`에 있고, `--drop-kept`로 남긴 것을 모두 삭제합니다. 실행 시간은 약 4분이며, 결과는 `stage8/result-e2e-replenishment.json`에 남습니다. 확인하는 34개 점검은 [구현 기록](08-customer-replenishment.md)의 8.3절에 있습니다.
 
@@ -512,3 +540,25 @@ POS 주문을 '출고 대기'로 반영하는 매장에서는 대기 중인 출�
 - 고객이 화면에서 인증 정보를 직접 입력하는 연결 창과 웹훅 수신(9단계)은 아직 구현하지 않았습니다.
 - 재고 보충 묶음의 점검은 환경, 감시, worker 계정 가입까지입니다. 실제 발주와 입고, 점주 승인은 점검하지 않습니다(작업 8.4 이후).
 - 예약 실행 서비스의 운영(실행 방법, 출력의 의미)은 [2단계 구현 기록](02-delivered-workflow.md)의 7절에 있습니다. 백업, 복구, 업그레이드, 모니터링은 [운영 절차서](../saas-agent-platform/operations-runbook.md)에 있습니다.
+
+## 8. 로컬 납품 화면
+
+저장소에서 `.venv-smb-agent/Scripts/python.exe -m saas.infrastructure.cli delivery-console`을 실행합니다. 터미널에 표시된 주소를 같은 컴퓨터에서 열고, 시작할 때 한 번 표시되는 토큰으로 로그인합니다. 기본 주소는 `http://127.0.0.1:8095`입니다.
+
+화면에서 고객 환경, 패키지 개정, 백업 목록, 연결 이름, 모델 사용량을 확인하고 인수 점검을 실행합니다. 진단 양식 또는 판매 묶음 목록으로 패키지 초안을 내려받습니다. 고객 환경 생성과 패키지 적용은 3절의 명령을 사용합니다. DB 삭제와 복원, 업그레이드, 비밀 조회도 운영 명령으로 수행합니다.
+
+고객 상세의 **기능 요청 수집**을 실행합니다. 화면은 새 기능 요청만 수집합니다. 기능 요청 목록에서 고객과 상태를 고르고 상세를 열어 변경 이력을 확인합니다. 상태를 ‘추가됨’이나 ‘하지 않음’으로 바꿀 때는 이유를 적습니다. ‘추가됨’에는 해결한 묶음, 단계 종류 또는 도구의 코드도 적습니다.
+
+공유 셀에서 `upgrade-cell`을 실행할 때 `--module`을 생략하면 판매 목록의 선언과 각 DB의 설치 상태를 바탕으로 갱신할 모듈을 고릅니다. 명시한 `--module` 또는 검토를 거친 `--plan`을 전달하면 해당 모듈 목록을 사용합니다. 검증용 제어 DB에서 실행할 때도 공유 템플릿이 대상이 될 수 있으므로 템플릿을 먼저 백업합니다.
+
+## 붙여넣은 주문과 세무사 자료
+
+- 패키지에 `sales.paste_intake`가 있으면 판매 주문 붙여넣기에서 사업장과 거래처를 고릅니다. 글을 넣고 해석 결과의 상품과 수량을 확인합니다. 처음 보는 상품 표현은 거래처의 상품과 연결한 뒤 초안을 만듭니다. Odoo에서 가격표를 적용한 판매 초안을 열어 확인합니다. 배치를 닫으면 입력 원문이 지워집니다.
+- `money.books`와 `accountant.handoff`를 적용한 사업장에서 **자료 > 세무사 자료 만들기**를 엽니다. 회사와 기간을 확인하고 ZIP을 만듭니다. 열을 바꾸려면 **세무사 표의 열 구성**에서 견본 머리글을 읽거나 열을 추가한 뒤 장부 항목과 연결합니다.
+- 대표는 **설정 > 세무사 자료 접근 맡기기**에서 거래처, 회사, 기간과 만료일을 고릅니다. 필요하면 기록의 **포털 초대 보내기**를 눌러 세무사에게 접속 안내를 보냅니다. 세무사는 로그인 뒤 **세무사 자료**에서 허용된 ZIP을 받습니다. 접근을 끝낼 때는 같은 기록에서 이유를 적고 철회합니다.
+
+## 9. 엑셀로 자료 올리기
+
+고객 화면의 **자료 → 엑셀로 자료 올리기**에서 사업장과 자료 종류를 고릅니다. 파일을 열면 머리글을 연결합니다. 같은 모양의 파일은 기억한 형식을 불러옵니다. 연결이 남은 열은 직접 고르거나 제작 Agent에 제안을 요청할 수 있습니다.
+
+**전체 행 시험**에서 원래 행 번호와 오류를 확인합니다. 필요한 새 항목은 사업장 관리 권한자가 따로 만들 수 있습니다. **가져오기**를 누르면 변경 내역이 자료 묶음에 저장됩니다. 묶음의 **되돌리기**를 열면 이전 값 복원, 새 기록 삭제, 다른 업무에서 사용 중인 기록의 보관 여부를 확인할 수 있습니다.

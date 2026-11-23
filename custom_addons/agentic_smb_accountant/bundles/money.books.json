@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "bundle_id": "money.books",
+  "title": "돈 관리",
+  "version": 1,
+  "core_api": 1,
+  "modules": ["account", "l10n_kr", "agentic_smb_accountant"],
+  "setup": ["company_currency_krw", "chart_of_accounts_kr"],
+  "provides_setup": ["chart_of_accounts_kr"],
+  "checks": [
+    {"name": "default_taxes_kr", "rule": "company_kr_taxes", "lacking": "the company has no Korean default taxes"}
+  ]
+}

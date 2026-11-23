@@ -17,15 +17,18 @@ from saas.application.change_plan import ChangePlan
 from saas.application.check_custom_module import CheckCustomModule
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.draft_package import DraftPackage, ListBundles
+from saas.application.validate_intake import ValidateIntake
 from saas.application.list_cells import ListCells
 from saas.application.monitor_assignments import ListMonitorAssignments
 from saas.application.register_connector import ListConnectors, RegisterConnector
 from saas.application.rotate_service_keys import RotateServiceKeys
 from saas.application.schedule_assignments import ListScheduleAssignments
 from saas.infrastructure.bundle_catalog_json import read_package_spec, write_package_spec
+from saas.infrastructure.intake_json import JsonIntakeReader
 from saas.infrastructure.custom_module_check import CustomModuleFolderReader
 from saas.infrastructure.cli import main
-from saas.infrastructure.composition import ControlPlaneSettings
+from saas.infrastructure.composition import ControlPlane, ControlPlaneSettings
+from saas.application.tenant_queries import ListAcceptanceRuns, ListBackups, ListTenants, ShowPackageRevisions, ShowTenant
 from saas.domain.cell import CellCatalog
 from saas.tests.fakes import DEDICATED_CELL, REPLENISHMENT_WORKER, ROLES, SHARED_CELL, World
 from saas.application.dtos import AcquireLeaseRequest, BuildTemplateResult
@@ -46,6 +49,11 @@ class FakePlane:
         self.settings = settings
         w = self.world = World()
         self.registry, self.secrets = w.registry, w.secrets
+        self.list_tenants = ListTenants(w.registry)
+        self.show_tenant = ShowTenant(w.registry)
+        self.show_package_revisions = ShowPackageRevisions(w.registry, w.registry, w.registry)
+        self.list_acceptance_runs = ListAcceptanceRuns(w.registry, w.registry)
+        self.list_backups = ListBackups(w.registry)
         self.provision_tenant = provision_tenant(w)
         self.change_plan = ChangePlan(w.registry, w.databases, w.runner, w.admin, w.manifests, w.catalog, w.tool_pack_catalog)
         self.suspend_tenant = suspend_tenant(w)
@@ -55,7 +63,7 @@ class FakePlane:
         self.backup_dump = backup_dump(w)
         self.restore_backup = restore_backup(w)
         self.scheduled_backups = scheduled_backups(w)
-        self.upgrade_cell = upgrade_cell(w)
+        self.upgrade_cell = upgrade_cell(w, catalog_modules=('agentic_smb', 'agentic_smb_workspace', 'agentic_smb_pos_sales'))
         self.export_usage = export_usage(w)
         self.delete_tenant = delete_tenant(w)
         self.show_plan_tool_packs = ShowPlanToolPacks(w.manifests, w.catalog, w.tool_pack_catalog)
@@ -72,6 +80,7 @@ class FakePlane:
         self.read_package = read_package_spec
         self.write_package = write_package_spec
         self.draft_package = DraftPackage(w.bundles)
+        self.validate_intake = ValidateIntake(JsonIntakeReader())
         self.list_bundles = ListBundles(w.bundles)
         self.compute_package_closure = ComputePackageClosure(w.manifests, w.bundles)
         self.register_connector = RegisterConnector(w.registry, w.providers, w.secrets, w.admin)
@@ -138,6 +147,45 @@ class CliCase(unittest.TestCase):
     def provision(self, tenant='cafe1', key='k1'):
         return self.run_cli('provision', '--tenant', tenant, '--plan', 'starter', '--request-key', key)
 
+
+
+class IntakeCliTest(CliCase):
+    def test_shipped_intake_validates_and_drafts_without_a_database_write(self):
+        config = Path(__file__).resolve().parents[2] / 'config'
+        source = config / 'intake.example.json'
+        code, out, err = self.run_cli('intake-validate', '--file', str(source))
+        self.assertEqual((code, err, json.loads(out)), (0, '', {'valid': True, 'weekly_baseline_minutes': 160}))
+        journal_size = len(self.plane.world.journal)
+        self.plane.draft_package = DraftPackage(ControlPlane()._bundles)
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        draft_source = folder / 'intake.json'
+        form = json.loads(source.read_text(encoding='utf-8'))
+        form['tasks'] = [task for task in form['tasks'] if 'replenishment' not in task['covers']]
+        draft_source.write_text(json.dumps(form, ensure_ascii=False), encoding='utf-8')
+        code, out, err = self.run_cli('package-draft', '--tenant', 'cafe1', '--intake', str(draft_source), '--bundles', 'purchase.orders')
+        self.assertEqual((code, err), (0, ''))
+        result = json.loads(out)
+        self.assertIn('pos.toss_sales', result['package']['bundles'])
+        self.assertIn('sales.orders', result['package']['bundles'])
+        self.assertIn('purchase.orders', result['package']['bundles'])
+        self.assertNotIn('purchase.orders', result['intake']['suggested_bundles'])
+        self.assertEqual(result['intake']['weekly_baseline_minutes'], 100)
+        self.assertEqual(result['intake']['unmatched_tasks'], ['주간 진열 사진 정리'])
+        self.assertEqual(len(self.plane.world.journal), journal_size)
+
+    def test_invalid_intake_exits_two_and_creates_no_draft_file(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        source = folder / 'bad.json'
+        destination = folder / 'package.json'
+        source.write_text('{"business_type": "", "employee_count": -1, "tasks": []}', encoding='utf-8')
+        for command in (('intake-validate', '--file', str(source)),
+                        ('package-draft', '--tenant', 'cafe1', '--intake', str(source), '--out', str(destination))):
+            with self.subTest(command=command[0]):
+                code, out, err = self.run_cli(*command)
+                self.assertEqual((code, out), (2, ''))
+                errors = json.loads(err)['errors']
+                self.assertEqual(len(errors), 2)
+                self.assertFalse(destination.exists())
 
 
 class CliTest(CliCase):
@@ -373,10 +421,11 @@ class CliPhase6Test(CliCase):
         self.assertEqual((code, out, json.loads(err)['error']), (2, '', 'InvalidRetentionPolicyError'))
 
     def test_upgrade_cell_updates_the_default_modules_and_prints_the_report(self):
+        self.world.databases.databases['smb_os_t_cafe1'].update({'agentic_smb', 'agentic_smb_pos_sales'})
         report = self.json_of('upgrade-cell')
         self.assertEqual([item['outcome'] for item in report['tenants']], ['upgraded'])
         self.assertEqual((report['rehearsal'], report['stopped']), (False, False))
-        self.assertIn(('upgrade', 'smb_os_t_cafe1', ('agentic_smb', 'agentic_smb_replenishment')), list(self.world.journal))
+        self.assertIn(('upgrade', 'smb_os_t_cafe1', ('agentic_smb', 'agentic_smb_pos_sales')), list(self.world.journal))
 
     def test_modules_tenants_and_the_rehearsal_flag_are_passed_on(self):
         self.provision('cafe2', 'k2')
@@ -386,6 +435,7 @@ class CliPhase6Test(CliCase):
         self.assertTrue(any(entry[0] == 'upgrade' and entry[2] == ('base', 'mail') for entry in self.world.journal))
 
     def test_an_upgrade_that_had_to_roll_a_tenant_back_prints_the_report_and_exits_4(self):
+        self.world.databases.databases['smb_os_t_cafe1'].add('agentic_smb')
         self.world.runner.fail_upgrade['smb_os_t_cafe1'] = DatabaseOperationError('boom')
         report = self.json_of('upgrade-cell', code=4)
         self.assertEqual(report['tenants'][0]['outcome'], 'rolled_back')
@@ -582,8 +632,8 @@ class CliPackageTest(CliCase):
     def ready_store(self):
         delivered = WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=1)
         self.plane.world.admin.stores['smb_os_t_cafe1'] = (StoreFacts(
-            store_ref='store-1', name='성수 1호점', managers=1, members=frozenset({'owner', 'svc_control_worker'}), connections=1,
-            workflows={'shop.daily_close': delivered}),)
+            store_ref='store-1', name='성수 1호점', managers=1, members=frozenset({'owner', 'svc_control_worker'}),
+            workflows={'shop.daily_close': delivered}, counts={'connections': 1}),)
 
     def test_acceptance_prints_every_check_and_exits_4_until_the_environment_is_accepted(self):
         self.provision_package()

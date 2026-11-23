@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="agent_proposal_form" model="ir.ui.view">
+        <field name="model">smb.agent.proposal</field>
+        <field name="arch" type="xml">
+            <form string="Agent 제안" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_accept" string="이 일 맡기기" type="object" class="btn-primary" invisible="status != 'open'"/>
+                    <button name="action_decline" string="거절" type="object" invisible="status != 'open'"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name" nolabel="1"/>
+                        <field name="store_id"/>
+                        <field name="expires_at" string="확인 기한"/>
+                        <field name="result_ref" string="실행 번호" invisible="not result_ref"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

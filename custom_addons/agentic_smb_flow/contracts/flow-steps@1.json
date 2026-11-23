@@ -1,0 +1,46 @@
+{
+  "catalog": "flow-steps@1",
+  "steps": {
+    "trigger": {"title": "시작 조건", "effect": "none", "execution": "server", "slots": {}},
+    "read": {"title": "읽기", "effect": "none", "execution": "server", "slots": {
+      "source": {"type": "choice", "values": ["products", "rules", "sales", "purchases", "inventory", "replenishment"]},
+      "days": {"type": "integer", "min": 1, "max": 31, "default": 1},
+      "filter": {"type": "text", "max": 160, "default": ""}
+    }},
+    "compute": {"title": "계산·규칙", "effect": "none", "execution": "server", "slots": {
+      "operation": {"type": "choice", "values": ["convert", "explode_recipe", "compare_threshold", "sum_by", "interpret_word"]},
+      "source": {"type": "identifier"}, "rule": {"type": "text", "max": 100, "default": ""}
+    }},
+    "agent": {"title": "Agent 판단", "effect": "none", "execution": "model", "slots": {
+      "instruction": {"type": "text", "min": 1, "max": 1600},
+      "output": {"type": "choice", "values": ["choice", "number", "text", "item_amounts"]},
+      "calls": {"type": "integer", "min": 1, "max": 4, "default": 1},
+      "input_bytes": {"type": "integer", "min": 1, "max": 8000, "default": 4000}
+    }},
+    "draft": {"title": "초안 만들기", "effect": "draft", "execution": "server", "slots": {
+      "document": {"type": "choice", "values": ["purchase_order", "sale_order", "booking", "invoice", "message"]},
+      "source": {"type": "identifier"}
+    }},
+    "question": {"title": "질문", "effect": "none", "execution": "server", "slots": {
+      "role": {"type": "function"}, "text": {"type": "text", "min": 1, "max": 400},
+      "rule": {"type": "text", "max": 100, "default": ""}, "hours": {"type": "integer", "min": 1, "max": 744, "default": 24}
+    }},
+    "decision": {"title": "결정 요청", "effect": "none", "execution": "server", "slots": {
+      "role": {"type": "function"}, "limit_minor": {"type": "money"},
+      "scope": {"type": "choice", "values": ["per_order", "per_day"]},
+      "hours": {"type": "integer", "min": 1, "max": 744, "default": 24}
+    }},
+    "notice": {"title": "알림과 기록", "effect": "none", "execution": "server", "slots": {
+      "channel": {"type": "choice", "values": ["activity", "summary", "export"]}, "source": {"type": "identifier"}
+    }},
+    "wait": {"title": "기다리기", "effect": "none", "execution": "server", "slots": {
+      "kind": {"type": "choice", "values": ["time", "answer", "decision", "data"]},
+      "minutes": {"type": "integer", "min": 1, "max": 44640, "default": 60}
+    }},
+    "branch": {"title": "조건 나누기", "effect": "none", "execution": "server", "slots": {}},
+    "purchase_confirm": {"title": "발주 확정", "effect": "money", "execution": "server", "slots": {
+      "source": {"type": "identifier"}, "amount_minor": {"type": "money"},
+      "scope": {"type": "choice", "values": ["per_order", "per_day"]}
+    }}
+  }
+}

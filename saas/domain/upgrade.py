@@ -44,3 +44,8 @@ def select_for_rollout(tenants: Sequence[Tenant], only: Collection[str] = ()) ->
 def must_stop(failures: int, max_failures: int) -> bool:
     """A rollout does not start another tenant once this many have failed."""
     return failures >= max_failures
+
+
+def modules_to_update(declared, installed) -> tuple[str, ...]:
+    """Keep declaration order and choose only modules installed in this database."""
+    return tuple(dict.fromkeys(module for module in declared if module in installed))

@@ -9,6 +9,7 @@ The service takes the lease of the workload named here, so two services never wa
 
 from saas.application.dtos import MonitorAssignment
 from saas.application.ports import PackageSpecPort, TenantRegistryPort
+from saas.application.service_assignments import ListServiceAssignments
 from saas.application.tenant_support import served_tenants
 from saas.domain.replenishment import BUNDLE, WORKER_ROLE
 
@@ -17,9 +18,12 @@ ROLE = WORKER_ROLE  # the account that reads the stock and runs the goals; witho
 
 
 class ListMonitorAssignments:
-    def __init__(self, registry: TenantRegistryPort, packages: PackageSpecPort):
+    def __init__(self, registry: TenantRegistryPort, packages: PackageSpecPort, *, declared: ListServiceAssignments | None = None):
         self._registry, self._packages = registry, packages
+        self._declared = declared
 
     def execute(self) -> tuple[MonitorAssignment, ...]:
+        if self._declared:
+            return self._declared.execute(WORKLOAD)
         return tuple(MonitorAssignment(tenant.tenant_id, WORKLOAD, (ROLE,))
                      for tenant, spec in served_tenants(self._registry, self._packages, ROLE) if BUNDLE in spec.bundles)

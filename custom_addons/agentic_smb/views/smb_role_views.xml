@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="role_grant_wizard_form" model="ir.ui.view">
+        <field name="model">smb.role.grant.wizard</field>
+        <field name="arch" type="xml">
+            <form string="역할 지정">
+                <group>
+                    <field name="company_id" invisible="1"/>
+                    <field name="user_id" domain="[('company_ids', 'in', [company_id]), ('share', '=', False)]" options="{'no_create': True}"/>
+                    <field name="template_id" domain="[('company_id', '=', company_id)]" options="{'no_create': True}"/>
+                    <field name="scope" invisible="1"/>
+                    <field name="store_ids" widget="many2many_tags" domain="[('company_id', '=', company_id)]"
+                           invisible="scope != 'sites'" required="scope == 'sites'" options="{'no_create': True}"/>
+                    <field name="group_summary" readonly="1" invisible="not template_id"/>
+                </group>
+                <footer>
+                    <button name="action_grant" type="object" string="역할 지정" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="role_grant_wizard_action" model="ir.actions.act_window">
+        <field name="name">역할 지정</field>
+        <field name="res_model">smb.role.grant.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="role_assignment_view_list" model="ir.ui.view">
+        <field name="model">smb.role.assignment</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="%(role_grant_wizard_action)d" type="action" string="역할 지정" display="always"
+                            groups="agentic_smb.group_smb_role_admin"/>
+                </header>
+                <field name="user_id" string="직원"/>
+                <field name="template_id" string="역할"/>
+                <field name="store_ids" widget="many2many_tags"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="role_assignment_view_form" model="ir.ui.view">
+        <field name="model">smb.role.assignment</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_revoke" type="object" string="역할 회수" invisible="not active"
+                            groups="agentic_smb.group_smb_role_admin" confirm="이 직원의 역할을 회수하시겠습니까?"
+                            confirm-title="역할 회수" confirm-label="회수" cancel-label="취소"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="active" invisible="1"/>
+                        <field name="user_id" string="직원"/>
+                        <field name="template_id" string="역할"/>
+                        <field name="store_ids" widget="many2many_tags"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="granted_at" string="지정 일시"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="role_assignment_action" model="ir.actions.act_window">
+        <field name="name">직원 역할</field>
+        <field name="res_model">smb.role.assignment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="role_edit_wizard_form" model="ir.ui.view">
+        <field name="model">smb.role.template.edit.wizard</field>
+        <field name="arch" type="xml">
+            <form string="역할 업무 변경">
+                <group>
+                    <field name="template_id"/>
+                    <field name="function_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                </group>
+                <footer>
+                    <button name="action_save" type="object" string="저장" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="role_edit_wizard_action" model="ir.actions.act_window">
+        <field name="name">역할 업무 변경</field>
+        <field name="res_model">smb.role.template.edit.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="role_template_view_list" model="ir.ui.view">
+        <field name="model">smb.role.template</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name" string="역할"/>
+                <field name="scope" string="적용 범위"/>
+                <field name="function_ids" widget="many2many_tags" string="업무"/>
+            </list>
+        </field>
+    </record>
+    <record id="role_template_view_form" model="ir.ui.view">
+        <field name="model">smb.role.template</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="%(role_edit_wizard_action)d" type="action" string="업무 변경"
+                            context="{'default_template_id': id, 'default_function_ids': function_ids}"
+                            groups="agentic_smb.group_smb_role_admin"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name" string="역할"/>
+                        <field name="scope" string="적용 범위"/>
+                        <field name="function_ids" widget="many2many_tags" string="업무"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="role_template_action" model="ir.actions.act_window">
+        <field name="name">역할 템플릿</field>
+        <field name="res_model">smb.role.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="users_form_role_notice" model="ir.ui.view">
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='access_rights']" position="inside">
+                <field name="smb_has_role" invisible="1" groups="base.group_erp_manager"/>
+                <div class="alert alert-info" role="status" invisible="not smb_has_role" groups="base.group_erp_manager">
+                    이 직원에게 역할이 지정되어 있습니다. 역할을 다시 적용하면 여기서 바꾼 업무 권한을 덮어쓸 수 있습니다.
+                </div>
+            </xpath>
+        </field>
+    </record>
+    <menuitem id="menu_roles" name="직원과 역할" parent="menu_admin" sequence="20" groups="group_smb_role_admin"/>
+    <menuitem id="menu_role_assignments" name="직원 역할" parent="menu_roles" action="role_assignment_action" sequence="10"
+              groups="group_smb_role_admin"/>
+    <menuitem id="menu_role_templates" name="역할 템플릿" parent="menu_roles" action="role_template_action" sequence="20"
+              groups="group_smb_role_admin"/>
+</odoo>

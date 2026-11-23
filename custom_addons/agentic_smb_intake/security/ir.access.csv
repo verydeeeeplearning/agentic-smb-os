@@ -1,0 +1,8 @@
+id,name,model_id,group_id/id,operation,domain
+intake_batch_owner,Own order input,smb.intake.batch,agentic_smb.group_smb_user,r,"[('owner_id','=',user.id)]"
+intake_batch_company,Order input company,smb.intake.batch,,crud,"[('company_id','in',company_ids)]"
+intake_batch_store,Order input store,smb.intake.batch,,crud,"[('store_id.member_ids','in',[user.id])]"
+intake_line_owner,Own order input lines,smb.intake.line,agentic_smb.group_smb_user,r,"[('owner_id','=',user.id)]"
+intake_line_company,Order input line company,smb.intake.line,,crud,"[('company_id','in',company_ids)]"
+intake_line_store,Order input line store,smb.intake.line,,crud,"[('store_id.member_ids','in',[user.id])]"
+intake_wizard,Order input wizard,smb.intake.wizard,agentic_smb.group_smb_user,crud,

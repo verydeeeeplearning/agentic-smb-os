@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="category_smb_functions" model="ir.module.category">
+        <field name="name">업무 기능</field>
+    </record>
+    <record id="group_smb_role_admin" model="res.groups">
+        <field name="name">직원과 역할 설정</field>
+        <field name="privilege_id" ref="privilege_smb" />
+    </record>
+    <record id="privilege_fn_owner" model="res.groups.privilege">
+        <field name="name">대표·최종 결정</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_owner" model="res.groups">
+        <field name="name">대표·최종 결정</field>
+        <field name="privilege_id" ref="privilege_fn_owner" />
+    </record>
+    <record id="function_r1" model="smb.job.function">
+        <field name="code">R1</field>
+        <field name="key">owner</field>
+        <field name="name">대표·최종 결정</field>
+        <field name="marker_group_id" ref="group_fn_owner" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_manager', 'agentic_smb_replenishment.group_replenishment_manager']" />
+        <field name="required_modules" eval="[]" />
+        <field name="sequence" eval="10" />
+    </record>
+    <record id="privilege_fn_site_manager" model="res.groups.privilege">
+        <field name="name">관리 책임</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_site_manager" model="res.groups">
+        <field name="name">관리 책임</field>
+        <field name="privilege_id" ref="privilege_fn_site_manager" />
+    </record>
+    <record id="function_r2" model="smb.job.function">
+        <field name="code">R2</field>
+        <field name="key">site_manager</field>
+        <field name="name">관리 책임</field>
+        <field name="marker_group_id" ref="group_fn_site_manager" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_manager']" />
+        <field name="required_modules" eval="[]" />
+        <field name="sequence" eval="20" />
+    </record>
+    <record id="privilege_fn_accounting" model="res.groups.privilege">
+        <field name="name">경리·회계</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_accounting" model="res.groups">
+        <field name="name">경리·회계</field>
+        <field name="privilege_id" ref="privilege_fn_accounting" />
+    </record>
+    <record id="function_r3" model="smb.job.function">
+        <field name="code">R3</field>
+        <field name="key">accounting</field>
+        <field name="name">경리·회계</field>
+        <field name="marker_group_id" ref="group_fn_accounting" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'account.group_account_invoice']" />
+        <field name="required_modules" eval="['account']" />
+        <field name="sequence" eval="30" />
+    </record>
+    <record id="privilege_fn_sales_order" model="res.groups.privilege">
+        <field name="name">주문 접수·영업</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_sales_order" model="res.groups">
+        <field name="name">주문 접수·영업</field>
+        <field name="privilege_id" ref="privilege_fn_sales_order" />
+    </record>
+    <record id="function_r4" model="smb.job.function">
+        <field name="code">R4</field>
+        <field name="key">sales_order</field>
+        <field name="name">주문 접수·영업</field>
+        <field name="marker_group_id" ref="group_fn_sales_order" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'sales_team.group_sale_salesman']" />
+        <field name="required_modules" eval="['sales_team']" />
+        <field name="sequence" eval="40" />
+    </record>
+    <record id="privilege_fn_front_desk" model="res.groups.privilege">
+        <field name="name">판매·응대</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_front_desk" model="res.groups">
+        <field name="name">판매·응대</field>
+        <field name="privilege_id" ref="privilege_fn_front_desk" />
+    </record>
+    <record id="function_r5" model="smb.job.function">
+        <field name="code">R5</field>
+        <field name="key">front_desk</field>
+        <field name="name">판매·응대</field>
+        <field name="marker_group_id" ref="group_fn_front_desk" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'point_of_sale.group_pos_user']" />
+        <field name="required_modules" eval="['point_of_sale']" />
+        <field name="sequence" eval="50" />
+    </record>
+    <record id="privilege_fn_booking" model="res.groups.privilege">
+        <field name="name">예약·일정</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_booking" model="res.groups">
+        <field name="name">예약·일정</field>
+        <field name="privilege_id" ref="privilege_fn_booking" />
+    </record>
+    <record id="function_r6" model="smb.job.function">
+        <field name="code">R6</field>
+        <field name="key">booking</field>
+        <field name="name">예약·일정</field>
+        <field name="marker_group_id" ref="group_fn_booking" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user']" />
+        <field name="required_modules" eval="[]" />
+        <field name="sequence" eval="60" />
+    </record>
+    <record id="privilege_fn_purchasing" model="res.groups.privilege">
+        <field name="name">구매·발주</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_purchasing" model="res.groups">
+        <field name="name">구매·발주</field>
+        <field name="privilege_id" ref="privilege_fn_purchasing" />
+    </record>
+    <record id="function_r7" model="smb.job.function">
+        <field name="code">R7</field>
+        <field name="key">purchasing</field>
+        <field name="name">구매·발주</field>
+        <field name="marker_group_id" ref="group_fn_purchasing" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'purchase.group_purchase_user']" />
+        <field name="required_modules" eval="['purchase']" />
+        <field name="sequence" eval="70" />
+    </record>
+    <record id="privilege_fn_stock" model="res.groups.privilege">
+        <field name="name">재고·입출고</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_stock" model="res.groups">
+        <field name="name">재고·입출고</field>
+        <field name="privilege_id" ref="privilege_fn_stock" />
+    </record>
+    <record id="function_r8" model="smb.job.function">
+        <field name="code">R8</field>
+        <field name="key">stock</field>
+        <field name="name">재고·입출고</field>
+        <field name="marker_group_id" ref="group_fn_stock" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'stock.group_stock_user']" />
+        <field name="required_modules" eval="['stock']" />
+        <field name="sequence" eval="80" />
+    </record>
+    <record id="privilege_fn_production" model="res.groups.privilege">
+        <field name="name">생산·작업</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_production" model="res.groups">
+        <field name="name">생산·작업</field>
+        <field name="privilege_id" ref="privilege_fn_production" />
+    </record>
+    <record id="function_r9" model="smb.job.function">
+        <field name="code">R9</field>
+        <field name="key">production</field>
+        <field name="name">생산·작업</field>
+        <field name="marker_group_id" ref="group_fn_production" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'mrp.group_mrp_user', 'project.group_project_user']" />
+        <field name="required_modules" eval="[]" />
+        <field name="sequence" eval="90" />
+    </record>
+    <record id="privilege_fn_delivery" model="res.groups.privilege">
+        <field name="name">배송·현장 이동</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_delivery" model="res.groups">
+        <field name="name">배송·현장 이동</field>
+        <field name="privilege_id" ref="privilege_fn_delivery" />
+    </record>
+    <record id="function_r10" model="smb.job.function">
+        <field name="code">R10</field>
+        <field name="key">delivery</field>
+        <field name="name">배송·현장 이동</field>
+        <field name="marker_group_id" ref="group_fn_delivery" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'stock.group_stock_user']" />
+        <field name="required_modules" eval="['stock']" />
+        <field name="sequence" eval="100" />
+    </record>
+    <record id="privilege_fn_workforce" model="res.groups.privilege">
+        <field name="name">근무 관리</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_workforce" model="res.groups">
+        <field name="name">근무 관리</field>
+        <field name="privilege_id" ref="privilege_fn_workforce" />
+    </record>
+    <record id="function_r11" model="smb.job.function">
+        <field name="code">R11</field>
+        <field name="key">workforce</field>
+        <field name="name">근무 관리</field>
+        <field name="marker_group_id" ref="group_fn_workforce" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'hr.group_hr_user', 'hr_attendance.group_hr_attendance_officer']" />
+        <field name="required_modules" eval="['hr']" />
+        <field name="sequence" eval="110" />
+    </record>
+    <record id="privilege_fn_customer_care" model="res.groups.privilege">
+        <field name="name">고객 관리·마케팅</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_customer_care" model="res.groups">
+        <field name="name">고객 관리·마케팅</field>
+        <field name="privilege_id" ref="privilege_fn_customer_care" />
+    </record>
+    <record id="function_r12" model="smb.job.function">
+        <field name="code">R12</field>
+        <field name="key">customer_care</field>
+        <field name="name">고객 관리·마케팅</field>
+        <field name="marker_group_id" ref="group_fn_customer_care" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'sales_team.group_sale_salesman']" />
+        <field name="required_modules" eval="[]" />
+        <field name="sequence" eval="120" />
+    </record>
+    <record id="privilege_fn_company_settings" model="res.groups.privilege">
+        <field name="name">회사 설정</field>
+        <field name="category_id" ref="category_smb_functions" />
+    </record>
+    <record id="group_fn_company_settings" model="res.groups">
+        <field name="name">회사 설정</field>
+        <field name="privilege_id" ref="privilege_fn_company_settings" />
+    </record>
+    <record id="function_r13" model="smb.job.function">
+        <field name="code">R13</field>
+        <field name="key">company_settings</field>
+        <field name="name">회사 설정</field>
+        <field name="marker_group_id" ref="group_fn_company_settings" />
+        <field name="group_xmlids" eval="['agentic_smb.group_smb_user', 'agentic_smb.group_smb_role_admin']" />
+        <field name="required_modules" eval="[]" />
+        <field name="sequence" eval="130" />
+    </record>
+</odoo>

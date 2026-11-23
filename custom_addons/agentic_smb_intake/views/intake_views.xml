@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="intake_wizard_form" model="ir.ui.view">
+        <field name="model">smb.intake.wizard</field>
+        <field name="arch" type="xml">
+            <form string="주문 붙여넣기">
+                <group>
+                    <field name="store_id" options="{'no_create': True}"/>
+                    <field name="partner_id" options="{'no_create': True}"/>
+                    <field name="text" placeholder="예시&#10;생수 2개&#10;라면 3박스"/>
+                </group>
+                <footer>
+                    <button name="action_open" type="object" string="주문 줄 확인" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="intake_batch_form" model="ir.ui.view">
+        <field name="model">smb.intake.batch</field>
+        <field name="arch" type="xml">
+            <form string="붙여넣은 주문" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_resolve" type="object" string="다시 연결" invisible="status != 'waiting'"/>
+                    <button name="action_draft" type="object" string="판매 주문 초안 만들기" class="btn-primary" invisible="status != 'resolved'"/>
+                    <button name="action_partial" type="object" string="확인된 줄로 초안 만들기" invisible="status != 'waiting'"/>
+                    <button name="action_discard" type="object" string="버리기" invisible="status not in ('waiting', 'resolved')"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="store_id"/>
+                        <field name="partner_id"/>
+                        <field name="ignored_count"/>
+                        <field name="sale_id" invisible="not sale_id"/>
+                    </group>
+                    <field name="line_ids" nolabel="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="position"/>
+                            <field name="masked_item"/>
+                            <field name="requested_qty"/>
+                            <field name="unit_text"/>
+                            <field name="product_id"/>
+                            <field name="proposal_id" optional="show"/>
+                            <field name="question_id" optional="show"/>
+                            <field name="quantity"/>
+                            <field name="status"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="intake_wizard_action" model="ir.actions.act_window">
+        <field name="name">붙여넣기 입력</field>
+        <field name="res_model">smb.intake.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="intake_menu" name="붙여넣기 입력" parent="agentic_smb.menu_data" action="intake_wizard_action"
+              groups="agentic_smb.group_fn_sales_order" sequence="25"/>
+</odoo>

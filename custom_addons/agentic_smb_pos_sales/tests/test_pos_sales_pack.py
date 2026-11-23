@@ -4,12 +4,14 @@ tool, so a verified run leaves a draft record and nothing else."""
 
 import copy
 import json
+from unittest.mock import patch
 from uuid import uuid4
 
 from odoo import Command
+from odoo.addons.agentic_smb.api import decision_protocol as protocol
 from odoo.addons.agentic_smb import tool_pack_contract as contract
 from odoo.addons.agentic_smb.models import pack_compiler, pack_handlers, tool_pack
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 from odoo.addons.agentic_smb.tests.pack_settings import set_live_effects, set_tool_packs
 from odoo.exceptions import AccessError
 from odoo.tests import new_test_user, tagged
@@ -24,6 +26,10 @@ EVALUATOR = 'pos_sales_close_note_matches_reconcile@1'
 
 
 class PackCommon(ReconcileCommon):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(type(self.env['smb.pack.run']), '_new_decision_protocol', return_value=protocol.LEGACY))
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -31,6 +37,7 @@ class PackCommon(ReconcileCommon):
                                          company_id=cls.shop.id, company_ids=[Command.set([cls.shop.id])])
         cls.store.sudo().write({'member_ids': [Command.link(cls.agent_worker.id)]})
         admin = cls.env(su=True)
+        admin['smb.role.assignment']._ensure_owner(cls.owner)
         other_store = admin['smb.store'].with_user(cls.owner).with_context(allowed_company_ids=[cls.shop.id]).create({
             'name': 'Other POS pack store'})
         cls.elsewhere_ref = admin['smb.provider.connection'].with_user(cls.owner)._new(
@@ -60,12 +67,14 @@ class PackCommon(ReconcileCommon):
     def read_both(self, run):
         return {key: run._read_tool(key, str(uuid4())) for key in (POLICY, RECONCILIATION)}
 
-    def model_call(self, run):
+    def model_call(self, run, *, decision=None):
         call = run._reserve(str(uuid4()))
         run._log('model.input', {'call_ref': call.public_id, 'messages': [[{'role': 'human', 'content': 'Explicit unit fixture, not a model.'}]]}, str(uuid4()))
         call.with_user(self.agent_worker)._settle(200, 80, 'unit-fixture-' + uuid4().hex)
-        run._log('model.output', {'call_ref': call.public_id, 'response_id': call.provider_response_id,
-                                  'input_tokens': 200, 'output_tokens': 80}, str(uuid4()))
+        payload = {'call_ref': call.public_id, 'response_id': call.provider_response_id, 'input_tokens': 200, 'output_tokens': 80}
+        if decision is not None:
+            payload['message'] = {'tool_calls': [{'name': 'PackDecision', 'args': decision}]}
+        run._log('model.output', payload, str(uuid4()))
         return call
 
     def note(self, facts, **changes):

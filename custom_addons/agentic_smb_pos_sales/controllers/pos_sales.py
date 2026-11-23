@@ -1,10 +1,10 @@
 from odoo import http
-from odoo.addons.agentic_smb.controllers.control import ControlController
-from odoo.addons.agentic_smb.models.control_record import ControlError, identifier
+from odoo.addons.agentic_smb.api.http import BundleController
+from odoo.addons.agentic_smb.api.records import ControlError, identifier
 from odoo.http import request
 
 
-class PosSalesController(ControlController):
+class PosSalesController(BundleController):
     @http.route('/smb/v1/pos_sales/connections/<string:reference>/<string:command>', type='jsonrpc', auth='bearer',
                 bearer_scope='smb_operations', methods=['POST'])
     def pos_sales_connection(self, reference, command, **body):

@@ -4,13 +4,13 @@ from odoo import http
 from odoo.exceptions import MissingError
 from odoo.http import request
 
-from .control import ControlController
+from ..api.http import BundleController
 from ..models.control_record import ControlError, identifier
 
 LIVE_BOUNDARY = {'execution_mode': 'live_effect', 'approval_required': True}
 
 
-class PackEffectController(ControlController):
+class PackEffectController(BundleController):
     def _key(self):
         return identifier(request.httprequest.headers.get('Idempotency-Key', ''))
 

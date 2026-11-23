@@ -1,0 +1,13 @@
+[
+  {
+    "key": "purchase.approval_threshold",
+    "kind": "decision_limit",
+    "scope": "environment",
+    "unit": "KRW",
+    "platform_limit": "replenishment.max_budget_minor",
+    "title": "자동 발주 승인 기준",
+    "description": "대표가 설정한 금액 범위에서 발주를 자동으로 확정합니다.",
+    "requires_owner": true,
+    "default": null
+  }
+]

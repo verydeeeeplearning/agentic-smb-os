@@ -59,10 +59,10 @@ class RelayModelCall:
         reserve = price.reserve(request_size_bytes(payload), payload['max_output_tokens'])
         now, call_id = self._clock.now(), self._ids.new_id()
         record = self._ledger.record_call(account.tenant_id, usage_period(now), lambda usage: open_call(
-            usage, limit=account.monthly_limit_micro_usd, call_id=call_id, tenant_id=account.tenant_id, model=payload['model'],
-            reserve=reserve, now=now))
+            usage, limit=account.limit_for(account.purpose), call_id=call_id, tenant_id=account.tenant_id, model=payload['model'],
+            reserve=reserve, now=now, purpose=account.purpose), purpose=account.purpose)
         if record.status is CallStatus.REJECTED:
-            _logger.warning('model call of tenant %s refused: monthly budget reached', account.tenant_id)
+            _logger.warning('model call of tenant %s refused: %s monthly budget reached', account.tenant_id, account.purpose.value)
             raise ModelBudgetExceededError(f'the monthly model budget of tenant {account.tenant_id} is used up')
         try:
             reply = self._provider.respond(payload)

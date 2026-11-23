@@ -3,9 +3,11 @@ from uuid import uuid4
 
 from odoo import api, fields, models
 
-from odoo.addons.agentic_smb.models.agent_profile import I4_PROFILE
-from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, iso, now, role
+from odoo.addons.agentic_smb.api import decision_protocol as protocol
+from odoo.addons.agentic_smb.api.profiles import MODEL_PROFILE as I4_PROFILE
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, digest, iso, now, role
 from .. import portfolio_contract as contract
+from ..decision_protocol import PORTFOLIO_KEYS, PORTFOLIO_TOOL
 from .budget import rule
 from .monitor import HOLD, RUN, WORKER
 from .replenishment import BOUNDARY
@@ -26,6 +28,7 @@ class PortfolioRun(models.Model):
     _inference_namespace = 'portfolio'
     _inference_trace_field = 'portfolio_run_id'
     _inference_required_tools = TOOLS
+    _decision_model_keys = PORTFOLIO_KEYS
 
     monitor_id = fields.Many2one('smb.replenishment.monitor', required=True, readonly=True, check_company=True,
                                  ondelete='restrict', string='상시 재고 감시')
@@ -51,9 +54,11 @@ class PortfolioRun(models.Model):
 
     @api.model
     def _begin(self, monitor, facts, sdk_versions, execution_kind):
+        selected = self._admit_decision_protocol(sdk_versions)
         return self._make(monitor.store_id, {'monitor_id': monitor.id, 'actor_id': self.env.uid,
+            'requested_by_id': monitor.owner_id.id,
             'thread_ref': str(uuid4()), 'execution_kind': execution_kind, 'status': 'running', 'profile': PROFILE,
-            'sdk_versions': sdk_versions, 'started_at': now(self.env), 'facts': facts, 'facts_hash': digest(facts)})
+            'sdk_versions': sdk_versions, 'decision_protocol': selected, 'started_at': now(self.env), 'facts': facts, 'facts_hash': digest(facts)})
 
     def _owned(self):
         role(self.env, WORKER)
@@ -79,33 +84,38 @@ class PortfolioRun(models.Model):
         return {'run_ref': record.public_id, 'monitor_ref': record.monitor_id.public_id, 'thread_ref': record.thread_ref,
             'status': record.status, 'facts': record.facts, 'facts_hash': record.facts_hash, 'profile': record.profile,
             'sdk_versions': record.sdk_versions, 'execution_kind': record.execution_kind, 'result': record.result or None,
+            'decision_protocol': record.decision_protocol,
             'effect_receipt': record.effect_receipt or None, 'budget': record._budget(), 'boundary': dict(BOUNDARY)}
 
-    def _decision_ready(self, decision):
+    def _decision_ready(self, payload):
         required = {'monitor_ref', 'facts_hash', 'lines', 'summary', 'evidence_refs'}
         reference = self.monitor_id.public_id
+        decision, tool = payload, 'PortfolioDecision'
+        if self.decision_protocol == protocol.CURRENT:
+            try:
+                decision = protocol.with_context(payload, PORTFOLIO_KEYS,
+                    {'monitor_ref': reference, 'facts_hash': self.facts_hash, 'evidence_refs': [reference]})
+            except ValueError:
+                raise ControlError('invalid_portfolio_decision', 422) from None
+            tool = PORTFOLIO_TOOL
         if (not isinstance(decision, dict) or set(decision) != required or decision['monitor_ref'] != reference
                 or decision['facts_hash'] != self.facts_hash or not isinstance(decision['lines'], list)
                 or not isinstance(decision['summary'], str) or not 1 <= len(decision['summary']) <= 1000
                 or decision['evidence_refs'] != [reference]):
             raise ControlError('invalid_portfolio_decision', 422)
-        events = self._trace_ready()
-        choices = [call for event in events if event.kind == 'portfolio.agent.model.output'
-                   for call in event.payload.get('message', {}).get('tool_calls', [])
-                   if call.get('name') == 'PortfolioDecision' and call.get('args') == decision]
-        if len(choices) != 1 or self.call_ids.filtered(lambda c: c.status != 'settled' or c.overrun):
-            raise ControlError('portfolio_decision_not_received')
+        self._require_received_decision(tool, payload)
+        return decision
 
     @atomic
     def _apply(self, decision):
         record = self._owned()
         if record.effect_receipt:
-            if record.result != decision:
+            if record._submitted_result() != decision:
                 raise ControlError('idempotency_conflict')
             return record.effect_receipt
         if record.status != 'running':
             raise ControlError('run_already_finished')
-        record._decision_ready(decision)
+        decision = record._decision_ready(decision)
         monitor = record.monitor_id._worker_scope()
         monitor._effect_guard()
         if digest(monitor._portfolio_facts()) != record.facts_hash:
@@ -199,11 +209,11 @@ class PortfolioRun(models.Model):
         if status not in ('verified', 'failed') or not isinstance(result, dict):
             raise ControlError('invalid_result', 422)
         if record.status != 'running':
-            if record.status != status or record.result != result:
+            if record.status != status or (record._submitted_result() if status == 'verified' else record.result) != result:
                 raise ControlError('run_already_finished')
             return record
         if status == 'verified':
-            record._decision_ready(result)
+            result = record._decision_ready(result)
             if record.result != result:
                 raise ControlError('decision_result_mismatch')
             record._verify_effect()
@@ -217,7 +227,7 @@ class PortfolioRun(models.Model):
         record = self._owned()
         record._verify_effect()
         if record.status == 'running':
-            record._finish('verified', record.result)
+            record._finish('verified', record._submitted_result())
             record._event('portfolio.committed_effect_recovered', {'run_ref': record.public_id,
                 'monitor_ref': record.monitor_id.public_id})
         return record

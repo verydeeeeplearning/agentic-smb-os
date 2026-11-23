@@ -2,8 +2,8 @@
 
 import math
 
-from odoo.addons.agentic_smb.models.control_record import digest
-from odoo.addons.agentic_smb.models.tool_pack import pack_for_compiler
+from odoo.addons.agentic_smb.api.records import digest
+from odoo.addons.agentic_smb.api.registries import pack_for_compiler
 from ..inventory_expression_contract import REGISTRY_VERSION, expression_tree, projected_definition, role_map
 from .replenishment import PACK_ID
 from .studio_control_compiler import CONTROL_PROFILE, compile_definition as compile_control

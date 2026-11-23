@@ -1,6 +1,6 @@
 from odoo import fields, models
 
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 from .. import portfolio_contract as contract
 from .budget import rule
 

@@ -12,7 +12,7 @@ import sys
 
 from i4a_worker import source_versions as authoring_versions
 from inventory_authoring import InventoryGraphProposal
-from replenishment_schema import ReplenishmentDecision
+from replenishment_schema import ReplenishmentDecision, recorded_choice
 from replenishment_worker import SERIALIZER, source_versions
 from verify_replenishment import BOUNDARY, ROOT, database, digest, evidence, read, tool_content
 from verify_studio_control import (native_control, received_trace, verify_model, checkpoint_state,
@@ -149,6 +149,7 @@ def verify_run(db, native, run, fixture):
     revision, = [row for row in native['revisions'] if row['id'] == compilation['revision_id']]
     assert run['status'] == 'verified' and run['execution_kind'] == 'real'
     facts, decision, manifest, control = run['facts'], run['result'], compilation['manifest'], run['workflow_control']
+    choice_name, choice = recorded_choice(run)
     graph, roles = manifest['definition'], role_map(manifest['definition'])
     assert compilation['compiler_version'] == 'native-inventory-3' and graph == normalized_graph(graph)
     assert manifest['condition_registry_version'] == 'inventory-expressions@1'
@@ -189,13 +190,13 @@ def verify_run(db, native, run, fixture):
     branches = {choice['node_ref']: evaluate_condition(nodes[choice['node_ref']], facts) for choice in route['branches']}
     for ref, output in branches.items():
         assert ended[ref] == output
-    assert ended[route['agent_ref']] == decision and ended[roles['wait']] == park
+    assert ended[route['agent_ref']] == choice and ended[roles['wait']] == park
     calls = [row for row in native['calls'] if row['run_id'] == run['id']]
     inputs, outputs = verify_model(calls, items, run['profile'])
     inp, out = inputs[0], outputs[0]
-    assert {tool['function']['name'] for tool in inp['tools']} == {'ReplenishmentDecision'}
-    assert out['message']['tool_calls'] == [next(tool for tool in out['message']['tool_calls'] if tool['name'] == 'ReplenishmentDecision')]
-    assert out['message']['tool_calls'][0]['args'] == decision
+    assert {tool['function']['name'] for tool in inp['tools']} == {choice_name}
+    assert out['message']['tool_calls'] == [next(tool for tool in out['message']['tool_calls'] if tool['name'] == choice_name)]
+    assert out['message']['tool_calls'][0]['args'] == choice
     starts = {row['payload']['sdk_run_id']: row['payload'] for row in items if row['kind'] == 'tool.start'}
     tool_ends = [row['payload'] for row in items if row['kind'] == 'tool.end']
     read_order = [nodes[ref]['config']['tool_key'] for ref in route['node_refs'] if nodes[ref]['kind'] == 'read']
@@ -232,7 +233,7 @@ def verify_run(db, native, run, fixture):
     user_inputs = [json.loads(message['content']) for batch in inp['messages'] for message in batch if message['role'] in ('human', 'user')]
     assert user_inputs == [{'business_instruction': instruction, 'evidence': observed,
         'selected_branches': selected_routes, 'workflow_control': control}]
-    assert any(row['kind'] == 'decision' and row['payload'] == decision for row in items)
+    assert any(row['kind'] == 'decision' and row['payload'] == choice for row in items)
     receipt = run['effect_receipt']
     assert ended[roles['action']] == receipt and receipt['action'] == decision['action']
     assert receipt['facts_before_hash'] == run['facts_hash'] and receipt['facts_after_hash'] == digest(receipt['facts_after'])
@@ -260,7 +261,7 @@ def verify_run(db, native, run, fixture):
         assert decision['action'] == 'fail' and route['agent_ref'] == roles['budget_fail_agent']
         assert evaluate_condition(nodes[roles['budget_condition']], facts)['port'] == 'exceeded' and not state['purchases']
     saved, checkpoint_id = checkpoint_state(run['thread_ref'], serializer=SERIALIZER)
-    assert saved['structured_response'] == decision and saved['evidence'] == observed and saved['receipt'] == receipt
+    assert saved['structured_response'] == choice and saved['evidence'] == observed and saved['receipt'] == receipt
     assert saved['verification'] == verification and saved['control'] == park and saved['routes'] == dict(selected_routes, **{roles['wait']: park})
     completed, = [row['payload'] for row in items if row['kind'] == 'checkpoint' and row['payload'].get('phase') == 'workflow.completed']
     assert completed['checkpoint_id'] == checkpoint_id

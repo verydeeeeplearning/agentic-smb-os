@@ -16,7 +16,8 @@ NOT_EVALUATED = '평가하지 않았습니다.'
 NOTHING = '없음'
 HEADLINE_CHARS = 80
 
-STATUS = {'pending': '대기', 'running': '실행 중', 'verified': '검증 완료', 'stopped': '중단', 'failed': '실패'}
+STATUS = {'pending': '대기', 'running': '실행 중', 'waiting_answer': '답변 대기', 'verified': '검증 완료',
+          'stopped': '중단', 'failed': '실패'}
 KIND = {'real': '실제 모델', 'stub': '모델 대역'}
 VERDICT = {'matched': '일치', 'needs_review': '확인 필요'}
 
@@ -51,7 +52,7 @@ _READINESS = {
     'cancelled': '취소된 주문',
 }
 VALUES = {'code': _DIFFERENCE, 'difference_codes': _DIFFERENCE, 'readiness': _READINESS,
-          'source_mode': {'mock_contract': '가상 매장', 'live_readonly': '실제 매장'}}
+          'source_mode': {'mock_contract': '가상 환경', 'live_readonly': '실제 사업장'}}
 
 CHECKS = (
     ('reads_present', '필요한 사실을 모두 읽음'), ('draft_exists', '초안이 있음'),

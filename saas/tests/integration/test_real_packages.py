@@ -5,7 +5,9 @@ from pathlib import Path
 
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.dtos import PackageClosureRequest
+from saas.domain.acceptance import acceptance_items
 from saas.domain.package import PackageSpec
+from saas.infrastructure.addon_bundle_declarations import AddonBundleDeclarationReader
 from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader
 from saas.infrastructure.manifest_reader import OdooManifestReader
 from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader
@@ -18,7 +20,8 @@ KOREA = frozenset({'KR'})
 class RealPackagesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.bundles = JsonBundleCatalogReader(ROOT / 'saas' / 'config' / 'bundles.json')
+        cls.bundles = JsonBundleCatalogReader(ROOT / 'saas' / 'config' / 'bundles.json',
+                                               AddonBundleDeclarationReader([ROOT / 'custom_addons']).load)
         cls.catalog = cls.bundles.load()
         cls.packs = JsonToolPackCatalogReader(ROOT / 'saas' / 'config' / 'tool_packs.json').load()
         cls.closure = ComputePackageClosure(OdooManifestReader(ADDON_PATHS), cls.bundles)
@@ -38,7 +41,7 @@ class RealPackagesTest(unittest.TestCase):
 
     def test_the_smallest_package_holds_the_agent_platform_and_no_business_app(self):
         modules = self.modules(PackageSpec('cafe001', 1, ('platform.core',)))
-        self.assertIn('agentic_smb', modules)
+        self.assertLessEqual({'agentic_smb', 'agentic_smb_rules', 'product'}, modules)
         self.assertFalse(modules & {'sale', 'stock', 'purchase', 'account', 'point_of_sale'})
 
     def test_a_module_without_dependencies_that_installs_itself_is_part_of_every_package(self):
@@ -59,6 +62,14 @@ class RealPackagesTest(unittest.TestCase):
         modules = self.modules(self.with_requirements('pos.toss_sales'))
         self.assertLessEqual({'agentic_smb', 'agentic_smb_pos_sales', 'sale_management', 'stock', 'sale_stock'}, modules)
         self.assertNotIn('purchase', modules)
+
+    def test_every_package_includes_korean_and_owner_setup_in_the_fixed_order(self):
+        self.assertEqual(self.catalog.resolve(PackageSpec('cafe001', 1, ('platform.core',))).setup, ('korean_language', 'owner_role'))
+        self.assertEqual(self.catalog.resolve(self.with_requirements('pos.toss_sales')).setup,
+                         ('company_currency_krw', 'warehouse', 'korean_language', 'owner_role'))
+        for bundle in self.catalog.bundles:
+            items = acceptance_items(self.catalog, self.with_requirements(bundle.bundle_id))
+            self.assertIn('platform.core:setup_done', [item.key for item in items])
 
     def test_adding_a_bundle_never_removes_a_module(self):
         """A template of the smallest package can therefore be the starting point of every package."""

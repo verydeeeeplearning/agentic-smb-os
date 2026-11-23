@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "bundle_id": "platform.core",
+  "title": "Agent 개발 플랫폼",
+  "version": 2,
+  "core_api": 1,
+  "modules": [
+    "agentic_smb",
+    "agentic_smb_workspace",
+    "agentic_smb_rules",
+    "agentic_smb_data_format",
+    "agentic_smb_flow"
+  ],
+  "setup": [
+    "korean_language",
+    "owner_role"
+  ],
+  "provides_setup": [
+    "company_currency_krw",
+    "warehouse",
+    "korean_language",
+    "owner_role"
+  ],
+  "facts": [
+    "connections"
+  ],
+  "decision_sources": [
+    "agent.question",
+    "agent.proposal",
+    "core.pack_effect",
+    "operations.incident"
+  ],
+  "widgets": [
+    "workspace.decisions",
+    "workspace.numbers",
+    "workspace.runs",
+    "workspace.tasks"
+  ],
+  "checks": [
+    {
+      "name": "store_ready",
+      "rule": "manager_present",
+      "lacking": "no active store manager among the members of"
+    },
+    {
+      "name": "run_account_joined",
+      "rule": "role_member",
+      "role": "control_worker",
+      "lacking": "{login} is not a member of"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from odoo import Command, api, fields, models
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, iso, lookup, now, remember
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, digest, iso, lookup, now, remember
 from ..inventory_control_contract import PREDICATES, WAIT_PORTS, evaluate_predicate, route_to_agent, wait_port
 from .replenishment import whole
 from .studio_control_compiler import COMPILER_VERSION, template
@@ -57,6 +57,8 @@ class ControlTask(models.Model):
         return {}
 
     def _decision_due(self, facts):
+        if self.reason == 'question_pending' and self.question_id.state == 'open':
+            return False
         due = super()._decision_due(facts)
         if controlled(self):
             return due or bool(self.workflow_wait_state == 'scheduled' and self.next_action_at and self.next_action_at <= now(self.env))
@@ -177,7 +179,7 @@ class ControlTask(models.Model):
                 continue
             if run.status != 'verified':
                 raise ControlError('exact_candidate_real_inventory_evaluation_required')
-            run._decision_ready(run.result)
+            run._decision_ready(run._submitted_result())
             run._verify_effect()
             run._validate_control_trace(final=True)
             actions.append(run.effect_receipt['action'])
@@ -290,12 +292,13 @@ class ControlRun(models.Model):
         return evaluate_predicate(branch['predicate'], self.facts)
 
     def _decision_ready(self, decision):
-        super()._decision_ready(decision)
+        decision = super()._decision_ready(decision)
         if controlled(self.task_id):
             _definition, roles, _config, expected = self._control_snapshot()
             if expected['agent_ref'] == roles['budget_fail_agent'] and decision['action'] != 'fail':
                 raise ControlError('workflow_branch_action_mismatch')
             self._validate_control_trace(final=bool(self.park_receipt))
+        return decision
 
     def _before_inference_reserve(self, reserved_micro_usd):
         if controlled(self.task_id):

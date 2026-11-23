@@ -38,7 +38,8 @@ class BundleSpecTest(unittest.TestCase):
                 BundleSpec('sales.orders', bad)
 
     def test_every_name_in_a_bundle_has_the_form_of_its_kind(self):
-        for field, bad in (('modules', 'Sale'), ('modules', 'sale order'), ('tool_packs', 'possales'), ('tool_packs', 'Pos.sales'),
+        for field, bad in (('modules', 'Sale'), ('modules', 'sale order'), ('modules', 'agentic_smb_lab'),
+                           ('tool_packs', 'possales'), ('tool_packs', 'Pos.sales'),
                            ('connectors', 'Toss'), ('connectors', 'toss.place'), ('workflows', 'daily'), ('requires', 'sales'),
                            ('setup', 'format_disk')):
             with self.subTest(field=field, value=bad), self.assertRaises(InvalidBundleError):
@@ -58,12 +59,14 @@ class BundleSpecTest(unittest.TestCase):
                 BundleSpec('sales.orders', 'Title', required=bad)
 
     def test_the_known_setup_steps_have_one_fixed_order(self):
-        self.assertEqual(SETUP_STEPS, ('company_currency_krw', 'warehouse'))
+        self.assertEqual(SETUP_STEPS, ('company_currency_krw', 'chart_of_accounts_kr', 'warehouse', 'korean_language', 'owner_role',
+                                       'work_calendar_seoul'))
+        self.assertEqual(BundleSpec('platform.core', 'Core', setup=('korean_language',)).setup, ('korean_language',))
 
     def test_the_acceptance_checks_a_bundle_may_declare_have_one_fixed_order(self):
         self.assertEqual(ACCEPTANCE_CHECKS, ('store_ready', 'run_account_joined', 'collect_account_joined', 'connection_registered',
                                              'catalog_collected', 'orders_collected', 'day_reconciled', 'replenishment_account_joined',
-                                             'replenishment_environment_registered', 'replenishment_monitor_enabled'))
+                                             'replenishment_environment_registered', 'replenishment_monitor_enabled', 'default_taxes_kr'))
 
     def test_a_bundle_declares_only_acceptance_checks_the_control_plane_can_judge_and_each_once(self):
         self.assertEqual(BundleSpec('sales.orders', 'Title').checks, ())

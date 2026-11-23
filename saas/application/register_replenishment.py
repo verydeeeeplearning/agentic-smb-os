@@ -13,7 +13,7 @@ from saas.application.dtos import RegisterReplenishmentRequest, ReplenishmentReg
 from saas.application.errors import ReplenishmentRefusedError
 from saas.application.ports import PackageSpecPort, ReplenishmentAdminPort, TenantRegistryPort
 from saas.application.tenant_support import load_tenant, require_applied_spec
-from saas.domain.replenishment import BUNDLE, WORKER_ROLE, check_terms
+from saas.domain.replenishment import BUNDLE, WORKER_ROLE, ReplenishmentLimits, check_terms
 from saas.domain.service_role import ServiceRole
 from saas.domain.tenant import TenantStatus
 
@@ -22,8 +22,9 @@ _logger = logging.getLogger(__name__)
 
 class RegisterReplenishment:
     def __init__(self, registry: TenantRegistryPort, packages: PackageSpecPort, admin: ReplenishmentAdminPort,
-                 roles: Sequence[ServiceRole]):
+                 roles: Sequence[ServiceRole], limits: ReplenishmentLimits):
         self._registry, self._packages, self._admin, self._roles = registry, packages, admin, roles
+        self._limits = limits
 
     def execute(self, request: RegisterReplenishmentRequest) -> ReplenishmentRegistration:
         tenant = load_tenant(self._registry, request.tenant_id)
@@ -35,10 +36,11 @@ class RegisterReplenishment:
         if worker is None:
             raise ReplenishmentRefusedError('worker_role_not_configured')  # nothing says whose account runs the monitor
         terms = check_terms(
-            warehouse_code=request.warehouse_code, product_code=request.product_code, supplier_name=request.supplier_name,
+            limits=self._limits, warehouse_code=request.warehouse_code, product_code=request.product_code, supplier_name=request.supplier_name,
             supplier_email=request.supplier_email, unit_price_minor=request.unit_price_minor, reorder_point=request.reorder_point,
-            target_qty=request.target_qty, budget_minor=request.budget_minor, interval_seconds=request.interval_seconds,
-            max_tasks=request.max_tasks, name=request.name, deadline_hours=request.deadline_hours)
+            target_qty=request.target_qty, budget_minor=request.budget_minor, interval_seconds=request.interval_seconds, name=request.name,
+            max_tasks=self._limits.task_range[1] if request.max_tasks is None else request.max_tasks,
+            deadline_hours=self._limits.deadline_hours[1] if request.deadline_hours is None else request.deadline_hours)
         registered = self._admin.register_replenishment(tenant.database_name, store_ref=request.store_ref, terms=terms,
                                                         owner_login=request.owner_login, worker_login=worker.login)
         _logger.info('replenishment of tenant %s, store %s, product %s: environment %s %s, monitor %s %s', tenant.tenant_id,

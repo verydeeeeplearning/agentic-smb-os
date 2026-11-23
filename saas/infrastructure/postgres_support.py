@@ -65,6 +65,12 @@ CREATE TABLE IF NOT EXISTS gateway_accounts (
     active boolean NOT NULL,
     monthly_limit_micro_usd bigint NOT NULL CHECK (monthly_limit_micro_usd >= 0)
 );
+ALTER TABLE gateway_accounts ADD COLUMN IF NOT EXISTS build_token_hash text;
+ALTER TABLE gateway_accounts ADD COLUMN IF NOT EXISTS build_allowance_micro_usd bigint NOT NULL DEFAULT 1000000
+    CHECK (build_allowance_micro_usd >= 0);
+ALTER TABLE gateway_accounts ADD COLUMN IF NOT EXISTS build_cap_micro_usd bigint NOT NULL DEFAULT 2000000
+    CHECK (build_cap_micro_usd >= build_allowance_micro_usd);
+CREATE UNIQUE INDEX IF NOT EXISTS gateway_build_token_hash ON gateway_accounts (build_token_hash);
 CREATE TABLE IF NOT EXISTS model_calls (
     call_id text PRIMARY KEY,
     tenant_id text NOT NULL,
@@ -79,6 +85,38 @@ CREATE TABLE IF NOT EXISTS model_calls (
     created_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS model_calls_usage ON model_calls (tenant_id, period);
+ALTER TABLE model_calls ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT 'operations' CHECK (purpose IN ('operations', 'build'));
+CREATE INDEX IF NOT EXISTS model_calls_usage_purpose ON model_calls (period, purpose, tenant_id);
+CREATE TABLE IF NOT EXISTS feature_requests (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id text NOT NULL REFERENCES tenants (tenant_id),
+    source_id bigint NOT NULL CHECK (source_id > 0),
+    public_ref text NOT NULL,
+    source_kind text NOT NULL,
+    source_ref text NOT NULL,
+    store_ref text NOT NULL,
+    request_text text NOT NULL,
+    reason text NOT NULL,
+    observed_at timestamptz NOT NULL,
+    status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewing', 'planned', 'done', 'declined')),
+    UNIQUE (tenant_id, public_ref)
+);
+CREATE TABLE IF NOT EXISTS feature_request_events (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    feature_id bigint NOT NULL REFERENCES feature_requests (id),
+    request_key text NOT NULL UNIQUE,
+    fingerprint text NOT NULL,
+    previous text NOT NULL,
+    status text NOT NULL,
+    note text NOT NULL,
+    resolved_by text NOT NULL,
+    changed_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS feature_history ON feature_request_events (feature_id, id);
+CREATE TABLE IF NOT EXISTS feature_request_cursors (
+    tenant_id text PRIMARY KEY REFERENCES tenants (tenant_id),
+    last_source_id bigint NOT NULL CHECK (last_source_id >= 0)
+);
 CREATE TABLE IF NOT EXISTS package_specs (
     tenant_id text NOT NULL REFERENCES tenants (tenant_id),
     revision integer NOT NULL CHECK (revision >= 1),
@@ -96,6 +134,21 @@ CREATE TABLE IF NOT EXISTS acceptance_checks (
     outcome text NOT NULL CHECK (outcome IN ('accepted', 'rejected', 'incomplete')),
     results jsonb NOT NULL
 );
+CREATE TABLE IF NOT EXISTS delivery_snapshots (
+    id bigserial PRIMARY KEY,
+    tenant_id text NOT NULL REFERENCES tenants (tenant_id),
+    event text NOT NULL CHECK (event IN ('provision', 'package_apply', 'upgrade_before', 'upgrade_after',
+                                       'rehearsal_before', 'rehearsal_after')),
+    package_revision integer CHECK (package_revision >= 1),
+    code_version text NOT NULL,
+    module_versions jsonb NOT NULL,
+    summary jsonb,
+    error text,
+    recorded_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS delivery_snapshots_tenant ON delivery_snapshots (tenant_id, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS delivery_snapshots_once ON delivery_snapshots (tenant_id, event, coalesce(package_revision, 0))
+    WHERE event IN ('provision', 'package_apply');
 """
 
 

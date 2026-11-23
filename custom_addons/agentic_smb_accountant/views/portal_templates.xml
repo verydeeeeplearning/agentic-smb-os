@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="portal_accountant_home" inherit_id="portal.portal_my_home">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">세무사 자료</t>
+                <t t-set="url" t-value="'/my/accountant'"/>
+                <t t-set="placeholder_count" t-value="'accountant_count'"/>
+            </t>
+        </xpath>
+    </template>
+    <template id="portal_accountant">
+        <t t-call="portal.portal_layout">
+            <h1 class="h3 mb-3">세무사 자료</h1>
+            <div class="row row-cols-1 row-cols-md-2 g-3">
+                <div class="col" t-foreach="grants" t-as="grant">
+                    <article class="card h-100 p-3">
+                        <h2 class="h5" t-field="grant.company_id.name"/>
+                        <p class="mb-1"><span t-field="grant.start"/>~<span t-field="grant.end"/></p>
+                        <p><span t-field="grant.scope"/> · 접근 기한 <span t-field="grant.expires_at"/></p>
+                        <a class="btn btn-primary align-self-start" t-att-href="'/my/accountant/%s/download?scope=%s' % (grant.public_id, grant.scope)">
+                            ZIP 내려받기
+                        </a>
+                    </article>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

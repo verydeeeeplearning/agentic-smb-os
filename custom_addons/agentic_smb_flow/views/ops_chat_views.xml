@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ops_chat_wizard_form" model="ir.ui.view">
+        <field name="model">smb.ops.chat.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Agent에게 물어보기">
+                <group><field name="store_id" options="{'no_create': True}"/></group>
+                <footer>
+                    <button name="action_open" type="object" string="대화 열기" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="ops_chat_action" model="ir.actions.act_window">
+        <field name="name">Agent에게 물어보기</field>
+        <field name="res_model">smb.ops.chat.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="ops_proposal_action" model="ir.actions.act_window">
+        <field name="name">Agent 제안</field>
+        <field name="res_model">smb.agent.proposal</field>
+        <field name="view_mode">form</field>
+    </record>
+    <menuitem id="ops_chat_menu" name="Agent에게 물어보기" parent="agentic_smb.menu_tasks" action="ops_chat_action"
+              groups="agentic_smb.group_fn_owner" sequence="10"/>
+</odoo>

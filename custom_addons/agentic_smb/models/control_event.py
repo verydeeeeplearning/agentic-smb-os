@@ -4,11 +4,9 @@ from odoo import fields, models
 class SmbControlEvent(models.Model):
     _name = 'smb.control.event'
     _inherit = 'smb.control.record'
-    _description = 'I2 persisted control execution event'
+    _description = 'Persisted control execution event'
     _order = 'id'
 
-    goal_id = fields.Many2one('smb.goal', readonly=True, ondelete='restrict', check_company=True)
-    operation_id = fields.Many2one('smb.operation', readonly=True, ondelete='restrict', check_company=True)
     actor_id = fields.Many2one('res.users', required=True, readonly=True, ondelete='restrict')
     kind = fields.Char(required=True, readonly=True)
     request_id = fields.Char(required=True, readonly=True)

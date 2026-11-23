@@ -19,9 +19,11 @@ import psycopg
 
 from saas.application.errors import OdooCommandError
 from saas.domain.secret import Secret
+from saas.infrastructure.addon_bundle_declarations import AddonBundleDeclarationReader
 from saas.infrastructure.odoo_shell_admin import SCRIPTS, OdooShellTenantAdmin
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase
 from saas.infrastructure.service_roles_json import load_service_roles
+from saas.infrastructure.tool_pack_catalog_json import JsonToolPackCatalogReader
 
 ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE = 'smb_os_tpl_starter'
@@ -51,7 +53,9 @@ class OdooShellTenantAdminTest(unittest.TestCase):
         admin = OdooShellTenantAdmin(root=ROOT, python=ROOT / '.venv-smb' / 'Scripts' / 'python.exe',
                                      config=ROOT / '.local' / 'smb-os' / 'odoo.conf',
                                      log_dir=ROOT / '.local' / 'smb-os' / 'tenants-test')
-        roles = tuple(role for role in load_service_roles(ROOT / 'saas' / 'config' / 'service_roles.json')
+        replenishment = AddonBundleDeclarationReader((ROOT / 'custom_addons',)).load()['inventory.replenishment']
+        configured_roles = load_service_roles(ROOT / 'saas' / 'config' / 'service_roles.json', replenishment.service_roles)
+        roles = tuple(role for role in configured_roles
                       if role.name in ('control_worker', 'replenishment_worker'))
         expires = datetime.now(timezone.utc) + timedelta(days=90)
         template_identity = identity(TEMPLATE)
@@ -78,6 +82,10 @@ class OdooShellTenantAdminTest(unittest.TestCase):
             for forbidden in ('base.group_system', 'base.group_erp_manager', 'agentic_smb.group_smb_manager', 'agentic_smb.group_smb_executor'):
                 self.assertNotIn(forbidden, worker['groups'])
             self.assertIn('agentic_smb_replenishment.group_replenishment_worker', report['accounts']['svc_replenishment_worker']['groups'])
+            with psycopg.connect(dbname=database, host='127.0.0.1', port=54329, user='smb_os') as connection:
+                names = dict(connection.execute('SELECT u.login, p.name FROM res_users u JOIN res_partner p ON p.id=u.partner_id '
+                    'WHERE u.login IN (%s, %s)', ['svc_control_worker', 'svc_replenishment_worker']).fetchall())
+            self.assertEqual(names, {'svc_control_worker': '자동 실행 계정: 실행 제어', 'svc_replenishment_worker': '자동 실행 계정: 재고 보충'})
         with self.subTest('the clone has its own database.secret and database.uuid, the template is unchanged'):
             own = identity(database)
             self.assertEqual(own, report['identity'])
@@ -185,6 +193,46 @@ class RunSetupTest(unittest.TestCase):
         self.admin.run_setup(database, ('warehouse',))
         self.assertEqual(company_facts(database), [('KRW', 1), ('KRW', 1)])
 
+    def test_korean_setup_activates_the_language_localizes_people_and_can_run_again(self):
+        database = self.clone('smb_os_tpl_core')
+        steps = ('korean_language',)
+        execute(database, "UPDATE res_lang SET active = false WHERE code = 'ko_KR'")
+        self.assertEqual(self.admin.read_acceptance_facts(database, steps, ()).setup, {'korean_language': False})
+        self.assertEqual(self.admin._run(database, 'run_setup', {'steps': steps})['steps'], {'korean_language': 'changed'})
+        self.assertEqual(self.admin.read_acceptance_facts(database, steps, ()).setup, {'korean_language': True})
+        with psycopg.connect(dbname=database, host='127.0.0.1', port=54329, user='smb_os') as connection:
+            self.assertEqual(connection.execute("SELECT active FROM res_lang WHERE code = 'ko_KR'").fetchone(), (True,))
+            self.assertEqual(connection.execute("SELECT p.lang, p.tz FROM res_users u JOIN res_partner p ON p.id=u.partner_id "
+                                                "WHERE u.login='admin'").fetchone(), ('ko_KR', 'Asia/Seoul'))
+            self.assertEqual(connection.execute('SELECT p.lang FROM res_company c JOIN res_partner p ON p.id=c.partner_id').fetchall(),
+                             [('ko_KR',)])
+            defaults = connection.execute("""
+                SELECT f.name, d.json_value FROM ir_default d JOIN ir_model_fields f ON f.id=d.field_id
+                 WHERE f.model='res.partner' AND f.name IN ('lang', 'tz') AND d.user_id IS NULL AND d.company_id IS NULL
+            """).fetchall()
+            self.assertEqual({name: json.loads(value) for name, value in defaults}, {'lang': 'ko_KR', 'tz': 'Asia/Seoul'})
+        self.assertEqual(self.admin._run(database, 'run_setup', {'steps': steps})['steps'], {'korean_language': 'unchanged'})
+
+    def test_korean_setup_adds_sale_menu_translation_to_a_starter_clone(self):
+        database = self.clone(TEMPLATE)
+        execute(database, "UPDATE res_lang SET active = false WHERE code = 'ko_KR'")
+        self.admin.run_setup(database, ('korean_language',))
+        with psycopg.connect(dbname=database, host='127.0.0.1', port=54329, user='smb_os') as connection:
+            translated, = connection.execute("""
+                SELECT menu.name ->> 'ko_KR' FROM ir_ui_menu menu JOIN ir_model_data data ON data.res_id=menu.id
+                 WHERE data.model='ir.ui.menu' AND data.module='sale' AND data.name='sale_menu_root'
+            """).fetchone()
+        self.assertTrue(translated)
+
+    def test_missing_korean_language_stops_setup_and_rolls_back_other_steps(self):
+        database = self.clone('smb_os_tpl_core')
+        execute(database, "DELETE FROM res_lang WHERE code = 'ko_KR'")
+        execute(database, "UPDATE res_company SET currency_id = (SELECT id FROM res_currency WHERE name = 'USD')")
+        before = self.databases.fingerprint(database)
+        with self.assertRaises(OdooCommandError):
+            self.admin.run_setup(database, ('company_currency_krw', 'korean_language'))
+        self.assertEqual(before, self.databases.fingerprint(database))
+
     def add_company(self, database):
         """Create a second company through Odoo, with a script of this test run the way the adapter runs its own."""
         folder = tempfile.TemporaryDirectory()
@@ -217,7 +265,10 @@ class AcceptanceFactsTest(unittest.TestCase):
         with self.subTest('nothing was written: every table has the same rows and the checked tables the same content'):
             self.assertEqual(after.to_dict(), before.to_dict())
         with self.subTest('the packs that are on were read'):
-            self.assertIn('core.synthetic', facts.tool_packs)
+            catalog = JsonToolPackCatalogReader(ROOT / 'saas' / 'config' / 'tool_packs.json').load()
+            always_on = catalog.always_on(frozenset(databases.installed_modules(database)))
+            self.assertIn('partners.read', always_on)
+            self.assertLessEqual(set(always_on), set(facts.tool_packs))
         with self.subTest('a database nobody opened yet has no store'):
             self.assertEqual(facts.stores, ())
         with self.subTest('the currency step was read, and the warehouse step was not because the stock module is absent'):

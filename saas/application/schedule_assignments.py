@@ -8,6 +8,7 @@ The service takes the lease of the workload named here, so two services never ru
 
 from saas.application.dtos import ScheduleAssignment
 from saas.application.ports import PackageSpecPort, TenantRegistryPort
+from saas.application.service_assignments import ListServiceAssignments
 from saas.application.tenant_support import served_tenants
 from saas.domain.connector import COLLECTING_ROLE
 
@@ -16,10 +17,13 @@ RUN_ROLE = 'control_worker'  # starts and executes runs; without it a tenant can
 
 
 class ListScheduleAssignments:
-    def __init__(self, registry: TenantRegistryPort, packages: PackageSpecPort):
+    def __init__(self, registry: TenantRegistryPort, packages: PackageSpecPort, *, declared: ListServiceAssignments | None = None):
         self._registry, self._packages = registry, packages
+        self._declared = declared
 
     def execute(self) -> tuple[ScheduleAssignment, ...]:
+        if self._declared:
+            return self._declared.execute(WORKLOAD)
         assignments = []
         for tenant, spec in served_tenants(self._registry, self._packages, RUN_ROLE):
             if spec.workflows:

@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'custom_addons/agentic_smb'))
 
 from tool_pack_contract import (EnabledPacks, PackError, PackRegistry, ToolPack, load_pack_file, pack_directory)  # noqa: E402
 
-CORE_DIR = ROOT / 'custom_addons/agentic_smb/tool_packs'
+LAB_DIR = ROOT / 'custom_addons/agentic_smb_lab/tool_packs'
 INVENTORY_DIR = ROOT / 'custom_addons/agentic_smb_replenishment/tool_packs'
 POS_SALES_DIR = ROOT / 'custom_addons/agentic_smb_pos_sales/tool_packs'
 
@@ -317,20 +317,20 @@ class FileTest(unittest.TestCase):
                     self.assertEqual(caught.exception.code, 'pack_file_invalid')
 
     def test_the_declarations_shipped_with_the_modules_are_valid_and_keep_the_old_tool_names(self):
-        core = {pack.pack_id: pack for pack in PackRegistry().load_directory(CORE_DIR)}
-        self.assertEqual(sorted(core), ['core.synthetic', 'sales.settlement'])
-        synthetic = core['core.synthetic']
+        lab = {pack.pack_id: pack for pack in PackRegistry().load_directory(LAB_DIR)}
+        self.assertEqual(sorted(lab), ['core.synthetic', 'sales.settlement'])
+        synthetic = lab['core.synthetic']
         self.assertEqual((synthetic.read_tool_keys, synthetic.action_tool_keys, synthetic.evaluator_keys),
                          (('read_goal', 'read_policy'), ('synthetic.spend',), ('spend_with_citation@1',)))
-        self.assertEqual((synthetic.always_on, synthetic.runtime, synthetic.requires_modules), (True, 'own', ()))
+        self.assertEqual((synthetic.always_on, synthetic.runtime, synthetic.requires_modules), (True, 'own', ('agentic_smb_lab',)))
         inventory = {pack.pack_id: pack for pack in PackRegistry().load_directory(INVENTORY_DIR)}['inventory.replenishment']
         self.assertEqual((inventory.read_tool_keys, inventory.action_tool_keys, inventory.evaluator_keys),
                          (('read_replenishment_inventory', 'read_replenishment_policy'), ('apply_replenishment_decision',), ('native_stock_target@1',)))
         self.assertEqual((inventory.always_on, inventory.runtime, inventory.requires_modules),
                          (False, 'own', ('agentic_smb_replenishment', 'purchase_stock')))
-        settlement = core['sales.settlement']
+        settlement = lab['sales.settlement']
         self.assertEqual((settlement.runtime, settlement.requires_modules, settlement.subject_fields),
-                         ('generic', ('agentic_smb',), ('connection_ref',)))
+                         ('generic', ('agentic_smb_lab',), ('connection_ref',)))
         self.assertEqual((settlement.read_tool_keys, settlement.action_tool_keys, settlement.evaluator_keys),
                          (('read_settlement_policy', 'read_settlement_reconciliation'), ('draft_settlement_note',), ('settlement_note_matches_reconcile@1',)))
 
@@ -347,19 +347,20 @@ class FileTest(unittest.TestCase):
         self.assertEqual({tool.effect for tool in pack.tools}, {'none', 'draft'})
         schema = pack.agent['decision_schema']
         self.assertEqual(sorted(schema['required']), sorted(schema['properties']))
-        self.assertEqual(sorted(schema['required']), ['completed_minor', 'difference_codes', 'evidence_refs', 'sale_minor',
-                                                      'summary', 'unprojected_minor', 'verdict'])
+        self.assertEqual(schema['required'], ['summary'])
+        self.assertEqual(sorted(pack.legacy_agent['decision_schema']['required']),
+                         ['completed_minor', 'difference_codes', 'evidence_refs', 'sale_minor', 'summary', 'unprojected_minor', 'verdict'])
 
     def test_the_shipped_packs_do_not_share_a_tool_key(self):
         registry = PackRegistry()
-        registry.load_directory(CORE_DIR)
+        registry.load_directory(LAB_DIR)
         registry.load_directory(INVENTORY_DIR)
         registry.load_directory(POS_SALES_DIR)
         keys = [key for pack in registry.packs() for key in (*pack.read_tool_keys, *pack.action_tool_keys, *pack.evaluator_keys)]
         self.assertEqual(len(keys), len(set(keys)))
 
     def test_the_module_helper_points_at_the_tool_packs_folder_next_to_it(self):
-        self.assertEqual(pack_directory(ROOT / 'custom_addons/agentic_smb/models/x.py'), CORE_DIR)
+        self.assertEqual(pack_directory(ROOT / 'custom_addons/agentic_smb_lab/models/x.py'), LAB_DIR)
 
 
 class RegistryTest(unittest.TestCase):

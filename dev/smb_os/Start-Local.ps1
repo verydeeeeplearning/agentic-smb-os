@@ -2,7 +2,7 @@
 param(
     [ValidateSet('prepare', 'test', 'serve')]
     [string] $Mode = 'serve',
-    [ValidateSet('agentic_smb', 'agentic_smb,agentic_smb_replenishment')]
+    [ValidatePattern('\A(?-i:agentic_smb(?:_[a-z0-9_]+)?(?:,agentic_smb(?:_[a-z0-9_]+)?)*)\z')]
     [string] $Modules = 'agentic_smb',
     [string] $PgBin,
     [int] $PgPort = 54329,
@@ -11,6 +11,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $WorkspacePath = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$ModuleNames = $Modules.Split(',')
+if ('agentic_smb' -cnotin $ModuleNames -or @($ModuleNames | Select-Object -Unique).Count -ne $ModuleNames.Count) {
+    throw 'Select agentic_smb and list each test module once.'
+}
+foreach ($ModuleName in $ModuleNames) {
+    if (-not (Test-Path -LiteralPath (Join-Path $WorkspacePath "custom_addons/$ModuleName/__manifest__.py") -PathType Leaf)) {
+        throw "Not a product addon: $ModuleName"
+    }
+}
 $StatePath = Join-Path $WorkspacePath '.local/smb-os'
 $DataPath = Join-Path $StatePath 'pgdata'
 $SettingsPath = Join-Path $StatePath 'settings.json'
@@ -126,7 +135,7 @@ proxy_mode = False
         $RunId = '{0}-{1}-{2}' -f (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ'), $PID, [guid]::NewGuid().ToString('N').Substring(0, 8)
         $TestLogPath = Join-Path $StatePath "test-$RunId.log"
         $TestSummaryPath = Join-Path $StatePath "test-$RunId.summary.json"
-        $TestTags = ($Modules.Split(',') | ForEach-Object { '/' + $_ }) -join ','
+        $TestTags = ($ModuleNames | ForEach-Object { '/' + $_ }) -join ','
         $OdooArguments += @('-d', 'smb_os_test', '--db-filter', '^smb_os_test$', '-i', $Modules, '-u', $Modules, '--test-tags', $TestTags, '--stop-after-init', '--logfile', $TestLogPath)
         Write-Output "Test log: $TestLogPath"
     } else {
@@ -136,7 +145,7 @@ proxy_mode = False
     $OdooExitCode = $LASTEXITCODE
     if ($Mode -eq 'test') {
         $SummaryArguments = @('--log', $TestLogPath, '--summary', $TestSummaryPath, '--exit-code', $OdooExitCode)
-        foreach ($ModuleName in $Modules.Split(',')) { $SummaryArguments += @('--module', $ModuleName) }
+        foreach ($ModuleName in $ModuleNames) { $SummaryArguments += @('--module', $ModuleName) }
         & $PythonPath (Join-Path $PSScriptRoot 'verify_test_log.py') @SummaryArguments
         exit $LASTEXITCODE
     }

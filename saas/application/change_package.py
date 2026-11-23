@@ -18,6 +18,7 @@ from typing import NoReturn
 
 from saas.application.backup_tenant import BackupTenant
 from saas.application.compute_package_closure import ComputePackageClosure
+from saas.application.delivery_snapshots import DeliverySnapshots
 from saas.application.dtos import (BackupView, ChangePackageRequest, ChangePackageResult, PackageClosureRequest, RestoreBackupRequest,
                                    TenantRequest)
 from saas.application.errors import (PackageChangeFailedError, PackageRevisionConflictError, PackageRevisionOrderError,
@@ -30,7 +31,7 @@ from saas.application.restore_backup import RestoreBackup, error_text
 from saas.application.suspend_tenant import ResumeTenant, SuspendTenant
 from saas.application.tenant_support import apply_module_locks, load_tenant, roles_for_modules, store_service_keys, to_view
 from saas.domain.cell import Cell, check_placement
-from saas.domain.package import PackageSpec
+from saas.domain.package import BACKUP_STEPS, PackageSpec
 from saas.domain.service_role import ServiceRole
 from saas.domain.tenant import Tenant, TenantStatus
 
@@ -42,13 +43,14 @@ class ChangePackage:
                  secrets: SecretStorePort, manifests: ManifestReaderPort, bundles: BundleCatalogPort, tool_packs: ToolPackCatalogPort,
                  packages: PackageSpecPort, gateway: GatewayAccountPort, clock: ClockPort, roles: Sequence[ServiceRole],
                  backup: BackupTenant, restore: RestoreBackup, suspend: SuspendTenant, resume: ResumeTenant, *,
-                 cell: Cell, model_budget_micro_usd: int):
+                 cell: Cell, model_budget_micro_usd: int, snapshots: DeliverySnapshots | None = None):
         self._cell = cell
         self._registry, self._databases, self._runner, self._admin, self._secrets = registry, databases, runner, admin, secrets
         self._closure, self._tool_packs, self._packages = ComputePackageClosure(manifests, bundles), tool_packs, packages
         self._gateway, self._clock, self._roles = gateway, clock, tuple(roles)
         self._backup, self._restore, self._suspend, self._resume = backup, restore, suspend, resume
         self._model_budget = model_budget_micro_usd
+        self._snapshots = snapshots
 
     def execute(self, request: ChangePackageRequest) -> ChangePackageResult:
         spec = request.spec
@@ -64,7 +66,7 @@ class ChangePackage:
         installed = self._databases.installed_modules(database)
         missing = tuple(module for module in closure.selected_modules if module not in installed)  # what Odoo is asked to install
         backup = None
-        if missing:
+        if missing or BACKUP_STEPS.intersection(closure.setup):
             installed, backup = self._install_behind_a_backup(tenant, missing, wanted, closure.setup)
         else:
             self._prepare(database, wanted, installed, closure.setup)
@@ -74,10 +76,12 @@ class ChangePackage:
         self._admin.set_tool_packs(database, packs)  # written on every call, so a repeated call also repairs a missing or stale list
         self._admin.install_workflows(database, closure.workflows)  # after the packs: a workflow installs only when its pack is on
         budget = self._model_budget if closure.model_budget_micro_usd is None else closure.model_budget_micro_usd
-        self._gateway.set_limit(tenant.tenant_id, budget)
+        self._gateway.set_limit(tenant.tenant_id, budget, build_limits=spec.build_limits())
         self._packages.add_package_spec(spec, self._clock.now())
         changed = tenant.with_package(spec.revision, locked).with_service_roles(roles)
         self._registry.save(changed)
+        if self._snapshots:
+            self._snapshots.record(self._snapshots.capture(changed, 'package_apply'))
         _logger.info('tenant %s holds package revision %d: %d modules installed now, %d locked', tenant.tenant_id, spec.revision,
                      len(missing), len(locked))
         return ChangePackageResult(tenant=to_view(changed), installed=missing, locked=tuple(sorted(newly_locked)),
@@ -115,7 +119,8 @@ class ChangePackage:
             raise
         try:
             _logger.info('tenant %s: installing %s behind %s', tenant.tenant_id, list(missing), record.location)
-            self._runner.install_modules(database, missing)
+            if missing:
+                self._runner.install_modules(database, missing)
             installed = self._databases.installed_modules(database)
             self._prepare(database, wanted, installed, setup)
         except Exception as error:

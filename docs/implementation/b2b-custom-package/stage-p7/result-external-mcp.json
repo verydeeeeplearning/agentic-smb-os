@@ -1,0 +1,121 @@
+{
+  "date": "2026-11-21",
+  "environment": "Windows local Odoo, fictional company and account",
+  "repository_base": "de8cd22ebbbd1ee593954a242109df465c618918",
+  "odoo_mcp_module": "20.0.1.0.0",
+  "client_software": "@modelcontextprotocol/inspector 2.13.0",
+  "transport": "Streamable HTTP",
+  "protocol_era": "legacy",
+  "negotiation": {
+    "serverInfo": {
+      "name": "store-os",
+      "version": "1.0"
+    },
+    "protocolVersion": "2025-11-25",
+    "capabilities": {
+      "tools": {
+        "listChanged": false
+      }
+    }
+  },
+  "client_ref": "1ad48c61-83c7-490f-b83c-7682cb6439ba",
+  "sessions": [
+    "e0a92a38-3701-4bf3-9d83-62f5733d0dc6",
+    "e19c893c-eab8-4d92-b020-0e8f3b79b667",
+    "99cbeadc-dd56-4e65-9439-6a8b0a71d837",
+    "bf6b321f-baa4-4f80-b64f-60189b6e32e3"
+  ],
+  "tool_names": [
+    "propose_pack_run",
+    "propose_replenishment_goal",
+    "read_invoices",
+    "read_partners",
+    "read_purchase_orders",
+    "read_sale_orders",
+    "read_stock_levels"
+  ],
+  "read": {
+    "tool": "read_stock_levels",
+    "input": {
+      "products": [
+        "P7-SAMPLE-WATER"
+      ]
+    },
+    "output": [
+      {
+        "product": {
+          "data_text": "P7-SAMPLE-WATER"
+        },
+        "location": {
+          "data_text": "OP7/재고"
+        },
+        "quantity": 8,
+        "available": 8,
+        "unit": {
+          "data_text": "단위"
+        }
+      }
+    ],
+    "odoo_free_qty": 8.0,
+    "session_ref": "99cbeadc-dd56-4e65-9439-6a8b0a71d837",
+    "event_ref": "3075380e-0e7c-478c-a003-eb363f212072"
+  },
+  "proposal": {
+    "tool": "propose_replenishment_goal",
+    "input": {
+      "environment_ref": "b1221d00-c5a2-4376-a931-5f198dc70704",
+      "target_qty": 14,
+      "deadline": "2026-11-24T07:04:04Z"
+    },
+    "output": {
+      "proposal_ref": "416445e0-f40e-40f5-a5eb-0ba2f9ccf219",
+      "status": "open"
+    },
+    "session_ref": "bf6b321f-baa4-4f80-b64f-60189b6e32e3",
+    "event_ref": "f1efabe2-53ad-4c64-aa41-17e0f77ed6fa",
+    "decision_notice_id": 24
+  },
+  "odoo_events": [
+    {
+      "kind": "mcp.client.issued",
+      "ref": "8ca7cd04-7c77-4c6e-8268-a6956ccf7b87"
+    },
+    {
+      "kind": "mcp.tool.read",
+      "ref": "3075380e-0e7c-478c-a003-eb363f212072"
+    },
+    {
+      "kind": "agent.proposal.opened",
+      "ref": "f1efabe2-53ad-4c64-aa41-17e0f77ed6fa"
+    },
+    {
+      "kind": "mcp.client.revoked",
+      "ref": "faf05cf3-d38d-4324-9cc1-fa3eb2c018e7"
+    }
+  ],
+  "effect_delta": {
+    "purchase_orders": 0,
+    "replenishment_goals": 0,
+    "pack_runs": 0,
+    "model_calls": 0
+  },
+  "browser": {
+    "browser": "Microsoft Edge",
+    "viewport": 1380,
+    "card_rendered": true,
+    "source_opened": true,
+    "pending": true
+  },
+  "temporary_key_revoked": true,
+  "revoked_key_http_status": 401,
+  "decision_inbox_recovery": {
+    "initial_failure": "decision notice selection lacked agent proposal and question types and their recipient reasons",
+    "same_proposal_recovered": true,
+    "native_workspace_regression": {
+      "tests": 9,
+      "failed": 0,
+      "errors": 0
+    },
+    "refreshed_local_templates": 5
+  }
+}

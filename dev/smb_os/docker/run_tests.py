@@ -10,20 +10,21 @@ import sys
 from uuid import uuid4
 
 sys.path.insert(0, '/workspace/dev/smb_os')
+from docker_modules import select_modules, source_suffixes
 from verify_test_log import summarize
 
 label = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid4().hex[:8]
 addon = Path('/workspace/custom_addons/agentic_smb')
-modules = os.environ.get('SMB_TEST_MODULES', 'agentic_smb').split(',')
-if modules not in (['agentic_smb'], ['agentic_smb', 'agentic_smb_replenishment'],
-                   ['agentic_smb', 'agentic_smb_replenishment', 'agentic_smb_pos_sales']):
-    raise SystemExit('Unsupported test module selection')
-source_suffixes = ('.py', '.xml', '.csv') if len(modules) == 1 else ('.py', '.xml', '.csv', '.js', '.scss')
+try:
+    modules = select_modules(os.environ.get('SMB_TEST_MODULES', 'agentic_smb'), addon.parent)
+except ValueError as error:
+    raise SystemExit(str(error)) from None
+suffixes = source_suffixes(modules)
 
 
 def fingerprint():
     roots = [addon.parent / module for module in modules]
-    files = sorted(p for root in roots for p in root.rglob('*') if p.is_file() and p.suffix in source_suffixes and '__pycache__' not in p.parts)
+    files = sorted(p for root in roots for p in root.rglob('*') if p.is_file() and p.suffix in suffixes and '__pycache__' not in p.parts)
     base = addon if len(modules) == 1 else addon.parent
     records = [[p.relative_to(base).as_posix(), hashlib.sha256(p.read_bytes()).hexdigest()] for p in files]
     return hashlib.sha256(json.dumps(records, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -47,7 +48,7 @@ source_fingerprint_after = fingerprint()
 result['passed'] = result['passed'] and source_fingerprint == source_fingerprint_after
 result.update(platform='Linux Docker', source_fingerprint=source_fingerprint, log=log.name,
     source_fingerprint_after=source_fingerprint_after, source_unchanged=source_fingerprint == source_fingerprint_after,
-    source_suffixes=list(source_suffixes),
+    source_suffixes=list(suffixes),
     log_sha256=hashlib.sha256(log.read_bytes()).hexdigest(), python=sys.version, executed_at=datetime.now(timezone.utc).isoformat())
 summary = log.with_suffix('.summary.json')
 summary.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')

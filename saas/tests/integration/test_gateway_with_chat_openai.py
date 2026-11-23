@@ -8,7 +8,8 @@ import threading
 import unittest
 
 from saas.application.relay_model_call import RelayModelCall
-from saas.domain.model_usage import CallStatus
+from saas.domain.gateway_account import BuildLimits
+from saas.domain.model_usage import CallStatus, Purpose
 from saas.domain.secret import Secret
 from saas.infrastructure.model_gateway_server import ModelGatewayServer
 from saas.infrastructure.openai_responses_provider import OpenAiResponsesProvider
@@ -91,6 +92,17 @@ class ChatOpenAiThroughGatewayTest(unittest.TestCase):
         statuses = [record.status for record in self.w.ledger._calls.values()]
         self.assertEqual(statuses, [CallStatus.REJECTED])
         self.assertEqual(self.upstream.requests, [])
+
+    def test_a_build_cap_blocks_one_build_call_and_keeps_operations_available(self):
+        token = 'build-cafe1'
+        self.assertTrue(self.w.gateway.issue_build_token('cafe1', lambda: Secret(token)))
+        self.w.gateway.set_build_limits('cafe1', BuildLimits(0, 1))
+        with self.assertRaises(openai.RateLimitError):
+            self.model(token=token, max_retries=2).invoke('x')
+        self.model().invoke('say ready')
+        self.assertEqual(len(self.upstream.requests), 1)
+        self.assertEqual([(record.purpose, record.status) for record in self.w.ledger._calls.values()],
+                         [(Purpose.BUILD, CallStatus.REJECTED), (Purpose.OPERATIONS, CallStatus.SETTLED)])
 
     def test_a_provider_failure_reaches_the_client_as_a_server_error_without_the_providers_text(self):
         self.upstream.status = 500

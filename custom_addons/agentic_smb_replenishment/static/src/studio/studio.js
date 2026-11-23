@@ -595,7 +595,7 @@ export class InventoryWorkflowStudio extends Component {
         });
     }
     async saveDocument() {
-        if (!this.state.storeRef) { throw new Error("먼저 매장을 선택해 주세요."); }
+        if (!this.state.storeRef) { throw new Error("먼저 사업장을 선택해 주세요."); }
         if (!this.state.doc) {
             const values = { store_ref: this.state.storeRef, name: this.state.name, definition: clone(this.state.graph) };
             this.setDocument(await this.mutate("create", "studio_create", values));

@@ -14,6 +14,11 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+try:
+    from .read_rules import check_arguments, check_schema
+except ImportError:
+    from read_rules import check_arguments, check_schema
+
 SCHEMA_VERSION = 1
 READ, ACTION = 'read', 'action'
 # Effects a workflow tool may have. An external effect (a message to a supplier, a payment) is not among them: a pack may declare
@@ -57,11 +62,22 @@ class Tool:
     effect: str
     summary: str
     sends: str = ''  # only a send tool has it: the key of the draft tool whose draft it sends
+    function: str = ''
+    arguments: dict | None = None
+    max_rows: int = 0
+
+    def checked_arguments(self, args):
+        return check_arguments(self.arguments or {}, args)
 
     def to_dict(self):
         data = {'key': self.key, 'kind': self.kind, 'effect': self.effect, 'summary': self.summary}
         if self.sends:
             data['sends'] = self.sends
+        if self.function:
+            data['function'] = self.function
+        if self.arguments is not None:
+            data['arguments'] = self.arguments
+            data['limits'] = {'max_rows': self.max_rows}
         return data
 
 
@@ -77,7 +93,8 @@ class Evaluator:
 def _tool(data):
     base = {'key', 'kind', 'effect', 'summary'}
     sends = isinstance(data, dict) and data.get('effect') == EXTERNAL
-    if not isinstance(data, dict) or set(data) not in (base, base | {'sends'}) or ('sends' in data and not sends):
+    if (not isinstance(data, dict) or not base <= set(data) <= base | {'sends', 'function', 'arguments', 'limits'}
+            or ('sends' in data and not sends)):
         raise PackError('pack_tool_invalid')
     key, kind, effect, summary = data['key'], data['kind'], data['effect'], data['summary']
     if (not isinstance(key, str) or not TOOL_KEY.fullmatch(key) or kind not in (READ, ACTION)
@@ -85,12 +102,25 @@ def _tool(data):
         raise PackError('pack_tool_invalid', str(key))
     if effect != 'none' if kind == READ else effect not in (*ACTION_EFFECTS, EXTERNAL):
         raise PackError('pack_effect_not_allowed', f'{key}: {effect}')
+    function = data.get('function', '')
+    if 'function' in data and (not isinstance(function, str) or not re.fullmatch(r'[a-z][a-z0-9_]{1,31}', function)):
+        raise PackError('pack_tool_invalid', key)
+    if 'arguments' in data or 'limits' in data:
+        limits = data.get('limits')
+        if (kind != READ or not function or not isinstance(limits, dict) or set(limits) != {'max_rows'}
+                or not _int(limits['max_rows'], 1, 200)):
+            raise PackError('pack_tool_invalid', key)
+        try:
+            args = check_schema(data.get('arguments'))
+        except ValueError as error:
+            raise PackError('pack_tool_invalid', key) from error
+        return Tool(key, kind, effect, summary, function=function, arguments=args, max_rows=limits['max_rows'])
     if not sends:
-        return Tool(key, kind, effect, summary)
+        return Tool(key, kind, effect, summary, function=function)
     target = data.get('sends')
     if not isinstance(target, str) or not TOOL_KEY.fullmatch(target) or target == key:
         raise PackError('pack_external_sends_invalid', key)
-    return Tool(key, kind, effect, summary, target)
+    return Tool(key, kind, effect, summary, target, function)
 
 
 def _evaluator(data):
@@ -127,6 +157,8 @@ class ToolPack:
     evaluators: tuple
     subject_fields: tuple = ()
     agent: object = None
+    legacy_agent: object = None
+    kind: str = ''
 
     @property
     def read_tool_keys(self):
@@ -167,6 +199,10 @@ class ToolPack:
                 'tools': [tool.to_dict() for tool in self.tools], 'evaluators': [item.to_dict() for item in self.evaluators]}
         if self.runtime == 'generic':
             data.update(subject_fields=list(self.subject_fields), agent=json.loads(json.dumps(self.agent)))
+            if self.legacy_agent is not None:
+                data['legacy_agent'] = json.loads(json.dumps(self.legacy_agent))
+        if self.kind:
+            data['kind'] = self.kind
         return data
 
     @classmethod
@@ -176,15 +212,19 @@ class ToolPack:
         if type(data.get('schema_version')) is not int or data['schema_version'] != SCHEMA_VERSION:
             raise PackError('pack_schema_unsupported')
         runtime = data.get('runtime')
+        kind = data.get('kind', '')
         if runtime not in RUNTIMES:
             raise PackError('pack_runtime_invalid')
+        if kind not in ('', 'reads') or (kind == 'reads' and (runtime != 'own' or data.get('always_on') is not True)):
+            raise PackError('pack_fields_invalid')
         expected = BASE_FIELDS | (GENERIC_FIELDS if runtime == 'generic' else set())
         missing = expected - set(data)
         if 'agent' in missing:
             raise PackError('pack_agent_invalid')
         if 'subject_fields' in missing:
             raise PackError('pack_subject_invalid')
-        if set(data) != expected:
+        optional = {'kind'} | ({'legacy_agent'} if runtime == 'generic' else set())
+        if missing or set(data) - expected - optional:
             raise PackError('pack_fields_invalid')
         pack_id, modules = data['pack_id'], data['requires_modules']
         if not isinstance(pack_id, str) or not PACK_ID.fullmatch(pack_id):
@@ -202,6 +242,11 @@ class ToolPack:
             raise PackError('pack_tool_duplicate')
         if len({item.key for item in evaluators}) != len(evaluators):
             raise PackError('pack_evaluator_duplicate')
+        if kind == 'reads':
+            if not tools or evaluators or any(tool.kind != READ or tool.arguments is None for tool in tools):
+                raise PackError('pack_tools_required')
+            return cls(pack_id, data['version'], data['title'], tuple(modules), data['always_on'], runtime, tools, evaluators,
+                       kind=kind)
         if not any(tool.kind == READ for tool in tools) or not any(tool.kind == ACTION for tool in tools):
             raise PackError('pack_tools_required')
         senders = [tool for tool in tools if tool.effect == EXTERNAL]
@@ -213,7 +258,7 @@ class ToolPack:
             raise PackError('pack_external_sends_invalid', senders[0].key)
         if not evaluators:
             raise PackError('pack_evaluators_required')
-        subject_fields, agent = (), None
+        subject_fields, agent, legacy_agent = (), None, None
         if runtime == 'generic':
             actions = [tool for tool in tools if tool.kind == ACTION and tool.effect != EXTERNAL]
             if len(actions) != 1 or actions[0].effect != 'draft':
@@ -223,8 +268,10 @@ class ToolPack:
                     or any(not isinstance(name, str) or not FIELD_NAME.fullmatch(name) for name in fields)):
                 raise PackError('pack_subject_invalid')
             subject_fields, agent = tuple(fields), _agent(data['agent'])
+            if 'legacy_agent' in data:
+                legacy_agent = _agent(data['legacy_agent'])
         return cls(pack_id, data['version'], data['title'], tuple(modules), data['always_on'], runtime,
-                   tools, evaluators, subject_fields, agent)
+                   tools, evaluators, subject_fields, agent, legacy_agent)
 
 
 def _unique_pairs(pairs):

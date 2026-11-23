@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="agentic_smb_workspace.Today">
+        <Layout className="'o_smb_today'" display="this.display">
+            <t t-set-slot="control-panel-actions">
+                <span class="o_smb_today_site" t-esc="this.state.site"/>
+            </t>
+            <div class="o_smb_today_frame">
+                <div t-if="this.state.failed" class="alert alert-warning" role="status">
+                    오늘 업무를 불러오지 못했습니다.
+                    <button type="button" class="btn btn-link" t-on-click="this.load">다시 불러오기</button>
+                </div>
+                <p t-elif="!this.state.sections.length" class="o_smb_today_empty">표시할 업무가 없습니다.</p>
+                <div t-else="" class="o_smb_today_board">
+                    <section t-foreach="this.state.sections" t-as="section" t-key="section.key"
+                             class="o_smb_today_section" t-att-data-section="section.key">
+                        <header>
+                            <h2>
+                                <t t-esc="section.title"/>
+                                <span t-if="section.kind === 'decision_cards'" class="o_smb_today_count"><t t-esc="section.count"/>건</span>
+                            </h2>
+                            <button t-if="section.kind === 'decision_cards' &amp;&amp; section.action" type="button"
+                                    class="btn btn-primary o_smb_today_inbox" t-on-click="() => this.open(section.action)">
+                                결정함 열기
+                            </button>
+                        </header>
+                        <dl t-if="section.kind === 'number'" class="o_smb_today_metrics">
+                            <div t-foreach="section.items" t-as="item" t-key="item.id" class="o_smb_today_metric">
+                                <dt t-esc="item.title"/>
+                                <dd>
+                                    <button t-if="item.action" type="button" class="o_smb_today_value"
+                                            t-att-aria-label="item.title + ' ' + this.numberText(item)"
+                                            t-on-click="() => this.open(item.action)" t-esc="this.numberText(item)"/>
+                                    <span t-else="" t-esc="this.numberText(item)"/>
+                                </dd>
+                            </div>
+                        </dl>
+                        <p t-elif="!section.items.length" class="o_smb_today_empty" t-esc="this.emptyMessage(section)"/>
+                        <t t-else="">
+                            <t t-foreach="section.items" t-as="item" t-key="item.id">
+                                <button t-if="item.action" type="button" class="o_smb_today_row"
+                                        t-on-click="() => this.open(item.action)">
+                                    <strong t-esc="item.title"/>
+                                    <span t-if="item.detail" t-esc="item.detail"/>
+                                </button>
+                                <div t-else="" class="o_smb_today_row">
+                                    <strong t-esc="item.title"/>
+                                    <span t-if="item.detail" t-esc="item.detail"/>
+                                </div>
+                            </t>
+                        </t>
+                    </section>
+                </div>
+            </div>
+        </Layout>
+    </t>
+</templates>

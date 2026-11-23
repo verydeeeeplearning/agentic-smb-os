@@ -3,6 +3,12 @@
 import hashlib
 
 tag = DATA['tag']
+roles = env['smb.role.assignment']
+owner = env.ref('base.user_admin')
+roles._grant(owner, roles._owner_template(env.company), env['smb.store'], f'p6-owner-{tag}')
+store = env['smb.store'].create({'name': 'p6 %s' % tag})
+configs = env['smb.config.item'].search([('store_id', '=', store.id), ('kind', '=', 'role_assignment')])
+assert len(configs) == 1 and not configs._invalid_items()
 env['res.partner'].create([{'name': 'p6 %s %d' % (tag, number)} for number in range(DATA['partners'])])
 content = ('p6 file of %s\n' % tag).encode() * DATA['file_repeat']
 attachment = env['ir.attachment'].create({'name': 'p6 file %s' % tag, 'raw': content, 'mimetype': 'text/plain'})

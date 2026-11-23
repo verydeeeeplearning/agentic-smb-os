@@ -39,6 +39,8 @@ if ACTION == 'setup':
     krw = env.ref('base.KRW')
     krw.active = True
     company = env['res.company'].create({'name': 'POS sales e2e shop', 'currency_id': krw.id, 'country_id': env.ref('base.kr').id})
+    if DATA.get('kr_books'):
+        env['account.chart.template'].with_company(company).try_loading('kr', company, install_demo=False)
 
     def user(login, group):
         return env['res.users'].with_context(no_reset_password=True).create({
@@ -46,6 +48,7 @@ if ACTION == 'setup':
             'group_ids': [Command.set([env.ref('base.group_user').id, env.ref(group).id])]})
 
     owner = user(OWNER, 'agentic_smb.group_smb_manager')
+    env['smb.role.assignment'].sudo()._ensure_owner(owner)
     operations = user(OPERATIONS, 'agentic_smb.group_smb_operations_worker')
     agent = user(AGENT, 'agentic_smb.group_smb_worker')
     store = env['smb.store'].with_user(owner).with_context(allowed_company_ids=[company.id]).create(
@@ -58,7 +61,7 @@ if ACTION == 'setup':
     products = {}
     for _item, code, title, price in CATALOG:
         if code:
-            product = env['product.product'].create({'name': title, 'type': 'consu', 'is_storable': True, 'sale_ok': True,
+            product = env['product.product'].create({'name': title, 'default_code': code, 'type': 'consu', 'is_storable': True, 'sale_ok': True,
                                                      'list_price': price, 'company_id': False})
             env['stock.quant']._update_available_quantity(product, warehouse.lot_stock_id, 10)
             products[code] = product.id
@@ -66,10 +69,11 @@ if ACTION == 'setup':
     keys = {'operations_worker': env['res.users.apikeys'].with_user(operations)._generate('smb_operations', 'POS sales e2e', expiry),
             'worker': env['res.users.apikeys'].with_user(agent)._generate('smb_control', 'POS sales e2e', expiry)}
     result = {'connection_ref': connection.public_id, 'store_ref': store.public_id, 'company': company.id,
-              'location': warehouse.lot_stock_id.id, 'products': products, 'keys': keys, 'timezone': store.timezone}
+              'location': warehouse.lot_stock_id.id, 'products': products, 'keys': keys, 'timezone': store.timezone,
+              'chart': company.chart_template if DATA.get('kr_books') else None}
 elif ACTION == 'map':
     connection, owner = connection_of(), member(OWNER)
-    result = [connection.with_user(owner)._map_product(code, env['product.product'].browse(product).with_user(owner), str(uuid4())).code
+    result = [connection.with_user(owner)._map_product(code, env['product.product'].browse(product).with_user(owner), str(uuid4())).raw_term
               for code, product in sorted(DATA['products'].items())]
 elif ACTION == 'runs':
     connection, owner = connection_of(), member(OWNER)
@@ -80,8 +84,33 @@ elif ACTION == 'runs':
         raise RuntimeError('the POS sales definition did not compile: %s' % report.errors)
     version = report._candidate()
     subject = {'connection_ref': connection.public_id, 'business_date': DATA['business_date']}
-    result = {'version_ref': version.public_id, 'compiler_version': report.compiler_version,
-              'runs': [owner_env['smb.pack.run']._new(version, subject, str(uuid4())).public_id for _index in range(DATA['count'])]}
+    first = version
+    if DATA.get('scoped_reads'):
+        graph = pack_compiler.template('pos.sales',
+            instruction='초안을 만들기 전에 read_stock_levels를 상품 코드 SKU-WATER-500으로 한 번 호출하세요. '
+                        '그 뒤 고정된 POS 대조 자료로 한국어 마감 초안을 작성하세요. '
+                        '상품 코드가 없는 미반영 주문은 확인된 차이 사유입니다. '
+                        '상품 연결 여부를 묻지 말고 해당 차이와 금액을 초안에 남겨 주세요.')
+        graph['schema_version'] = 8
+        next(node for node in graph['nodes'] if node['kind'] == 'agent')['config']['tools'] = ['read_stock_levels']
+        candidate = owner_env['smb.agent.definition']._new(connection.store_id, 'POS scoped stock', graph, str(uuid4()))._compile()
+        if not candidate.valid:
+            raise RuntimeError('the scoped read definition did not compile: %s' % candidate.errors)
+        first = candidate._candidate()
+    result = {'version_ref': first.public_id, 'compiler_version': first.compilation_id.compiler_version,
+              'runs': [owner_env['smb.pack.run']._new(first if index == 0 else version, subject, str(uuid4())).public_id
+                       for index in range(DATA['count'])]}
+elif ACTION == 'publish_pos':
+    connection, owner = connection_of(), member(OWNER)
+    owner_env = env['smb.agent.definition'].with_user(owner).env
+    candidate = owner_env['smb.agent.version'].search([('public_id', '=', DATA['version_ref']),
+        ('store_id', '=', connection.store_id.id), ('publication_kind', '=', 'evaluation_candidate')]).ensure_one()
+    published = candidate.compilation_id._publish()
+    if published.pack_evaluation_run_id.public_id != DATA['evaluation']:
+        raise RuntimeError('publication did not use the verified POS candidate')
+    subject = {'connection_ref': connection.public_id, 'business_date': DATA['business_date']}
+    result = {'version_ref': published.public_id, 'runs': [owner_env['smb.pack.run']._new(published, subject, str(uuid4())).public_id
+                                                         for _ in range(DATA['count'])]}
 elif ACTION == 'cancel_sale':
     receipt = env['smb.pos.sales.receipt'].search([('connection_id', '=', connection_of().id), ('order_id.order_ref', '=', DATA['order_id'])])
     receipt.sale_order_id._action_cancel()

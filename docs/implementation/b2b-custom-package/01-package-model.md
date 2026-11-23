@@ -242,3 +242,12 @@
 | `saas/tests/unit/domain/test_package.py`, `saas/tests/unit/application/test_provision_package.py`, `test_change_package.py`, `test_package_closure.py` | 규칙과 절차의 단위 시험 |
 | `saas/tests/integration/test_real_packages.py`, `test_odoo_shell_admin.py` | 실제 manifest와 실제 Odoo 시험 |
 | `docs/implementation/b2b-custom-package/stage1/` | 전체 실행 스크립트, 예시 명세, 결과 |
+
+## 새 묶음 더하기
+
+1. 기능을 제공하는 Odoo 모듈 아래 `bundles/<묶음 ID>.json`을 만듭니다. 설치 모듈, 먼저 필요한 묶음, 준비 단계와 인수 점검을 적습니다.
+2. 모듈에서 기존 `register_module_bundle`을 호출합니다. 새 사실이 필요하면 인수 점검의 이름과 같은 이름으로 제공 함수를 등록합니다. 인수 점검은 읽기 전용입니다.
+3. `saas/config/bundles.json`에 묶음 ID와 `declared_by` 모듈을 추가합니다. 새 도구 묶음도 있다면 `python -m saas.infrastructure.cli tool-packs-render`로 목록을 갱신합니다.
+4. 가상 패키지를 만들어 설치 목록과 인수 결과를 확인합니다. `accountant.handoff`는 `money.books`를 포함하고 회계 자료를 준비할 수 있는지 확인하는 예입니다.
+
+이전 인라인 판매 목록과 저장한 패키지 개정은 기존 호환 경로로 읽습니다. 새 형식의 목록에서는 각 모듈의 선언을 사용합니다.

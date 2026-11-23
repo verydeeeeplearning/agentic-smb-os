@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "bundle_id": "accountant.handoff",
+  "title": "세무사 자료 전달",
+  "version": 1,
+  "core_api": 1,
+  "modules": ["agentic_smb_accountant"],
+  "requires": ["money.books"],
+  "facts": ["accountant_export_runs"],
+  "checks": [
+    {"name": "accountant_export_ready", "rule": "at_least", "fact": "accountant_export_runs", "value": 1,
+     "lacking": "the company could not prepare a read-only accounting export"}
+  ]
+}

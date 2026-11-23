@@ -3,7 +3,7 @@
 Every model message is an explicit unit stub. The purchase documents are native Odoo documents; no mail is sent."""
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -12,7 +12,8 @@ from odoo.addons.base.tests.common import BaseCommon
 from odoo.exceptions import AccessError
 from odoo.tests import new_test_user
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, iso, now
+from odoo.addons.agentic_smb.api.display import term
+from odoo.addons.agentic_smb.api.records import ControlError, iso, now
 
 from .. import approval_messages as messages
 from .. import approval_states as states
@@ -40,7 +41,7 @@ class TestApprovalStates(BaseCommon):
 
     def test_the_table_has_exactly_the_changes_of_the_flow(self):
         self.assertEqual({state: set(row) for state, row in states.TRANSITIONS.items()},
-                         {'pending': {'approve', 'decline', 'withdraw', 'expire'}, 'approved': {'confirm'},
+                         {'pending': {'approve', 'auto_approve', 'decline', 'withdraw', 'expire'}, 'approved': {'confirm'},
                           'declined': set(), 'withdrawn': set(), 'expired': set(), 'confirmed': set()})
 
     def test_a_change_that_is_not_in_the_table_is_refused(self):
@@ -51,6 +52,124 @@ class TestApprovalStates(BaseCommon):
 
 
 class TestReplenishmentApproval(EnvironmentRuleHelpers, ReplenishmentCommon):
+    def give_buyer_role(self, user, store, *, stock=False):
+        env = store.sudo().env
+        functions = env['smb.job.function'].search([('key', 'in', ['purchasing', 'stock'] if stock else ['purchasing'])])
+        template = env['smb.role.template'].create({'name': 'Buying fixture', 'company_id': store.company_id.id,
+            'scope': 'sites', 'function_ids': [Command.set(functions.ids)]})
+        return env['smb.role.assignment']._assignment(store.company_id, user, template, store)
+
+    def test_a_buyer_with_stock_access_can_own_and_approve_a_goal(self):
+        parts = self.switch_environment(self.customer())
+        roles = parts.native['smb.role.assignment']
+        previous = roles._active_roles(parts.company, parts.owner)
+        backup = new_test_user(parts.native, login='fictional_alternate_owner', groups=MANAGER_GROUP,
+            company_id=parts.company.id, company_ids=[Command.set(parts.company.ids)])
+        roles._assignment(parts.company, backup, roles._owner_template(parts.company), parts.native['smb.store'])
+        self.give_buyer_role(parts.owner, parts.store, stock=True)
+        previous._revoke()
+        self.assertFalse(parts.owner.has_group(MANAGER_GROUP))
+        self.set_stock(parts, 2)
+        task = self.task()
+        self.step(task, 'order', '10')
+        request = self.as_owner(task.approval_ids)
+        self.assertEqual(request.action_open_approve()['res_model'], 'smb.replenishment.approval.decision')
+        request._approve()
+        self.assertEqual((request.status, task.purchase_id.sudo().state), ('confirmed', 'purchase'))
+        self.assertTrue(parts.owner.has_group('purchase.group_purchase_user'))
+        self.assertTrue(parts.owner.has_group('stock.group_stock_user'))
+        self.assertFalse(parts.owner.has_group('purchase.group_purchase_manager'))
+        self.assertFalse(parts.owner.has_group('stock.group_stock_manager'))
+        purchase = task.purchase_id.with_user(parts.owner).with_company(parts.company)
+        self.assertFalse(purchase.env.su)
+        receipt = self.staff_receive(parts, purchase, 10)
+        self.assertEqual((receipt.state, receipt.write_uid, purchase.order_line.qty_received), ('done', parts.owner, 10))
+        self.assertEqual(int(task._facts()['inventory']['free']), 12)
+
+    def test_decision_delegation_is_scoped_and_expires_at_the_end(self):
+        owner = self.owner_env()
+        self.native['smb.role.assignment']._ensure_owner(owner=self.owner)
+        manager = new_test_user(self.native, login='approval_delegate', groups='agentic_smb.group_smb_manager',
+                                company_id=self.virtual_company.id, company_ids=[Command.set(self.virtual_company.ids)])
+        self.store.sudo().write({'member_ids': [Command.link(manager.id)]})
+        self.give_buyer_role(manager, self.store)
+        delegates = owner['smb.decision.delegate']
+        start = datetime(2026, 11, 20, 14, 59)
+        end = start + timedelta(hours=2)
+        args = (self.store, manager, 'replenishment.purchase', 'per_day', 100, start, end, 'delegate-approval')
+        grant = delegates._grant(*args)
+        self.assertEqual(delegates._grant(*args), grant)
+        self.assertEqual(grant._allows(manager, 'replenishment.purchase', 40, 60, start), grant)
+        self.refused(lambda: grant._allows(manager, 'replenishment.purchase', 41, 60, start), 'decision_delegate_limit')
+        self.refused(lambda: grant._allows(manager, 'replenishment.purchase', 40, 60, end), 'decision_delegate_period')
+        self.refused(lambda: delegates.with_user(manager)._grant(*args), 'role_forbidden')
+        service_args = (self.store, self.worker, *args[2:])
+        self.refused(lambda: delegates._grant(*service_args), 'decision_delegate_grantee')
+        with self.assertRaises(AccessError):
+            grant.write({'scope': 'per_order'})
+        self.assertEqual(grant._revoke(1).revision, 2)
+
+        totals = self.native['smb.decision.day.total']
+        total = totals._add(self.store, 'purchase', 60, start)
+        self.assertEqual((str(total.business_date), total.amount_minor), ('2026-11-20', 60))
+        next_total = totals._add(self.store, 'purchase', 20, start + timedelta(minutes=2))
+        self.assertEqual((next_total.id, str(next_total.business_date), next_total.amount_minor),
+                         (total.id, '2026-11-21', 20))
+        self.assertEqual(term(owner, 'site'), '사업장')
+        names = owner['smb.display.term']
+        renamed = names._rename('site', '매장')
+        self.assertEqual((renamed.revision, term(owner, 'site')), (2, '매장'))
+        self.refused(lambda: names.with_user(manager)._rename('site', '지점'), 'role_forbidden')
+
+    def test_delegate_approves_within_daily_limit_and_cannot_increase_document(self):
+        parts, task, run, _receipt, approval = self.opened()
+        owner = self.owner_env()
+        roles = parts.native['smb.role.assignment']
+        roles._grant(parts.owner, roles._owner_template(parts.company), parts.native['smb.store'], 'daily-delegation-owner')
+        manager = new_test_user(parts.native, login='daily_approval_delegate', groups='agentic_smb.group_smb_manager',
+                                company_id=parts.company.id, company_ids=[Command.set(parts.company.ids)])
+        self.store.sudo().write({'member_ids': [Command.link(manager.id)]})
+        self.give_buyer_role(manager, self.store)
+        stamp = now(owner)
+        delegates = owner['smb.decision.delegate']
+        grant = delegates._grant(self.store, manager, 'replenishment.purchase', 'per_day', 30000,
+                                 stamp - timedelta(minutes=1), stamp + timedelta(hours=1), 'first-day-limit')
+        totals = parts.native['smb.decision.day.total']
+        total = totals._add(self.store, 'purchase', 20001, stamp)
+        as_delegate = approval.with_user(manager).with_context(allowed_company_ids=[parts.company.id])
+        self.refused(as_delegate._approve, 'decision_day_limit')
+        self.assertEqual((approval.status, task.purchase_id.sudo().state, total.amount_minor), ('pending', 'draft', 20001))
+        grant._revoke(1)
+        updated = delegates._grant(self.store, manager, 'replenishment.purchase', 'per_day', 30001,
+                                   stamp - timedelta(minutes=1), stamp + timedelta(hours=1), 'second-day-limit')
+        as_delegate._approve()
+        self.assertEqual((approval.status, approval.decided_by_id, approval.run_id), ('confirmed', manager, run))
+        self.assertEqual(approval.decision_basis['delegation_ref'], updated.public_id)
+        self.assertEqual(total.amount_minor, 30001)
+        purchase = task.purchase_id.sudo()
+        self.refused(lambda: purchase.order_line.write({'price_unit': 1100}), 'replenishment_approved_amount_changed')
+        self.assertEqual((purchase.state, purchase.amount_total), ('purchase', 10000))
+
+    def test_confirmed_threshold_before_goal_starts_approves_only_within_limit(self):
+        parts = self.switch_environment(self.customer())
+        roles = parts.native['smb.role.assignment']
+        roles._grant(parts.owner, roles._owner_template(parts.company), parts.native['smb.store'], 'threshold-owner')
+        owner = self.owner_env()
+        inputs = {'value_key': 'purchase.approval_threshold', 'scope_ref': parts.environment.public_id,
+                  'value_data': {'scope': 'per_order', 'limit_minor': 10000}}
+        rule = owner['smb.rule.value']._propose(parts.store, inputs, 'purchase-threshold')
+        self.refused(rule._confirm, 'rule_confirmation_required')
+        rule._confirm(rule._confirmation_proof(rule._current()))
+        self.set_stock(parts, 2)
+        task = self.task(target='12')
+        run, receipt = self.step(task, 'order', '10')
+        approval = task.approval_ids
+        self.assertEqual((approval.status, task.purchase_id.sudo().state, approval.run_id), ('confirmed', 'purchase', run))
+        self.assertFalse(approval.decided_by_id)
+        self.assertEqual(approval.decision_basis['rule_ref'], rule.public_id)
+        self.assertEqual(receipt['effect']['approval_status'], 'confirmed')
+        self.assertIn('replenishment.approval_auto_approved', self.event_kinds(task))
+
     def opened(self, *, email=False, stock=2, target='12', budget='20000', count='10'):
         """A customer goal whose Agent has decided to order: the draft purchase and its open request."""
         parts = self.switch_environment(self.customer(supplier_email=email))
@@ -146,7 +265,8 @@ class TestReplenishmentApproval(EnvironmentRuleHelpers, ReplenishmentCommon):
         other = new_test_user(parts.native, login='replenishment_second_manager_' + uuid4().hex[:8], groups=MANAGER_GROUP,
             company_id=parts.company.id, company_ids=[Command.set(parts.company.ids)])
         parts.store.sudo().write({'member_ids': [Command.link(other.id)]})
-        for user, code in ((parts.worker, 'role_forbidden'), (parts.outsider, 'role_forbidden'), (other, 'replenishment_owner_required')):
+        self.give_buyer_role(other, parts.store)
+        for user, code in ((parts.worker, 'decider_function_missing'), (other, 'replenishment_owner_required')):
             env = parts.native['smb.replenishment.task'].with_user(user).env
             for call in (lambda: approval.with_env(env)._approve(), lambda: approval.with_env(env)._decline('Not mine'),
                          lambda: approval.with_env(env)._withdraw('Not mine')):

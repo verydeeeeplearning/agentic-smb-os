@@ -2,18 +2,26 @@
 no database could accept is refused before any database is asked."""
 
 import unittest
+from dataclasses import replace
 
 from saas.domain.replenishment import BUNDLE, InvalidReplenishmentError, ReplenishmentTerms, check_terms
+from saas.tests.wiring import REPLENISHMENT_LIMITS
 
 
 def terms(**changes):
-    values = dict(warehouse_code='WH', product_code='COFFEE-1KG', supplier_name='성수 원두 납품', supplier_email=None, unit_price_minor=15000,
+    values = dict(limits=REPLENISHMENT_LIMITS, warehouse_code='WH', product_code='COFFEE-1KG', supplier_name='성수 원두 납품', supplier_email=None, unit_price_minor=15000,
                   reorder_point=3, target_qty=12, budget_minor=200000, interval_seconds=60, max_tasks=100, name=None)
     values.update(changes)
     return check_terms(**values)
 
 
 class CheckTermsTest(unittest.TestCase):
+    def test_the_supplied_limits_control_validation_and_the_default_deadline(self):
+        limits = replace(REPLENISHMENT_LIMITS, max_quantity=15, deadline_hours=(5, 20, 30))
+        self.assertEqual(terms(limits=limits, target_qty=15).deadline_hours, 20)
+        with self.assertRaises(InvalidReplenishmentError):
+            terms(limits=limits, target_qty=16)
+
     def test_a_registration_gets_its_values_trimmed_and_a_name_made_from_the_product(self):
         self.assertEqual(terms(warehouse_code=' WH ', product_code=' COFFEE-1KG ', supplier_name=' 성수 원두 납품 ', supplier_email='order@bean.example.com'),
                          ReplenishmentTerms('WH', 'COFFEE-1KG', '성수 원두 납품', 'order@bean.example.com', 15000, 3, 12, 200000, 60, 100,

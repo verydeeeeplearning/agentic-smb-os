@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "pack_id": "invoices.read",
+  "version": 1,
+  "title": "청구서 조회",
+  "requires_modules": [
+    "account"
+  ],
+  "always_on": true,
+  "runtime": "own",
+  "kind": "reads",
+  "tools": [
+    {
+      "key": "read_invoices",
+      "kind": "read",
+      "effect": "none",
+      "summary": "기간과 종류로 확정 청구서를 조회합니다.",
+      "function": "accounting",
+      "arguments": {
+        "period": {
+          "type": "period",
+          "days": 31
+        },
+        "kind": {
+          "type": "choice",
+          "choices": [
+            "out_invoice",
+            "out_refund",
+            "in_invoice",
+            "in_refund"
+          ]
+        }
+      },
+      "limits": {
+        "max_rows": 50
+      }
+    }
+  ],
+  "evaluators": []
+}

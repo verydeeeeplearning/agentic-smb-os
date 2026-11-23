@@ -16,6 +16,7 @@ import json
 import logging
 
 from odoo import api, fields, models
+from ..config_contract import config_validator
 
 from ..workflow_contract import REGISTRY, register_module_workflows
 from .control_record import ControlError, atomic, digest, role
@@ -26,6 +27,26 @@ _logger = logging.getLogger(__name__)
 WORKFLOWS_SETTING = 'agentic_smb.workflows'
 
 register_module_workflows(__file__)
+
+
+@config_validator('workflow')
+def _validate_workflow(item):
+    draft = item.env['smb.agent.definition'].sudo().browse(item.source_id).exists()
+    if not draft or draft.store_id != item.store_id:
+        return ('workflow_source_missing',)
+    workflow = REGISTRY.get(draft.workflow_ref)
+    if not workflow:
+        return ('workflow_unknown',)
+    errors = []
+    try:
+        require_pack(item.env, workflow.pack_id)
+    except ControlError:
+        errors.append('workflow_pack_unavailable')
+    head = draft.current_revision_id
+    payload = item.current_revision_id.payload
+    if not head or payload != draft._configuration_payload() or head.definition_hash != digest(head.definition):
+        errors.append('workflow_source_changed')
+    return errors
 
 
 def delivered_workflows(env):
@@ -53,6 +74,24 @@ class DeliveredWorkflowDefinition(models.Model):
 
     _workflow_unique = models.Constraint('UNIQUE(store_id, workflow_ref)', 'This store already has this delivered workflow.')
 
+    def _configuration_payload(self):
+        self.ensure_one()
+        head = self.current_revision_id
+        return {'model': self._name, 'id': self.id, 'revision': self.revision, 'hash': head.definition_hash,
+                'workflow_ref': self.workflow_ref, 'template_version': self.workflow_version,
+                'template_hash': self.workflow_template_hash}
+
+    def _track_configuration(self):
+        self.ensure_one()
+        if self.workflow_ref:
+            self.env['smb.config.item']._track_source(self.store_id, 'workflow', self.workflow_ref, self._configuration_payload(), self)
+
+    @atomic
+    def _save(self, definition, expected_revision, key, origin='manual', authoring_patch=None):
+        draft = super()._save(definition, expected_revision, key, origin=origin, authoring_patch=authoring_patch)
+        draft._track_configuration()
+        return draft
+
     @api.depends('workflow_ref', 'workflow_version', 'workflow_template_hash', 'current_revision_id')
     def _compute_workflow(self):
         for draft in self:
@@ -73,12 +112,13 @@ class DeliveredWorkflowDefinition(models.Model):
         """Make the template the head of this definition, compile it and make its trial candidate."""
         draft = self
         if draft.current_revision_id.definition_hash != digest(definition):
-            draft._save(definition, draft.revision, key)
+            super(DeliveredWorkflowDefinition, draft)._save(definition, draft.revision, key)
         draft._set({'workflow_ref': workflow.workflow_id, 'workflow_version': workflow.version, 'workflow_template_hash': digest(definition)})
         report = draft._compile()
         if not report.valid:
             raise ControlError('workflow_template_invalid', 422)  # raised inside the savepoint, so nothing of the install stays
         report._candidate()
+        draft._track_configuration()
         return draft
 
     @api.model

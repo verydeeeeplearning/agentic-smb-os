@@ -321,10 +321,15 @@ class KnowledgeSnapshot(models.Model):
             FROM smb_knowledge_chunk WHERE id=ANY(%s) AND to_tsvector('simple', content) @@ websearch_to_tsquery('simple', %s)
             ORDER BY 2 DESC, id LIMIT %s""", query, chunks.ids, query, top_k))
         matches = self.env.cr.fetchall()
-        receipt = self.env['smb.knowledge.query']._make(snapshot.store_id, {
+        values = {
             'snapshot_id': snapshot.id, 'query_text': query, 'top_k': top_k, 'node_id': identifier(node_id),
-            'goal_id': goal.id if goal else False, 'run_id': run.id if run else False, 'searched_at': now(self.env),
-        })
+            'searched_at': now(self.env),
+        }
+        if goal:
+            values['goal_id'] = goal.id
+        if run:
+            values['run_id'] = run.id
+        receipt = self.env['smb.knowledge.query']._make(snapshot.store_id, values)
         for chunk_id, rank in matches:
             chunk = self.env['smb.knowledge.chunk'].browse(chunk_id)
             self.env['smb.knowledge.hit']._make(snapshot.store_id, {'query_id': receipt.id, 'chunk_id': chunk.id, 'rank': rank})
@@ -338,8 +343,6 @@ class KnowledgeQuery(models.Model):
     _description = 'Immutable retrieval receipt'
 
     snapshot_id = fields.Many2one('smb.knowledge.snapshot', required=True, readonly=True, check_company=True, ondelete='restrict')
-    goal_id = fields.Many2one('smb.goal', readonly=True, check_company=True, ondelete='restrict')
-    run_id = fields.Many2one('smb.agent.run', readonly=True, check_company=True, ondelete='restrict')
     query_text = fields.Char(required=True, readonly=True)
     top_k = fields.Integer(required=True, readonly=True)
     node_id = fields.Char(required=True, readonly=True)

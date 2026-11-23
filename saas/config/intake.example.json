@@ -1,0 +1,41 @@
+{
+  "business_type": "카페",
+  "employee_count": 3,
+  "tasks": [
+    {
+      "role": "마감 담당",
+      "name": "POS 매출을 정산표에 옮기기",
+      "repeat_locations": ["POS 매출표", "일일 정산 시트"],
+      "weekly_times": 6,
+      "minutes": 15,
+      "covers": ["sales_close"]
+    },
+    {
+      "role": "점주",
+      "name": "부족한 재료를 확인하고 발주하기",
+      "repeat_locations": ["재고 기록", "발주표"],
+      "weekly_times": 3,
+      "minutes": 20,
+      "covers": ["replenishment"]
+    },
+    {
+      "role": "진열 담당",
+      "name": "주간 진열 사진 정리",
+      "repeat_locations": ["사진 폴더", "주간 점검표"],
+      "weekly_times": 1,
+      "minutes": 10,
+      "covers": ["display_photos"]
+    }
+  ],
+  "sheets": ["일일 정산 시트의 결제 합계와 환불 합계"],
+  "morning_numbers": ["전날 순매출", "원두와 종이컵의 남은 수량"],
+  "stop_points": [
+    {
+      "decision": "발주 확정",
+      "person": "점주",
+      "criterion": "초안을 만들고 점주가 수량과 금액을 확인한 뒤 확정합니다."
+    }
+  ],
+  "external_services": ["토스 POS"],
+  "requests": ["매출을 중복해서 적는 일을 줄이고 발주 초안을 모아 보고 싶습니다."]
+}

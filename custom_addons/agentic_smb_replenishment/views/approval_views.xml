@@ -7,7 +7,7 @@
             <list string="발주 승인" create="0" edit="0" delete="0" decoration-warning="status == 'pending'"
                   decoration-success="status == 'confirmed'" decoration-muted="status in ('declined', 'withdrawn', 'expired')">
                 <field name="create_date" string="요청 시각"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <field name="product_name"/>
                 <field name="quantity"/>
                 <field name="amount_minor"/>
@@ -24,11 +24,11 @@
             <form string="발주 승인" create="0" edit="0" delete="0">
                 <header>
                     <button name="action_open_approve" type="object" string="승인하고 발주 확정" class="btn-primary"
-                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="status != 'pending'"/>
+                            groups="agentic_smb.group_fn_purchasing" invisible="status != 'pending'"/>
                     <button name="action_open_decline" type="object" string="거절"
-                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="status != 'pending'"/>
+                            groups="agentic_smb.group_fn_purchasing" invisible="status != 'pending'"/>
                     <button name="action_open_withdraw" type="object" string="철회"
-                            groups="agentic_smb_replenishment.group_replenishment_manager" invisible="status != 'pending'"/>
+                            groups="agentic_smb.group_fn_purchasing" invisible="status != 'pending'"/>
                     <field name="status" widget="statusbar" statusbar_visible="pending,confirmed"/>
                 </header>
                 <sheet>
@@ -41,7 +41,7 @@
                     <group>
                         <group string="요청">
                             <field name="task_id"/>
-                            <field name="store_id" string="매장"/>
+                            <field name="store_id" string="사업장"/>
                             <field name="product_name"/>
                             <field name="supplier_id"/>
                             <field name="quantity"/>
@@ -68,7 +68,7 @@
         <field name="arch" type="xml">
             <search string="발주 승인">
                 <field name="product_name"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <field name="supplier_id"/>
                 <field name="public_id" string="요청 번호"/>
                 <filter name="pending" string="승인 대기" domain="[('status', '=', 'pending')]"/>
@@ -76,7 +76,7 @@
                 <filter name="closed" string="승인 없이 끝남" domain="[('status', 'in', ['declined', 'withdrawn', 'expired'])]"/>
                 <group>
                     <filter name="by_status" string="상태" context="{'group_by': 'status'}"/>
-                    <filter name="by_store" string="매장" context="{'group_by': 'store_id'}"/>
+                    <filter name="by_store" string="사업장" context="{'group_by': 'store_id'}"/>
                 </group>
             </search>
         </field>
@@ -147,5 +147,5 @@
             <p>Agent가 발주 초안을 만들면 이곳에 승인 요청으로 나타납니다. 끝난 요청은 위 검색창에서 '승인 대기' 조건을 지우면 볼 수 있습니다.</p>
         </field>
     </record>
-    <menuitem id="replenishment_approval_menu" name="발주 승인" parent="replenishment_menu" action="replenishment_approval_action" sequence="15"/>
+    <menuitem id="replenishment_approval_menu" name="발주 승인" parent="agentic_smb.menu_decisions" action="replenishment_approval_action" sequence="20" groups="agentic_smb.group_fn_purchasing"/>
 </odoo>

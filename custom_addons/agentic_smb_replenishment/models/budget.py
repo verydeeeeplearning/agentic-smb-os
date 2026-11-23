@@ -1,6 +1,6 @@
 from odoo import api, fields, models
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, money
+from odoo.addons.agentic_smb.api.records import ControlError, money
 from .. import portfolio_contract as contract
 
 ALLOWED_FIELDS = frozenset({'state', 'amount_minor', 'released_reason'})

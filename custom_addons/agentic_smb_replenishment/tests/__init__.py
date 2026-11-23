@@ -1,4 +1,6 @@
 from . import test_replenishment as test_replenishment
+from . import test_decision_protocol as test_decision_protocol
+from . import test_customer_menus as test_customer_menus
 from . import test_replenishment_http as test_replenishment_http
 from . import test_replenishment_approval as test_replenishment_approval
 from . import test_monitor as test_monitor
@@ -13,4 +15,5 @@ from . import test_portfolio_run as test_portfolio_run
 from . import test_portfolio_http as test_portfolio_http
 from . import test_portfolio_replan as test_portfolio_replan
 from . import test_portfolio_control as test_portfolio_control
+from . import test_replenishment_decision_source as test_replenishment_decision_source
 from . import test_tool_packs as test_tool_packs

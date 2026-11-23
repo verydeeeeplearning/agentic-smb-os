@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="agentic_smb_flow.FlowSentenceField">
+        <div class="d-flex gap-2 flex-wrap align-items-start o_smb_flow_sentence">
+            <strong t-if="this.spec.title" t-esc="this.spec.title"/>
+            <t t-foreach="this.slots" t-as="slot" t-key="slot[0]">
+                <t t-set="key" t-value="slot[0]"/>
+                <t t-set="rule" t-value="slot[1]"/>
+                <fieldset t-if="rule.type === 'weekdays'" class="mb-0">
+                    <legend class="small mb-0" t-esc="this.label(key, rule)"/>
+                    <label t-foreach="this.days" t-as="day" t-key="day" class="me-2">
+                        <input type="checkbox" class="form-check-input me-1" t-att-checked="this.value(key, []).includes(day)"
+                               t-att-disabled="this.props.readonly" t-on-change="(event) => this.updateDay(event, day)"/>
+                        <t t-esc="this.dayLabel(day)"/>
+                    </label>
+                </fieldset>
+                <label t-else="" class="d-flex flex-column small o_smb_flow_slot">
+                    <span t-esc="this.label(key, rule)"/>
+                    <span t-if="this.props.readonly" t-esc="this.choiceName(this.value(key), rule)"/>
+                    <select t-elif="rule.type === 'choice'" class="form-select form-select-sm"
+                            t-att-value="this.value(key)" t-on-change="(event) => this.update(key, event.target.value, rule.type)">
+                        <option value="">선택</option>
+                        <option t-foreach="rule.values" t-as="value" t-key="value" t-att-value="value"
+                                t-att-selected="this.value(key) === value" t-esc="this.choiceName(value, rule)"/>
+                    </select>
+                    <input t-else="" class="form-control form-control-sm" t-att-type="this.inputType[rule.type]"
+                           t-att-min="rule.min" t-att-max="rule.type === 'integer' ? rule.max : undefined"
+                           t-att-value="this.value(key)"
+                           t-on-change="(event) => this.update(key, event.target.value, rule.type)"/>
+                </label>
+            </t>
+        </div>
+        <p t-if="this.spec.warning" class="small text-muted mb-0 mt-1" t-esc="this.spec.warning"/>
+    </t>
+    <t t-name="agentic_smb_flow.FlowRunPoll">
+        <p role="status" class="text-prewrap mb-0" t-esc="this.text"/>
+    </t>
+</templates>

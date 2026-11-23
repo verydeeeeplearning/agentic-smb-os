@@ -1,51 +1,34 @@
 {
   "bundles": [
-    {
-      "id": "platform.core",
-      "title": "Agent 개발 플랫폼",
-      "required": true,
-      "modules": ["agentic_smb"],
-      "checks": ["store_ready", "run_account_joined"]
-    },
+    {"id": "platform.core", "declared_by": "agentic_smb", "required": true},
+    {"id": "platform.flow", "declared_by": "agentic_smb_flow"},
     {
       "id": "sales.orders",
       "title": "판매 주문 관리",
-      "modules": ["sale_management", "contacts"]
+      "modules": ["sale_management", "contacts"],
+      "covers": ["sales_order"]
     },
     {
       "id": "inventory.stock",
       "title": "재고 관리",
       "modules": ["stock"],
+      "covers": ["stock_count"],
       "setup": ["warehouse"]
     },
     {
       "id": "purchase.orders",
       "title": "발주 관리",
-      "modules": ["purchase"]
+      "modules": ["purchase"],
+      "covers": ["purchase_order"]
     },
-    {
-      "id": "pos.toss_sales",
-      "title": "토스 POS 매출 반영",
-      "modules": ["agentic_smb_pos_sales"],
-      "tool_packs": ["pos.sales"],
-      "connectors": ["toss_place"],
-      "workflows": ["pos.daily_close"],
-      "requires": ["sales.orders", "inventory.stock"],
-      "setup": ["company_currency_krw", "warehouse"],
-      "checks": ["collect_account_joined", "connection_registered", "catalog_collected", "orders_collected", "day_reconciled"]
-    },
-    {
-      "id": "inventory.replenishment",
-      "title": "재고 보충",
-      "modules": ["agentic_smb_replenishment"],
-      "tool_packs": ["inventory.replenishment"],
-      "requires": ["inventory.stock", "purchase.orders"],
-      "checks": ["replenishment_account_joined", "replenishment_environment_registered", "replenishment_monitor_enabled"]
-    }
-  ],
-  "cross_checks": [
-    {"check": "pos_replenishment_same_store", "bundles": ["pos.toss_sales", "inventory.replenishment"]},
-    {"check": "pos_warehouse_matches_environment", "bundles": ["pos.toss_sales", "inventory.replenishment"]},
-    {"check": "pos_mapped_products_storable", "bundles": ["pos.toss_sales", "inventory.replenishment"]}
+    {"id": "pos.toss_sales", "declared_by": "agentic_smb_pos_sales"},
+    {"id": "inventory.replenishment", "declared_by": "agentic_smb_replenishment"},
+    {"id": "sales.paste_intake", "declared_by": "agentic_smb_intake"},
+    {"id": "money.books", "declared_by": "agentic_smb_accountant"},
+    {"id": "accountant.handoff", "declared_by": "agentic_smb_accountant"},
+    {"id": "work.attendance", "declared_by": "agentic_smb"},
+    {"id": "customers.registry", "title": "고객 연락처", "modules": ["contacts"]},
+    {"id": "customers.pipeline", "title": "영업 기회", "modules": ["crm"], "requires": ["customers.registry"]},
+    {"id": "integration.mcp", "title": "외부 Agent 연결", "modules": ["agentic_smb_mcp"]}
   ]
 }

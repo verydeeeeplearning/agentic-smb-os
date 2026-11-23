@@ -13,7 +13,7 @@ Nothing here talks to a database, Odoo or a file.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 
 from saas.domain.connector import COLLECTING_ROLE, ConnectorProvider
@@ -61,16 +61,23 @@ class StoreFacts:
     name: str
     managers: int  # active members who are store managers
     members: frozenset[str]  # the logins of the active members
-    connections: int | None = None
-    catalog_collections: int | None = None  # complete ones
-    order_collections: int | None = None  # complete ones
-    reconciled_days: int | None = None  # reconciliations of a day whose orders were collected completely
     workflows: Mapping[str, WorkflowFacts] | None = None  # by workflow id; a workflow the store lacks is absent
     live_connections: Mapping[str, int] | None = None  # by provider: connections that read the real store with keys the control plane keeps
-    replenishment_environments: int | None = None  # active environments of a customer company, bound by the operator
-    replenishment_monitors: int | None = None  # monitors that are switched on and watch such an environment
-    pos_warehouse_mismatches: int | None = None  # environments of the store whose warehouse is not the one the POS orders leave
-    pos_product_faults: int | None = None  # environments that keep a product the POS maps although it cannot hold stock in their company
+    counts: Mapping[str, int | None] = field(default_factory=dict)
+
+    def count(self, fact: str) -> int | None:
+        value = self.counts.get(fact)
+        return value if type(value) is int else None
+
+
+@dataclass(frozen=True)
+class CompanyFacts:
+    company_id: int
+    name: str
+    chart: str | None
+    country: str | None
+    currency: str | None
+    default_taxes: bool | None
 
 
 @dataclass(frozen=True)
@@ -81,6 +88,7 @@ class AcceptanceFacts:
     tool_packs: frozenset[str] | None = None  # the packs that are on
     setup: Mapping[str, bool] | None = None  # by setup step: whether the database is as the step leaves it; an unread step is absent
     stores: tuple[StoreFacts, ...] | None = None  # the active stores
+    companies: tuple[CompanyFacts, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -132,6 +140,19 @@ def acceptance_items(catalog: BundleCatalog, spec: PackageSpec,
     `providers` are the registered providers. A connector of the package whose provider is verified for a real store adds the check
     that every store has a connection to it. A provider that is not verified, or not registered, adds none: a real connection
     cannot be made to it yet, and without `providers` nothing is known about any provider."""
+    if catalog.declarations:
+        from saas.domain.bundle_declaration import declared_items
+
+        return declared_items(catalog, catalog.declarations, spec, providers)
+    return _acceptance_items(catalog, spec, providers, _bundle_items, _cross_items)
+
+
+def _bundle_items(bundle):
+    return (AcceptanceItem(bundle.bundle_id, check, expects=(ROLE_OF_CHECK[check],) if check in ROLE_OF_CHECK else ())
+            for check in ACCEPTANCE_CHECKS if check in bundle.checks)
+
+
+def _acceptance_items(catalog, spec, providers, bundle_items, cross_items):
     contents = catalog.resolve(spec)  # a package the catalog refuses is not checked
     chosen = set(spec.bundles)
     known = providers or {}
@@ -147,9 +168,7 @@ def acceptance_items(catalog: BundleCatalog, spec: PackageSpec,
             items.append(AcceptanceItem(owner, TOOL_PACKS, expects=bundle.tool_packs))
         if bundle.setup:
             items.append(AcceptanceItem(owner, SETUP, expects=tuple(step for step in contents.setup if step in bundle.setup)))
-        for check in ACCEPTANCE_CHECKS:
-            if check in bundle.checks:
-                items.append(AcceptanceItem(owner, check, expects=(ROLE_OF_CHECK[check],) if check in ROLE_OF_CHECK else ()))
+        items.extend(bundle_items(bundle))
         for connector in contents.connectors:
             if connector in bundle.connectors and connector not in claimed and connector in known and known[connector].live_ready:
                 claimed.add(connector)
@@ -157,7 +176,7 @@ def acceptance_items(catalog: BundleCatalog, spec: PackageSpec,
         for workflow in contents.workflows:
             if workflow in bundle.workflows:
                 items.extend(AcceptanceItem(owner, check, subject=workflow) for check in WORKFLOW_CHECKS)
-    items.extend(_cross_items(catalog, chosen))
+    items.extend(cross_items(catalog, chosen))
     if spec.custom_modules:
         items.append(AcceptanceItem(CUSTOM_OWNER, MODULES, expects=spec.custom_modules))
     return tuple(items)
@@ -219,7 +238,7 @@ def _across(stores: tuple[StoreFacts, ...] | None, holds: Callable[[StoreFacts],
 def _counted(field: str, judge_count: Callable[[int], bool] = lambda count: count > 0) -> Callable[[StoreFacts], bool | None]:
     """A check on a count of the store: at least one by default. A count that was not read leaves the check unread."""
     def holds(store: StoreFacts) -> bool | None:
-        value = getattr(store, field)
+        value = store.count(field)
         return None if value is None else judge_count(value)
     return holds
 
@@ -227,9 +246,10 @@ def _counted(field: str, judge_count: Callable[[int], bool] = lambda count: coun
 def _joined(store: StoreFacts) -> bool | None:
     """The POS and the replenishment are both in the store or both left out of it. A store with neither is not failed here: the checks of
     each bundle fail it."""
-    if store.connections is None or store.replenishment_environments is None:
+    connections, environments = store.count('connections'), store.count('replenishment_environments')
+    if connections is None or environments is None:
         return None
-    return (store.connections > 0) == (store.replenishment_environments > 0)
+    return (connections > 0) == (environments > 0)
 
 
 def _live(provider: str) -> Callable[[StoreFacts], bool | None]:
@@ -256,6 +276,8 @@ _STORE_CHECKS: dict[str, tuple[Callable[[StoreFacts], bool | None], str]] = {
     'day_reconciled': (_counted('reconciled_days'), 'no reconciliation of a completely collected day in'),
     'replenishment_environment_registered': (_counted('replenishment_environments'), 'no replenishment environment registered by the operator in'),
     'replenishment_monitor_enabled': (_counted('replenishment_monitors'), 'no replenishment monitor switched on in'),
+    'accountant_export_ready': (_counted('accountant_export_runs'),
+                                'the company could not prepare a read-only accounting export'),
     'pos_replenishment_same_store': (_joined, 'the POS connection and the replenishment environment are not in the same store, as in'),
     'pos_warehouse_matches_environment': (_counted('pos_warehouse_mismatches', lambda count: count == 0),
                                           'a replenishment environment keeps another warehouse than the POS orders leave, in'),
@@ -277,6 +299,16 @@ def _judge(item: AcceptanceItem, facts: AcceptanceFacts, role_logins: Mapping[st
         return _lacking(item.expects, facts.tool_packs, 'the tool packs could not be read', 'switched off')
     if item.check == SETUP:
         return _setup(item.expects, facts.setup)
+    if item.check == 'default_taxes_kr':
+        if not facts.companies:
+            return UNKNOWN, 'company accounting facts could not be read'
+        failed = [company.name for company in facts.companies if company.default_taxes is not None
+                  and (company.chart != 'kr' or company.country != 'KR' or company.currency != 'KRW' or not company.default_taxes)]
+        if failed:
+            return FAILED, 'Korean default taxes are missing in ' + ', '.join(failed)
+        if any(company.default_taxes is None for company in facts.companies):
+            return UNKNOWN, 'default taxes could not be read for every company'
+        return PASSED, 'Korean default sale and purchase taxes are configured'
     if item.check in ROLE_OF_CHECK:
         role = ROLE_OF_CHECK[item.check]
         login = role_logins.get(role)

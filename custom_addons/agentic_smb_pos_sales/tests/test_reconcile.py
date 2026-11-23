@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytz
 from odoo import Command
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 

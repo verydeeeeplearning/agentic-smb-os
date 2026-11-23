@@ -36,7 +36,7 @@ from i2_worker import ControlClient  # noqa: E402
 from saas.application.dtos import ChangeTenantPlanRequest, PlanToolPacksRequest, ProvisionTenantRequest  # noqa: E402
 from saas.infrastructure.composition import ControlPlane, ControlPlaneSettings  # noqa: E402
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase  # noqa: E402
-from test_pack_worker import make_model, settlement_note  # noqa: E402  (the explicit fixture model)
+from smb_runtime.tests.test_pack_worker import make_model, settlement_summary  # noqa: E402  (the explicit fixture model)
 
 PY_AGENT = str(ROOT / '.venv-smb-agent' / 'Scripts' / 'python.exe')
 PY_ODOO = str(ROOT / '.venv-smb' / 'Scripts' / 'python.exe')
@@ -53,6 +53,7 @@ HERE = Path(__file__).parent
 PRELUDE = ROOT / 'saas' / 'infrastructure' / 'odoo_scripts' / '_prelude.py'
 MARKER = 'SAAS_RESULT:'
 BOTH = ['inventory.replenishment', 'sales.settlement']
+PLAN_PACKS = ['inventory.replenishment']
 SETTING = 'agentic_smb.tool_packs'
 # Tables that may grow when a pack run happens: the run, its model calls, its draft, its trace and the request records.
 ALLOWED_TO_GROW = {'smb_pack_call', 'smb_tool_draft', 'smb_control_event', 'smb_control_request', 'smb_idempotency_record'}
@@ -106,7 +107,7 @@ def shell(script, payload, name):
     """Run one script inside `odoo-bin shell` of the tenant database and return the result line it printed."""
     source = (f'PAYLOAD = {json.dumps(json.dumps(payload))}\n' + PRELUDE.read_text(encoding='utf-8') + '\n'
               + (HERE / script).read_text(encoding='utf-8'))
-    command = [PY_ODOO, str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', DATABASE,
+    command = [PY_ODOO, '-X', 'utf8', str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', DATABASE,
                '--db-filter', f'^{DATABASE}$', '--no-http', '--logfile', str(WORK / f'shell-{name}.log')]
     started = time.monotonic()
     with open(WORK / f'shell-{name}.stderr.log', 'ab') as stderr:
@@ -144,7 +145,7 @@ def run_pack_worker(run_ref, key, dsn, die_before=None):
     settings = {'url': f'http://{TENANT}.localhost:{ODOO_PORT}', 'worker_key': key}
     client = RecordingClient(settings, die_before)
     seen = []
-    model = make_model(settlement_note, seen)
+    model = make_model(settlement_summary, seen)
     (WORK / 'traces').mkdir(exist_ok=True)
     with PostgresSaver.from_conn_string(dsn) as saver:
         saver.setup()
@@ -158,19 +159,22 @@ def main():
     plane = ControlPlane(ControlPlaneSettings(control_database=CONTROL, runtime_database=RUNTIME,
                                               odoo_url_template=f'http://{{tenant_id}}.localhost:{ODOO_PORT}'))
     databases = PostgresTenantDatabase(filestore_root=FILESTORE)
+    passed = False
     try:
         plane.registry.ensure_schema()
         plane.runtime_store.ensure_database()
 
         # ---- the control plane
         shown = plane.show_plan_tool_packs.execute(PlanToolPacksRequest('growth', frozenset({'KR'})))
-        check('the growth plan switches on both packs and the synthetic pack is always on',
-              list(shown.tool_packs) == BOTH and list(shown.always_on) == ['core.synthetic'], (shown.tool_packs, shown.always_on))
+        check('the growth plan lists only product packs',
+              list(shown.tool_packs) == PLAN_PACKS and not shown.always_on, (shown.tool_packs, shown.always_on))
         started = time.monotonic()
         created = plane.provision_tenant.execute(ProvisionTenantRequest(f'e2e4-{TENANT}', TENANT, 'growth'))
         timings['provision'] = round(time.monotonic() - started, 1)
         check('the tenant is active on the growth plan', created.created and created.tenant.status == 'active' and created.tenant.plan_name == 'growth')
-        check('provisioning wrote the pack list of the plan into the tenant database', pack_setting() == BOTH, pack_setting())
+        check('provisioning wrote the pack list of the plan into the tenant database', pack_setting() == PLAN_PACKS, pack_setting())
+        plane._runner.install_modules(DATABASE, ('agentic_smb_lab',))
+        sql(DATABASE, 'UPDATE ir_config_parameter SET value = %s WHERE key = %s', json.dumps(BOTH), SETTING)
         key = plane.secrets.get(TENANT, 'service/control_worker').reveal()
         dsn = plane.secrets.get(TENANT, 'runtime_dsn').reveal()
 
@@ -279,14 +283,16 @@ def main():
         down = plane.change_plan.execute(ChangeTenantPlanRequest(TENANT, 'starter'))
         timings['change plan to starter'] = round(time.monotonic() - started, 1)
         check('moving down to starter locks modules and writes the pack list of starter', down.plan_name == 'starter' and len(down.locked_modules) > 0
-              and pack_setting() == BOTH, (len(down.locked_modules), pack_setting()))
+              and pack_setting() == PLAN_PACKS, (len(down.locked_modules), pack_setting()))
         up = plane.change_plan.execute(ChangeTenantPlanRequest(TENANT, 'growth'))
-        check('moving back to growth unlocks everything and keeps the pack list', up.plan_name == 'growth' and up.locked_modules == ()
-              and pack_setting() == BOTH, (up.locked_modules, pack_setting()))
+        check('moving back to growth keeps the lab outside the plan', up.plan_name == 'growth'
+              and set(up.locked_modules) <= {'agentic_smb_lab'}
+              and pack_setting() == PLAN_PACKS, (up.locked_modules, pack_setting()))
         final = shell('shell_pack_gate.py', {
             'version_ref': setup['version_ref'], 'connection_ref': setup['runs'][0]['connection_ref'], 'finished_run_ref': runs[0],
             'states': [{'label': 'after the plan changes', 'text': None}]}, 'gate-final')['states']['after the plan changes']
-        check('after the plan changes the sales agent compiles and a run can start again', final['compile'] == final['new_run'] == 'accepted', final)
+        check('after the plan changes the lab settlement agent cannot start', final['compile'] == final['new_run'] == 'tool_pack_not_enabled', final)
+        passed = True
     finally:
         for process in processes:
             if process.poll() is None:
@@ -301,7 +307,8 @@ def main():
         quietly(plane.secrets.delete_all, TENANT)
         for database in (CONTROL, RUNTIME):
             quietly(sql, 'postgres', f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)')
-        shutil.rmtree(WORK, ignore_errors=True)
+        if passed:
+            shutil.rmtree(WORK, ignore_errors=True)
         for path in (ROOT / '.local' / 'smb-os' / 'tenants').glob(f'smb_os_t_*{SUFFIX}*'):
             path.unlink(missing_ok=True)
         OUT.write_text(json.dumps({'checks': results, 'timings_seconds': timings, 'numbers': numbers, 'tenant': TENANT},

@@ -45,7 +45,7 @@
 .venv-smb-agent/Scripts/python.exe -m saas.infrastructure.cli scheduled-backups --interval-hours 24 --verify
 ```
 
-운영 중인 테넌트마다 가장 최근 덤프가 24시간보다 오래됐으면 새 덤프를 만듭니다. `--verify`를 주면 새 덤프를 임시 데이터베이스에 복원해 지문을 비교하고 지웁니다. 결과는 테넌트마다 한 항목(`backed_up`, `fresh`, `failed`)으로 출력하며, 하나라도 실패하거나 검증이 틀리면 종료 코드가 4입니다. 이 컴퓨터의 운영체제 스케줄러에는 등록하지 않았습니다. 등록은 운영하는 쪽이 하며, 하루 1회 이상 부르면 됩니다.
+운영 중인 테넌트마다 가장 최근 덤프가 24시간보다 오래됐으면 새 덤프를 만듭니다. `--verify`를 주면 새 덤프를 임시 데이터베이스에 복원해 지문을 비교하고 지웁니다. 결과는 테넌트마다 한 항목(`backed_up`, `fresh`, `failed`)으로 출력하며, 하나라도 실패하거나 검증이 틀리면 종료 코드가 4입니다. `services-render`로 스케줄러 정의를 만들고 U15 승인 뒤 설치합니다. 공유 셀의 기본 백업 시각은 매일 03:00입니다.
 
 ## 4. 복원
 
@@ -94,22 +94,23 @@
 
 ### 5.1 순서
 
-1. `monitor`를 실행해 심각한 경보가 없는지 확인합니다.
-2. 리허설을 실행합니다. 리허설은 템플릿과 테넌트의 복사본에만 갱신을 적용하고, 실제 테넌트와 템플릿은 바꾸지 않습니다.
+코드를 배포하기 전에 `module-versions-check --base <기준 커밋> --head <배포 커밋>`으로 모듈 버전과 이전 파일을 확인합니다. 모델, 화면, 자료 파일, 접근 권한, 묶음 선언을 바꾸면 모듈 버전을 올립니다. 저장 항목을 지우거나 형식을 바꾸면 새 버전의 `migrations/` 폴더에 이전 스크립트를 둡니다. 이 명령에서 종료 코드 4가 나오면 출력의 위반 경로를 확인합니다.
+
+1. `monitor`를 실행해 심각한 경보가 없는지 확인합니다. 코드 교체 전에 배포할 커밋 범위로 계획을 만듭니다.
 
    ```bash
-   .venv-smb-agent/Scripts/python.exe -m saas.infrastructure.cli upgrade-cell --rehearse
+   .venv-smb-agent/Scripts/python.exe -m saas.infrastructure.cli upgrade-plan --from <현재 커밋> --to <배포 커밋> --out upgrade.json
    ```
 
-   리허설은 실패 한도와 관계없이 모든 테넌트를 끝까지 시험합니다.
+   `blockers`를 해결한 뒤 계획을 다시 만듭니다. `suspend_first`가 표시된 고객은 현재 코드로 정지합니다. `website`가 설치된 DB에 화면을 추가하면 그 DB의 계획에 `base`가 표시됩니다. `restart`로 표시된 DB는 서비스 재시작만 필요합니다.
 
-3. 리허설이 통과하면 실제로 실행합니다. 테넌트는 id 순서로 하나씩 처리하고, 처음 처리하는 테넌트가 시험대 역할을 합니다.
+2. 새 코드를 배치한 뒤 복사본에서 리허설을 실행합니다. 계획과 DB의 현재 모듈 구성이 다르면 명령은 갱신 전에 멈춥니다.
 
    ```bash
-   .venv-smb-agent/Scripts/python.exe -m saas.infrastructure.cli upgrade-cell --max-failures 2
+   .venv-smb-agent/Scripts/python.exe -m saas.infrastructure.cli upgrade-cell --plan upgrade.json --rehearse
    ```
 
-4. 출력된 보고서의 테넌트별 `outcome`을 확인합니다.
+3. 리허설이 통과하면 `upgrade-cell --plan upgrade.json --max-failures 2`로 실제 갱신을 실행합니다. 전용 셀은 두 명령에 `--no-templates`를 붙입니다. 출력의 고객별 `outcome`을 확인하고, 먼저 정지한 고객은 각자의 갱신이 성공한 뒤 `resume`으로 재개합니다.
 
 ### 5.2 한 테넌트의 처리 순서
 
@@ -162,6 +163,10 @@ Odoo 안의 대기 실행 나이는 테넌트 데이터베이스를 직접 읽�
 
 ## 7. 사용량 내보내기
 
+기존 제어 DB에서 제작 사용량과 기능 요청 목록을 쓰려면 `init-control`을 한 번 실행합니다. 갱신된 고객 환경에서 `issue-build-token --tenant <고객>`을 실행하면 제작 서비스 계정의 키와 제작 토큰이 준비됩니다. 명령 출력에는 토큰 값이 표시되지 않습니다.
+
+`model-usage`와 `export-usage`에서 제작 정산액, 보류액, 거절 수와 포함 한도 초과액을 확인합니다. 제작 호출의 안전 상한은 운영 호출의 한도와 따로 적용합니다. 운영 서비스 등록과 시작은 운영 담당자가 확인한 뒤 수행합니다.
+
 ```bash
 .venv-smb-agent/Scripts/python.exe -m saas.infrastructure.cli export-usage --period 2026-11 --format csv
 ```
@@ -199,7 +204,7 @@ Odoo 안의 대기 실행 나이는 테넌트 데이터베이스를 직접 읽�
 - 복원 시험은 같은 로컬 클러스터의 새 데이터베이스에만 했습니다. 다른 컴퓨터나 새 클러스터, 다른 PostgreSQL 버전으로 복원하는 것은 확인하지 못했습니다. 복원은 클러스터의 기본 로케일로 DB를 만듭니다.
 - 덤프는 일관된 한 시점의 DB입니다. 파일 저장소는 그 직후에 압축하므로 같은 시점이 아닙니다. 운영 중에 Odoo가 지운 첨부 파일은 압축에서 빠지고, 매니페스트의 파일 수는 실제로 압축한 파일 수입니다.
 - 백업 폴더는 같은 컴퓨터의 디스크이고, 암호화와 원격 복사는 없습니다. 덤프에는 테넌트의 자료가 모두 들어 있으므로 폴더의 접근 권한이 곧 자료의 보호 수준입니다.
-- 일정 백업을 운영체제 스케줄러에 등록하지 않았습니다. 등록 전에는 아무도 `scheduled-backups`를 부르지 않으므로, 테넌트를 만들고 36시간이 지나면 `backup_missing` 경보가, 마지막 덤프가 36시간보다 오래되면 `backup_stale` 경보가 나옵니다.
+- 일정 백업을 시작하려면 `services-render`로 정의를 만든 뒤 U15 승인과 설치가 필요합니다. 설치 전에는 테넌트를 만들고 36시간이 지나면 `backup_missing` 경보가, 마지막 덤프가 36시간보다 오래되면 `backup_stale` 경보가 나옵니다.
 - 모니터링은 명령이 JSON과 Prometheus 텍스트를 내는 데까지입니다. 외부 모니터링 서비스에는 연결하지 않았습니다. Odoo 안의 대기 실행 나이와 월 실행 횟수는 감시하거나 내보내지 않습니다.
 - 업그레이드는 우리 모듈의 `-u`만 다룹니다. Odoo 주 버전 업그레이드는 포함하지 않으며 위험 평가의 고정 비용 항목입니다. 롤아웃에서 템플릿을 제자리에서 갱신하는 단계는 실제 템플릿에 실행하지 않았고, 템플릿의 복사본에서만 확인했습니다. 지금의 `smb_os_tpl_*` 3개에는 5단계의 표(`smb_pack_effect`, `smb_pack_effect_receipt`)가 없습니다.
 - 갱신 실패를 만드는 실험은 갱신 직후에 연락처 2건을 지우는 장치로 했습니다. 갱신이 실제로 일으키는 다른 종류의 실패(모듈 오류, 시간 초과)는 단위 시험의 가짜 실행기로만 확인했습니다.

@@ -9,14 +9,12 @@ import unittest
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ValidationError
 
-from agent_trace import ReceivedTrace
 from inventory_graph_worker import build_graph
-from inventory_expression_contract import (evaluate_expression, expression_tree, initial_context,
-    loop_step, role_map, route_to_agent, template)
+from inventory_expression_contract import evaluate_expression, expression_tree, initial_context, route_to_agent, template
 from inventory_authoring import InventoryGraphProposal, InventoryGraphProposalV2
 from replenishment_worker import SERIALIZER
-from test_inventory_control_worker import ControlClient, ControlModel
-from test_inventory_graph_worker import FaultTrace, ProcessExit
+from smb_runtime.tests.test_inventory_control_worker import ControlClient, ControlModel
+from smb_runtime.tests.test_inventory_graph_worker import FaultTrace, ProcessExit
 
 
 class ExpressionClient(ControlClient):

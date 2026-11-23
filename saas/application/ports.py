@@ -6,17 +6,21 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-from saas.application.dtos import (AssetWarmup, ConnectionRegistered, ConsistentCopy, ProviderReply, ReplenishmentRegistered,
-                                   TrialRunRequested)
+from saas.application.dtos import (AssetWarmup, ConnectionRegistered, ConsistentCopy, FeatureSourcePage, ProviderReply, RenderServicesRequest,
+                                   ReplenishmentRegistered, ServiceUnit, TrialRunRequested)
 from saas.domain.acceptance import AcceptanceFacts, AcceptanceRecord
 from saas.domain.backup import BackupRecord, RestoreCheck
 from saas.domain.cell import CellCatalog
+from saas.domain.config_summary import ConfigSummary, DeliverySnapshot
 from saas.domain.connector import ConnectorProvider
 from saas.domain.custom_module import CustomModuleFacts
 from saas.domain.fingerprint import DataFingerprint
-from saas.domain.gateway_account import GatewayAccount
+from saas.domain.gateway_account import BuildLimits, GatewayAccount
+from saas.domain.feature_request import FeatureEvent, FeatureRequest, FeatureSource, FeatureStatus
+from saas.domain.intake import BusinessIntake
 from saas.domain.lease import Lease
-from saas.domain.model_usage import CallRecord, PeriodUsage
+from saas.domain.model_usage import CallRecord, PeriodUsage, Purpose
+from saas.domain.module_version import ModuleChange
 from saas.domain.package import BundleCatalog, PackageSpec
 from saas.domain.plan import ModuleManifest, PlanCatalog
 from saas.domain.replenishment import ReplenishmentTerms
@@ -24,6 +28,11 @@ from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
 from saas.domain.tenant import Tenant
 from saas.domain.tool_pack import ToolPackCatalog
+
+
+class CodeChangePort(Protocol):
+    def read(self, base: str, head: str = 'HEAD') -> tuple[str, str, tuple[ModuleChange, ...]]:
+        """Return both resolved revisions and their addon changes."""
 
 
 class ManifestReaderPort(Protocol):
@@ -39,6 +48,11 @@ class PlanCatalogPort(Protocol):
 class BundleCatalogPort(Protocol):
     def load(self) -> BundleCatalog:
         """The feature bundles a package may list. Raises a DomainError when the catalog breaks its own rules."""
+
+
+class IntakeReaderPort(Protocol):
+    def read(self, path: Path) -> BusinessIntake:
+        """Read a submitted inquiry form or raise InvalidIntakeError."""
 
 
 class PackageSpecPort(Protocol):
@@ -59,6 +73,24 @@ class PackageSpecPort(Protocol):
 class CellCatalogPort(Protocol):
     def load(self) -> CellCatalog:
         """The cells of the deployment. Raises a DomainError when the catalog breaks its own rules."""
+
+
+class ServiceUnitWriterPort(Protocol):
+    def write(self, request: RenderServicesRequest, units: Sequence[ServiceUnit]) -> tuple[str, ...]:
+        """Render unit files for the requested platform without registering them."""
+
+
+class ConfigSummaryPort(Protocol):
+    def read_config_summary(self, database: str) -> ConfigSummary:
+        """Read configuration evidence without payloads or writes to the tenant."""
+
+
+class DeliverySnapshotPort(Protocol):
+    def add_delivery_snapshot(self, record: DeliverySnapshot) -> None: ...
+
+    def list_delivery_snapshots(self, tenant_id: str) -> tuple[DeliverySnapshot, ...]: ...
+
+    def latest_delivery_snapshot(self, tenant_id: str, *, baseline: bool = False) -> DeliverySnapshot | None: ...
 
 
 class ToolPackCatalogPort(Protocol):
@@ -194,7 +226,7 @@ class TenantAdminPort(Protocol):
 
 class AcceptanceFactsPort(Protocol):
     def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str],
-                              providers: Sequence[str] = ()) -> AcceptanceFacts:
+                              providers: Sequence[str] = (), *, count_names: Sequence[str] | None = None) -> AcceptanceFacts:
         """What the customer database holds, for the acceptance checks: the tool packs that are on, whether each of the
         setup steps holds, and for every active store its managers, members, connections, collections, the state of each of
         the workflows and, for each of the providers, how many connections read the real store with keys the control plane
@@ -337,7 +369,8 @@ class RuntimeStorePort(Protocol):
 class GatewayAccountPort(Protocol):
     """Who may call the model gateway. A token is stored only as a hash."""
 
-    def open(self, tenant_id: str, token: Secret, monthly_limit_micro_usd: int) -> None:
+    def open(self, tenant_id: str, token: Secret, monthly_limit_micro_usd: int, *, build_token: Secret | None = None,
+             build_limits: BuildLimits = BuildLimits()) -> None:
         """Raises GatewayAccountExistsError when the tenant already has an account."""
 
     def find_by_token(self, token: Secret) -> GatewayAccount | None: ...
@@ -347,8 +380,13 @@ class GatewayAccountPort(Protocol):
     def set_active(self, tenant_id: str, active: bool) -> None:
         """Raises GatewayAccountNotFoundError for an unknown tenant."""
 
-    def set_limit(self, tenant_id: str, monthly_limit_micro_usd: int) -> None:
+    def set_limit(self, tenant_id: str, monthly_limit_micro_usd: int, *, build_limits: BuildLimits | None = None) -> None:
         """Raises GatewayAccountNotFoundError for an unknown tenant."""
+
+    def issue_build_token(self, tenant_id: str, token_of: Callable[[], Secret]) -> bool:
+        """Store a build token once, obtaining it under the account lock. Return whether the token was added."""
+
+    def set_build_limits(self, tenant_id: str, limits: BuildLimits) -> None: ...
 
     def close(self, tenant_id: str) -> None:
         """Remove the token so it never authenticates again. The usage records stay. A missing account is not an error."""
@@ -357,18 +395,34 @@ class GatewayAccountPort(Protocol):
 class UsageLedgerPort(Protocol):
     """Record of every model call. Each change is atomic and serialised, so two calls cannot both take the last of a budget."""
 
-    def record_call(self, tenant_id: str, period: str, decide: Callable[[PeriodUsage], CallRecord]) -> CallRecord:
+    def record_call(self, tenant_id: str, period: str, decide: Callable[[PeriodUsage], CallRecord], *,
+                    purpose: Purpose = Purpose.OPERATIONS) -> CallRecord:
         """Call decide with the usage of the period, store the record it returns and return it. Calls of one tenant run one at a time."""
 
     def change_call(self, call_id: str, decide: Callable[[CallRecord], CallRecord]) -> CallRecord:
         """Call decide with the stored record and store the record it returns. Raises CallNotFoundError for an unknown id."""
 
-    def usage(self, tenant_id: str, period: str) -> PeriodUsage: ...
+    def usage(self, tenant_id: str, period: str, *, purpose: Purpose = Purpose.OPERATIONS) -> PeriodUsage: ...
 
-    def usage_by_tenant(self, period: str) -> Mapping[str, PeriodUsage]:
+    def usage_by_tenant(self, period: str, *, purpose: Purpose = Purpose.OPERATIONS) -> Mapping[str, PeriodUsage]:
         """The usage of every tenant that has at least one call in the period, by tenant id."""
 
     def get(self, call_id: str) -> CallRecord | None: ...
+
+    def settled_responses(self, tenant_id: str, response_ids: tuple[str, ...], *, purpose: Purpose) -> frozenset[str]: ...
+
+
+class FeatureRequestSourcePort(Protocol):
+    def read_feature_requests(self, database: str, after_id: int) -> FeatureSourcePage: ...
+
+
+class FeatureRequestStorePort(Protocol):
+    def cursor(self, tenant_id: str) -> int: ...
+    def collect(self, tenant_id: str, rows: tuple[FeatureSource, ...]) -> int: ...
+    def list(self, tenant_ids: tuple[str, ...], status: FeatureStatus | None) -> tuple[FeatureRequest, ...]: ...
+    def get(self, feature_id: int) -> FeatureRequest | None: ...
+    def history(self, feature_id: int) -> tuple[FeatureEvent, ...]: ...
+    def change(self, feature_id: int, key: str, fingerprint: str, decide: Callable[[FeatureRequest], FeatureEvent]) -> FeatureEvent: ...
 
 
 class ModelProviderPort(Protocol):

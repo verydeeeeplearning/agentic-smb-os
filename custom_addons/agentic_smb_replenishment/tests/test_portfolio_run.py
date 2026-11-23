@@ -5,8 +5,9 @@ import json
 from uuid import uuid4
 
 from odoo.exceptions import AccessError
+from odoo.addons.agentic_smb.api import decision_protocol as protocol
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, digest, now
+from odoo.addons.agentic_smb.api.records import ControlError, digest, now
 
 from ..models.monitor import PORTFOLIO_RETRY_SECONDS
 from .common import ReplenishmentCommon
@@ -45,7 +46,8 @@ class PortfolioFixture(SharedBudgetFixture, SupplyFixture):
 
     def start_portfolio(self, monitor, *, key=None):
         return self.worker_record(monitor)._portfolio_start(
-            {'fixture': 'Unit stub; no actual model called'}, key or str(uuid4()), execution_kind='stub')
+            {'fixture': 'Unit stub; no actual model called', protocol.SDK_KEY: self.decision_protocol},
+            key or str(uuid4()), execution_kind='stub')
 
     def order_line(self, ref, supplier=None, *, qty='10', priority=1):
         return {'line_ref': ref, 'action': 'order', 'quantity': qty,
@@ -60,7 +62,7 @@ class PortfolioFixture(SharedBudgetFixture, SupplyFixture):
         return {'monitor_ref': run.monitor_id.public_id, 'facts_hash': run.facts_hash, 'lines': list(lines),
                 'summary': summary, 'evidence_refs': [run.monitor_id.public_id]}
 
-    def trace_portfolio(self, run, decision, *, calls=1, input_tokens=100, output_tokens=20):
+    def trace_portfolio(self, run, decision, *, calls=1, input_tokens=100, output_tokens=20, tool_name='PortfolioDecision'):
         for name in TOOLS:
             run._log('tool.end', {'result': {'name': name, 'content': json.dumps(run.facts),
                 'tool_call_id': 'unit-' + name}}, str(uuid4()))
@@ -69,7 +71,7 @@ class PortfolioFixture(SharedBudgetFixture, SupplyFixture):
             call._settle(input_tokens, output_tokens, 'unit-fixture-' + uuid4().hex)
             run._log('model.input', {'call_ref': call.public_id, 'messages': [[{
                 'role': 'human', 'content': 'Explicit unit fixture, not a model execution.'}]]}, str(uuid4()))
-            choices = [{'name': 'PortfolioDecision', 'args': decision}] if index == calls - 1 else []
+            choices = [{'name': tool_name, 'args': decision}] if index == calls - 1 else []
             run._log('model.output', {'call_ref': call.public_id, 'response_id': call.response_id,
                 'input_tokens': input_tokens, 'output_tokens': output_tokens,
                 'message': {'tool_calls': choices}}, str(uuid4()))
@@ -92,6 +94,28 @@ class PortfolioFixture(SharedBudgetFixture, SupplyFixture):
         self.assertFalse(self.holds(monitor))
         self.assertFalse(run.effect_receipt)
         self.assertEqual(run.status, 'running')
+
+
+class TestPortfolioDecisionProtocol(PortfolioFixture, ReplenishmentCommon):
+    decision_protocol = protocol.CURRENT
+
+    def test_new_portfolio_combines_and_recovers_the_received_model_choice(self):
+        monitor, refs, _environments = self.three()
+        with self.assertRaises(ControlError) as caught:
+            self.worker_record(monitor)._portfolio_start({}, str(uuid4()), execution_kind='stub')
+        self.assertEqual(caught.exception.code, 'decision_protocol_unsupported')
+        run = self.start_portfolio(monitor)
+        self.assertEqual(run.decision_protocol, protocol.CURRENT)
+        decision = self.decide(run, self.order_line(refs[0]), self.order_line(refs[1], priority=2), self.hold_line(refs[2]))
+        choice = {name: decision[name] for name in ('lines', 'summary')}
+        self.trace_portfolio(run, choice, tool_name='PortfolioChoice')
+        with self.assertRaises(ControlError):
+            run._apply(decision)
+        receipt = run._apply(choice)
+        self.assertEqual(run._apply(choice), receipt)
+        self.assertEqual(run.result, decision)
+        run._recover()
+        self.assertEqual(run.status, 'verified')
 
 
 class TestPortfolioRegistration(PortfolioFixture, ReplenishmentCommon):

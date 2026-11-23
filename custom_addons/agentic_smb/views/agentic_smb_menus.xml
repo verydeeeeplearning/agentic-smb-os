@@ -1,23 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Menus for trying and developing Agents with synthetic data carry the lab group. The screens stay in the module and
-         keep their own access rules; a customer account, which does not have the group, sees the business menus only. -->
-    <menuitem id="agentic_smb_menu_root" name="Agentic SMB OS" sequence="15"
+    <menuitem id="agentic_smb_menu_root" name="Agentic SMB OS" sequence="15" web_icon="agentic_smb,static/description/icon.png"
               groups="agentic_smb.group_smb_user"/>
-    <menuitem id="smb_store_menu" name="우리 매장" parent="agentic_smb_menu_root"
+    <menuitem id="menu_decisions" name="결정함" parent="agentic_smb_menu_root" sequence="20"
+              groups="group_fn_owner,group_fn_site_manager,group_smb_user"/>
+    <menuitem id="menu_tasks" name="맡긴 일" parent="agentic_smb_menu_root" sequence="40"
+              groups="group_fn_owner,group_fn_site_manager,group_fn_purchasing,group_fn_stock,group_smb_user"/>
+    <menuitem id="menu_sales" name="매출" parent="agentic_smb_menu_root" sequence="50"
+              groups="group_fn_owner,group_fn_site_manager,group_fn_accounting,group_fn_sales_order,group_fn_front_desk,group_smb_manager"/>
+    <menuitem id="menu_data" name="자료" parent="agentic_smb_menu_root" sequence="60"
+              groups="group_fn_owner,group_fn_site_manager,group_fn_accounting,group_fn_purchasing,group_fn_company_settings,group_smb_user"/>
+    <menuitem id="menu_admin" name="관리" parent="agentic_smb_menu_root" sequence="70"
+              groups="group_fn_owner,group_fn_company_settings,group_smb_user"/>
+    <menuitem id="smb_store_menu" name="사업장" parent="menu_admin"
               action="smb_store_action" sequence="10"/>
-    <menuitem id="smb_foundation_check_menu" name="기반 진단 기록" parent="agentic_smb_menu_root"
-              action="smb_foundation_check_action" sequence="20" groups="agentic_smb.group_smb_lab"/>
-    <menuitem id="smb_connector_connection_menu" name="합성 POS 연결" parent="agentic_smb_menu_root"
-              action="smb_connector_connection_action" sequence="30" groups="agentic_smb.group_smb_lab"/>
-    <menuitem id="smb_external_order_menu" name="받은 합성 거래" parent="agentic_smb_menu_root"
-              action="smb_external_order_action" sequence="40" groups="agentic_smb.group_smb_lab"/>
-    <menuitem id="smb_source_event_menu" name="수신 사건" parent="agentic_smb_menu_root"
-              action="smb_source_event_action" sequence="50" groups="agentic_smb.group_smb_lab"/>
-    <menuitem id="smb_reconcile_job_menu" name="합성 거래 대조" parent="agentic_smb_menu_root"
-              action="smb_reconcile_job_action" sequence="60" groups="agentic_smb.group_smb_lab"/>
-    <menuitem id="smb_control_start_menu" name="시험 Goal 만들기" parent="agentic_smb_menu_root"
-              action="smb_control_scenario_action" groups="agentic_smb.group_smb_lab,-agentic_smb.group_smb_manager" sequence="70"/>
-    <menuitem id="smb_goal_menu" name="합성 Goal" parent="agentic_smb_menu_root" action="smb_goal_action" sequence="80" groups="agentic_smb.group_smb_lab"/>
-    <menuitem id="smb_deployment_menu" name="시험 배치" parent="agentic_smb_menu_root" action="smb_deployment_action" sequence="90" groups="agentic_smb.group_smb_lab"/>
+    <menuitem id="smb_connections_menu" name="연결" parent="menu_admin"
+              sequence="40" groups="agentic_smb.group_smb_manager"/>
 </odoo>

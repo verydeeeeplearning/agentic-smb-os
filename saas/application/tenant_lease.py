@@ -13,6 +13,7 @@ from saas.application.ports import ClockPort, SecretStorePort, TenantLeasePort, 
 from saas.application.tenant_support import load_tenant
 from saas.domain.connector import COLLECTING_ROLE, CREDENTIAL_PREFIX
 from saas.domain.errors import InvalidServiceRoleError, LeaseLostError
+from saas.domain.gateway_account import BUILD_TOKEN_NAME
 from saas.domain.lease import Lease, claim, release, renew, valid_holder, valid_ttl, valid_workload
 from saas.domain.secret import Secret
 from saas.domain.tenant import TenantStatus
@@ -95,6 +96,9 @@ class AssignWorker:
 
     def _assemble(self, request: AssignWorkerRequest, grant: LeaseGrant) -> WorkerAssignment:
         tenant = load_tenant(self._registry, request.tenant_id)
+        build = request.workload == 'build'
+        if (build and request.roles != ('build_worker',)) or (not build and 'build_worker' in request.roles):
+            raise InvalidServiceRoleError('the build role serves only the build workload')
         not_granted = [role for role in request.roles if role not in tenant.service_roles]
         if not_granted:
             raise InvalidServiceRoleError(f'tenant {tenant.tenant_id} has no service role {not_granted}')
@@ -106,7 +110,7 @@ class AssignWorker:
         return WorkerAssignment(
             lease=grant, odoo_url=self._odoo_url_template.format(tenant_id=tenant.tenant_id), service_keys=keys,
             runtime_dsn=self._secret(tenant.tenant_id, 'runtime_dsn'), gateway_url=self._gateway_url,
-            gateway_token=self._secret(tenant.tenant_id, 'gateway_token'), connector_credentials=credentials)
+            gateway_token=self._secret(tenant.tenant_id, BUILD_TOKEN_NAME if build else 'gateway_token'), connector_credentials=credentials)
 
     def _secret(self, tenant_id: str, name: str) -> Secret:
         secret = self._secrets.get(tenant_id, name)

@@ -14,7 +14,7 @@ replenishment_run_store,Replenishment run store,smb.replenishment.run,,crud,"[('
 replenishment_call_read,Replenishment call read,smb.replenishment.call,agentic_smb.group_smb_user,r,
 replenishment_call_company,Replenishment call company,smb.replenishment.call,,crud,"[('company_id','in',company_ids)]"
 replenishment_call_store,Replenishment call store,smb.replenishment.call,,crud,"[('store_id.member_ids','in',[user.id])]"
-replenishment_intake_manager,Replenishment intake,smb.replenishment.intake,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_intake_manager,Replenishment intake,smb.replenishment.intake,agentic_smb.group_fn_purchasing,crud,
 replenishment_arrival_intake_manager,Virtual arrival intake,smb.replenishment.arrival.intake,agentic_smb_replenishment.group_replenishment_manager,crud,
 replenishment_monitor_read,Inventory monitor read,smb.replenishment.monitor,agentic_smb.group_smb_user,r,
 replenishment_monitor_company,Inventory monitor company,smb.replenishment.monitor,,crud,"[('company_id','in',company_ids)]"
@@ -44,4 +44,6 @@ replenishment_portfolio_call_store,Portfolio call store,smb.replenishment.portfo
 replenishment_approval_read,Replenishment approval read,smb.replenishment.approval,agentic_smb.group_smb_user,r,
 replenishment_approval_company,Replenishment approval company,smb.replenishment.approval,,crud,"[('company_id','in',company_ids)]"
 replenishment_approval_store,Replenishment approval store,smb.replenishment.approval,,crud,"[('store_id.member_ids','in',[user.id])]"
-replenishment_approval_decision_manager,Replenishment approval decision,smb.replenishment.approval.decision,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_approval_decision_manager,Replenishment approval decision,smb.replenishment.approval.decision,agentic_smb.group_fn_purchasing,crud,
+replenishment_register_wizard,Register replenishment,smb.replenishment.register.wizard,agentic_smb_replenishment.group_replenishment_manager,crud,
+replenishment_change_wizard,Change replenishment settings,smb.replenishment.settings.change,agentic_smb_replenishment.group_replenishment_manager,crud,

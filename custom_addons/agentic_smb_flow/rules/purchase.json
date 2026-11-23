@@ -1,0 +1,6 @@
+[
+  {"key": "flow.purchase_threshold", "kind": "decision_limit", "scope": "store", "unit": "KRW",
+   "platform_limit": "replenishment.max_budget_minor", "title": "업무 흐름의 자동 발주 기준",
+   "description": "대표가 정한 금액과 범위 안에서 업무 흐름의 발주 결정을 처리합니다.",
+   "requires_owner": true, "default": null}
+]

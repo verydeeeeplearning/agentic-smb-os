@@ -45,8 +45,9 @@ import pack_worker  # noqa: E402
 from i2_worker import ControlClient  # noqa: E402
 from mock_outbox import MockOutbox  # noqa: E402
 from pack_executor import EffectExecutor, OutboxProvider, canonical, digest  # noqa: E402
+from saas.infrastructure.odoo_runner import SubprocessOdooRunner  # noqa: E402
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase  # noqa: E402
-from test_pack_worker import make_model, settlement_note  # noqa: E402  (the explicit fixture model of run B)
+from smb_runtime.tests.test_pack_worker import make_model, settlement_note, settlement_summary  # noqa: E402  (the explicit fixture model of run B)
 
 PY_AGENT = str(ROOT / '.venv-smb-agent' / 'Scripts' / 'python.exe')
 PY_ODOO = str(ROOT / '.venv-smb' / 'Scripts' / 'python.exe')
@@ -171,22 +172,26 @@ def trace_items(run_ref):
 def main():
     os.environ['LANGSMITH_TRACING'] = 'false'
     os.environ['LANGCHAIN_TRACING_V2'] = 'false'
+    os.environ['PYTHONUTF8'] = '1'
     WORK.mkdir(parents=True)
     databases = PostgresTenantDatabase(filestore_root=FILESTORE)
     outbox = MockOutbox(RECEIPT_SECRET, OUTBOX_KEY)
+    passed = False
     try:
         sql('postgres', f'CREATE DATABASE "{RUNTIME}"')
         started = time.monotonic()
         databases.clone(SOURCE, DATABASE, disconnect_source=True)
+        runner = SubprocessOdooRunner(root=ROOT, python=Path(PY_ODOO), config=ROOT / '.local' / 'smb-os' / 'odoo.conf',
+                                      log_dir=WORK, port=PORT)
+        runner.install_modules(DATABASE, ('agentic_smb_lab',))
         timings['clone'] = round(time.monotonic() - started, 1)
         check('the scratch database is a clone of the upgraded test database and has the effect tables',
               sql(DATABASE, "SELECT count(*) FROM information_schema.tables WHERE table_name IN ('smb_pack_effect', 'smb_pack_effect_receipt')")[0][0] == 2)
 
         setup = shell('shell_setup.py', {'receipt_secret': RECEIPT_SECRET, 'scenarios': ['partial_refund', 'duplicate']}, 'setup')
         keys = setup['keys']
-        run_a, run_b = (item['run_ref'] for item in setup['runs'])
         settings = {'url': URL, 'worker_key': keys['worker'], 'executor_key': keys['executor'], 'manager_key': keys['manager']}
-        check('a store with a manager, a worker and an executor, a compiled agent and two pending runs exist',
+        check('a store with a manager, a worker and an executor, a compiled agent and two sample connections exist',
               len(setup['runs']) == 2 and sql(DATABASE, "SELECT value FROM ir_config_parameter WHERE key = 'agentic_smb.live_effects'")[0][0] == '1')
 
         log = (WORK / 'odoo-server.stdout.log').open('w', encoding='utf-8')
@@ -210,13 +215,20 @@ def main():
         manager = RecordingClient(settings)
         dsn = f'postgresql://smb_os@127.0.0.1:54329/{RUNTIME}'
 
+        trial, _ = run_worker(setup['trial_ref'], settings, dsn, model=None, kind='real')
+        check('the candidate is verified and generates no effect request',
+              trial['status'] == 'verified' and not effect_row(setup['trial_ref']))
+        publication = shell('shell_setup.py', {'publish': True, 'manager_id': setup['manager_id'],
+                            'compilation_ref': setup['compilation_ref'], 'runs': setup['runs']}, 'publish')
+        run_a, run_b = publication['runs']
+
         # ---------------------------------------------------------------- run A: the real model
         business_before, smb_before = business_counts(), smb_counts()
         started = time.monotonic()
         outcome, worker_client = run_worker(run_a, settings, dsn, model=None, kind='real')
         timings['run A (real model)'] = round(time.monotonic() - started, 1)
         check('run A: the real model ran and the run is verified', outcome['status'] == 'verified' and outcome['execution_kind'] == 'real', outcome['status'])
-        run_row = sql(DATABASE, 'SELECT status, execution_kind, facts_hash FROM smb_pack_run WHERE public_id = %s', run_a)[0]
+        run_row = sql(DATABASE, 'SELECT status, execution_kind, facts_hash, facts FROM smb_pack_run WHERE public_id = %s', run_a)[0]
         calls = sql(DATABASE, 'SELECT status, input_tokens, output_tokens, actual_micro_usd, overrun FROM smb_pack_call WHERE run_id = (SELECT id FROM smb_pack_run WHERE public_id = %s)', run_a)
         check('run A: exactly the calls of the real model were settled, without overrun', run_row[:2] == ('verified', 'real') and calls
               and all(c[0] == 'settled' and not c[4] and c[1] > 0 and c[2] > 0 for c in calls), calls)
@@ -234,8 +246,10 @@ def main():
               and sorted((o['input_tokens'], o['output_tokens']) for o in outputs) == sorted((c[1], c[2]) for c in calls), odoo_kinds)
         decisions = [item['payload'] for item in sent if item['kind'] == 'decision']
         draft = sql(DATABASE, 'SELECT payload, payload_hash FROM smb_tool_draft WHERE run_id = (SELECT id FROM smb_pack_run WHERE public_id = %s)', run_a)
-        check('run A: one draft, and it is the last decision the real model returned', len(draft) == 1 and decisions and
-              dict(decisions[-1], summary=decisions[-1]['summary'].strip()) == draft[0][0], decisions[-1] if decisions else None)
+        check('run A: one draft preserves the model summary and the frozen reconciliation',
+              len(draft) == 1 and decisions and set(decisions[-1]) == {'summary'}
+              and dict(settlement_note(run_row[3]), summary=decisions[-1]['summary'].strip()) == draft[0][0],
+              decisions[-1] if decisions else None)
         numbers['model_note'] = draft[0][0]
 
         effect = effect_row(run_a)
@@ -301,7 +315,7 @@ def main():
               and (list(outbox.log), len(outbox.messages)) == before_again, again)
 
         # ---------------------------------------------------------------- run B: a draft nobody approves
-        outcome_b, _client_b = run_worker(run_b, settings, dsn, model=make_model(settlement_note, []), kind='stub')
+        outcome_b, _client_b = run_worker(run_b, settings, dsn, model=make_model(settlement_summary, []), kind='stub')
         effect_b = effect_row(run_b)
         check('run B: verified with the fixture model and one pending effect request', outcome_b['status'] == 'verified' and effect_b and effect_b['status'] == 'pending')
         ref_b = effect_b['public_id']
@@ -324,6 +338,7 @@ def main():
         check('zero unapproved external effects and zero duplicate sends', numbers['unapproved_external_effects'] == 0 and numbers['duplicate_sends'] == 0, numbers)
         server.terminate()
         server.wait(timeout=60)
+        passed = True
     finally:
         quietly(outbox.stop)
         for process in processes:
@@ -338,7 +353,8 @@ def main():
         quietly(sql, 'postgres', f'DROP DATABASE IF EXISTS "{RUNTIME}" WITH (FORCE)')
         for handle in files:
             handle.close()
-        shutil.rmtree(WORK, ignore_errors=True)
+        if passed:
+            shutil.rmtree(WORK, ignore_errors=True)
         OUT.write_text(json.dumps({'checks': results, 'timings_seconds': timings, 'numbers': numbers}, indent=2, default=str, ensure_ascii=False) + '\n', encoding='utf-8')
     print(f'ALL {len(results)} CHECKS PASSED' if results and all(results.values()) else 'SOME CHECKS FAILED')
 

@@ -1,12 +1,12 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.agentic_smb.controllers.control import ControlController
-from odoo.addons.agentic_smb.models.control_record import ControlError, identifier
+from odoo.addons.agentic_smb.api.http import BundleController
+from odoo.addons.agentic_smb.api.records import ControlError, identifier
 from ..models.replenishment import BOUNDARY
 
 
-class ReplenishmentController(ControlController):
+class ReplenishmentController(BundleController):
     @http.route('/smb/v1/replenishment/tasks/<string:reference>/<string:command>', type='jsonrpc', auth='bearer',
                 bearer_scope='smb_replenishment', methods=['POST'])
     def replenishment_task(self, reference, command, **body):
@@ -56,6 +56,9 @@ class ReplenishmentController(ControlController):
             if command == 'apply':
                 self._fields(body, ('decision',))
                 return record._apply(body['decision'])
+            if command == 'ask':
+                self._fields(body, ('question',))
+                return record._ask(body['question'])._as_payload()
             if command == 'finish':
                 self._fields(body, ('status', 'result'))
                 return record._finish(body['status'], body['result'])._as_payload()

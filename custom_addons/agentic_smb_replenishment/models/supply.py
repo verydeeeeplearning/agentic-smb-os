@@ -2,10 +2,10 @@ from uuid import uuid4
 
 from odoo import fields, models
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, identifier, iso, lookup, money, now, remember, role
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, identifier, iso, lookup, money, now, remember, role
 from .. import portfolio_contract as contract
 from .budget import rule
-from .replenishment import BOUNDARY, VIRTUAL
+from .replenishment import BOUNDARY, MAX_UNIT_PRICE, VIRTUAL
 
 MANAGER = 'agentic_smb_replenishment.group_replenishment_manager'
 OPTION = 'smb.replenishment.supplier.option'
@@ -68,7 +68,7 @@ class SupplierOption(models.Model):
         if getattr(supplier, '_name', None) != 'res.partner' or len(supplier) != 1:
             raise ControlError('invalid_supplier_option', 422)
         price = money(unit_price_minor)
-        rule(contract.check_option, price, lead_days)
+        rule(contract.check_option, price, lead_days, MAX_UNIT_PRICE)
         supplier = supplier.sudo()
         # A virtual supplier must have no email, so no message can ever reach a real company.
         if supplier.company_id != environment.company_id or supplier.email:

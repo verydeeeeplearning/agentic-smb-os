@@ -1,0 +1,8 @@
+id,name,model_id,group_id/id,operation,domain
+decision_notice_read,Recipient can read decision notices,smb.decision.notice,agentic_smb.group_smb_user,r,
+decision_notice_scope,Only the recipient at an allowed location,smb.decision.notice,,crud,"[('user_id','=',user.id),('store_id.company_id','in',company_ids),('store_id.member_ids','in',[user.id])]"
+decision_reason_wizard,Decision reasons,smb.decision.reason,agentic_smb.group_smb_user,crud,
+home_layout_wizard,Today screen setup,smb.home.layout.wizard,agentic_smb.group_smb_role_admin,crud,
+chat_action_read,Read own conversation actions,smb.chat.action,agentic_smb.group_fn_owner,r,
+chat_action_company,Conversation action company,smb.chat.action,,crud,"[('company_id','in',company_ids)]"
+chat_action_owner,Conversation action owner,smb.chat.action,,crud,"[('owner_id','=',user.id),('store_id.member_ids','in',[user.id])]"

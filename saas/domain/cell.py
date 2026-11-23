@@ -12,6 +12,11 @@ from saas.domain.errors import CellMismatchError, CellRefusesCustomModulesError,
 DEFAULT_CELL = 'shared'
 _NAME = re.compile(r'[a-z][a-z0-9]{2,23}')  # like a tenant id: it is also part of file and database names
 _MAX_VERSION = 64
+_SERVICE_NAME = re.compile(r'[a-z][a-z0-9-]{0,31}')
+_CLOCK = re.compile(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]')
+_CONTINUOUS = frozenset({'schedule', 'monitor', 'gateway', 'build'})
+_PERIODIC = frozenset({'backups', 'prune', 'health'})
+_MINUTES_PER_DAY = 24 * 60
 
 
 def check_cell_name(name: object) -> str:
@@ -30,6 +35,37 @@ def _has_only_the_tenant(template: str) -> bool:
 
 
 @dataclass(frozen=True)
+class ServiceDefinition:
+    name: str
+    run: str
+    at: str | None = None
+    every_minutes: int | None = None
+    interval_seconds: int | None = None
+
+    @property
+    def continuous(self) -> bool:
+        return self.run in _CONTINUOUS
+
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not _SERVICE_NAME.fullmatch(self.name):
+            raise InvalidCellError('service names start with a lowercase letter and use up to 32 letters, digits or hyphens')
+        if not isinstance(self.run, str) or self.run not in _CONTINUOUS | _PERIODIC:
+            raise InvalidCellError(f'{self.name}: unknown service workload')
+        if self.continuous and (self.at is not None or self.every_minutes is not None):
+            raise InvalidCellError(f'{self.name}: a continuous service has no schedule')
+        if not self.continuous and (self.at is None) == (self.every_minutes is None):
+            raise InvalidCellError(f'{self.name}: specify one daily time or frequency')
+        if self.at is not None and (not isinstance(self.at, str) or not _CLOCK.fullmatch(self.at)):
+            raise InvalidCellError(f'{self.name}: daily times use HH:MM')
+        if self.every_minutes is not None and (type(self.every_minutes) is not int or not 5 <= self.every_minutes <= _MINUTES_PER_DAY):
+            raise InvalidCellError(f'{self.name}: the frequency must be 5 to 1440 minutes')
+        if self.interval_seconds is not None:
+            minimum = {'schedule': 1, 'monitor': 5}.get(self.run)
+            if minimum is None or type(self.interval_seconds) is not int or self.interval_seconds < minimum:
+                raise InvalidCellError(f'{self.name}: invalid interval_seconds for {self.run}')
+
+
+@dataclass(frozen=True)
 class Cell:
     name: str
     title: str
@@ -37,6 +73,7 @@ class Cell:
     odoo_url_template: str  # where a customer of the cell is reached; {tenant_id} stands for the customer
     code_version: str  # a label of the code the cell runs, for the people who operate it
     custom_modules_allowed: bool
+    services: tuple[ServiceDefinition, ...] = ()
 
     def __post_init__(self):
         check_cell_name(self.name)
@@ -50,6 +87,9 @@ class Cell:
             raise InvalidCellError(f'cell {self.name}: the code version is a label of 1 to {_MAX_VERSION} characters')
         if type(self.custom_modules_allowed) is not bool:
             raise InvalidCellError(f'cell {self.name}: custom_modules_allowed is true or false')
+        names = [service.name for service in self.services]
+        if len(names) != len(set(names)):
+            raise InvalidCellError(f'cell {self.name}: each service name must be unique')
 
     def url_of(self, tenant_id: str) -> str:
         return self.odoo_url_template.format(tenant_id=tenant_id)

@@ -14,14 +14,15 @@ evidence run had. When a workflow gets a newer published version, its schedules 
 from odoo import api, fields, models
 
 from .. import schedule_rules as rules
+from ..bundle_contract import REGISTRY as BUNDLES
 from ..pack_run_view import describe_subject
-from ..workflow_contract import PREPARATIONS
 from . import workflow as delivered
 from .control_record import ControlError, atomic, digest, identifier, lookup, now, remember, role
 from .pack_handlers import SUBJECT_CHECKS, handler, names_of_subject
-from .tool_pack import require_pack
+from .pack_runtime import check_pack_admission
+from .tool_pack import installed_modules, require_pack
 
-UNFINISHED = ('pending', 'running')
+UNFINISHED = ('pending', 'running', 'waiting_answer')
 
 
 def checked(call, *args):
@@ -61,11 +62,12 @@ class PackSchedule(models.Model):
 
     @api.depends('kind', 'minutes', 'subject', 'prepare', 'enabled', 'enabled_at', 'run_ids.status')
     def _compute_display(self):
+        preparations = BUNDLES.preparations(installed_modules(self.env))
         for schedule in self:
             schedule.rule_text = rules.describe_rule(schedule.kind, schedule.minutes) if schedule.kind else False
             names = names_of_subject(self.env, schedule.pack_ref, schedule.store_id, schedule.subject)
             schedule.subject_text = ' · '.join(describe_subject(schedule.subject, names).splitlines())
-            schedule.prepare_text = {'pos_sales_day': 'POS 주문 수집, 판매 주문 반영, 일 매출 대조'}.get(schedule.prepare, schedule.prepare)
+            schedule.prepare_text = preparations.get(schedule.prepare, schedule.prepare)
             try:
                 schedule.next_due_at = schedule._next_due() if schedule.enabled else False
             except rules.ScheduleError:
@@ -123,10 +125,13 @@ class PackSchedule(models.Model):
                 continue
             try:
                 version, pack = schedule._runnable()
+                check_pack_admission(self.env, schedule.enabled_by_id, schedule.store_id, pack, version)
                 targets = checked(schedule._targets)
             except ControlError:
                 continue  # a pack that is off, an asset that no longer validates: nothing of it is offered
             for target, run, attempt in targets:
+                if run.status == 'waiting_answer' and run.question_id.state == 'open':
+                    continue
                 items.append({'schedule_ref': schedule.public_id, 'store_ref': schedule.store_id.public_id, 'workflow': schedule.name,
                               'pack_id': pack.pack_id, 'version_ref': version.public_id, 'kind': schedule.kind, 'target': target,
                               'prepare': schedule.prepare or None, 'subject': rules.subject_for(schedule.kind, schedule.subject, target),
@@ -166,7 +171,8 @@ class PackSchedule(models.Model):
         pack = require_pack(self.env, version.definition['pack_id'])
         prepare = prepare or ''
         checked(rules.check_rule, kind, minutes)
-        if prepare and (prepare not in PREPARATIONS or kind != rules.BUSINESS_DAY_CLOSE):
+        if prepare and (not isinstance(prepare, str) or prepare not in BUNDLES.preparations(installed_modules(self.env))
+                        or kind != rules.BUSINESS_DAY_CLOSE):
             raise ControlError('schedule_rule_invalid', 422)
         fixed = checked(rules.fixed_fields, kind, pack.subject_fields)
         if not isinstance(subject, dict) or set(subject) != set(fixed) or any(not isinstance(value, str) for value in subject.values()):
@@ -199,7 +205,8 @@ class PackSchedule(models.Model):
         if schedule.enabled == on:
             return schedule
         if on:
-            schedule._runnable()
+            version, pack = schedule._runnable()
+            check_pack_admission(self.env, self.env.user, schedule.store_id, pack, version)
             # Days and slots that ended before this moment are never due: switching on does not catch up.
             schedule._set({'enabled': True, 'enabled_at': now(self.env), 'enabled_by_id': self.env.uid})
         else:
@@ -245,7 +252,9 @@ class ScheduledPackRun(models.Model):
         """The run a schedule starts. The caller is a worker of the store and has checked that the target is due."""
         role(self.env, 'worker')
         pack, store = self._checked_subject(version, subject)
-        run = self._open(store, version, pack, subject, {'schedule_id': schedule.id, 'schedule_target': target, 'schedule_attempt': attempt})
+        check_pack_admission(self.env, schedule.enabled_by_id, store, pack, version)
+        run = self._open(store, version, pack, subject, {'schedule_id': schedule.id, 'schedule_target': target,
+                                                        'schedule_attempt': attempt, 'requested_by_id': schedule.enabled_by_id.id})
         return run
 
 

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="flow_sheet_form" model="ir.ui.view">
+        <field name="model">smb.flow.sheet</field>
+        <field name="arch" type="xml">
+            <form string="업무 흐름" class="o_smb_flow_sheet">
+                <header>
+                    <button name="action_commit" type="object" string="초안 저장" class="btn-primary"/>
+                    <button name="action_trial" type="object" string="시험 실행" invisible="not step_ids"/>
+                    <button name="action_chat" type="object" string="대화로 만들기"/>
+                    <button name="action_start" type="object" string="사용 시작" invisible="stage == 'draft'"/>
+                    <field name="stage" widget="statusbar" statusbar_visible="draft,tested,live"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="definition_id" invisible="1"/>
+                        <field name="name" readonly="definition_id"/>
+                        <field name="store_id" readonly="definition_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="trigger_slots" invisible="1"/>
+                        <field name="trigger_data" widget="smb_flow_sentence" options="{'spec_field': 'trigger_slots'}"/>
+                    </group>
+                    <button name="action_add" type="object" string="단계 더하기" class="btn btn-secondary mb-3"/>
+                    <field name="step_ids" nolabel="1">
+                        <list editable="bottom" create="0" delete="0" open_form_view="1">
+                            <field name="sequence" widget="handle"/>
+                            <field name="slots" column_invisible="True"/>
+                            <field name="protected" column_invisible="True"/>
+                            <field name="configuration" widget="smb_flow_sentence" string="단계와 입력값"/>
+                            <button name="action_remove" type="object" string="지우기" icon="fa-trash" invisible="protected"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="flow_sheet_step_form" model="ir.ui.view">
+        <field name="model">smb.flow.sheet.step</field>
+        <field name="arch" type="xml">
+            <form string="단계 입력값">
+                <sheet>
+                    <field name="slots" invisible="1"/>
+                    <field name="configuration" widget="smb_flow_sentence" nolabel="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="flow_step_add_form" model="ir.ui.view">
+        <field name="model">smb.flow.step.add</field>
+        <field name="arch" type="xml">
+            <form string="단계 더하기">
+                <group>
+                    <field name="sheet_id" invisible="1"/>
+                    <field name="kind"/>
+                </group>
+                <footer>
+                    <button name="action_add" type="object" string="더하기" class="btn-primary"/>
+                    <button string="취소" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="flow_definition_list" model="ir.ui.view">
+        <field name="model">smb.agent.definition</field>
+        <field name="arch" type="xml">
+            <list string="업무 흐름" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_new_flow" type="object" string="새 업무 흐름" display="always" class="btn-primary"/>
+                </header>
+                <field name="name" string="업무 이름"/>
+                <field name="store_id" string="사업장"/>
+                <button name="action_edit" type="object" string="단계 카드"/>
+            </list>
+        </field>
+    </record>
+    <record id="flow_definition_action" model="ir.actions.act_window">
+        <field name="name">업무 흐름</field>
+        <field name="res_model">smb.agent.definition</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="flow_definition_list"/>
+        <field name="domain">[('is_flow_definition', '=', True)]</field>
+    </record>
+    <menuitem id="flow_definition_menu" name="업무 흐름" parent="agentic_smb.menu_tasks" sequence="30"
+              action="flow_definition_action" groups="agentic_smb.group_smb_manager"/>
+</odoo>

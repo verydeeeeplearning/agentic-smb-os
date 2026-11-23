@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <function model="smb.role.template" name="_setup_home_defaults"/>
+</odoo>

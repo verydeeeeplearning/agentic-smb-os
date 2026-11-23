@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "bundle_id": "sales.paste_intake",
+  "title": "주문 붙여넣기",
+  "version": 1,
+  "core_api": 1,
+  "requires": ["sales.orders"],
+  "modules": ["agentic_smb_intake"],
+  "tool_packs": ["intake.paste"]
+}

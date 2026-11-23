@@ -1,11 +1,11 @@
 from odoo import http
 
-from odoo.addons.agentic_smb.controllers.control import ControlController
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.http import BundleController
+from odoo.addons.agentic_smb.api.records import ControlError
 from ..models.replenishment import BOUNDARY
 
 
-class ReplenishmentMonitorController(ControlController):
+class ReplenishmentMonitorController(BundleController):
     @http.route('/smb/v1/replenishment/monitors/<string:reference>/<string:command>', type='jsonrpc', auth='bearer',
                 bearer_scope='smb_replenishment', methods=['POST'])
     def replenishment_monitor(self, reference, command, **body):

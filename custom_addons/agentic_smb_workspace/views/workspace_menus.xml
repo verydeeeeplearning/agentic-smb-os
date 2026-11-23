@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="today_action" model="ir.actions.act_window">
+        <field name="name">내 할 일</field>
+        <field name="res_model">mail.activity</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('user_id', '=', uid)]</field>
+    </record>
+    <menuitem id="menu_today" name="오늘" parent="agentic_smb.agentic_smb_menu_root" sequence="10"
+              action="workspace_today_action" groups="agentic_smb.group_smb_user"/>
+    <menuitem id="menu_chat" name="대화" parent="agentic_smb.agentic_smb_menu_root" sequence="30"
+              action="mail.action_discuss" groups="agentic_smb.group_smb_user"/>
+</odoo>

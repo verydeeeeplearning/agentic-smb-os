@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "pack_id": "stock.read",
+  "version": 1,
+  "title": "재고 조회",
+  "requires_modules": [
+    "stock"
+  ],
+  "always_on": true,
+  "runtime": "own",
+  "kind": "reads",
+  "tools": [
+    {
+      "key": "read_stock_levels",
+      "kind": "read",
+      "effect": "none",
+      "summary": "상품 코드로 내부 위치의 재고를 조회합니다.",
+      "function": "stock",
+      "arguments": {
+        "products": {
+          "type": "refs",
+          "count": 30
+        }
+      },
+      "limits": {
+        "max_rows": 50
+      }
+    }
+  ],
+  "evaluators": []
+}

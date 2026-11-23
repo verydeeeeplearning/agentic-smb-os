@@ -13,4 +13,4 @@ class ShowPlanToolPacks:
     def execute(self, request: PlanToolPacksRequest) -> PlanToolPacks:
         modules = frozenset(self._closure.execute(PlanClosureRequest(request.plan_name, request.company_countries)).modules)
         packs = self._tool_packs.load()
-        return PlanToolPacks(request.plan_name, tool_packs_of_plan(self._catalog.load(), packs, request.plan_name, modules), packs.always_on())
+        return PlanToolPacks(request.plan_name, tool_packs_of_plan(self._catalog.load(), packs, request.plan_name, modules), packs.always_on(modules))

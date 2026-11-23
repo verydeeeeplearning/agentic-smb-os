@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from dataclasses import replace
 
 from saas.domain.fingerprint import (CHECKSUM_TABLE_PATTERNS, DATA_TABLE_PATTERNS, DataFingerprint, loss_differences, matches,
                                      restore_differences)
@@ -22,6 +23,10 @@ class MatchesTest(unittest.TestCase):
         self.assertFalse(matches('ir_ui_view', DATA_TABLE_PATTERNS))
         self.assertTrue(matches('smb_pack_effect', CHECKSUM_TABLE_PATTERNS))
         self.assertFalse(matches('smb_pack_effect', ['smb']))
+
+    def test_custom_tables_count_as_business_data_and_are_checksummed(self):
+        self.assertTrue(matches('x_smb_probe', DATA_TABLE_PATTERNS))
+        self.assertTrue(matches('x_smb_probe', CHECKSUM_TABLE_PATTERNS))
 
 
 class RestoreDifferencesTest(unittest.TestCase):
@@ -62,6 +67,25 @@ class RestoreDifferencesTest(unittest.TestCase):
         self.assertEqual(restore_differences(original, again), ())
         self.assertEqual(original.to_dict()['modules'], ['agentic_smb', 'base'])
 
+    def test_manual_definition_counts_are_serialized_and_compared(self):
+        original = replace(fingerprint(), custom_counts={'fields': 6, 'models': 1})
+        restored = DataFingerprint.from_dict(json.loads(json.dumps(original.to_dict())))
+        self.assertEqual(restored, original)
+        changed = replace(original, custom_counts={'fields': 7, 'models': 1})
+        self.assertEqual(restore_differences(original, changed), ('custom fields: 6 in the backup, 7 after the restore',))
+
+    def test_a_legacy_backup_without_manual_counts_or_custom_checksums_can_be_restored(self):
+        current = replace(fingerprint(counts={'x_smb_probe': 3}, checksums={'x_smb_probe': 'aa'}),
+                          custom_counts={'fields': 6, 'models': 1})
+        payload = current.to_dict()
+        del payload['custom_counts']
+        del payload['checksums']['x_smb_probe']
+        legacy = DataFingerprint.from_dict(payload)
+        self.assertIsNone(legacy.custom_counts)
+        self.assertEqual(restore_differences(legacy, current), ())
+        self.assertEqual(restore_differences(current, replace(current, custom_counts=None)), ())
+        self.assertIn('x_smb_probe', restore_differences(current, replace(current, checksums={'x_smb_probe': 'changed'}))[0])
+
 
 class LossDifferencesTest(unittest.TestCase):
     def test_growth_new_tables_and_new_modules_are_not_a_loss(self):
@@ -96,6 +120,23 @@ class LossDifferencesTest(unittest.TestCase):
     def test_the_patterns_can_be_replaced(self):
         after = fingerprint(counts={'res_partner': 1, 'smb_pack_run': 2, 'ir_ui_view': 900})
         self.assertEqual(loss_differences(fingerprint(), after, patterns=['smb_%']), ())
+
+    def test_custom_table_loss_but_not_a_new_table(self):
+        table = fingerprint(counts={'x_smb_probe': 3})
+        smaller = fingerprint(counts={'x_smb_probe': 2})
+        empty = fingerprint(counts={})
+        self.assertEqual(loss_differences(table, smaller), ('table x_smb_probe lost rows: 3 before, 2 after',))
+        self.assertEqual(loss_differences(table, empty), ('table x_smb_probe vanished (3 rows before)',))
+        self.assertEqual(loss_differences(empty, table), ())
+
+    def test_reduced_manual_counts_are_loss_when_both_sides_record_them(self):
+        before = replace(fingerprint(), custom_counts={'fields': 6, 'models': 2})
+        after = replace(before, custom_counts={'fields': 5, 'models': 1})
+        self.assertEqual(loss_differences(before, after), ('custom fields lost: 6 before, 5 after', 'custom models lost: 2 before, 1 after'))
+        self.assertEqual(loss_differences(after, before), ())
+        legacy = replace(before, custom_counts=None)
+        self.assertEqual(loss_differences(before, legacy), ())
+        self.assertEqual(loss_differences(legacy, after), ())
 
 
 if __name__ == '__main__':

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "pack_id": "partners.read",
+  "version": 1,
+  "title": "거래처 조회",
+  "requires_modules": [
+    "base"
+  ],
+  "always_on": true,
+  "runtime": "own",
+  "kind": "reads",
+  "tools": [
+    {
+      "key": "read_partners",
+      "kind": "read",
+      "effect": "none",
+      "summary": "등록한 참조로 거래처를 조회합니다.",
+      "function": "customer_care",
+      "arguments": {
+        "references": {
+          "type": "refs",
+          "count": 30
+        }
+      },
+      "limits": {
+        "max_rows": 50
+      }
+    }
+  ],
+  "evaluators": []
+}

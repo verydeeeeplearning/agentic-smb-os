@@ -10,6 +10,7 @@ from saas.domain.errors import (DuplicateBundleError, InvalidBundleError, Invali
 from saas.domain.acceptance import ROLE_OF_CHECK
 from saas.domain.package import ACCEPTANCE_CHECKS, CROSS_CHECKS, CrossCheck, PackageSpec
 from saas.domain.replenishment import BUNDLE, WORKER_ROLE
+from saas.infrastructure.addon_bundle_declarations import AddonBundleDeclarationReader
 from saas.infrastructure.bundle_catalog_json import JsonBundleCatalogReader, read_package_spec, write_package_spec
 from saas.infrastructure.provider_catalog_json import AddonProviderCatalogReader
 from saas.infrastructure.service_roles_json import load_service_roles
@@ -31,6 +32,13 @@ class FileCase(unittest.TestCase):
 
 
 class BundleCatalogReaderTest(FileCase):
+    def test_a_bundle_accepts_covers_tags_and_checks_their_shape(self):
+        path = self.write('bundles.json', {'bundles': [dict(CORE, covers=['agent_work'])]})
+        self.assertEqual(JsonBundleCatalogReader(path).load().get('platform.core').covers, ('agent_work',))
+        bad = self.write('bundles.json', {'bundles': [dict(CORE, covers='agent_work')]})
+        with self.assertRaises(InvalidBundleError):
+            JsonBundleCatalogReader(bad).load()
+
     def test_bundles_are_read_with_every_item_and_missing_lists_are_empty(self):
         path = self.write('bundles.json', {'bundles': [CORE, {
             'id': 'pos.toss_sales', 'title': 'Toss POS sales', 'modules': ['agentic_smb_pos_sales'], 'tool_packs': ['pos.sales'],
@@ -144,10 +152,13 @@ class ShippedCatalogTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.catalog = JsonBundleCatalogReader(CONFIG / 'bundles.json').load()
+        cls.catalog = JsonBundleCatalogReader(CONFIG / 'bundles.json', AddonBundleDeclarationReader(ADDON_PATHS).load).load()
 
     def test_the_agent_platform_checks_the_store_and_the_account_that_runs_workflows(self):
         self.assertEqual(self.catalog.get('platform.core').checks, ('store_ready', 'run_account_joined'))
+
+    def test_the_agent_platform_contains_the_decision_workspace(self):
+        self.assertIn('agentic_smb_workspace', self.catalog.get('platform.core').modules)
 
     def test_the_toss_bundle_checks_the_connection_the_first_collections_and_the_first_reconciled_day(self):
         self.assertEqual(set(self.catalog.get('pos.toss_sales').checks),
@@ -168,7 +179,8 @@ class ShippedCatalogTest(unittest.TestCase):
         self.assertEqual(contents.connectors, ('toss_place',))
 
     def test_every_role_an_acceptance_check_asks_for_is_a_service_role_of_this_deployment(self):
-        roles = {role.name for role in load_service_roles(CONFIG / 'service_roles.json')}
+        addon_roles = tuple(role for entry in self.catalog.declarations.values() for role in entry.service_roles)
+        roles = {role.name for role in load_service_roles(CONFIG / 'service_roles.json', addon_roles)}
         declared = {check for bundle in self.catalog.bundles for check in bundle.checks}
         for check, role in ROLE_OF_CHECK.items():
             with self.subTest(check=check):
@@ -230,8 +242,9 @@ class CrossCheckFileTest(unittest.TestCase):
             self.read({'bundles': self.BUNDLES, 'cross_check': [self.LINK]})
 
     def test_the_shipped_file_joins_the_pos_bundle_and_the_replenishment_bundle_with_the_three_checks(self):
-        catalog = JsonBundleCatalogReader(CONFIG / 'bundles.json').load()
-        self.assertEqual(catalog.cross_checks, tuple(CrossCheck(check, ('pos.toss_sales', 'inventory.replenishment')) for check in CROSS_CHECKS))
+        catalog = JsonBundleCatalogReader(CONFIG / 'bundles.json', AddonBundleDeclarationReader(ADDON_PATHS).load).load()
+        self.assertEqual([(row.name, row.with_bundles) for row in catalog.declarations[BUNDLE].cross_checks],
+                         [(check, ('pos.toss_sales',)) for check in CROSS_CHECKS])
 
 
 if __name__ == '__main__':

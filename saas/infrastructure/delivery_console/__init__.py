@@ -1,0 +1,1 @@
+"""Local delivery console adapter."""

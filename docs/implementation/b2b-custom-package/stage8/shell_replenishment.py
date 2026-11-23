@@ -14,6 +14,7 @@
 #   screen    what the owner sees: the menu, the requests and the buttons; and what an employee is refused
 from uuid import uuid4
 
+from odoo.exceptions import AccessError
 from odoo.addons.agentic_smb.models.control_record import ControlError
 from odoo.addons.agentic_smb_replenishment.models.replenishment import read_stock
 
@@ -21,6 +22,7 @@ ACTION = DATA['action']
 OWNER, STAFF = 'e2e_store_owner', 'e2e_staff'
 SERVICES = ('svc_control_worker', 'svc_operations_worker', 'svc_replenishment_worker')
 APPROVAL, DECISION = 'smb.replenishment.approval', 'smb.replenishment.approval.decision'
+NOTICE = 'smb.decision.notice'
 
 
 def user(login):
@@ -76,11 +78,15 @@ if ACTION == 'setup':
             'standard_price': 500, 'taxes_id': [Command.clear()], 'supplier_taxes_id': [Command.clear()]})
         env['stock.quant']._update_available_quantity(item, place.lot_stock_id, 10)
         products[code] = item.id
-    manager_groups = [env.ref('base.group_user').id, env.ref('agentic_smb.group_smb_manager').id,
-                      env.ref('agentic_smb_replenishment.group_replenishment_manager').id]
-    env['res.users'].with_context(no_reset_password=True).create({
+    owner = env['res.users'].with_context(no_reset_password=True).create({
         'name': 'E2E store owner', 'login': OWNER, 'password': DATA['owner_password'], 'company_id': company.id,
-        'company_ids': [Command.set(company.ids)], 'group_ids': [Command.set(manager_groups)]})
+        'lang': 'ko_KR', 'tz': 'Asia/Seoul',
+        'company_ids': [Command.set(company.ids)], 'group_ids': [Command.set(env.ref('base.group_user').ids)]})
+    assignments = env['smb.role.assignment']
+    template = env.ref('agentic_smb.role_template_owner')
+    assignments._grant(owner, template, env['smb.store'], 'replenishment-fixture-owner')
+    for seeded in assignments._active_roles(company, env.ref('base.user_admin')).filtered(lambda role: role.template_id == template):
+        seeded._revoke()
     env['res.users'].with_context(no_reset_password=True).create({
         'name': 'E2E employee', 'login': STAFF, 'password': DATA['staff_password'], 'company_id': company.id,
         'company_ids': [Command.set(company.ids)],
@@ -92,7 +98,7 @@ if ACTION == 'setup':
 elif ACTION == 'map':
     connection = as_user(OWNER, 'smb.provider.connection').search([('public_id', '=', DATA['connection_ref'])])
     owner = user(OWNER)
-    result = [connection._map_product(code, env['product.product'].browse(item).with_user(owner), str(uuid4())).code
+    result = [connection._map_product(code, env['product.product'].browse(item).with_user(owner), str(uuid4())).raw_term
               for code, item in sorted(DATA['products'].items())]
 elif ACTION == 'stock':
     if DATA.get('delta'):
@@ -148,10 +154,27 @@ elif ACTION == 'screen':
         env.cr.rollback()
         employee_rows = type(error).__name__
     crons = env['ir.cron'].sudo().search([('cron_name', 'like', 'expire purchase approvals')])
-    result = {'owner_sees_menu': menu.id in env['ir.ui.menu'].with_user(owner)._visible_menu_ids(),
+    owner_menus = env['ir.ui.menu'].with_user(owner)
+    visible = owner_menus._visible_menu_ids()
+    result = {'owner_sees_menu': menu.id in visible,
               'employee_sees_menu': menu.id in env['ir.ui.menu'].with_user(staff)._visible_menu_ids(), 'owner_rows': rows,
               'owner_buttons': opened, 'employee_rows': employee_rows,
-              'cron': [(cron.active, cron.interval_number, cron.interval_type) for cron in crons]}
+              'cron': [(cron.active, cron.interval_number, cron.interval_type) for cron in crons],
+              'virtual_menus': sorted(name for name in owner_menus.browse(visible).mapped('name') if '가상' in name),
+              'workspace_installed': NOTICE in env}
+    if NOTICE in env:
+        env[NOTICE]._reconcile()
+        notices = as_user(OWNER, NOTICE).search([('source_kind', '=', 'replenishment.purchase')])
+        activity_groups = as_user(OWNER, 'res.users')._get_activity_groups()
+        try:
+            with env.cr.savepoint():
+                staff_records = as_user(STAFF, NOTICE).search_count([('user_id', '=', owner.id)])
+        except AccessError:
+            staff_records = 'AccessError'
+        result.update(todo_count=next((group['total_count'] for group in activity_groups if group['model'] == NOTICE), 0),
+                      approval_notices={notice.source_ref: {'todos': len(notice.activity_ids),
+                                                          'expired': bool(notice.expiry_notified_at)} for notice in notices},
+                      employee_owner_notices=staff_records)
 else:
     raise RuntimeError('unknown action')
 env.cr.commit()

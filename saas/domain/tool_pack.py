@@ -47,8 +47,9 @@ class ToolPackCatalog:
     def ids(self) -> tuple[str, ...]:
         return tuple(sorted(pack.pack_id for pack in self.packs))
 
-    def always_on(self) -> tuple[str, ...]:
-        return tuple(sorted(pack.pack_id for pack in self.packs if pack.always_on))
+    def always_on(self, modules: frozenset[str] | None = None) -> tuple[str, ...]:
+        return tuple(sorted(pack.pack_id for pack in self.packs
+                            if pack.always_on and (modules is None or pack.requires_modules <= modules)))
 
     def get(self, pack_id: str) -> ToolPackSpec:
         for pack in self.packs:

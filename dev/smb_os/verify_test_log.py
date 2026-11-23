@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from docker_modules import product_modules
+
 
 def summarize(text, exit_code, module='agentic_smb'):
     results = re.findall(
@@ -27,11 +29,12 @@ def summarize(text, exit_code, module='agentic_smb'):
 
 
 def main():
+    addons = Path(__file__).resolve().parents[2] / 'custom_addons'
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--summary", type=Path, required=True)
     parser.add_argument("--exit-code", type=int, required=True)
-    parser.add_argument("--module", action='append', choices=['agentic_smb', 'agentic_smb_replenishment'])
+    parser.add_argument("--module", action='append', choices=product_modules(addons))
     args = parser.parse_args()
     content = args.log.read_bytes() if args.log.exists() else b""
     text = content.decode("utf-8-sig", errors="replace")

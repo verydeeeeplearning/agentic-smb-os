@@ -36,31 +36,31 @@
     "none of them is in any table of the runtime database": true
   },
   "timings_seconds": {
-    "provision the package": 116.2,
-    "shell setup": 6.6,
-    "register the POS connector": 5.2,
-    "shell map": 5.1,
+    "provision the package": 91.9,
+    "shell setup": 5.0,
+    "register the POS connector": 3.7,
+    "shell map": 3.1,
     "wait for the Odoo server": 0.5,
-    "register SKU-WATER-500": 4.1,
-    "register SKU-RAMEN-01": 4.8,
-    "register SKU-UMBRELLA": 5.1,
-    "shell lines": 4.2,
-    "collect the business day": 1.6,
-    "shell stock-after-sale": 4.8,
-    "shell confirm-SKU-WATER-500": 4.8,
-    "shell confirm-SKU-RAMEN-01": 4.3,
-    "shell confirm-SKU-UMBRELLA": 4.4,
-    "shell screen": 4.4,
-    "shell approve-water": 5.1,
-    "shell stock-confirmed": 3.9,
-    "shell receive": 4.2,
-    "shell decline-ramen": 4.4,
-    "shell approve-umbrella-late": 4.0,
-    "shell expire": 3.9,
-    "shell negative": 3.6,
-    "scan the customer database": 1.7,
+    "register SKU-WATER-500": 3.7,
+    "register SKU-RAMEN-01": 3.6,
+    "register SKU-UMBRELLA": 4.0,
+    "shell lines": 3.2,
+    "collect the business day": 1.2,
+    "shell stock-after-sale": 4.1,
+    "shell confirm-SKU-WATER-500": 5.1,
+    "shell confirm-SKU-RAMEN-01": 3.2,
+    "shell confirm-SKU-UMBRELLA": 5.6,
+    "shell screen": 5.3,
+    "shell approve-water": 5.8,
+    "shell stock-confirmed": 5.7,
+    "shell receive": 6.3,
+    "shell decline-ramen": 6.1,
+    "shell approve-umbrella-late": 4.4,
+    "shell expire": 5.1,
+    "shell negative": 4.7,
+    "scan the customer database": 1.5,
     "scan the control database": 0.1,
-    "scan the runtime database": 0.1
+    "scan the runtime database": 0.0
   },
   "numbers": {
     "business day": {
@@ -218,10 +218,10 @@
     },
     "model usage": {
       "calls": 12,
-      "used_micro_usd": 1832,
+      "used_micro_usd": 1824,
       "held_micro_usd": 0,
       "limit_micro_usd": 2000000
     }
   },
-  "tenant": "rp6b190e"
+  "tenant": "rpde4da9"
 }

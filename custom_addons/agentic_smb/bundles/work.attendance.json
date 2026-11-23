@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "bundle_id": "work.attendance",
+  "title": "출퇴근과 휴가",
+  "version": 1,
+  "core_api": 1,
+  "modules": ["hr", "hr_attendance", "hr_holidays"],
+  "setup": ["work_calendar_seoul"],
+  "provides_setup": ["work_calendar_seoul"]
+}

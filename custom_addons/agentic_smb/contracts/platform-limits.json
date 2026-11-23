@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "limits": {
+    "replenishment.max_unit_price_minor": 1000000,
+    "replenishment.max_quantity": 100000,
+    "replenishment.max_overshoot_percent": 100,
+    "replenishment.max_budget_minor": 100000000,
+    "approval.window_hours": 24,
+    "replenishment.deadline_hours": {"default": 168, "max": 2160},
+    "monitor.interval_seconds": {"min": 1, "max": 300},
+    "monitor.max_tasks": {"min": 1, "max": 100},
+    "text.max_chars": 120,
+    "email.max_chars": 200,
+    "schedule.business_day_close_minutes": {"min": 0, "max": 720},
+    "schedule.interval_minutes": {"min": 5, "max": 1440},
+    "note.summary_max_chars": 600,
+    "note.difference_sample": 20,
+    "inference.goal_cost_limit_micro_usd": 24000
+  }
+}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_release_target_intake_form" model="ir.ui.view">
+        <field name="name">smb.release.target.intake.form</field><field name="model">smb.release.target.intake</field>
+        <field name="arch" type="xml"><form string="합성 환경 적용 요청">
+            <div class="alert alert-info" role="status">검증한 게시 자산을 선택한 합성 환경에 적용하고 이전 구성으로 복귀할 수 있도록 2시간 동안 위임합니다. 실제 사업장·결제·회계·재고에는 적용하지 않습니다.</div>
+            <group><field name="store_id" invisible="1"/><field name="version_id"/><field name="deployment_id" domain="[('store_id','=',store_id),('status','=','active'),('execution_mode','=','synthetic')]" options="{'no_create': True}"/><field name="reason"/><field name="request_key" invisible="1"/></group>
+            <footer><button name="action_register" type="object" string="이 환경의 적용·복귀 위임" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
+        </form></field>
+    </record>
+    <record id="smb_agent_version_release_form" model="ir.ui.view">
+        <field name="name">smb.agent.version.release</field><field name="model">smb.agent.version</field><field name="inherit_id" ref="agentic_smb.smb_published_agent_version_form"/>
+        <field name="arch" type="xml"><xpath expr="//form/header" position="inside"><button name="action_request_release" type="object" string="합성 환경 적용 요청" groups="agentic_smb.group_smb_manager" invisible="publication_kind != 'published_asset'"/></xpath></field>
+    </record>
+    <record id="smb_release_target_request_list" model="ir.ui.view">
+        <field name="name">smb.release.target.request.list</field><field name="model">smb.release.target.request</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="deployment_id"/><field name="version_id"/><field name="reason"/><field name="status"/><field name="expires_at"/><field name="release_ref"/></list></field>
+    </record>
+    <record id="smb_release_target_request_form" model="ir.ui.view">
+        <field name="name">smb.release.target.request.form</field><field name="model">smb.release.target.request</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_apply_goal" type="object" string="적용 후 확인 업무 만들기" groups="agentic_smb.group_smb_manager" invisible="not apply_receipt_id or rollback_receipt_id"/>
+            <button name="action_rollback_goal" type="object" string="복귀 후 확인 업무 만들기" groups="agentic_smb.group_smb_manager" invisible="not rollback_receipt_id"/>
+            <field name="status" widget="statusbar"/>
+            </header><sheet><div class="alert alert-info" role="status">별도 출시 제어에서 적용·복귀를 실행하고 이 화면에서 대상 환경의 실제 확인 결과를 조회합니다. 확인 업무는 현재 환경의 정확한 구성을 사용합니다. 과거 업무·초안·거래는 복귀해도 지우거나 다시 실행하지 않습니다.</div>
+            <group><group><field name="deployment_id"/><field name="version_id"/><field name="previous_snapshot_id"/><field name="expected_revision"/><field name="authorizer_id"/><field name="expires_at"/></group>
+                <group><field name="reason"/><field name="public_id" string="환경 적용 요청 참조"/><field name="release_ref"/><field name="apply_receipt_id"/><field name="rollback_receipt_id"/><field name="apply_goal_id"/><field name="rollback_goal_id"/></group></group>
+            <field name="receipt_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="action"/><field name="snapshot_id"/><field name="previous_snapshot_id"/><field name="operation_ref"/><field name="received_at"/></list></field>
+            <notebook><page string="적용 후 실제 업무"><field name="apply_evidence"/></page><page string="복귀 후 실제 업무"><field name="rollback_evidence"/></page><page string="고정한 적용·복귀 범위"><field name="manifest"/><field name="candidate_bundle_hash"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="smb_release_target_receipt_form" model="ir.ui.view">
+        <field name="name">smb.release.target.receipt.form</field><field name="model">smb.release.target.receipt</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group><field name="request_id"/><field name="action"/><field name="snapshot_id"/><field name="previous_snapshot_id"/><field name="release_ref"/><field name="operation_ref"/><field name="lease_epoch"/><field name="executor_id"/><field name="received_at"/><field name="request_hash"/></group></sheet></form></field>
+    </record>
+    <record id="smb_release_target_request_action" model="ir.actions.act_window"><field name="name">환경 적용·복귀</field><field name="res_model">smb.release.target.request</field><field name="view_mode">list,form</field></record>
+    <menuitem id="smb_release_target_menu" name="환경 적용·복귀" parent="menu_lab" action="smb_release_target_request_action" sequence="130" groups="agentic_smb.group_smb_lab,-agentic_smb.group_smb_manager"/>
+</odoo>

@@ -18,7 +18,7 @@ import pos_adapters  # noqa: E402
 import provider_registry as registry  # noqa: E402
 from provider_registry import Provider, ProviderError, ProviderRegistry  # noqa: E402
 
-SHIPPED = ROOT / 'custom_addons' / 'agentic_smb' / 'providers'
+SHIPPED = ROOT / 'custom_addons' / 'agentic_smb_pos_sales' / 'providers'
 SAMPLE = ROOT / 'dev' / 'smb_os' / 'addons' / 'agentic_smb_sample_pos' / 'providers'
 ENTRY = {
     'schema_version': 1, 'provider_id': 'corner_pos', 'title': '모퉁이 POS', 'merchant_ref_pattern': 'C[0-9]{4}',
@@ -130,7 +130,7 @@ class TestWhatAProviderMayDo(unittest.TestCase):
                 self.assertEqual(code_of(self, lambda: self.provider.check_merchant_ref(bad)), 'provider_merchant_ref_invalid')
 
     def test_the_states_are_described_in_the_words_of_the_screen(self):
-        self.assertEqual(self.provider.describe(), [('주문', '사용 가능'), ('상품 목록', '가상 매장에서만 사용 가능 (실제 계정으로 검증 전)'),
+        self.assertEqual(self.provider.describe(), [('주문', '사용 가능'), ('상품 목록', '시험 환경에서 사용 가능(실제 계정 검증 전)'),
                                                     ('결제', '공급자 승인 필요'), ('웹훅', '지원하지 않음')])
 
 
@@ -168,6 +168,8 @@ class TestRegistry(unittest.TestCase):
             loaded = registry.register_module_providers(module / 'models' / 'thing.py', self.registry)
             self.assertEqual([provider.provider_id for provider in loaded], ['corner_pos', 'zeta_pos'])
             self.assertEqual([provider.provider_id for provider in self.registry.providers()], ['corner_pos', 'zeta_pos'])
+            self.assertEqual(self.registry.providers({'some_module'}), loaded)
+            self.assertIsNone(self.registry.get('corner_pos', {'another_module'}))
             empty = Path(folder) / 'no_providers'
             empty.mkdir()
             (empty / '__manifest__.py').write_text('{}', encoding='utf-8')

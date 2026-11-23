@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_control_scenario_view_form" model="ir.ui.view">
+        <field name="name">smb.control.scenario.view.form</field><field name="model">smb.control.scenario</field>
+        <field name="arch" type="xml">
+            <form string="시험 Goal 만들기">
+                <div class="alert alert-info" role="status" invisible="use_agent_sdk">시험용 불변 배치·위임·예산과 Goal을 만듭니다. 실제 모델·발주·결제·재고 반영은 실행하지 않습니다. 실행은 별도 합성 worker가 수행합니다.</div>
+                <group><field name="store_id" options="{'no_create': True}"/><field name="name"/>
+                    <field name="amount_minor"/><field name="limit_minor"/><field name="due_at"/><field name="intent_ref"/></group>
+                <group string="기존 위임으로 추가 목표를 만들 때">
+                    <field name="existing_deployment_id" options="{'no_create': True}"/>
+                    <field name="existing_delegation_id" options="{'no_create': True}"/>
+                </group>
+                <footer><button name="action_start" type="object" string="시험 Goal 만들기" class="btn-primary"/>
+                    <button string="닫기" special="cancel" class="btn-secondary"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="smb_control_scenario_action" model="ir.actions.act_window">
+        <field name="name">시험 Goal 만들기</field><field name="res_model">smb.control.scenario</field>
+        <field name="view_mode">form</field><field name="target">new</field>
+    </record>
+    <record id="smb_goal_revision_view_form" model="ir.ui.view">
+        <field name="name">smb.goal.revision.view.form</field><field name="model">smb.goal.revision</field>
+        <field name="arch" type="xml"><form string="기한 수정"><group>
+            <field name="goal_id" readonly="1"/><field name="expected_revision" readonly="1"/><field name="due_at"/>
+            </group><footer><button name="action_apply" type="object" string="수정" class="btn-primary"/>
+                <button string="닫기" special="cancel" class="btn-secondary"/></footer></form></field>
+    </record>
+    <record id="smb_goal_view_list" model="ir.ui.view">
+        <field name="name">smb.goal.view.list</field><field name="model">smb.goal</field>
+        <field name="arch" type="xml"><list string="합성 Goal" create="0" edit="0" delete="0">
+            <field name="title" string="목표"/><field name="store_id" string="사업장"/><field name="status" string="상태"/>
+            <field name="waiting_reason" string="대기 이유"/><field name="amount_minor" string="금액(원)"/>
+            <field name="due_at" string="기한"/><field name="review_required" string="추가 확인"/>
+        </list></field>
+    </record>
+    <record id="smb_goal_view_form" model="ir.ui.view">
+        <field name="name">smb.goal.view.form</field><field name="model">smb.goal</field>
+        <field name="arch" type="xml"><form string="합성 Goal" create="0" edit="0" delete="0">
+            <header><button name="action_cancel" type="object" string="새 실행 중지" groups="agentic_smb.group_smb_manager" invisible="status not in ('active','waiting')"/>
+                <button name="action_revise" type="object" string="기한 수정" groups="agentic_smb.group_smb_manager" invisible="status not in ('active','waiting')"/></header>
+            <sheet><div class="alert alert-info" role="status">합성 실행 제어 결과입니다. 전송 인가·공급자 효과·Goal 달성을 구분합니다. 중지·철회 후에도 이미 인가한 요청의 대사는 이어질 수 있습니다.</div>
+                <group><group><field name="title" string="목표"/><field name="store_id" string="사업장"/><field name="status" string="상태"/>
+                    <field name="waiting_reason" string="대기 이유"/><field name="review_required" string="추가 확인"/>
+                    <field name="amount_minor" string="요청 금액(원)"/><field name="due_at" string="기한"/></group>
+                <group string="고정 실행 문맥"><field name="deployment_snapshot_id" string="시작 snapshot"/>
+                    <field name="delegation_id" string="현재 위임"/><field name="budget_id" string="예산"/>
+                    <field name="runtime_thread_id" string="지속 실행 참조"/><field name="revision" string="목표 수정 번호"/>
+                    <field name="lease_epoch" string="worker 세대"/><field name="lease_expires_at" string="점유 만료"/>
+                    <field name="public_id" string="Goal 참조"/></group></group>
+                <field name="operation_ids" nolabel="1"><list create="0" edit="0" delete="0">
+                    <field name="status" string="실행 상태"/><field name="actual_minor" string="확인 금액(원)"/>
+                    <field name="dispatch_authorized_at" string="전송 인가 시각"/><field name="policy_violation" string="정책 불일치"/>
+                    <field name="public_id" string="실행 참조"/></list></field>
+            </sheet></form></field>
+    </record>
+    <record id="smb_goal_action" model="ir.actions.act_window">
+        <field name="name">합성 Goal</field><field name="res_model">smb.goal</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="smb_deployment_view_list" model="ir.ui.view">
+        <field name="name">smb.agent.deployment.view.list</field><field name="model">smb.agent.deployment</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="store_id"/>
+            <field name="status"/><field name="revision"/><field name="active_snapshot_id"/></list></field>
+    </record>
+    <record id="smb_deployment_view_form" model="ir.ui.view">
+        <field name="name">smb.agent.deployment.view.form</field><field name="model">smb.agent.deployment</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_new_snapshot" type="object" string="새 시험 snapshot" groups="agentic_smb.group_smb_manager"/>
+            <button name="action_pause" type="object" string="신규 Goal 중지" groups="agentic_smb.group_smb_manager" invisible="status == 'paused'"/>
+            </header><sheet><div class="alert alert-info" role="status">시험용 고정 자산입니다. 새 snapshot을 만들어도 시작한 Goal의 snapshot은 바뀌지 않습니다. 운영 Release 인가를 대신하지 않습니다.</div>
+                <group><field name="name"/><field name="store_id"/><field name="execution_mode"/><field name="status"/>
+                    <field name="revision"/><field name="active_snapshot_id"/><field name="agent_version_id"/></group></sheet></form></field>
+    </record>
+    <record id="smb_deployment_action" model="ir.actions.act_window">
+        <field name="name">시험 배치</field><field name="res_model">smb.agent.deployment</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="smb_delegation_view_form" model="ir.ui.view">
+        <field name="name">smb.delegation.view.form</field><field name="model">smb.delegation</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
+            <button name="action_revoke" type="object" string="위임 철회" groups="agentic_smb.group_smb_manager" invisible="status != 'active'"/>
+            </header><sheet><group><field name="store_id"/><field name="grantor_id"/><field name="status"/>
+                <field name="budget_id"/><field name="amount_limit_minor"/><field name="valid_until"/><field name="revision"/></group>
+            <div class="alert alert-info" role="status">철회는 새 실행 인가를 막습니다. 이미 전송됐을 수 있는 요청의 예약은 결과 확인까지 유지합니다.</div></sheet></form></field>
+    </record>
+    <record id="smb_budget_view_form" model="ir.ui.view">
+        <field name="name">smb.budget.account.view.form</field><field name="model">smb.budget.account</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group>
+            <field name="name"/><field name="currency"/><field name="limit_minor" string="한도"/>
+            <field name="reserved_minor" string="예약 유지액"/><field name="committed_minor" string="실제 확정액"/>
+            <field name="over_limit_minor" string="확인된 초과액"/><field name="revision"/></group></sheet></form></field>
+    </record>
+    <record id="smb_operation_view_form" model="ir.ui.view">
+        <field name="name">smb.operation.view.form</field><field name="model">smb.operation</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group>
+            <field name="goal_id"/><field name="status"/><field name="actual_minor"/><field name="policy_violation"/>
+            <field name="dispatch_ref"/><field name="dispatch_authorized_at"/><field name="ticket_issued_at"/>
+            <field name="reservation_ids"/><field name="payload"/></group></sheet></form></field>
+    </record>
+</odoo>

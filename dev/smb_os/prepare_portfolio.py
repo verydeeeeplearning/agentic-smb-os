@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 TEMPLATE = 'smb_os_test'
 PORT = 54329
 NAME = re.compile(r'^smb_os_ui[a-z0-9_]{0,30}$')
-STUB = {'fixture': 'Disposable UI fixture; no actual model called'}
+STUB = {'fixture': 'Disposable UI fixture; no actual model called', 'decision_protocol': 2}
 SHARED_BUDGET, MODEL_LIMIT = '12000', 60000
 # code, name, initial stock, reorder point, target, primary price, per-goal ceiling, alternative prices
 PRODUCTS = (
@@ -143,9 +143,8 @@ class Scenario:
     def portfolio_decision(self, build, summary):
         monitor = self.monitor(self.worker)
         run = monitor._portfolio_start(STUB, str(uuid4()), execution_kind='stub')
-        decision = {'monitor_ref': monitor.public_id, 'facts_hash': run.facts_hash, 'lines': build(run.facts),
-                    'summary': summary, 'evidence_refs': [monitor.public_id]}
-        trace(run, PORTFOLIO_TOOLS, 'PortfolioDecision', decision)
+        decision = {'lines': build(run.facts), 'summary': summary}
+        trace(run, PORTFOLIO_TOOLS, 'PortfolioChoice', decision)
         run._apply(decision)
         run._finish('verified', decision)
         return run
@@ -168,10 +167,8 @@ class Scenario:
         line = self.monitor(env).line_ids.filtered(lambda item: item.environment_id.public_id == self.environment('beans'))
         task = line.current_task_id
         run = task._start_run(STUB, str(uuid4()), execution_kind='stub')
-        decision = {'task_ref': task.public_id, 'facts_hash': run.facts_hash, 'action': 'order', 'quantity': '10',
-                    'arrival_ref': None, 'summary': '가상 매장의 원두 부족분 10개를 발주합니다.',
-                    'evidence_refs': [task.public_id, task.environment_id.public_id]}
-        trace(run, TASK_TOOLS, 'ReplenishmentDecision', decision)
+        decision = {'action': 'order', 'quantity': '10', 'arrival_ref': None, 'summary': '가상 매장의 원두 부족분 10개를 발주합니다.'}
+        trace(run, TASK_TOOLS, 'ReplenishmentChoice', decision)
         run._apply(decision)
         run._finish('verified', decision)
         return {'task_ref': task.public_id, 'purchase': task.purchase_id.name}

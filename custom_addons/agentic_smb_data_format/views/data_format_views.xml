@@ -1,0 +1,65 @@
+<odoo>
+    <record id="data_format_list" model="ir.ui.view">
+        <field name="model">smb.data.format</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name" string="기억한 파일 형식"/>
+                <field name="store_id"/>
+                <field name="target_model" string="자료 종류"/>
+                <field name="revision" string="개정"/>
+            </list>
+        </field>
+    </record>
+    <record id="data_format_form" model="ir.ui.view">
+        <field name="model">smb.data.format</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_edit" type="object" string="형식 고치기" groups="agentic_smb.group_smb_manager"/>
+                    <button name="action_export" type="object" string="엑셀 내려받기"/>
+                </header>
+                <sheet><group>
+                    <field name="name" string="기억한 파일 형식"/>
+                    <field name="store_id"/>
+                    <field name="target_model" string="자료 종류"/>
+                    <field name="revision" string="개정"/>
+                </group>
+                <field name="column_ids" nolabel="1"><list create="0" edit="0" delete="0">
+                    <field name="heading" string="머리글"/>
+                    <field name="field_name" string="연결 항목"/>
+                    <field name="ignored" string="가져오지 않음"/>
+                </list></field></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="data_format_action" model="ir.actions.act_window">
+        <field name="name">기억한 자료 형식</field>
+        <field name="res_model">smb.data.format</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="format_edit_form" model="ir.ui.view">
+        <field name="model">smb.data.format.edit</field>
+        <field name="arch" type="xml">
+            <form string="기억한 형식 고치기">
+                <group>
+                    <field name="format_id"/>
+                    <field name="operation"/>
+                    <field name="field_name" required="operation != 'rename'"/>
+                    <field name="label" invisible="operation in ('hide_field', 'hide_choice')"/>
+                    <field name="choice" invisible="operation not in ('add_choice', 'hide_choice')"/>
+                    <field name="new_field" invisible="operation != 'convert'"/>
+                    <field name="new_type" invisible="operation != 'convert'"/>
+                    <field name="fingerprint" invisible="1"/>
+                    <field name="preview" invisible="operation != 'convert'"/>
+                </group>
+                <footer>
+                    <button name="action_preview" type="object" string="미리보기" invisible="operation != 'convert'"/>
+                    <button name="action_confirm" type="object" string="확정" class="btn-primary" invisible="operation == 'convert' and not fingerprint"/>
+                    <button special="cancel" string="닫기" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <menuitem id="data_format_menu" name="기억한 자료 형식" parent="agentic_smb.menu_data" action="data_format_action"
+              groups="agentic_smb.group_smb_user" sequence="40"/>
+</odoo>

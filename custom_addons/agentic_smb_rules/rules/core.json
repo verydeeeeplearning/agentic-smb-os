@@ -1,0 +1,17 @@
+[
+  {
+    "key": "intake.word",
+    "kind": "hint_map",
+    "platform_limit": "replenishment.max_budget_minor",
+    "scope": "store",
+    "title": "날짜와 금액 표현",
+    "description": "입력에서 자주 쓰는 날짜와 금액 표현을 정해진 값으로 읽습니다.",
+    "requires_owner": false,
+    "default": {
+      "말일": {"kind": "month_end"},
+      "25일경": {"kind": "approximate_day", "day": 25},
+      "1.2만": {"kind": "won", "amount_minor": 12000},
+      "5천": {"kind": "won", "amount_minor": 5000}
+    }
+  }
+]

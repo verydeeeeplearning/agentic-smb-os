@@ -5,10 +5,11 @@ The report only reads. It is meant to be called by a scheduler or an exporter an
 from collections import Counter, defaultdict
 
 from saas.application.dtos import AlertView, CellHealthReport, CellHealthRequest, TenantHealth
+from saas.application.model_budget import build_usage_view
 from saas.application.ports import (ClockPort, GatewayAccountPort, ServiceProbePort, TenantDatabasePort, TenantLeasePort,
                                     TenantRegistryPort, UsageLedgerPort)
 from saas.domain.backup import PG_DUMP
-from saas.domain.model_usage import usage_period, valid_period
+from saas.domain.model_usage import Purpose, usage_period, valid_period
 from saas.domain.monitoring import (Alert, MonitorThresholds, Severity, backup_alerts, budget_alerts, lease_alerts, sort_alerts,
                                     tenant_alerts)
 from saas.domain.tenant import TenantStatus
@@ -37,6 +38,7 @@ class ReportCellHealth:
             account = self._accounts.find_by_tenant(tenant_id)
             limit = account.monthly_limit_micro_usd if account else None
             usage = self._ledger.usage(tenant_id, period)
+            build = self._ledger.usage(tenant_id, period, purpose=Purpose.BUILD)
             dumps = [record for record in self._registry.list_backups(tenant_id) if record.kind == PG_DUMP]
             dump, check = (dumps[-1] if dumps else None), self._registry.latest_restore_check(tenant_id)
             alerts += tenant_alerts(tenant, now=now, database_exists=exists, thresholds=self._thresholds)
@@ -50,7 +52,8 @@ class ReportCellHealth:
                 budget_used_micro_usd=usage.used_or_held_micro_usd, budget_limit_micro_usd=limit,
                 last_dump_age_seconds=(now - dump.taken_at).total_seconds() if dump else None,
                 last_restore_check_ok=check.ok if check else None,
-                last_restore_check_age_seconds=(now - check.checked_at).total_seconds() if check else None))
+                last_restore_check_age_seconds=(now - check.checked_at).total_seconds() if check else None,
+                build_usage=build_usage_view(build, account)))
         if request.gateway_url is not None and not self._probe.is_reachable(request.gateway_url):
             alerts.append(Alert(Severity.CRITICAL, 'gateway_unreachable', 'gateway', f'nothing answers at {request.gateway_url}'))
         return CellHealthReport(generated_at=now, period=period, status_counts=dict(counts), tenants=tuple(tenants),
@@ -90,6 +93,8 @@ def prometheus_text(report: CellHealthReport) -> str:
                lambda tenant: tenant.budget_used_micro_usd)
     per_tenant('smb_os_model_budget_used_ratio', 'Share of the monthly model budget that is settled or held.',
                lambda tenant: tenant.budget_used_micro_usd / tenant.budget_limit_micro_usd if tenant.budget_limit_micro_usd else None)
+    per_tenant('smb_os_build_model_budget_used_micro_usd', 'Build model money settled or held this month, in micro USD.',
+               lambda tenant: tenant.build_usage.settled_micro_usd + tenant.build_usage.held_micro_usd if tenant.build_usage else None)
     per_tenant('smb_os_backup_age_seconds', 'Age of the newest pg_dump backup of the tenant.', lambda tenant: tenant.last_dump_age_seconds)
     per_tenant('smb_os_restore_check_ok', 'Whether the newest restore test of the tenant passed (1) or failed (0).',
                lambda tenant: None if tenant.last_restore_check_ok is None else int(tenant.last_restore_check_ok))

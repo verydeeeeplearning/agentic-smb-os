@@ -4,7 +4,7 @@ from odoo import fields, models
 class SmbAgentVersion(models.Model):
     _name = 'smb.agent.version'
     _inherit = 'smb.control.record'
-    _description = 'Immutable I2 synthetic agent asset'
+    _description = 'Immutable agent asset'
 
     name = fields.Char(required=True, readonly=True)
     definition = fields.Json(required=True, readonly=True)

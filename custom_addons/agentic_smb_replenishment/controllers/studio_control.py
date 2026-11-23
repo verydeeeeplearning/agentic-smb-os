@@ -1,7 +1,7 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, identifier
+from odoo.addons.agentic_smb.api.records import ControlError, identifier
 from .replenishment import ReplenishmentController
 from ..models.replenishment import BOUNDARY
 from ..models.studio import WORKER

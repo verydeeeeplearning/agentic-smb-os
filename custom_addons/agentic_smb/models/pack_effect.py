@@ -21,6 +21,7 @@ from odoo import api, fields, models
 from .. import pack_effect_states as states
 from .. import pack_effect_view as display
 from .. import tool_pack_contract as contract
+from ..platform_limits import LIMITS
 from .control_record import ControlError, atomic, digest, identifier, iso, money, now, role, signature, token
 from .pack_handlers import SEND_HANDLERS, handler
 from .tool_pack import require_pack
@@ -28,7 +29,7 @@ from .tool_pack import require_pack
 _logger = logging.getLogger(__name__)
 
 LIVE_SETTING = 'agentic_smb.live_effects'
-EXPIRY = timedelta(hours=24)
+EXPIRY = timedelta(hours=LIMITS['approval.window_hours'])
 WAITING = (states.PENDING, states.APPROVED)  # the states from which the time limit ends a request
 REASON_LIMIT = 256
 DECISION_TITLE = {'approve': '요청 승인', 'decline': '요청 거절', 'withdraw': '요청 철회'}
@@ -207,6 +208,8 @@ class PackEffect(models.Model):
         require_live(self.env)
         if draft.run_id.status != 'verified':
             raise ControlError('run_not_verified')
+        if draft.run_id.version_id.publication_kind != 'published_asset':
+            raise ControlError('published_asset_required')
         require_pack(self.env, draft.pack_ref)
         effect = self._open(draft)
         if not effect:
@@ -227,6 +230,8 @@ class PackEffect(models.Model):
             return effect
         if not states.can(effect.status, 'approve'):
             raise ControlError('effect_transition_invalid')
+        effect.run_id._require_tool(effect.send_tool_key, 'decide', self.env.user)
+        effect.run_id._require_tool(effect.draft_id.tool_key, 'call')
         delegation = delegation.with_env(self.env)._scope(active=True)
         if delegation.store_id != effect.store_id:
             raise ControlError('delegation_store_mismatch', 403)
@@ -295,6 +300,8 @@ class PackEffect(models.Model):
             raise ControlError('effect_not_approved')
         require_live(self.env)
         require_pack(self.env, effect.pack_ref)
+        effect.run_id._require_tool(effect.send_tool_key, 'decide', effect.decided_by_id)
+        effect.run_id._require_tool(effect.draft_id.tool_key, 'call')
         effect._check_unchanged()
         delegation = effect.delegation_id
         delegation._lock()

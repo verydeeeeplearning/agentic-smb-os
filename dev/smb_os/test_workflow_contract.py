@@ -5,14 +5,25 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'custom_addons/agentic_smb'))
 
 from tool_pack_contract import PackRegistry  # noqa: E402
+from bundle_contract import BundleRegistry, load_bundle_file  # noqa: E402
 from workflow_contract import (WorkflowError, WorkflowRegistry, WorkflowTemplate, load_workflow_file, workflow_directory)  # noqa: E402
 
 POS_SALES = ROOT / 'custom_addons/agentic_smb_pos_sales'
+
+
+def setUpModule():
+    registry = BundleRegistry()
+    declaration = load_bundle_file(POS_SALES / 'bundles/pos.toss_sales.json')
+    registry.register(POS_SALES.name, (declaration,), core_api=1, facts=((declaration.facts, dict),))
+    replacement = patch('workflow_contract.BUNDLES', registry)
+    replacement.start()
+    unittest.addModuleCleanup(replacement.stop)
 
 
 def template(**changes):

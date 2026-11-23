@@ -9,13 +9,15 @@ invoice or an accounting entry, and nothing is reversed automatically when the p
 
 from datetime import datetime, time, timedelta
 from uuid import uuid4
+from odoo.addons.agentic_smb.api.registries import emit_flow_event
 
 import pytz
 from odoo import Command, api, fields, models
-from odoo.addons.agentic_smb import schedule_rules
-from odoo.addons.agentic_smb.models.control_record import (ControlError, atomic, canonical, digest, identifier, iso, lookup, now,
+from odoo.addons.agentic_smb.api.schedule import INTERVAL, describe_rule
+from odoo.addons.agentic_smb.api.records import (ControlError, atomic, canonical, digest, identifier, iso, lookup, now,
                                                             remember, role)
-from odoo.addons.agentic_smb.models.operations import REPORTED_FAILURES, timestamp
+from odoo.addons.agentic_smb.api.providers import REPORTED_FAILURES, timestamp
+from odoo.addons.agentic_smb_rules.api import rule_observer
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare
 
@@ -23,19 +25,20 @@ from .. import pos_sales_rules as rules
 
 ITEM, ORDER, MAPPING, SYNC = 'smb.pos.sales.item', 'smb.pos.sales.order', 'smb.pos.sales.mapping', 'smb.pos.sales.sync'
 RECEIPT, RECONCILE = 'smb.pos.sales.receipt', 'smb.pos.sales.reconcile'
+MAPPING_SOURCE = 'pos_item_code'
 FULFILMENT = [('immediate', '즉시 출고'), ('deferred', '출고 대기')]
 READINESS = [('ready', '반영 가능'), ('mapping_required', '상품 대응 필요'), ('code_missing', '상품 코드 없음'),
              ('amount_review', '금액 확인 필요'), ('payment_review', '결제 확인 필요'), ('unsupported_price', '지원하지 않는 가격 종류'),
              ('no_lines', '품목 없음'), ('open', '진행 중인 주문'), ('cancelled', '취소된 주문')]
 MESSAGES = {
-    'product_not_mappable': '이 상품은 대응할 수 없습니다. 판매 가능한 물품이고, 이 매장의 회사에서 사용할 수 있는 상품이어야 합니다.',
+    'product_not_mappable': '이 상품은 대응할 수 없습니다. 판매 가능한 물품이고, 이 사업장이 속한 회사에서 사용할 수 있는 상품이어야 합니다.',
     'invalid_item_code': '상품 코드는 앞뒤 공백 없이 1자에서 64자 사이여야 합니다.',
     'mapping_not_found': '현재 적용 중인 대응이 없습니다.',
-    'role_forbidden': '이 작업은 매장 관리자만 할 수 있습니다.',
-    'store_unavailable': '이 매장의 구성원이 아니거나 매장을 사용할 수 없습니다.',
+    'role_forbidden': '이 작업은 사업장 관리자만 할 수 있습니다.',
+    'store_unavailable': '이 사업장의 구성원이 아니거나 사업장을 사용할 수 없습니다.',
     'order_not_ready': '이 주문은 지금 판매 주문으로 반영할 수 없습니다. 반영 준비 상태와 상품 대응을 확인해야 합니다.',
-    'currency_not_supported': '이 매장의 회사 통화가 원화(KRW)가 아니어서 반영할 수 없습니다.',
-    'warehouse_required': '이 매장의 회사에 창고가 없어서 반영할 수 없습니다. 재고 앱에서 창고를 먼저 만들어야 합니다.',
+    'currency_not_supported': '이 사업장이 속한 회사 통화가 원화(KRW)가 아니어서 반영할 수 없습니다.',
+    'warehouse_required': '이 사업장이 속한 회사에 창고가 없어서 반영할 수 없습니다. 재고 앱에서 창고를 먼저 만들어야 합니다.',
     'projection_amount_mismatch': '만들어진 판매 주문의 합계가 공급자의 최종금액과 달라서 반영을 취소했습니다.',
     'projection_delivery_failed': '출고를 완료할 수 없어서 반영을 취소했습니다.',
     'projection_refused': 'Odoo가 판매 주문 또는 출고 처리를 거절해서 반영을 취소했습니다.',
@@ -44,6 +47,29 @@ MESSAGES = {
     'invalid_fulfilment': '반영 정책은 즉시 출고 또는 출고 대기 중 하나여야 합니다.',
     'invalid_collect_interval': '당일 주기 수집의 간격은 5분에서 1,440분 사이여야 합니다.',
 }
+
+
+@rule_observer('agentic_smb_pos_sales', MAPPING_SOURCE)
+def refresh_orders_after_mapping(rule):
+    checked(rules.clean_code, rule.raw_term)
+    product = rule.product_id
+    if rule.status == 'confirmed' and (rule.match_kind != 'code' or not product.active or not product.sale_ok or product.type != 'consu'):
+        raise ControlError('product_not_mappable', 422)
+    domain = [('store_id', '=', rule.store_id.id)]
+    if rule.source_ref:
+        domain.append(('public_id', '=', rule.source_ref))
+    connections = rule.env['smb.provider.connection'].sudo().search(domain, order='id')
+    if rule.source_ref and not connections:
+        raise ControlError('mapping_connection_invalid', 422)
+    for connection in connections:
+        try:
+            connection._capability('orders')
+        except ControlError:
+            if rule.source_ref:
+                raise
+            continue
+        connection._lock()
+        connection._refresh_pos_readiness()
 DIFFERENCES = {
     'not_projected': '완료된 주문이 판매 주문으로 반영되지 않았습니다',
     'amount_mismatch': '판매 주문 합계가 공급자의 최종금액과 다릅니다',
@@ -86,8 +112,8 @@ class ProviderConnection(models.Model):
 
     pos_order_ids = fields.One2many(ORDER, 'connection_id', readonly=True)
     pos_item_ids = fields.One2many(ITEM, 'connection_id', readonly=True)
-    pos_mapping_ids = fields.One2many(MAPPING, 'connection_id', readonly=True, domain=[('status', '=', 'active')])
-    pos_partner_id = fields.Many2one('res.partner', readonly=True, ondelete='restrict', check_company=True, string='POS 매장 고객')
+    pos_mapping_ids = fields.Many2many('smb.rule.alias', compute='_compute_pos_mappings', readonly=True)
+    pos_partner_id = fields.Many2one('res.partner', readonly=True, ondelete='restrict', check_company=True, string='POS 사업장 고객')
     pos_fulfilment = fields.Selection(FULFILMENT, required=True, readonly=True, default='immediate', string='반영 정책')
     pos_collect_minutes = fields.Integer(readonly=True, string='당일 주기 수집 간격(분)')  # 0: the running day is not collected
     pos_collect_enabled_at = fields.Datetime(readonly=True, string='당일 주기 수집을 시작한 시각')
@@ -98,7 +124,7 @@ class ProviderConnection(models.Model):
     def _compute_pos_collect_text(self):
         for record in self:
             minutes = record.pos_collect_minutes
-            record.pos_collect_text = schedule_rules.describe_rule(schedule_rules.INTERVAL, minutes) if minutes else '꺼짐'
+            record.pos_collect_text = describe_rule(INTERVAL, minutes) if minutes else '꺼짐'
 
     @atomic
     def _set_pos_fulfilment(self, policy, key):
@@ -333,13 +359,22 @@ class ProviderConnection(models.Model):
         return sync
 
     def _pos_active_mapping(self, code):
-        return self.env[MAPPING].search([('connection_id', '=', self.id), ('code', '=', code), ('status', '=', 'active')], limit=1)
+        return self._pos_mappings().get(code, self.env['smb.rule.alias'])
+
+    def _pos_mappings(self):
+        mappings = self.env['smb.rule.service']._confirmed_aliases(self.store_id, MAPPING_SOURCE, self.public_id, match_kind='code')
+        return {code: rule for code, rule in mappings.items() if rule.product_id.active}
+
+    def _compute_pos_mappings(self):
+        for connection in self:
+            connection.pos_mapping_ids = self.env['smb.rule.alias'].browse([rule.id for rule in connection._pos_mappings().values()])
 
     @atomic
     def _map_product(self, code, product, key):
         """Say that a provider code means this product from now on. The earlier mapping of the code is kept as history."""
         role(self.env, 'manager')
         record = self._scope(active=True)
+        record.store_id.sudo().lock_for_update(allow_referencing=True)
         record._lock()
         checked(rules.clean_code, code)
         if len(product) != 1:
@@ -352,18 +387,16 @@ class ProviderConnection(models.Model):
             raise ControlError('product_not_mappable', 422)
         route = 'pos_sales.map:' + record.public_id
         cached, key_hash, request_hash = lookup(self.env, route, key, [code, target.id])
+        aliases = self.env['smb.rule.alias']
         if cached:
-            return self.env[MAPPING].search([('public_id', '=', cached.response_payload['mapping_ref'])], limit=1)
+            return aliases.search([('public_id', '=', cached.response_payload['mapping_ref'])], limit=1)
         mapping = record._pos_active_mapping(code)
-        if mapping.product_id != target:
-            latest = self.env[MAPPING].search([('connection_id', '=', record.id), ('code', '=', code)], order='revision desc', limit=1)
-            if mapping:
-                mapping._set({'status': 'retired', 'retired_at': now(self.env)})
-                mapping.flush_recordset()  # the insert below must see the retired row, or the one-active index refuses it
-            mapping = self.env[MAPPING]._make(record.store_id, {
-                'connection_id': record.id, 'code': code, 'product_id': target.id, 'status': 'active',
-                'revision': latest.revision + 1, 'created_by_id': self.env.uid})
-            record._refresh_pos_readiness()
+        if mapping.product_id != target or mapping.source_ref != record.public_id:
+            mapping = aliases._propose(record.store_id, {
+                'source_kind': MAPPING_SOURCE, 'source_ref': record.public_id, 'match_kind': 'code',
+                'raw_term': code, 'product_id': target.id,
+            }, digest([route, key]))
+            mapping._confirm()
             record._event('pos_sales.code_mapped', {'connection_ref': record.public_id, 'mapping_ref': mapping.public_id,
                                                     'code': code, 'revision': mapping.revision})
         remember(self.env, record.store_id, route, key_hash, request_hash, {'mapping_ref': mapping.public_id})
@@ -373,23 +406,23 @@ class ProviderConnection(models.Model):
     def _unmap_product(self, code, key):
         role(self.env, 'manager')
         record = self._scope(active=True)
+        record.store_id.sudo().lock_for_update(allow_referencing=True)
         record._lock()
         checked(rules.clean_code, code)
         route = 'pos_sales.unmap:' + record.public_id
         cached, key_hash, request_hash = lookup(self.env, route, key, [code])
         if cached:
-            return self.env[MAPPING].search([('public_id', '=', cached.response_payload['mapping_ref'])], limit=1)
+            return self.env['smb.rule.alias'].search([('public_id', '=', cached.response_payload['mapping_ref'])], limit=1)
         mapping = record._pos_active_mapping(code)
-        if not mapping:
+        if not mapping or mapping.source_ref != record.public_id:
             raise ControlError('mapping_not_found', 404)
-        mapping._set({'status': 'retired', 'retired_at': now(self.env)})
-        record._refresh_pos_readiness()
+        mapping._retire()
         record._event('pos_sales.code_unmapped', {'connection_ref': record.public_id, 'mapping_ref': mapping.public_id, 'code': code})
         remember(self.env, record.store_id, route, key_hash, request_hash, {'mapping_ref': mapping.public_id})
         return mapping
 
     def _pos_mapped_codes(self):
-        return set(self.env[MAPPING].sudo().search([('connection_id', '=', self.id), ('status', '=', 'active')]).mapped('code'))
+        return set(self.sudo()._pos_mappings())
 
     def _refresh_pos_readiness(self):
         """Recompute why each stored order waits. Called after orders or mappings change, inside the same transaction."""
@@ -408,9 +441,13 @@ class ProviderConnection(models.Model):
         record = self.sudo()
         if not record.pos_partner_id:
             partner = self.env['res.partner'].sudo().with_company(record.company_id).create({
-                'name': 'POS 매장 고객 (%s)' % record.name, 'company_id': record.company_id.id, 'ref': 'smb-pos-sales:' + record.public_id})
+                'name': 'POS 사업장 고객 (%s)' % record.name, 'company_id': record.company_id.id, 'ref': 'smb-pos-sales:' + record.public_id})
             record._set({'pos_partner_id': partner.id})
         return record.pos_partner_id
+
+    @api.model
+    def _pos_projection_warehouse(self, company):
+        return self.env['stock.warehouse'].sudo().search([('company_id', '=', company.id)], limit=1)
 
     @atomic
     def _project_ready(self, key, limit=50):
@@ -478,6 +515,7 @@ class ProviderConnection(models.Model):
         Nothing else is changed: no order, sales order, stock or accounting entry."""
         projector(self.env)
         record = self._scope(active=True)
+        record.store_id.sudo().lock_for_update(allow_referencing=True)
         record._lock()
         day = checked(rules.parse_day, business_date)
         if record._pos_day_bounds(day)[0] > now(self.env):
@@ -505,6 +543,8 @@ class ProviderConnection(models.Model):
                                                'business_date': business_date, 'is_match': result['is_match'],
                                                'difference_count': result['difference_count']})
         remember(self.env, record.store_id, route, key_hash, request_hash, {'reconcile_ref': job.public_id})
+        if complete:
+            emit_flow_event(self.env, record.store_id, 'pos_sales.day_reconciled', job.public_id)
         return job
 
     def _pos_sales_payload(self):
@@ -601,7 +641,7 @@ class PosSalesItem(models.Model):
     @api.depends('code', 'connection_id')
     def _compute_product_id(self):
         for item in self:
-            mapping = item.connection_id.sudo()._pos_active_mapping(item.code) if item.code else self.env[MAPPING]
+            mapping = item.connection_id.sudo()._pos_active_mapping(item.code) if item.code else self.env['smb.rule.alias']
             item.product_id = mapping.product_id
             item.mapping_state = 'no_code' if not item.code else 'mapped' if mapping else 'unmapped'
 
@@ -680,6 +720,7 @@ class PosSalesOrder(models.Model):
         projector(self.env)
         record = self._scope(active=True)
         connection = record.connection_id._enabled()
+        record.store_id.sudo().lock_for_update(allow_referencing=True)
         connection._lock()
         record._lock()
         if record.receipt_id:
@@ -691,12 +732,11 @@ class PosSalesOrder(models.Model):
         company = record.company_id.sudo()
         if company.currency_id.name != 'KRW':
             raise ControlError('currency_not_supported', 409)
-        warehouse = self.env['stock.warehouse'].sudo().search([('company_id', '=', company.id)], limit=1)
+        warehouse = connection._pos_projection_warehouse(company)
         if not warehouse:
             raise ControlError('warehouse_required', 409)
         # The stored readiness is a display value. The mappings are read again here, under the connection lock.
-        mappings = {mapping.code: mapping for mapping in self.env[MAPPING].sudo().search(
-            [('connection_id', '=', connection.id), ('status', '=', 'active')])}
+        mappings = connection.sudo()._pos_mappings()
         snapshot = record.snapshot
         try:
             plan = rules.sale_plan(snapshot, {code: mapping.product_id.id for code, mapping in mappings.items()}, connection.pos_fulfilment)
@@ -736,6 +776,8 @@ class PosSalesOrder(models.Model):
             'discount_minor': str(plan['discount_minor']), 'source_hash': record.source_hash,
             'mapping_refs': {code: {'mapping_ref': mappings[code].public_id, 'revision': mappings[code].revision} for code in used},
             'projected_at': now(self.env), 'projected_by_id': self.env.uid})
+        for code in used:
+            self.env['smb.rule.service']._record_use(mappings[code])
         record._set({'projection_state': 'projected', 'receipt_id': receipt.id, 'projection_error': False})
         record._event('pos_sales.order_projected', {'connection_ref': connection.public_id, 'order_ref': record.public_id,
                                                     'receipt_ref': receipt.public_id, 'total_minor': str(plan['total_minor'])})
@@ -809,7 +851,8 @@ class PosSalesReceipt(models.Model):
         for receipt in self:
             rows = []
             for code, used in sorted((receipt.mapping_refs or {}).items()):
-                mapping = self.env[MAPPING].sudo().search([('public_id', '=', used['mapping_ref'])], limit=1)
+                mapping = self.env['smb.rule.alias'].sudo().search([
+                    ('public_id', '=', used['mapping_ref']), ('store_id', '=', receipt.store_id.id)], limit=1)
                 rows.append('%s → %s (%s차 대응)' % (code, mapping.product_id.display_name or '?', used['revision']))
             receipt.mapping_text = '\n'.join(rows)
 

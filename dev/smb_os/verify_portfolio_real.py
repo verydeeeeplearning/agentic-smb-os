@@ -15,6 +15,8 @@ from psycopg.rows import dict_row
 
 import portfolio_worker
 from i3_worker import RUNTIME_DSN
+from platform_contract import protocol
+from portfolio_schema import PortfolioChoice
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / '.local/smb-os/portfolio'
@@ -51,8 +53,11 @@ def verify_run(db, report, run, label):
              and isinstance(item['payload'].get('result'), dict)}
     report.check(label + ': both read tools were used', {'read_portfolio_shortages', 'read_portfolio_suppliers'} <= tools, sorted(tools))
     decisions = [item['payload'] for item in sent if item['kind'] == 'decision']
+    expected = run['result']
+    if run.get('decision_protocol') == protocol.CURRENT:
+        expected = protocol.model_part(expected, PortfolioChoice.model_fields)
     report.check(label + ': the stored result equals the last decision the model returned',
-                 bool(decisions) and decisions[-1] == run['result'])
+                 bool(decisions) and decisions[-1] == expected)
     outputs = [item['payload'] for item in sent if item['kind'] == 'model.output']
     calls = db.execute('SELECT status, input_tokens, output_tokens, overrun FROM smb_replenishment_portfolio_call '
                        'WHERE run_id = %s', [run['id']]).fetchall()
@@ -70,7 +75,7 @@ def verify_run(db, report, run, label):
         checkpoint = PostgresSaver(runtime, serde=portfolio_worker.SERIALIZER).get_tuple(
             {'configurable': {'thread_id': run['thread_ref']}})
     stored = checkpoint.checkpoint['channel_values'].get('structured_response') if checkpoint else None
-    report.check(label + ': the official checkpoint holds the same decision', stored is not None and stored.model_dump() == run['result'])
+    report.check(label + ': the official checkpoint holds the same decision', stored is not None and stored.model_dump() == expected)
     return decisions[-1] if decisions else None
 
 

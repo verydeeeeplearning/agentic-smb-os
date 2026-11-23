@@ -12,12 +12,15 @@
 #   screen    what the manager sees: the run records, the schedules and the menus
 from uuid import uuid4
 
-from odoo.addons.agentic_smb.models.control_record import ControlError
-from odoo.addons.agentic_smb.tests.test_pack_run_ui import BUSINESS_MENUS, LAB_MENUS
+from odoo.addons.agentic_smb.api.records import ControlError
 
 ACTION = DATA['action']
 OWNER = 'e2e_store_manager'
 SERVICES = ('svc_control_worker', 'svc_operations_worker')
+BUSINESS_MENUS = tuple('agentic_smb.' + name for name in (
+    'agentic_smb_menu_root', 'smb_store_menu', 'smb_pack_effect_menu', 'smb_pack_run_menu', 'smb_pack_schedule_menu',
+    'smb_agent_builder_menu', 'smb_agent_definitions_menu', 'smb_knowledge_menu', 'smb_connections_menu',
+    'smb_provider_connection_menu', 'smb_operations_incident_menu'))
 
 
 def member(login):
@@ -65,6 +68,11 @@ if ACTION == 'setup':
         'name': '매장 관리자', 'login': OWNER, 'password': DATA['owner_password'], 'company_id': company.id,
         'company_ids': [Command.set([company.id])],
         'group_ids': [Command.set([env.ref('base.group_user').id, env.ref('agentic_smb.group_smb_manager').id])]})
+    roles = env['smb.role.assignment']
+    template = roles._owner_template(company)
+    roles._grant(owner, template, env['smb.store'], 'delivered-workflow-fixture-owner')
+    for seeded in roles._active_roles(company, env.ref('base.user_admin')).filtered(lambda role: role.template_id == template):
+        seeded._revoke()
     store = as_owner('smb.store').create({'name': '성수 1호점', 'member_ids': [Command.link(user.id) for user in services]})
     connection = env['smb.provider.connection']
     if DATA.get('connect', True):
@@ -88,7 +96,7 @@ elif ACTION == 'second_store':
 elif ACTION == 'map':
     connection = as_owner('smb.provider.connection').search([('public_id', '=', DATA['connection_ref'])])
     owner = member(OWNER)
-    result = [connection._map_product(code, env['product.product'].browse(product).with_user(owner), str(uuid4())).code
+    result = [connection._map_product(code, env['product.product'].browse(product).with_user(owner), str(uuid4())).raw_term
               for code, product in sorted(DATA['products'].items())]
 elif ACTION == 'trial':
     draft = as_owner('smb.agent.definition').search([('public_id', '=', DATA['definition_ref'])])
@@ -119,9 +127,10 @@ elif ACTION == 'screen':
             for run in as_owner('smb.pack.run').search([('store_id', '=', store.id)], order='id')]
     visible = env['ir.ui.menu'].with_user(member(OWNER))._visible_menu_ids()
     result = {'runs': runs, 'schedules': schedule_rows(store),
-              'business_menus_visible': sorted(name for name in (*BUSINESS_MENUS, 'agentic_smb.smb_pack_schedule_menu') if env.ref(name).id in visible),
-              'lab_menus_visible': sorted(name for name in LAB_MENUS if env.ref(name).id in visible),
-              'business_menu_count': len(BUSINESS_MENUS) + 1}
+              'business_menus_visible': sorted(name for name in BUSINESS_MENUS if env.ref(name).id in visible),
+              'lab_menus_visible': sorted(f'{data.module}.{data.name}' for data in env['ir.model.data'].sudo().search([
+                  ('module', '=', 'agentic_smb_lab'), ('model', '=', 'ir.ui.menu'), ('res_id', 'in', list(visible))])),
+              'business_menu_count': len(BUSINESS_MENUS)}
 else:
     raise RuntimeError('unknown action')
 env.cr.commit()

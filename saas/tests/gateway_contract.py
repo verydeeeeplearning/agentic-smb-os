@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from saas.application.errors import CallNotFoundError, GatewayAccountExistsError, GatewayAccountNotFoundError
 from saas.domain.errors import InvalidCallTransitionError
-from saas.domain.model_usage import CallStatus, PeriodUsage, fail_call, open_call, settle_call
+from saas.domain.model_usage import CallStatus, PeriodUsage, Purpose, fail_call, open_call, settle_call
 from saas.domain.secret import Secret
 
 NOW = datetime(2026, 11, 8, 9, 0, tzinfo=timezone.utc)
@@ -38,6 +38,17 @@ class AccountContract:
         self.accounts.open('cafe1', Secret('tok-1'), 1)
         self.accounts.open('shop2', Secret('tok-2'), 2)
         self.assertEqual(self.accounts.find_by_token(Secret('tok-2')).tenant_id, 'shop2')
+
+    def test_build_token_is_idempotent_and_unique_across_purposes(self):
+        self.accounts.open('cafe1', Secret('ops-1'), 200)
+        self.assertTrue(self.accounts.issue_build_token('cafe1', lambda: Secret('build-1')))
+        self.assertFalse(self.accounts.issue_build_token('cafe1', lambda: self.fail('already issued')))
+        self.assertEqual(self.accounts.find_by_token(Secret('build-1')).purpose, Purpose.BUILD)
+        self.assertEqual(self.accounts.find_by_token(Secret('ops-1')).purpose, Purpose.OPERATIONS)
+        with self.assertRaises(GatewayAccountExistsError):
+            self.accounts.open('shop2', Secret('build-1'), 200)
+        with self.assertRaises(GatewayAccountExistsError):
+            self.accounts.open('shop2', Secret('ops-2'), 200, build_token=Secret('ops-1'))
 
     def test_a_second_account_for_the_same_tenant_is_refused_and_the_first_token_still_works(self):
         self.accounts.open('cafe1', Secret('tok-1'), 5000)
@@ -106,6 +117,20 @@ class LedgerContract:
 
     def test_an_unknown_call_is_none(self):
         self.assertIsNone(self.ledger.get('nope'))
+
+    def test_only_settled_responses_of_the_same_tenant_and_purpose_confirm(self):
+        from saas.application.confirm_model_responses import ConfirmModelResponses
+        from saas.domain.model_usage import Purpose
+
+        self.record('mine')
+        self.record('other', tenant_id='cafe2')
+        for key in ('mine', 'other'):
+            self.ledger.change_call(key, lambda held: settle_call(
+                held, actual_micro_usd=1, input_tokens=1, output_tokens=1, response_id='resp_' + key))
+        confirm = ConfirmModelResponses(self.ledger)
+        refs = ('resp_mine', 'resp_other', 'resp_missing')
+        self.assertEqual(confirm.execute('cafe1', refs, purpose=Purpose.OPERATIONS), refs[1:])
+        self.assertEqual(confirm.execute('cafe1', refs, purpose=Purpose.BUILD), refs)
 
     def test_the_usage_of_every_tenant_is_listed_for_a_period_and_equals_the_usage_of_each(self):
         self.record('call-1', tenant_id='cafe1', reserve=100)

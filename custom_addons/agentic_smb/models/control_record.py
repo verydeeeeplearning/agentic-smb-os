@@ -16,9 +16,13 @@ from odoo.tools import SQL
 MODE = 'synthetic'
 TOOL = 'synthetic.spend'
 TARGET = 'synthetic-supplier'
-VERSION = '20.0.10.0.0'
+VERSION = '20.0.13.4.0'
 BOUNDARY = {'execution_mode': MODE, 'model': 'not_run', 'real_provider_called': False, 'accounting_posted': False, 'stock_moved': False}
 REQUEST_REF = ContextVar('smb_control_request', default=None)
+
+
+class IdempotencyConflict(ValidationError):
+    pass
 
 
 class ControlError(ValidationError):
@@ -129,7 +133,7 @@ class SmbControlRecord(models.AbstractModel):
     _rec_name = 'public_id'
 
     public_id = fields.Char(required=True, readonly=True, copy=False, index=True)
-    store_id = fields.Many2one('smb.store', required=True, readonly=True, ondelete='restrict', check_company=True, index=True)
+    store_id = fields.Many2one('smb.store', required=True, readonly=True, ondelete='restrict', check_company=True, index=True, string='사업장')
     company_id = fields.Many2one('res.company', required=True, readonly=True, ondelete='restrict', index=True)
 
     _public_unique = models.Constraint('UNIQUE(public_id)', 'The control reference must be unique.')
@@ -144,10 +148,12 @@ class SmbControlRecord(models.AbstractModel):
     def unlink(self):
         raise AccessError(self.env._('Control history cannot be deleted.'))
 
-    def _make(self, store, values):
+    def _make(self, store, values, *, public_id=None):
         # Private callers validate input and build scalar values after current store ACL checks.
+        if public_id and not self.env.su:
+            raise ControlError('record_reference_internal', 403)
         return super(SmbControlRecord, self.sudo()).create(dict(
-            values, public_id=str(uuid4()), store_id=store.id, company_id=store.company_id.id,
+            values, public_id=identifier(public_id) if public_id else str(uuid4()), store_id=store.id, company_id=store.company_id.id,
         )).with_env(self.env)
 
     def _set(self, values):
@@ -171,12 +177,15 @@ class SmbControlRecord(models.AbstractModel):
 
     def _event(self, kind, payload=None, goal=None, operation=None):
         metadata = dict(payload or {})
+        links = {}
         if goal:
             metadata.update(goal_revision=goal.revision, lease_epoch=goal.lease_epoch,
                             thread_ref=goal.runtime_thread_id, snapshot_ref=goal.deployment_snapshot_id.public_id)
+            links['goal_id'] = goal.id
+        if operation:
+            links['operation_id'] = operation.id
         return self.env['smb.control.event']._make(self.store_id, {
             'kind': kind, 'payload': metadata, 'actor_id': self.env.uid,
             'request_id': REQUEST_REF.get() or str(uuid4()),
-            'goal_id': goal.id if goal else False, 'operation_id': operation.id if operation else False,
-            'observed_at': now(self.env), 'module_version': VERSION,
+            'observed_at': now(self.env), 'module_version': VERSION, **links,
         })

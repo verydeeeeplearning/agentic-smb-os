@@ -1,18 +1,17 @@
 """What a restored database must equal, and what an upgrade must not lose.
 
-A fingerprint is a compact description of the data of one tenant database: the exact row count of every table, a content
-checksum of the tables that hold the tenant's own data, the installed modules, and the size of the file store. Two
-comparisons use it. A restore must give back exactly what was backed up. An upgrade changes views, menus and other
-module data on purpose, so it is only checked for losing rows of the tables that hold business data."""
+A fingerprint records table counts, tenant data checksums, installed modules, file store size, and counts of manual
+fields and models. A restore must give back what was backed up. An upgrade can change module data such as views and
+menus, but must preserve business rows, installed modules and manual definitions."""
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 # Tables whose rows an upgrade must never reduce. A trailing % means "every table that starts with this".
 DATA_TABLE_PATTERNS = ('smb_%', 'res_partner', 'res_users', 'res_company', 'sale_%', 'account_%', 'stock_%', 'purchase_%',
-                       'pos_%', 'product_%')
+                       'pos_%', 'product_%', 'x_%')
 # Tables whose content is compared bit for bit after a restore.
-CHECKSUM_TABLE_PATTERNS = ('smb_%', 'res_users', 'res_partner', 'ir_config_parameter', 'ir_module_module')
+CHECKSUM_TABLE_PATTERNS = ('smb_%', 'res_users', 'res_partner', 'ir_config_parameter', 'ir_module_module', 'x_%')
 
 
 def matches(table: str, patterns: Iterable[str]) -> bool:
@@ -32,15 +31,18 @@ class DataFingerprint:
     modules: frozenset[str]
     file_count: int
     file_bytes: int
+    custom_counts: Mapping[str, int] | None = None
 
     def to_dict(self) -> dict:
         return {'table_counts': dict(sorted(self.table_counts.items())), 'checksums': dict(sorted(self.checksums.items())),
-                'modules': sorted(self.modules), 'file_count': self.file_count, 'file_bytes': self.file_bytes}
+                'modules': sorted(self.modules), 'file_count': self.file_count, 'file_bytes': self.file_bytes,
+                'custom_counts': dict(self.custom_counts) if self.custom_counts is not None else None}
 
     @classmethod
     def from_dict(cls, data: Mapping) -> 'DataFingerprint':
+        counts = data.get('custom_counts')
         return cls(table_counts=dict(data['table_counts']), checksums=dict(data['checksums']), modules=frozenset(data['modules']),
-                   file_count=int(data['file_count']), file_bytes=int(data['file_bytes']))
+                   file_count=int(data['file_count']), file_bytes=int(data['file_bytes']), custom_counts=dict(counts) if counts is not None else None)
 
 
 def restore_differences(expected: DataFingerprint, actual: DataFingerprint) -> tuple[str, ...]:
@@ -56,10 +58,18 @@ def restore_differences(expected: DataFingerprint, actual: DataFingerprint) -> t
             found.append(f'table {table}: {before} rows in the backup, {after} after the restore')
     for table in sorted(set(expected.checksums) | set(actual.checksums)):
         before, after = expected.checksums.get(table), actual.checksums.get(table)
+        # Older manifests have no checksum for custom tables, but still record their row counts.
+        if before is None and expected.custom_counts is None and table.startswith('x_'):
+            continue
         if before is None or after is None:
             found.append(f'content checksum of table {table} exists on one side only')
         elif before != after:
             found.append(f'content of table {table} differs after the restore')
+    if expected.custom_counts is not None and actual.custom_counts is not None:
+        for kind in ('fields', 'models'):
+            before, after = expected.custom_counts[kind], actual.custom_counts[kind]
+            if before != after:
+                found.append(f'custom {kind}: {before} in the backup, {after} after the restore')
     if missing := sorted(expected.modules - actual.modules):
         found.append(f'modules missing after the restore: {", ".join(missing)}')
     if extra := sorted(actual.modules - expected.modules):
@@ -72,7 +82,7 @@ def restore_differences(expected: DataFingerprint, actual: DataFingerprint) -> t
 
 
 def loss_differences(before: DataFingerprint, after: DataFingerprint, patterns: Iterable[str] = DATA_TABLE_PATTERNS) -> tuple[str, ...]:
-    """What an upgrade lost: rows of a data table, a data table, or an installed module. Growth and new tables are not a loss."""
+    """Data rows, tables, manual definitions or modules lost during an upgrade."""
     patterns = tuple(patterns)
     found: list[str] = []
     for table in sorted(before.table_counts):
@@ -83,6 +93,11 @@ def loss_differences(before: DataFingerprint, after: DataFingerprint, patterns: 
             found.append(f'table {table} vanished ({rows_before} rows before)')
         elif rows_after < rows_before:
             found.append(f'table {table} lost rows: {rows_before} before, {rows_after} after')
+    if before.custom_counts is not None and after.custom_counts is not None:
+        for kind in ('fields', 'models'):
+            count_before, count_after = before.custom_counts[kind], after.custom_counts[kind]
+            if count_after < count_before:
+                found.append(f'custom {kind} lost: {count_before} before, {count_after} after')
     if gone := sorted(before.modules - after.modules):
         found.append(f'modules no longer installed: {", ".join(gone)}')
     return tuple(found)

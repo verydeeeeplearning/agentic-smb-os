@@ -57,6 +57,9 @@ class TestInventoryMonitorConcurrency(BaseCase):
             with registry.cursor() as cr:
                 for table in ('smb_control_request', 'smb_control_event'):
                     cr.execute(SQL('DELETE FROM %s WHERE store_id=%s', SQL.identifier(table), store_id))
+                cr.execute('UPDATE smb_config_item SET current_revision_id=NULL WHERE store_id=%s', [store_id])
+                for table in ('smb_config_revision', 'smb_config_item'):
+                    cr.execute(SQL('DELETE FROM %s WHERE store_id=%s', SQL.identifier(table), store_id))
                 cr.execute('UPDATE smb_replenishment_monitor_line SET current_task_id=NULL WHERE store_id=%s', [store_id])
                 cr.execute('UPDATE smb_replenishment_task SET monitor_line_id=NULL, budget_hold_id=NULL WHERE store_id=%s', [store_id])
                 for table in ('smb_replenishment_budget_hold', 'smb_replenishment_task', 'smb_replenishment_monitor_line',
@@ -64,6 +67,8 @@ class TestInventoryMonitorConcurrency(BaseCase):
                     cr.execute(SQL('DELETE FROM %s WHERE store_id=%s', SQL.identifier(table), store_id))
                 cr.execute('DELETE FROM smb_store_user_rel WHERE store_id=%s', [store_id])
                 cr.execute('DELETE FROM smb_store WHERE id=%s', [store_id])
+                cr.execute('DELETE FROM smb_role_assignment WHERE user_id = ANY(%s)', [user_ids])
+                cr.execute('DELETE FROM smb_role_template WHERE company_id=%s', [company_id])
                 env = api.Environment(cr, SUPERUSER_ID, {})
                 env['product.product'].browse(product_ids).unlink()
                 env['product.category'].browse(category_id).unlink()

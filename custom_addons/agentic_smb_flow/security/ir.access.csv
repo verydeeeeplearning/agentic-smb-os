@@ -1,0 +1,34 @@
+id,name,model_id,group_id/id,operation,domain
+flow_run_read,Workflow run read,smb.flow.run,agentic_smb.group_smb_user,r,
+flow_run_company,Workflow run company,smb.flow.run,,crud,"[('company_id','in',company_ids)]"
+flow_run_store,Workflow run store,smb.flow.run,,crud,"[('store_id.member_ids','in',[user.id])]"
+flow_step_read,Workflow step read,smb.flow.run.step,agentic_smb.group_smb_user,r,
+flow_step_company,Workflow step company,smb.flow.run.step,,crud,"[('company_id','in',company_ids)]"
+flow_step_store,Workflow step store,smb.flow.run.step,,crud,"[('store_id.member_ids','in',[user.id])]"
+flow_trigger_read,Workflow trigger read,smb.flow.trigger,agentic_smb.group_smb_manager,r,
+flow_trigger_company,Workflow trigger company,smb.flow.trigger,,crud,"[('company_id','in',company_ids)]"
+flow_trigger_store,Workflow trigger store,smb.flow.trigger,,crud,"[('store_id.member_ids','in',[user.id])]"
+flow_decision_read,Workflow decision read,smb.flow.decision,agentic_smb.group_smb_user,r,
+flow_decision_company,Workflow decision company,smb.flow.decision,,crud,"[('company_id','in',company_ids)]"
+flow_decision_store,Workflow decision store,smb.flow.decision,,crud,"[('store_id.member_ids','in',[user.id])]"
+flow_decision_wizard,Own workflow decision reason,smb.flow.decision.wizard,agentic_smb.group_smb_user,cru,
+flow_agent_live,Workflow agent runner,smb.flow.agent.run,agentic_smb.group_smb_worker,r,"[('flow_id.mode','=','live'), ('actor_id','=',user.id)]"
+flow_agent_trial,Workflow agent trial runner,smb.flow.agent.run,agentic_smb.group_smb_build_worker,r,"[('flow_id.mode','=','trial'), ('actor_id','=',user.id)]"
+flow_agent_company,Workflow agent company,smb.flow.agent.run,,crud,"[('company_id','in',company_ids)]"
+flow_agent_store,Workflow agent store,smb.flow.agent.run,,crud,"[('store_id.member_ids','in',[user.id])]"
+flow_agent_call_live,Workflow agent call runner,smb.flow.agent.call,agentic_smb.group_smb_worker,r,"[('run_id.flow_id.mode','=','live'), ('run_id.actor_id','=',user.id)]"
+flow_agent_call_trial,Workflow agent trial call runner,smb.flow.agent.call,agentic_smb.group_smb_build_worker,r,"[('run_id.flow_id.mode','=','trial'), ('run_id.actor_id','=',user.id)]"
+flow_agent_call_company,Workflow agent call company,smb.flow.agent.call,,crud,"[('company_id','in',company_ids)]"
+flow_agent_call_store,Workflow agent call store,smb.flow.agent.call,,crud,"[('store_id.member_ids','in',[user.id])]"
+flow_sheet,Workflow draft sheet,smb.flow.sheet,agentic_smb.group_smb_manager,crud,
+flow_sheet_step,Workflow draft step,smb.flow.sheet.step,agentic_smb.group_smb_manager,crud,
+flow_step_add,Add workflow step,smb.flow.step.add,agentic_smb.group_smb_manager,crud,
+flow_trial_wizard,Start workflow trial,smb.flow.trial.wizard,agentic_smb.group_smb_manager,crud,
+flow_start_wizard,Start workflow,smb.flow.start.wizard,agentic_smb.group_smb_manager,crud,
+flow_chat_read,Own workflow chat,smb.flow.chat,agentic_smb.group_smb_manager,r,"[('owner_id','=',user.id)]"
+flow_chat_company,Workflow chat company,smb.flow.chat,,crud,"[('company_id','in',company_ids)]"
+flow_chat_store,Workflow chat store,smb.flow.chat,,crud,"[('store_id.member_ids','in',[user.id])]"
+flow_chat_turn_read,Own workflow chat turn,smb.flow.chat.turn,agentic_smb.group_smb_manager,r,"[('owner_id','=',user.id)]"
+flow_chat_turn_company,Workflow chat turn company,smb.flow.chat.turn,,crud,"[('company_id','in',company_ids)]"
+flow_chat_turn_store,Workflow chat turn store,smb.flow.chat.turn,,crud,"[('store_id.member_ids','in',[user.id])]"
+ops_chat_wizard,Operations chat wizard,smb.ops.chat.wizard,agentic_smb.group_fn_owner,crud,

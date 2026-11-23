@@ -1,0 +1,16 @@
+.o_smb_flow_slot {
+    flex: 1 1 7.25rem;
+    min-width: 0;
+    max-width: 100%;
+}
+
+@media (max-width: 575.98px) {
+    .o_smb_flow_sheet .o_handle_cell {
+        display: none;
+    }
+
+    .o_smb_flow_sentence input,
+    .o_smb_flow_sentence select {
+        min-height: 2.75rem;
+    }
+}

@@ -14,8 +14,10 @@ from saas.domain.errors import (
     DependencyCycleError, DomainError, DuplicatePlanAppError, DuplicatePlanNameError, DuplicatePlanToolPackError,
     EmptyCatalogError, ModuleNotInstallableError, ReservedPlanNameError, UnknownModuleError, UnknownPlanError,
 )
+from saas.domain.gateway_account import BuildLimits
 
 ROOT_MODULE = 'base'
+LAB_MODULE = 'agentic_smb_lab'
 PACKAGE_PLAN = 'package'  # the plan name of a tenant whose contents come from a package; never a plan of the catalog
 
 
@@ -37,6 +39,7 @@ class PlanTier:
     name: str
     apps: tuple[str, ...]
     tool_packs: tuple[str, ...] = ()  # pack ids this plan switches on, in addition to those of the earlier plans
+    build_limits: BuildLimits = BuildLimits()
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,8 @@ class PlanCatalog:
                 raise DuplicatePlanNameError(tier.name)
             names.add(tier.name)
             for app in tier.apps:
+                if app == LAB_MODULE:
+                    raise ModuleNotInstallableError(app)
                 if app in owner:
                     raise DuplicatePlanAppError(f'{app} is in both {owner[app]} and {tier.name}')
                 owner[app] = tier.name
@@ -66,6 +71,12 @@ class PlanCatalog:
 
     def names(self) -> tuple[str, ...]:
         return tuple(tier.name for tier in self.tiers)
+
+    def build_limits_for(self, plan_name: str) -> BuildLimits:
+        for tier in self.tiers:
+            if tier.name == plan_name:
+                return tier.build_limits
+        raise UnknownPlanError(plan_name)
 
     def selected_apps(self, plan_name: str) -> tuple[str, ...]:
         apps: list[str] = []
@@ -93,6 +104,8 @@ class PlanChange:
 
 
 def _add_with_dependencies(name: str, manifests: Mapping[str, ModuleManifest], installed: set[str], visiting: list[str]) -> None:
+    if name == LAB_MODULE:
+        raise ModuleNotInstallableError(name)
     if name in installed:
         return
     if name in visiting:

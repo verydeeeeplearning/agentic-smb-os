@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from saas.domain.gateway_account import BuildLimits
 from saas.domain.plan import PlanCatalog, PlanTier
 
 
@@ -16,4 +17,6 @@ class JsonPlanCatalogReader:
 
     def load(self) -> PlanCatalog:
         data = json.loads(self._path.read_text(encoding='utf-8'))
-        return PlanCatalog(tuple(PlanTier(item['name'], tuple(item['apps']), tuple(item.get('tool_packs', ()))) for item in data['plans']))
+        return PlanCatalog(tuple(PlanTier(item['name'], tuple(item['apps']), tuple(item.get('tool_packs', ())),
+                                          BuildLimits.from_values(item.get('build_allowance_micro_usd'), item.get('build_cap_micro_usd')))
+                                 for item in data['plans']))

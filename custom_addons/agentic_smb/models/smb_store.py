@@ -8,7 +8,7 @@ from odoo.exceptions import AccessError, ValidationError
 
 class SmbStore(models.Model):
     _name = 'smb.store'
-    _description = 'SMB Store'
+    _description = '사업장'
     _check_company_auto = True
     _order = 'name, id'
 
@@ -50,7 +50,14 @@ class SmbStore(models.Model):
             values = dict(vals, public_id=str(uuid4()), revision=1)
             values['member_ids'] = [*vals.get('member_ids', []), Command.link(self.env.uid)]
             prepared.append(values)
-        return super().create(prepared)
+        stores = super().create(prepared)
+        self.env['smb.role.assignment']._link_new_stores(stores)
+        worker = self.env['res.users'].sudo().search([('login', '=', 'svc_build_worker')], limit=1)
+        if worker and worker.has_group('agentic_smb.group_smb_build_worker'):
+            eligible = stores.filtered(lambda store: store.company_id in worker.company_ids)
+            if eligible:
+                eligible.sudo().write({'member_ids': [Command.link(worker.id)]})
+        return stores
 
     def write(self, vals):
         self._require_manager()
@@ -63,20 +70,6 @@ class SmbStore(models.Model):
 
     def unlink(self):
         raise AccessError(self.env._('Archive stores instead of deleting them.'))
-
-    def action_run_foundation_check(self):
-        self.ensure_one()
-        check, _replayed = self.env['smb.foundation.check']._run_for_store(
-            self, idempotency_key=str(uuid4()), request_id=str(uuid4()),
-        )
-        return {
-            'type': 'ir.actions.act_window',
-            'name': self.env._('Foundation diagnostic'),
-            'res_model': 'smb.foundation.check',
-            'res_id': check.id,
-            'view_mode': 'form',
-            'target': 'current',
-        }
 
     def _require_manager(self):
         if not self.env.su and not self.env.user.has_group('agentic_smb.group_smb_manager'):

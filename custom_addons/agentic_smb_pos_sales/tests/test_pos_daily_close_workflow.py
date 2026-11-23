@@ -7,9 +7,10 @@ from unittest.mock import patch
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from odoo.addons.agentic_smb import schedule_rules, workflow_contract
+from odoo.addons.agentic_smb import workflow_contract
+from odoo.addons.agentic_smb.api.schedule import business_day_due_at
 from odoo.addons.agentic_smb.models import pack_compiler, pack_schedule
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 from odoo.tests import tagged
 
 from .test_pos_sales_pack import DRAFT, PACK, PackCommon
@@ -31,11 +32,13 @@ class TestPosDailyCloseWorkflow(PackCommon):
         return self.owner_env()['smb.agent.definition']._install_workflow(self.store, WORKFLOW, str(uuid4()))
 
     def verified(self, version, kind, subject=None):
-        run = self.new_run(subject, version).with_user(self.agent_worker)
-        run._begin(kind, {'sdk': 'fixture'}, str(uuid4()))
+        with patch.object(type(self.env['smb.pack.run']), '_new_decision_protocol', return_value=2):
+            run = self.new_run(subject, version).with_user(self.agent_worker)
+        run._begin(kind, {'sdk': 'fixture', 'decision_protocol': 2}, str(uuid4()))
         facts = self.read_both(run)
-        self.model_call(run)
-        draft = run._draft(DRAFT, self.note(facts), str(uuid4()))
+        choice = {'summary': self.note(facts)['summary']}
+        self.model_call(run, decision=choice)
+        draft = run._draft(DRAFT, choice, str(uuid4()))
         return run._finish('verified', {'verified': True, 'run_ref': run.public_id, 'draft_ref': draft.public_id,
                                         'facts_hash': run.facts_hash, 'evaluation': run._evaluate()})
 
@@ -95,7 +98,7 @@ class TestPosDailyCloseWorkflow(PackCommon):
         schedule = self.schedule_of(version)
         schedule._enable(str(uuid4()))
         day = self.local_day(NOON)
-        close = schedule_rules.business_day_due_at(day, self.store.timezone, 30)
+        close = business_day_due_at(day, self.store.timezone, 30)
         self.clock = close - timedelta(minutes=1)
         self.assertEqual(self.due(), [])
         self.clock = close
@@ -111,7 +114,7 @@ class TestPosDailyCloseWorkflow(PackCommon):
         schedule = self.schedule_of(version)
         self.clock = datetime.strptime(self.day_text, '%Y-%m-%d') + timedelta(hours=1)  # some time on the day of the fixture
         schedule._enable(str(uuid4()))
-        self.clock = schedule_rules.business_day_due_at(self.day_text, self.store.timezone, 30)
+        self.clock = business_day_due_at(self.day_text, self.store.timezone, 30)
         target = self.due()[0]['target']
         self.assertEqual(target, self.day_text)
         run = schedule.with_user(self.agent_worker)._start(target, str(uuid4()))
@@ -127,5 +130,5 @@ class TestPosDailyCloseWorkflow(PackCommon):
         self.assertEqual(shown.subject_line, f'영업일: {self.day_text} · 연결: {self.connection.sudo().name}')
         self.assertEqual(shown.display_name, f'{version.sudo().name} · {self.day_text}')
         self.assertEqual(run.subject['connection_ref'], self.connection.sudo().public_id)  # the stored subject keeps the reference
-        self.assertEqual(schedule.next_due_at, schedule_rules.business_day_due_at(
+        self.assertEqual(schedule.next_due_at, business_day_due_at(
             (datetime.strptime(self.day_text, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d'), self.store.timezone, 30))

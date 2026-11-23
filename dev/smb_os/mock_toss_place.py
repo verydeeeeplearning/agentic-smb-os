@@ -10,11 +10,9 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from toss_place import DIRECTORY, OPENAPI_VERSION, ORDER_STATES
+from toss_place import DIRECTORY, MOCK_ACCESS_KEY as ACCESS_KEY, MOCK_MERCHANT_REF as MERCHANT_REF, MOCK_SECRET_KEY as SECRET_KEY
+from toss_place import OPENAPI_VERSION, ORDER_STATES
 
-MERCHANT_REF = '420000000001'
-ACCESS_KEY = 'MOCK-ACCESS-I7'
-SECRET_KEY = 'MOCK-SECRET-I7'
 WINDOW_FROM = '2026-11-06T00:00:00Z'
 WINDOW_TO = '2026-11-07T00:00:00Z'
 SCENARIOS = ('normal', 'cancelled', 'auth_failure', 'rate_limited', 'unavailable', 'partial_page_failure',

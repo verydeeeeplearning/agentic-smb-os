@@ -8,7 +8,7 @@
                   decoration-danger="status == 'failed'" decoration-muted="status == 'stopped'">
                 <field name="status" column_invisible="1"/>
                 <field name="create_date" string="만든 시각"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <field name="workflow_name" string="Workflow"/>
                 <field name="subject_line" string="대상"/>
                 <field name="headline" string="초안 요약"/>
@@ -38,7 +38,7 @@
                     </div>
                     <group>
                         <group string="실행">
-                            <field name="store_id" string="매장"/>
+                            <field name="store_id" string="사업장"/>
                             <field name="workflow_name" string="Workflow"/>
                             <field name="version_id" string="버전 식별자"/>
                             <field name="pack_title" string="도구 묶음"/>
@@ -70,14 +70,14 @@
         <field name="arch" type="xml">
             <search string="Agent 실행 기록">
                 <field name="version_id" string="Workflow" filter_domain="[('version_id.name', 'ilike', self)]"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <filter name="verified" string="검증 완료" domain="[('status', '=', 'verified')]"/>
                 <filter name="unfinished" string="대기 또는 실행 중" domain="[('status', 'in', ('pending', 'running'))]"/>
                 <filter name="not_verified" string="실패 또는 중단" domain="[('status', 'in', ('failed', 'stopped'))]"/>
                 <separator/>
                 <filter name="real_model" string="실제 모델" domain="[('execution_kind', '=', 'real')]"/>
                 <group>
-                    <filter name="by_store" string="매장" context="{'group_by': 'store_id'}"/>
+                    <filter name="by_store" string="사업장" context="{'group_by': 'store_id'}"/>
                     <filter name="by_status" string="상태" context="{'group_by': 'status'}"/>
                 </group>
             </search>
@@ -92,5 +92,5 @@
             <p>Workflow가 실행되면 읽은 사실, 초안 내용, 평가 결과가 이곳에 기록됩니다. 이 화면은 기록을 보여 주기만 하며 실행을 시작하거나 변경하지 않습니다.</p>
         </field>
     </record>
-    <menuitem id="smb_pack_run_menu" name="Agent 실행 기록" parent="agentic_smb_menu_root" action="smb_pack_run_action" sequence="17"/>
+    <menuitem id="smb_pack_run_menu" name="Agent 실행 기록" parent="menu_admin" action="smb_pack_run_action" sequence="30"/>
 </odoo>

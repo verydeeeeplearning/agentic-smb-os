@@ -132,7 +132,7 @@
     <record id="pos_sales_reconcile_intake_form" model="ir.ui.view">
         <field name="name">smb.pos.sales.reconcile.intake.form</field><field name="model">smb.pos.sales.reconcile.intake</field>
         <field name="arch" type="xml"><form string="영업일 대조 실행">
-            <div class="alert alert-info" role="status">선택한 영업일에 생성된 공급자 POS 주문을, 그 주문으로 만든 판매 주문과 주문 단위로 비교하고 결과를 기록합니다. 주문, 판매 주문, 재고, 회계 전표는 변경하지 않습니다. 영업일은 매장의 시간대를 기준으로 합니다.</div>
+            <div class="alert alert-info" role="status">선택한 영업일에 생성된 공급자 POS 주문을, 그 주문으로 만든 판매 주문과 주문 단위로 비교하고 결과를 기록합니다. 주문, 판매 주문, 재고, 회계 전표는 변경하지 않습니다. 영업일은 사업장의 시간대를 기준으로 합니다.</div>
             <group><field name="connection_id" options="{'no_create': True, 'no_open': True}"/><field name="business_date"/><field name="request_key" invisible="1"/></group>
             <footer><button name="action_apply" type="object" string="대조 실행" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
         </form></field>
@@ -169,15 +169,15 @@
         <field name="help" type="html"><p class="o_view_nocontent_empty_folder">수집한 POS 주문이 없습니다</p><p>주문 수집을 실행하면 공급자 POS의 주문과 반영 준비 상태가 여기에 표시됩니다.</p></field></record>
     <record id="pos_sales_item_action" model="ir.actions.act_window"><field name="name">POS 상품과 대응</field><field name="res_model">smb.pos.sales.item</field><field name="view_mode">list,form</field><field name="context">{'search_default_listed': 1}</field>
         <field name="help" type="html"><p class="o_view_nocontent_empty_folder">수집한 POS 상품이 없습니다</p><p>상품 목록 수집을 실행하면 공급자 POS의 상품이 여기에 표시되고, 각 상품 코드를 Odoo 상품과 대응할 수 있습니다.</p></field></record>
-    <record id="pos_sales_mapping_action" model="ir.actions.act_window"><field name="name">상품 대응 이력</field><field name="res_model">smb.pos.sales.mapping</field><field name="view_mode">list</field><field name="context">{'search_default_active': 1}</field>
+    <record id="pos_sales_mapping_action" model="ir.actions.act_window"><field name="name">상품 대응 이력</field><field name="res_model">smb.rule.alias</field><field name="view_mode">list,form</field><field name="context">{}</field><field name="domain">[('source_kind', '=', 'pos_item_code')]</field>
         <field name="help" type="html"><p class="o_view_nocontent_empty_folder">정한 상품 대응이 없습니다</p><p>'POS 상품과 대응' 화면에서 상품 코드마다 Odoo 상품을 선택합니다.</p></field></record>
     <record id="pos_sales_receipt_action" model="ir.actions.act_window"><field name="name">판매 주문 반영 기록</field><field name="res_model">smb.pos.sales.receipt</field><field name="view_mode">list,form</field>
         <field name="help" type="html"><p class="o_view_nocontent_empty_folder">판매 주문으로 반영한 POS 주문이 없습니다</p><p>'POS 주문'에서 반영 가능한 주문을 반영하면 만들어진 판매 주문과 출고가 여기에 기록됩니다.</p></field></record>
     <record id="pos_sales_sync_action" model="ir.actions.act_window"><field name="name">주문·상품 수집 기록</field><field name="res_model">smb.pos.sales.sync</field><field name="view_mode">list,form</field></record>
-    <menuitem id="pos_sales_order_menu" name="POS 주문" parent="agentic_smb.smb_operations_menu" action="pos_sales_order_action" sequence="40"/>
-    <menuitem id="pos_sales_receipt_menu" name="판매 주문 반영 기록" parent="agentic_smb.smb_operations_menu" action="pos_sales_receipt_action" sequence="45"/>
-    <menuitem id="pos_sales_reconcile_menu" name="일 매출 대조" parent="agentic_smb.smb_operations_menu" action="pos_sales_reconcile_action" sequence="47"/>
-    <menuitem id="pos_sales_item_menu" name="POS 상품과 대응" parent="agentic_smb.smb_operations_menu" action="pos_sales_item_action" sequence="50"/>
-    <menuitem id="pos_sales_mapping_menu" name="상품 대응 이력" parent="agentic_smb.smb_operations_menu" action="pos_sales_mapping_action" sequence="60"/>
-    <menuitem id="pos_sales_sync_menu" name="주문·상품 수집 기록" parent="agentic_smb.smb_operations_menu" action="pos_sales_sync_action" sequence="70"/>
+    <menuitem id="pos_sales_order_menu" name="POS 주문" parent="agentic_smb.menu_sales" action="pos_sales_order_action" sequence="20" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="pos_sales_receipt_menu" name="판매 주문 반영 기록" parent="agentic_smb.menu_sales" action="pos_sales_receipt_action" sequence="30" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="pos_sales_reconcile_menu" name="일 매출 대조" parent="agentic_smb.menu_sales" action="pos_sales_reconcile_action" sequence="10" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="pos_sales_item_menu" name="상품 대응" parent="agentic_smb.menu_data" action="pos_sales_item_action" sequence="10" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="pos_sales_mapping_menu" name="상품 대응 이력" parent="agentic_smb.menu_data" action="pos_sales_mapping_action" sequence="20" groups="agentic_smb.group_smb_manager"/>
+    <menuitem id="pos_sales_sync_menu" name="주문·상품 수집 기록" parent="agentic_smb.menu_sales" action="pos_sales_sync_action" sequence="40" groups="agentic_smb.group_smb_manager"/>
 </odoo>

@@ -5,6 +5,7 @@
 from uuid import uuid4
 
 from odoo import Command
+from odoo.addons.agentic_smb import decision_protocol as protocol
 from odoo.addons.agentic_smb.models import pack_compiler
 
 PACK = 'sales.settlement'
@@ -53,26 +54,38 @@ def note(facts):
             'evidence_refs': [policy['evidence_ref'], reconciliation['evidence_ref']]}
 
 
-def pending_effect(scenario):
+def finish_fixture(version, scenario, kind):
     connection = env['smb.connector.connection'].with_user(owner).with_context(allowed_company_ids=[company.id]).create(
         {'name': 'Owner screen POS ' + scenario, 'store_id': store.id, 'external_store_id': uuid4().hex})
     env['smb.synthetic.pos.scenario'].with_user(owner).create({'connection_id': connection.id, 'scenario': scenario}).action_run()
     run = owner_env['smb.pack.run']._new(version, {'connection_ref': connection.public_id}, str(uuid4())).with_user(clerk)
-    run._begin('stub', {'sdk': 'fixture'}, str(uuid4()))
+    run._begin(kind, {'sdk': 'fixture', protocol.SDK_KEY: protocol.CURRENT}, str(uuid4()))
     facts = {key: run._read_tool(key, str(uuid4())) for key in (POLICY, RECONCILIATION)}
     call = run._reserve(str(uuid4()))
     run._log('model.input', {'call_ref': call.public_id, 'messages': [[{'role': 'human', 'content': 'Explicit fixture, not a model.'}]]}, str(uuid4()))
     call.with_user(clerk)._settle(200, 80, 'fixture-' + uuid4().hex)
-    run._log('model.output', {'call_ref': call.public_id, 'response_id': call.provider_response_id, 'input_tokens': 200, 'output_tokens': 80}, str(uuid4()))
-    saved = run._draft(DRAFT, note(facts), str(uuid4()))
+    decision = note(facts)
+    output = {'call_ref': call.public_id, 'response_id': call.provider_response_id, 'input_tokens': 200, 'output_tokens': 80}
+    if run.decision_protocol == protocol.CURRENT:
+        decision = {'summary': decision['summary']}
+        output['message'] = {'role': 'ai', 'tool_calls': [{'name': 'PackDecision', 'args': decision}]}
+    run._log('model.output', output, str(uuid4()))
+    saved = run._draft(DRAFT, decision, str(uuid4()))
     result = {'verified': True, 'run_ref': run.public_id, 'draft_ref': saved.public_id, 'facts_hash': run.facts_hash, 'evaluation': run._evaluate()}
     run._finish('verified', result)
+    return saved
+
+
+def pending_effect(scenario):
+    saved = finish_fixture(version, scenario, 'stub')
     effect = env['smb.pack.effect'].sudo().search([('draft_id', '=', saved.id)])
     if len(effect) != 1 or effect.status != 'pending':
         raise RuntimeError('no pending effect request for %s' % scenario)
     return effect.public_id
 
 
+finish_fixture(version, next(iter(DATA['effects'].values())), 'real')
+version = report._publish()
 refs = {name: pending_effect(scenario) for name, scenario in DATA['effects'].items()}
 env.cr.commit()
 emit({'store_ref': store.public_id, 'refs': refs})

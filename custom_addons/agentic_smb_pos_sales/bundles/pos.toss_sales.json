@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "bundle_id": "pos.toss_sales",
+  "title": "토스 POS 매출 반영",
+  "version": 1,
+  "core_api": 1,
+  "modules": [
+    "agentic_smb_pos_sales"
+  ],
+  "covers": [
+    "pos_sales",
+    "sales_close"
+  ],
+  "tool_packs": [
+    "pos.sales"
+  ],
+  "connectors": [
+    "toss_place"
+  ],
+  "workflows": [
+    "pos.daily_close"
+  ],
+  "requires": [
+    "sales.orders",
+    "inventory.stock"
+  ],
+  "setup": [
+    "company_currency_krw",
+    "warehouse"
+  ],
+  "facts": [
+    "catalog_collections",
+    "order_collections",
+    "reconciled_days"
+  ],
+  "preparations": [
+    {
+      "name": "pos_sales_day",
+      "label": "POS 주문 수집, 판매 주문 반영, 일 매출 대조"
+    }
+  ],
+  "services": [
+    {
+      "workload": "pack-schedules",
+      "role": "control_worker",
+      "optional_roles": [
+        "operations_worker"
+      ],
+      "requires_workflows": true
+    }
+  ],
+  "decision_sources": [
+    "pos.unmapped_product"
+  ],
+  "checks": [
+    {
+      "name": "collect_account_joined",
+      "rule": "role_member",
+      "role": "operations_worker",
+      "lacking": "{login} is not a member of"
+    },
+    {
+      "name": "connection_registered",
+      "rule": "at_least",
+      "fact": "connections",
+      "value": 1,
+      "lacking": "no provider connection registered by the operator in"
+    },
+    {
+      "name": "catalog_collected",
+      "rule": "at_least",
+      "fact": "catalog_collections",
+      "value": 1,
+      "lacking": "no complete catalog collection in"
+    },
+    {
+      "name": "orders_collected",
+      "rule": "at_least",
+      "fact": "order_collections",
+      "value": 1,
+      "lacking": "no complete order collection in"
+    },
+    {
+      "name": "day_reconciled",
+      "rule": "at_least",
+      "fact": "reconciled_days",
+      "value": 1,
+      "lacking": "no reconciliation of a completely collected day in"
+    }
+  ]
+}

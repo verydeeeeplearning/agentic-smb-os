@@ -1,11 +1,11 @@
 from odoo import http
 from odoo.http import request
 
-from .control import ControlController
+from ..api.http import BundleController
 from ..models.control_record import ControlError, identifier
 
 
-class AuthoringController(ControlController):
+class AuthoringController(BundleController):
     @http.route('/smb/v1/authoring/requests/<string:reference>/<string:action>', type='jsonrpc', auth='bearer', bearer_scope='smb_control', methods=['POST'])
     def authoring_worker(self, reference, action, **body):
         def execute():

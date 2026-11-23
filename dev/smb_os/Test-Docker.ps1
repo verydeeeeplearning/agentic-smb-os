@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('agentic_smb', 'agentic_smb,agentic_smb_replenishment')]
+    [ValidatePattern('\A(?-i:agentic_smb(?:_[a-z0-9_]+)?(?:,agentic_smb(?:_[a-z0-9_]+)?)*)\z')]
     [string] $Modules = 'agentic_smb'
 )
 $ErrorActionPreference = 'Stop'

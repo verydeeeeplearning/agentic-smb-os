@@ -2,7 +2,7 @@
 
 from odoo.exceptions import AccessError
 
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 
 from .common import ReplenishmentCommon
 from .test_portfolio_run import PortfolioFixture

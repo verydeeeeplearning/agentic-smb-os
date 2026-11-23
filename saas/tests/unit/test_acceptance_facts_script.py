@@ -91,11 +91,18 @@ class _Records:
     def _registration_counts(self, store):
         return self.env.registered[store.id]  # a KeyError for a store the fake knows nothing of, like a module that is not installed
 
+    def _pos_projection_warehouse(self, company):
+        assert self.model == 'smb.provider.connection'
+        self.env.projected_companies.append(company.id)
+        return self.env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
+
 
 class _Env:
-    def __init__(self, stores, rows, registered=None, records=None, missing=()):
+    def __init__(self, stores, rows, registered=None, records=None, missing=(), translations=None):
         self.stores, self.rows, self.statements, self.registered = stores, rows, [], registered or {}
         self.records, self.missing = records or {}, tuple(missing)  # `missing`: models of a module that is not installed
+        self.projected_companies = []
+        self.translations = translations or {}
         self.cr = types.SimpleNamespace(execute=self.statements.append, savepoint=self._savepoint)
 
     @staticmethod
@@ -107,6 +114,13 @@ class _Env:
         if model in self.missing:
             raise KeyError(model)
         return _Records(self, model)
+
+    def __contains__(self, model):
+        return model not in self.missing and (model in self.records or model in self.rows)
+
+    def ref(self, xmlid):
+        assert xmlid == 'base.menu_administration'
+        return types.SimpleNamespace(_get_stored_translations=lambda _field: self.translations)
 
 
 def _store(store_id, members, company=1):
@@ -130,9 +144,9 @@ ROWS = {'smb.provider.connection': [
 ]}
 
 
-def run_script(providers, registered=None, records=None, missing=()):
+def run_script(providers, registered=None, records=None, missing=(), steps=(), translations=None):
     registered = {1: {'environments': 1, 'monitors': 1}, 2: {'environments': 0, 'monitors': 0}} if registered is None else registered
-    env = _Env([_store(1, ['owner', 'svc']), _store(2, ['owner'], company=2)], ROWS, registered, records, missing)
+    env = _Env([_store(1, ['owner', 'svc']), _store(2, ['owner'], company=2)], ROWS, registered, records, missing, translations)
     tool_pack = types.ModuleType('odoo.addons.agentic_smb.models.tool_pack')
     tool_pack.enabled_packs = lambda _env: types.SimpleNamespace(packs=[])
     fakes = {'odoo': types.ModuleType('odoo'), 'odoo.addons': types.ModuleType('odoo.addons'),
@@ -140,7 +154,7 @@ def run_script(providers, registered=None, records=None, missing=()):
              'odoo.addons.agentic_smb.models': types.ModuleType('odoo.addons.agentic_smb.models'),
              'odoo.addons.agentic_smb.models.tool_pack': tool_pack}
     printed = []
-    namespace = {'env': env, 'DATA': {'steps': [], 'workflows': [], 'providers': providers}, 'emit': printed.append}
+    namespace = {'env': env, 'DATA': {'steps': steps, 'workflows': [], 'providers': providers}, 'emit': printed.append}
     source = (SCRIPTS / 'acceptance_facts.py').read_text(encoding='utf-8')
     with mock.patch.dict(sys.modules, fakes):
         exec(compile(source, 'acceptance_facts.py', 'exec'), namespace)
@@ -149,6 +163,24 @@ def run_script(providers, registered=None, records=None, missing=()):
 
 
 class AcceptanceFactsScriptTest(unittest.TestCase):
+    def test_korean_setup_requires_an_active_language_menu_translation_and_localized_people(self):
+        owner = {'active': True, 'share': False, 'login': 'owner', 'lang': 'ko_KR', 'tz': 'Asia/Seoul'}
+        service = dict(owner, login='svc_worker', lang='en_US', tz='UTC')
+        inactive = dict(service, active=False, login='former_employee')
+        portal = dict(service, share=True, login='customer')
+        for active, translated, language, zone, expected in (
+            (True, True, 'ko_KR', 'Asia/Seoul', True), (False, True, 'ko_KR', 'Asia/Seoul', False),
+            (True, False, 'ko_KR', 'Asia/Seoul', False), (True, True, 'en_US', 'Asia/Seoul', False),
+            (True, True, 'ko_KR', 'UTC', False),
+        ):
+            with self.subTest(active=active, translated=translated, language=language, zone=zone):
+                records = {'res.lang': [{'code': 'ko_KR', 'active': active}],
+                           'res.users': [dict(owner, lang=language, tz=zone), service, inactive, portal]}
+                env, result = run_script([], records=records, steps=('korean_language',),
+                                         translations={'ko_KR': '설정'} if translated else {'en_US': 'Settings'})
+                self.assertEqual(result['setup'], {'korean_language': expected})
+                self.assertEqual(env.statements, ['SET TRANSACTION READ ONLY'])
+
     def test_the_script_counts_for_each_store_and_provider_only_connections_that_read_the_real_store_with_keys_the_control_plane_keeps(self):
         env, result = run_script(['sample_pos', 'toss_place'])
         self.assertEqual(env.statements, ['SET TRANSACTION READ ONLY'])
@@ -190,8 +222,8 @@ def _environment(store_id, warehouse, product, company=1, mode='customer_erp'):
     return {'store_id': store_id, 'mode': mode, 'company_id': _company(company), 'warehouse_id': types.SimpleNamespace(id=warehouse), 'product_id': product}
 
 
-def _mapping(store_id, product, status='active'):
-    return {'store_id': store_id, 'status': status, 'product_id': product}
+def _mapping(store_id, product, status='confirmed'):
+    return {'store_id': store_id, 'source_kind': 'pos_item_code', 'status': status, 'product_id': product}
 
 
 def _link(by_store):
@@ -213,9 +245,14 @@ class PosLinkFactsTest(unittest.TestCase):
         self.assertEqual(env.statements, ['SET TRANSACTION READ ONLY'])
         return result, {store['store_ref']: store for store in result['stores']}
 
+    def test_acceptance_uses_the_connection_models_projection_warehouse(self):
+        records = {'stock.warehouse': WAREHOUSES}
+        env, _result = run_script([], records=records)
+        self.assertEqual(env.projected_companies, [1, 2])
+
     def test_a_store_whose_environments_use_the_first_warehouse_of_the_company_and_map_products_that_hold_stock_has_no_fault(self):
         records = {'stock.warehouse': WAREHOUSES, 'smb.replenishment.environment': [_environment(1, 1, BEANS), _environment(1, 1, MILK, company=1)],
-                   'smb.pos.sales.mapping': [_mapping(1, BEANS), _mapping(1, MILK)]}
+                   'smb.rule.alias': [_mapping(1, BEANS), _mapping(1, MILK)]}
         result, by_store = self.run_link(records)
         self.assertEqual(_link(result['stores']), {'store-1': (0, 0), 'store-2': (0, 0)})
         self.assertEqual(result['unread'], {})
@@ -240,16 +277,16 @@ class PosLinkFactsTest(unittest.TestCase):
         records = {'stock.warehouse': WAREHOUSES,
                    'smb.replenishment.environment': [_environment(1, 1, SERVICE), _environment(1, 1, FOREIGN), _environment(1, 1, SHARED),
                                                      _environment(1, 1, BEANS)],
-                   'smb.pos.sales.mapping': [_mapping(1, SERVICE), _mapping(1, FOREIGN), _mapping(1, SHARED), _mapping(1, BEANS)]}
+                   'smb.rule.alias': [_mapping(1, SERVICE), _mapping(1, FOREIGN), _mapping(1, SHARED), _mapping(1, BEANS)]}
         self.assertEqual(_link(self.run_link(records)[0]['stores'])['store-1'], (0, 2))  # the service and the product of company 2
 
     def test_a_product_nobody_maps_a_retired_mapping_and_a_mapping_of_another_store_are_not_faults(self):
         records = {'stock.warehouse': WAREHOUSES, 'smb.replenishment.environment': [_environment(1, 1, SERVICE), _environment(1, 1, FOREIGN)],
-                   'smb.pos.sales.mapping': [_mapping(1, SERVICE, status='retired'), _mapping(2, FOREIGN)]}
+                   'smb.rule.alias': [_mapping(1, SERVICE, status='retired'), _mapping(2, FOREIGN)]}
         self.assertEqual(_link(self.run_link(records)[0]['stores'])['store-1'], (0, 0))
 
     def test_a_database_without_the_modules_reports_nothing_and_names_what_could_not_be_read(self):
-        for missing in (('smb.pos.sales.mapping',), ('smb.replenishment.environment',), ('stock.warehouse',)):
+        for missing in (('smb.rule.alias',), ('smb.replenishment.environment',), ('stock.warehouse',)):
             with self.subTest(missing=missing):
                 result, by_store = self.run_link({}, missing=missing)
                 self.assertEqual(_link(result['stores']), {'store-1': (None, None), 'store-2': (None, None)})

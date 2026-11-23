@@ -1,0 +1,9 @@
+id,name,model_id,group_id/id,operation,domain
+rule_alias_read,Rule alias read,smb.rule.alias,agentic_smb.group_smb_user,r,
+rule_alias_scope,Rule alias scope,smb.rule.alias,,crud,"[('company_id','in',company_ids),('store_id.member_ids','in',[user.id])]"
+rule_unit_read,Rule unit read,smb.rule.unit,agentic_smb.group_smb_user,r,
+rule_unit_scope,Rule unit scope,smb.rule.unit,,crud,"[('company_id','in',company_ids),('store_id.member_ids','in',[user.id])]"
+rule_value_read,Rule value read,smb.rule.value,agentic_smb.group_smb_user,r,
+rule_value_scope,Rule value scope,smb.rule.value,,crud,"[('company_id','in',company_ids),('store_id.member_ids','in',[user.id])]"
+rule_draft_wizard,Rule draft wizard,smb.rule.draft.wizard,agentic_smb.group_smb_user,crud,
+rule_money_confirmation,Money rule confirmation,smb.rule.money.confirm,agentic_smb.group_fn_owner,crud,

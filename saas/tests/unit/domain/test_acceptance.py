@@ -34,9 +34,12 @@ def spec(*bundles, **options):
 
 
 def store(name='Seongsu 1', **changes):
-    good = StoreFacts(store_ref='store-' + name, name=name, managers=1, members=MEMBERS, connections=1, catalog_collections=1,
-                      order_collections=1, reconciled_days=1, workflows={CLOSE: DELIVERED},
-                      live_connections={'toss_place': 1, 'sample_pos': 1})
+    counts = dict(connections=1, catalog_collections=1, order_collections=1, reconciled_days=1)
+    for name_of_count in (*counts, 'replenishment_environments', 'replenishment_monitors', 'pos_warehouse_mismatches', 'pos_product_faults'):
+        if name_of_count in changes:
+            counts[name_of_count] = changes.pop(name_of_count)
+    good = StoreFacts(store_ref='store-' + name, name=name, managers=1, members=MEMBERS, workflows={CLOSE: DELIVERED},
+                      live_connections={'toss_place': 1, 'sample_pos': 1}, counts=counts)
     return replace(good, **changes)
 
 
@@ -208,6 +211,15 @@ class JudgeTest(JudgeCase):
                 self.assertEqual(judged['pos.toss_sales:setup_done'].verdict, expected)
                 self.assertIn('company_currency_krw', judged['pos.toss_sales:setup_done'].detail)
         self.assertEqual(self.verdicts(facts(setup={'warehouse': True}))['inventory.stock:setup_done'], PASSED)
+
+
+    def test_korean_setup_is_judged_from_the_read_only_facts(self):
+        catalog = BundleCatalog((replace(CORE, setup=('korean_language',)),))
+        items = acceptance_items(catalog, spec('platform.core'))
+        item = next(item for item in items if item.key == 'platform.core:setup_done')
+        self.assertEqual(item.expects, ('korean_language',))
+        for setup, verdict in (({}, UNKNOWN), ({'korean_language': False}, FAILED), ({'korean_language': True}, PASSED)):
+            self.assertEqual(judge((item,), facts(setup=setup), LOGINS)[0].verdict, verdict)
 
 
 class StoreChecksTest(JudgeCase):

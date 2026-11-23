@@ -16,7 +16,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from i3_worker import RUNTIME_DSN
-from replenishment_schema import ReplenishmentDecision
+from replenishment_schema import ReplenishmentDecision, recorded_choice
 from replenishment_worker import ReplenishmentClient, SERIALIZER, source_versions
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +105,7 @@ def tool_content(payload):
 def verify_run(db, run, task, environment):
     assert run['status'] == 'verified' and run['execution_kind'] == 'real'
     decision = run['result']
+    choice_name, choice = recorded_choice(run)
     assert ReplenishmentDecision.model_validate(decision).model_dump() == decision
     assert decision['task_ref'] == task['public_id'] and decision['facts_hash'] == run['facts_hash'] == digest(run['facts'])
     assert '가상' in decision['summary'] and set(decision['evidence_refs']) == {task['public_id'], environment['public_id']}
@@ -175,9 +176,9 @@ def verify_run(db, run, task, environment):
     else:
         assert decision['action'] == 'fail' and decision['quantity'] == '0' and decision['arrival_ref'] is None
         assert facts['inventory']['new_order_qty'] * int(facts['policy']['unit_price_minor']) > int(facts['policy']['max_purchase_minor'])
-    proposals = [tool['args'] for output in outputs for tool in output['message']['tool_calls'] if tool['name'] == 'ReplenishmentDecision']
+    proposals = [tool['args'] for output in outputs for tool in output['message']['tool_calls'] if tool['name'] == choice_name]
     assert proposals.count(decision) == 1
-    assert any(item['kind'] == 'decision' and item['payload'] == decision for item in items)
+    assert any(item['kind'] == 'decision' and item['payload'] == choice for item in items)
     receipt = run['effect_receipt']
     assert receipt['run_ref'] == run['public_id'] and receipt['task_ref'] == task['public_id']
     assert receipt['action'] == decision['action'] and receipt['facts_before_hash'] == run['facts_hash']
@@ -196,9 +197,10 @@ def verify_run(db, run, task, environment):
         assert crash_before and not crash_after and decision['action'] == 'fail' and len(calls) == 4
         assert marker['payload']['code'] == 'purchase_budget_exhausted'
         rejected, accepted = proposals
-        assert accepted == decision and rejected['action'] == 'order' and rejected['quantity'] == '10'
-        assert rejected['task_ref'] == decision['task_ref'] and rejected['facts_hash'] == decision['facts_hash']
-        assert rejected['evidence_refs'] == decision['evidence_refs'] and rejected['arrival_ref'] is None
+        assert accepted == choice and rejected['action'] == 'order' and rejected['quantity'] == '10'
+        if choice_name == 'ReplenishmentDecision':
+            assert all(rejected[key] == decision[key] for key in ('task_ref', 'facts_hash', 'evidence_refs'))
+        assert rejected['arrival_ref'] is None
         required_cost = int(rejected['quantity']) * int(facts['policy']['unit_price_minor'])
         assert int(rejected['quantity']) == facts['inventory']['new_order_qty'] and required_cost > int(facts['policy']['max_purchase_minor'])
         assert '초과' in rejected['summary'] and '실패' in rejected['summary'], 'Preserve the original contradictory action and explanation'
@@ -232,7 +234,7 @@ def verify_run(db, run, task, environment):
             'preapply_snapshot': evidence(preapply_path), 'server_rejection_log': evidence(rejected_log),
             'first_recovery_exit_code': 1, 'corrected_recovery_exit_code': 0}
     else:
-        assert proposals == [decision]
+        assert proposals == [choice]
     if crash_after:
         apply_starts = [sid for sid, start in starts.items() if start['name'] == 'apply_replenishment_decision']
         assert len(apply_starts) == 1 and not any(end['sdk_run_id'] in apply_starts for end in ends)
@@ -258,15 +260,15 @@ def verify_run(db, run, task, environment):
         checkpoint = saver.get_tuple({'configurable': {'thread_id': run['thread_ref']}})
         assert checkpoint and not checkpoint.checkpoint.get('pending_sends')
         checkpoint_decision = checkpoint.checkpoint['channel_values']['structured_response']
-        assert isinstance(checkpoint_decision, ReplenishmentDecision), 'Official checkpoint must restore the stable typed decision'
-        assert checkpoint_decision.model_dump() == decision
+        assert type(checkpoint_decision).__name__ == choice_name, 'Official checkpoint must restore the stable typed decision'
+        assert checkpoint_decision.model_dump() == choice
         checkpoint_id = checkpoint.config['configurable']['checkpoint_id']
         if correction:
             persisted = [item['payload'] for item in items if item['kind'] == 'checkpoint' and item['payload'].get('phase') == 'decision_persisted']
             assert len(persisted) == 2
             original = saver.get_tuple({'configurable': {'thread_id': run['thread_ref'], 'checkpoint_id': persisted[0]['checkpoint_id']}})
             original_decision = original.checkpoint['channel_values']['structured_response']
-            assert isinstance(original_decision, ReplenishmentDecision) and original_decision.model_dump() == correction['rejected_decision']
+            assert type(original_decision).__name__ == choice_name and original_decision.model_dump() == correction['rejected_decision']
             assert persisted[1]['checkpoint_id'] == checkpoint_id and persisted[0]['checkpoint_id'] != checkpoint_id
             correction.update(rejected_checkpoint_id=persisted[0]['checkpoint_id'], accepted_checkpoint_id=checkpoint_id)
     return {'run_ref': run['public_id'], 'task_ref': task['public_id'], 'goal_thread_ref': task['goal_thread_ref'],

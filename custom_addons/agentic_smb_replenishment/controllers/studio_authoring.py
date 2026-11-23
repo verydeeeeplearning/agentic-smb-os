@@ -1,15 +1,15 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.agentic_smb.controllers.control import ControlController
-from odoo.addons.agentic_smb.models.control_record import ControlError, identifier, role
+from odoo.addons.agentic_smb.api.http import BundleController
+from odoo.addons.agentic_smb.api.records import ControlError, identifier, role
 from ..models.studio import WORKER
 
 BOUNDARY = {'mode': 'draft_only', 'publication_allowed': False,
             'external_supplier_contacted': False, 'real_payment': False}
 
 
-class InventoryAuthoringController(ControlController):
+class InventoryAuthoringController(BundleController):
     @http.route('/smb/v1/replenishment/authoring/queue/read', type='jsonrpc', auth='bearer',
                 bearer_scope='smb_replenishment', methods=['POST'])
     def inventory_authoring_queue(self, **body):

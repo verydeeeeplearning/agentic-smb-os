@@ -12,6 +12,11 @@ from saas.domain.errors import (InvalidCallTransitionError, InvalidModelBudgetEr
                                 InvalidUsagePeriodError)
 
 
+class Purpose(str, Enum):
+    OPERATIONS = 'operations'
+    BUILD = 'build'
+
+
 class CallStatus(str, Enum):
     HELD = 'held'  # reserved, the answer has not come back yet
     SETTLED = 'settled'  # the answer came back and the real cost replaced the reservation
@@ -69,6 +74,7 @@ class CallRecord:
     output_tokens: int | None
     response_id: str | None
     created_at: datetime
+    purpose: Purpose = Purpose.OPERATIONS
 
 
 @dataclass(frozen=True)
@@ -84,12 +90,13 @@ class PeriodUsage:
         return self.settled_micro_usd + self.held_micro_usd
 
 
-def open_call(usage: PeriodUsage, *, limit: int, call_id: str, tenant_id: str, model: str, reserve: int, now: datetime) -> CallRecord:
+def open_call(usage: PeriodUsage, *, limit: int, call_id: str, tenant_id: str, model: str, reserve: int, now: datetime,
+              purpose: Purpose = Purpose.OPERATIONS) -> CallRecord:
     """The record of a call that is about to start: held when its worst case fits the budget, rejected when it does not."""
     fits = fits_budget(limit=limit, used_or_held=usage.used_or_held_micro_usd, reserve=reserve)
     return CallRecord(call_id=call_id, tenant_id=tenant_id, period=usage_period(now), model=model,
                       status=CallStatus.HELD if fits else CallStatus.REJECTED, reserved_micro_usd=reserve,
-                      actual_micro_usd=None, input_tokens=None, output_tokens=None, response_id=None, created_at=now)
+                      actual_micro_usd=None, input_tokens=None, output_tokens=None, response_id=None, created_at=now, purpose=purpose)
 
 
 def _require_held(record: CallRecord) -> None:

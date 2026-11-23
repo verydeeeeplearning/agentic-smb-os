@@ -39,8 +39,12 @@ def package(revision=1, bundles=(CORE, SALES), workflows=(CLOSE,), connectors=()
 
 
 def store(**changes):
-    values = dict(store_ref='store-1', name='Seongsu 1', managers=1, members=frozenset({'owner', 'svc_control_worker'}), connections=1,
-                  workflows={CLOSE: DELIVERED}, live_connections={'toss_place': 1})
+    counts = {'connections': 1}
+    for key in ('connections', 'replenishment_environments', 'replenishment_monitors', 'pos_warehouse_mismatches', 'pos_product_faults'):
+        if key in changes:
+            counts[key] = changes.pop(key)
+    values = dict(store_ref='store-1', name='Seongsu 1', managers=1, members=frozenset({'owner', 'svc_control_worker'}),
+                  workflows={CLOSE: DELIVERED}, live_connections={'toss_place': 1}, counts=counts)
     values.update(changes)
     return StoreFacts(**values)
 

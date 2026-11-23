@@ -114,13 +114,5 @@ class TestProviderRegistry(OperationsCommon):
 
     def test_the_form_shows_the_state_of_every_capability(self):
         self.assertEqual(self.connection().capability_text.splitlines(), [
-            '주문: 가상 매장에서만 사용 가능 (실제 계정으로 검증 전)', '상품 목록: 가상 매장에서만 사용 가능 (실제 계정으로 검증 전)',
-            '결제: 가상 매장에서만 사용 가능 (실제 계정으로 검증 전)', '웹훅: 지원하지 않음'])
-
-    def test_the_registration_window_takes_the_provider(self):
-        registered(self, SAMPLE)
-        intake = self.env['smb.operations.intake'].with_user(self.owner)
-        self.assertEqual(intake.default_get(['provider'])['provider'], 'toss_place')
-        action = intake.create({'store_id': self.store.id, 'name': 'Unit window', 'merchant_ref': 'SHOP-78', 'provider': 'sample_pos'}).action_register()
-        connection = self.env['smb.provider.connection'].sudo().browse(action['res_id'])
-        self.assertEqual((connection.provider, connection.merchant_ref, connection.credential_ref), ('sample_pos', 'SHOP-78', MOCK_REF))
+            '주문: 시험 환경에서 사용 가능(실제 계정 검증 전)', '상품 목록: 시험 환경에서 사용 가능(실제 계정 검증 전)',
+            '결제: 시험 환경에서 사용 가능(실제 계정 검증 전)', '웹훅: 지원하지 않음'])

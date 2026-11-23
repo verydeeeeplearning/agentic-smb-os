@@ -10,7 +10,7 @@ from odoo.exceptions import AccessError
 from odoo.tests import new_test_user, tagged
 from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 from odoo.addons.agentic_smb.models.agent_compiler import template as legacy_template
 
 from ..models.studio_compiler import compile_definition, template
@@ -208,6 +208,11 @@ class TestInventoryStudioAuthoring(StudioAuthoringFixture, ReplenishmentCommon):
                 self.assertFalse(patch.candidate)
                 self.assertEqual(draft.revision, 1)
                 self.assertFalse(draft.studio_task_ids)
+                recorded = self.env['smb.feature.request'].sudo().search([('source_ref', '=', request.public_id)])
+                self.assertEqual(len(recorded), int(outcome == 'unsupported'))
+                if recorded:
+                    self.assertEqual((recorded.store_id, recorded.request_text, recorded.reason),
+                                     (request.store_id, request.request_text, patch.explanation))
 
     def test_native_compiler_rejects_executable_and_authority_injection(self):
         cases = []

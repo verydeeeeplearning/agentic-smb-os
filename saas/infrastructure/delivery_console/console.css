@@ -1,0 +1,20 @@
+:root { color: #252233; background: #f7f6f9; font: 16px/1.55 system-ui, sans-serif; }
+body { margin: 0; }
+header { background: #332944; color: white; padding: 1rem max(1rem, calc((100% - 70rem) / 2)); }
+nav, .tenants li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+nav { margin-top: .75rem; }
+nav a { color: white; }
+main { box-sizing: border-box; max-width: 72rem; margin: auto; padding: 1rem; overflow-wrap: anywhere; }
+h1 { margin-bottom: .75rem; }
+h2 { margin-top: 2rem; border-bottom: 1px solid #dad4e4; }
+a { color: #4d396e; }
+button, input, textarea, select { box-sizing: border-box; max-width: 100%; font: inherit; }
+button { background: #574477; color: white; border: 1px solid transparent; border-radius: .35rem; padding: .55rem .85rem; cursor: pointer; }
+label, input:not([type=hidden]), textarea, select { display: block; margin: .5rem 0; }
+input:not([type=hidden]), textarea, select { width: min(100%, 32rem); padding: .55rem; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 1rem 0; background: white; }
+th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #dad4e4; padding: .5rem; }
+th { background: #ece8f1; }
+.tenants { padding: 0; }
+.tenants li { padding: .65rem 0; border-bottom: 1px solid #dad4e4; }
+@media (max-width: 480px) { th, td { padding: .3rem; } }

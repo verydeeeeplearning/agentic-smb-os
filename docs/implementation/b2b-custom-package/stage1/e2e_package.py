@@ -123,7 +123,7 @@ def ask_packs(name):
     definition template compiles. The replenishment pack has its own runtime and no such template."""
     source = (f'PAYLOAD = {json.dumps(json.dumps({"packs": BOTH, "compile": POS}))}\n' + PRELUDE.read_text(encoding='utf-8') + '\n'
               + (HERE / 'shell_check.py').read_text(encoding='utf-8'))
-    command = [PY_ODOO, str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', DATABASE,
+    command = [PY_ODOO, '-X', 'utf8', str(ROOT / 'odoo-bin'), 'shell', '-c', str(ROOT / '.local' / 'smb-os' / 'odoo.conf'), '-d', DATABASE,
                '--db-filter', f'^{DATABASE}$', '--no-http', '--logfile', str(WORK / f'shell-{name}.log')]
     with open(WORK / f'shell-{name}.stderr.log', 'ab') as stderr:
         completed = subprocess.run(command, input=source, text=True, encoding='utf-8', stdout=subprocess.PIPE, stderr=stderr, cwd=ROOT,
@@ -164,7 +164,7 @@ def main():
         wanted = frozenset(closure.modules)
         numbers['modules of the POS package'] = closure.module_count
         check('the package file names the Agent platform, sales, stock and POS sales, and their tool pack and setup steps',
-              list(closure.tool_packs) == POS and list(closure.setup) == ['company_currency_krw', 'warehouse']
+              list(closure.tool_packs) == POS and list(closure.setup) == ['company_currency_krw', 'warehouse', 'korean_language', 'owner_role']
               and {'agentic_smb', 'agentic_smb_pos_sales', 'sale_stock'} <= wanted and 'purchase' not in wanted,
               (closure.module_count, closure.tool_packs, closure.setup))
         templates = {name: databases.installed_modules(name) for name in plane._package_templates if databases.exists(name)}
@@ -200,6 +200,9 @@ def main():
               and plane.secrets.get(TENANT, 'service/replenishment_worker') is None and all(service_accounts().values()), view.service_roles)
         repeated = plane.provision_tenant.execute_package(ProvisionPackageRequest(f'e2e-{TENANT}', first))
         check('the same request key returns the same customer without creating anything', not repeated.created and repeated.tenant == view)
+        snapshots = registry.list_delivery_snapshots(TENANT)
+        check('the first provision stores one readable snapshot', len(snapshots) == 1 and snapshots[0].event == 'provision'
+              and snapshots[0].summary.fingerprint and not snapshots[0].error)
         report = timed('pack check on revision 1', lambda: ask_packs('r1'))
         check('in the customer database the POS sales pack is on and its definition compiles, and the replenishment pack is off',
               report['entitled'] == POS and report['compiled']['pos.sales']['ok']
@@ -230,6 +233,7 @@ def main():
         check('the customer stays on revision 1 and out of service, and no second revision is stored',
               (stopped.status.value, stopped.package_revision) == ('suspended', 1) and len(registry.list_package_specs(TENANT)) == 1
               and not plane.gateway_accounts.find_by_tenant(TENANT).active and not any(service_accounts().values()), stopped.status.value)
+        check('the restored package did not leave a delivery snapshot', registry.list_delivery_snapshots(TENANT) == snapshots)
         plane.resume_tenant.execute(TenantRequest(TENANT))
         check('an operator resumes the customer', registry.get(TENANT).status.value == 'active' and all(service_accounts().values()))
 
@@ -271,6 +275,9 @@ def main():
         again = plane.change_package.execute(ChangePackageRequest(third))
         check('sending revision 3 again changes nothing', again.locked == () and again.unlocked == () and again.installed == ()
               and [spec.revision for spec in registry.list_package_specs(TENANT)] == [1, 2, 3])
+        check('each applied package revision has one readable summary', [
+            (row.event, row.package_revision, row.error) for row in registry.list_delivery_snapshots(TENANT)]
+            == [('provision', 1, None), ('package_apply', 2, None), ('package_apply', 3, None)])
 
         # ---- 6. the module tests on a database with the modules of the package
         if not skip_tests:

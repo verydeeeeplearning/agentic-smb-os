@@ -1,0 +1,93 @@
+<odoo>
+    <record id="import_session_form" model="ir.ui.view">
+        <field name="model">smb.data.import.session</field>
+        <field name="arch" type="xml">
+            <form string="엑셀로 자료 올리기" delete="0">
+                <header>
+                    <button name="action_open" type="object" string="파일 열기" class="btn-primary" invisible="status != 'draft'"/>
+                    <button name="action_check" type="object" string="연결 확인" class="btn-primary" invisible="status != 'mapping'"/>
+                    <button name="action_request_mapping" type="object" string="열 연결 제안 받기" invisible="status != 'mapping'"/>
+                    <button name="action_request_values" type="object" string="값 해석 제안 받기" invisible="status not in ('mapping', 'checked')"/>
+                    <button name="action_view_proposal" type="object" string="제안 상태 보기" invisible="not build_request_id"/>
+                    <button name="action_apply_proposal" type="object" string="제안 적용" invisible="not build_request_id"/>
+                    <button name="action_make_schema" type="object" string="새 항목 만들기"
+                            invisible="not pending_schema or status in ('draft', 'imported')" groups="agentic_smb.group_smb_manager"/>
+                    <button name="action_trial" type="object" string="전체 행 시험" class="btn-primary"
+                            invisible="status not in ('mapping', 'checked', 'trialed')"/>
+                    <button name="action_reopen_mapping" type="object" string="열 연결 고치기" invisible="status != 'trialed'"/>
+                    <button name="action_import" type="object" string="가져오기" class="btn-primary" invisible="status != 'trialed'"/>
+                    <button name="action_remember" type="object" string="형식 기억" invisible="status != 'checked'"
+                            groups="agentic_smb.group_smb_manager"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="store_id" readonly="status != 'draft'" options="{'no_create': True}"/>
+                        <field name="target_model" readonly="status != 'draft'"/>
+                        <field name="new_model_name" invisible="target_model != 'new'" readonly="status != 'draft'"/>
+                        <field name="new_model_label" invisible="target_model != 'new'" readonly="status != 'draft'"/>
+                        <field name="filename" invisible="1"/>
+                        <field name="file" filename="filename" readonly="status != 'draft'"/>
+                        <field name="row_count" invisible="status == 'draft'"/>
+                        <field name="recognized_format_id" invisible="not recognized_format_id"/>
+                        <field name="build_request_id" invisible="1"/>
+                        <field name="pending_schema" invisible="1"/>
+                        <field name="tested_rows" invisible="status not in ('trialed', 'imported')"/>
+                        <field name="batch_id" invisible="not batch_id"/>
+                    </group>
+                    <notebook invisible="status == 'draft'">
+                        <page string="열 연결">
+                            <field name="column_ids" readonly="status in ('trialed', 'imported')">
+                                <list editable="bottom" create="0" delete="0">
+                                    <field name="heading"/>
+                                    <field name="field_name" readonly="ignored"/>
+                                    <field name="ignored"/>
+                                    <field name="status"/>
+                                    <field name="new_field_type" optional="hide"/>
+                                    <field name="new_field_name" optional="hide"/>
+                                    <field name="new_field_relation" optional="hide"/>
+                                    <field name="new_field_choices" optional="hide"/>
+                                    <field name="question" optional="show"/>
+                                    <field name="answer_term" optional="hide"/>
+                                    <field name="answer_kind" optional="hide"/>
+                                    <field name="answer_number" optional="hide"/>
+                                    <field name="answer_partner_id" optional="hide"/>
+                                    <button name="action_save_answer" type="object" string="값의 뜻 저장" invisible="not answer_term"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="연결할 수 있는 항목"><field name="field_help" nolabel="1"/></page>
+                        <page string="오류 행" invisible="status not in ('trialed', 'imported')">
+                            <group><field name="skip_errors" invisible="not error_summary" readonly="status == 'imported'"/></group>
+                            <field name="error_summary" nolabel="1"/>
+                            <button name="action_download_errors" type="object" string="오류 행 엑셀 내려받기" invisible="not error_summary"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="import_session_action" model="ir.actions.act_window">
+        <field name="name">엑셀로 자료 올리기</field>
+        <field name="res_model">smb.data.import.session</field>
+        <field name="view_mode">form</field>
+    </record>
+    <menuitem id="import_sheet_menu" name="엑셀로 자료 올리기" parent="agentic_smb.menu_data" action="import_session_action"
+              groups="agentic_smb.group_smb_user" sequence="30"/>
+    <record id="import_partners_action" model="ir.actions.act_window">
+        <field name="name">엑셀로 자료 올리기</field>
+        <field name="res_model">smb.data.import.session</field>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+        <field name="binding_view_types">list</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'default_target_model': 'res.partner'}</field>
+    </record>
+    <record id="import_products_action" model="ir.actions.act_window">
+        <field name="name">엑셀로 자료 올리기</field>
+        <field name="res_model">smb.data.import.session</field>
+        <field name="binding_model_id" ref="product.model_product_template"/>
+        <field name="binding_view_types">list</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'default_target_model': 'product.template'}</field>
+    </record>
+</odoo>

@@ -12,6 +12,15 @@ PACK = 'sales.settlement'
 company = env.company
 parameters = env['ir.config_parameter'].sudo()
 
+if DATA.get('publish'):
+    manager = env['res.users'].browse(DATA['manager_id'])
+    e = env['smb.agent.compilation'].with_user(manager).env
+    version = e['smb.agent.compilation'].search([('public_id', '=', DATA['compilation_ref'])], limit=1)._publish()
+    runs = [e['smb.pack.run']._new(version, {'connection_ref': item['connection_ref']}, str(uuid4())) for item in DATA['runs']]
+    env.cr.commit()
+    emit({'version_ref': version.public_id, 'runs': [run.public_id for run in runs]})
+    raise SystemExit(0)
+
 
 def put(key, value):
     record = parameters.search([('key', '=', key)])
@@ -51,11 +60,11 @@ report = draft._compile()
 if not report.valid:
     raise RuntimeError('the settlement definition did not compile: %s' % report.errors)
 version = report._candidate()
-runs = [manager_env['smb.pack.run']._new(version, {'connection_ref': item.public_id}, str(uuid4())) for item in connections]
+trial = manager_env['smb.pack.run']._new(version, {'connection_ref': connections[0].public_id}, str(uuid4()))
 expiry = datetime.now() + timedelta(days=1)
 keys = {name: record.env['res.users.apikeys'].with_user(record)._generate('smb_control', 'live effects ' + name, expiry)
         for name, record in (('manager', manager), ('worker', worker), ('executor', executor))}
 env.cr.commit()
-emit({'store_ref': store.public_id, 'version_ref': version.public_id, 'keys': keys, 'manager_id': manager.id,
-      'runs': [{'run_ref': run.public_id, 'connection_ref': item.public_id, 'scenario': scenario}
-               for run, item, scenario in zip(runs, connections, DATA['scenarios'])]})
+emit({'store_ref': store.public_id, 'compilation_ref': report.public_id, 'keys': keys, 'manager_id': manager.id,
+      'trial_ref': trial.public_id, 'runs': [{'connection_ref': item.public_id, 'scenario': scenario}
+                                          for item, scenario in zip(connections, DATA['scenarios'])]})

@@ -5,7 +5,6 @@ ACTIVE_STATES = ('reserved', 'committed')
 TRANSITIONS = frozenset({('reserved', 'committed'), ('reserved', 'released'), ('committed', 'released')})
 NOTICE_KINDS = ('out_of_stock', 'delayed', 'restored')
 SUPPLIER_STATUSES = ('available', 'out_of_stock', 'delayed')
-MAX_UNIT_PRICE = 1000000
 MAX_LEAD_DAYS = 60
 MAX_DELAY_DAYS = 90
 HOLD_REASONS = ('budget_limited', 'no_available_supplier', 'line_cap_exceeded', 'task_limit',
@@ -90,9 +89,9 @@ def settle_on_terminal(state, purchase_state, received_qty):
     return None
 
 
-def check_option(unit_price, lead_days):
+def check_option(unit_price, lead_days, max_unit_price):
     """An alternative supplier needs a positive price and a bounded expected lead time."""
-    if (type(unit_price) is not int or not 1 <= unit_price <= MAX_UNIT_PRICE
+    if (type(unit_price) is not int or not 1 <= unit_price <= max_unit_price
             or type(lead_days) is not int or not 1 <= lead_days <= MAX_LEAD_DAYS):
         raise ValueError('invalid_supplier_option')
 

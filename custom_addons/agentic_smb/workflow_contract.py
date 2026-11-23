@@ -15,18 +15,19 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+if __package__:
+    from .bundle_contract import REGISTRY as BUNDLES
+    from .schedule_rules import BUSINESS_DAY_CLOSE, INTERVAL, RANGES
+else:
+    from bundle_contract import REGISTRY as BUNDLES
+    from schedule_rules import BUSINESS_DAY_CLOSE, INTERVAL, RANGES
+
 SCHEMA_VERSION = 1
 FIELDS = {'schema_version', 'workflow_id', 'version', 'title', 'pack_id', 'instruction', 'schedule'}
 DOTTED_ID = re.compile(r'[a-z][a-z0-9_]{1,31}\.[a-z][a-z0-9_]{1,31}')  # the form of a tool pack id
 MAX_TITLE, MAX_INSTRUCTION = 100, 1200  # the instruction limit is the one of the pack compiler
-BUSINESS_DAY_CLOSE, INTERVAL = 'business_day_close', 'interval'
 # kind -> (the one item that carries its minutes, lowest, highest)
-SCHEDULES = {BUSINESS_DAY_CLOSE: ('delay_minutes', 0, 720), INTERVAL: ('every_minutes', 5, 1440)}
-# What the schedule service does for a business day before it starts the run. ``pos_sales_day``: collect the provider's
-# orders of that day, turn them into sales orders and reconcile them; the run starts only when the collection is complete.
-PREPARATIONS = ('pos_sales_day',)
-
-
+SCHEDULES = {BUSINESS_DAY_CLOSE: ('delay_minutes', *RANGES[BUSINESS_DAY_CLOSE]), INTERVAL: ('every_minutes', *RANGES[INTERVAL])}
 class WorkflowError(ValueError):
     """A declaration the template rules refuse. ``code`` is a fixed identifier."""
 
@@ -46,7 +47,7 @@ class Schedule:
 
     kind: str
     minutes: int
-    prepare: str = ''  # one of PREPARATIONS, or nothing
+    prepare: str = ''
 
     @classmethod
     def from_dict(cls, data):
@@ -55,7 +56,8 @@ class Schedule:
         name, low, high = SCHEDULES[data['kind']]
         if set(data) - {'prepare'} != {'kind', name} or type(data[name]) is not int or not low <= data[name] <= high:
             raise WorkflowError('workflow_schedule_invalid', f'{data["kind"]} needs {name} from {low} to {high}')
-        if 'prepare' in data and (data['prepare'] not in PREPARATIONS or data['kind'] != BUSINESS_DAY_CLOSE):
+        if 'prepare' in data and (not isinstance(data['prepare'], str) or data['prepare'] not in BUNDLES.preparations()
+                                  or data['kind'] != BUSINESS_DAY_CLOSE):
             raise WorkflowError('workflow_schedule_invalid', 'prepare')
         return cls(data['kind'], data[name], data.get('prepare', ''))
 

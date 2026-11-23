@@ -1,77 +1,24 @@
 id,name,model_id,group_id/id,operation,domain
+smb_config_item_read,Configuration items,smb.config.item,agentic_smb.group_smb_user,r,
+smb_config_item_company,Configuration item company,smb.config.item,,crud,"[('company_id','in',company_ids)]"
+smb_config_item_store,Configuration item store,smb.config.item,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_config_revision_read,Configuration history,smb.config.revision,agentic_smb.group_smb_user,r,
+smb_config_revision_company,Configuration revision company,smb.config.revision,,crud,"[('company_id','in',company_ids)]"
+smb_config_revision_store,Configuration revision store,smb.config.revision,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_store_user,Assigned store read,smb.store,agentic_smb.group_smb_user,r,
+smb_store_build_read,Assigned build store read,smb.store,agentic_smb.group_smb_build_worker,r,
 smb_store_manager,Assigned store management,smb.store,agentic_smb.group_smb_manager,cru,
 smb_store_company,Store company restriction,smb.store,,crud,"[('company_id', 'in', company_ids)]"
 smb_store_membership,Store membership restriction,smb.store,,crud,"[('member_ids', 'in', [user.id])]"
-smb_foundation_check_user,Assigned store diagnostic read,smb.foundation.check,agentic_smb.group_smb_user,r,
-smb_foundation_check_company,Diagnostic company restriction,smb.foundation.check,,crud,"[('company_id', 'in', company_ids)]"
-smb_foundation_check_membership,Diagnostic membership restriction,smb.foundation.check,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_connector_connection_user,smb.connector.connection read,smb.connector.connection,agentic_smb.group_smb_user,r,
-smb_connector_connection_company,smb.connector.connection company,smb.connector.connection,,crud,"[('company_id', 'in', company_ids)]"
-smb_connector_connection_store,smb.connector.connection assigned store,smb.connector.connection,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_connector_connection_manager,smb.connector.connection configure,smb.connector.connection,agentic_smb.group_smb_manager,cru,
-smb_source_event_user,smb.source.event read,smb.source.event,agentic_smb.group_smb_user,r,
-smb_source_event_company,smb.source.event company,smb.source.event,,crud,"[('company_id', 'in', company_ids)]"
-smb_source_event_store,smb.source.event assigned store,smb.source.event,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_source_delivery_user,smb.source.delivery read,smb.source.delivery,agentic_smb.group_smb_user,r,
-smb_source_delivery_company,smb.source.delivery company,smb.source.delivery,,crud,"[('company_id', 'in', company_ids)]"
-smb_source_delivery_store,smb.source.delivery assigned store,smb.source.delivery,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_external_order_user,smb.external.order read,smb.external.order,agentic_smb.group_smb_user,r,
-smb_external_order_company,smb.external.order company,smb.external.order,,crud,"[('company_id', 'in', company_ids)]"
-smb_external_order_store,smb.external.order assigned store,smb.external.order,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_external_payment_user,smb.external.payment read,smb.external.payment,agentic_smb.group_smb_user,r,
-smb_external_payment_company,smb.external.payment company,smb.external.payment,,crud,"[('company_id', 'in', company_ids)]"
-smb_external_payment_store,smb.external.payment assigned store,smb.external.payment,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_external_refund_user,smb.external.refund read,smb.external.refund,agentic_smb.group_smb_user,r,
-smb_external_refund_company,smb.external.refund company,smb.external.refund,,crud,"[('company_id', 'in', company_ids)]"
-smb_external_refund_store,smb.external.refund assigned store,smb.external.refund,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_pos_projection_user,smb.pos.projection read,smb.pos.projection,agentic_smb.group_smb_user,r,
-smb_pos_projection_company,smb.pos.projection company,smb.pos.projection,,crud,"[('company_id', 'in', company_ids)]"
-smb_pos_projection_store,smb.pos.projection assigned store,smb.pos.projection,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_projection_receipt_user,smb.projection.receipt read,smb.projection.receipt,agentic_smb.group_smb_user,r,
-smb_projection_receipt_company,smb.projection.receipt company,smb.projection.receipt,,crud,"[('company_id', 'in', company_ids)]"
-smb_projection_receipt_store,smb.projection.receipt assigned store,smb.projection.receipt,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_consumer_inbox_user,smb.consumer.inbox read,smb.consumer.inbox,agentic_smb.group_smb_user,r,
-smb_consumer_inbox_company,smb.consumer.inbox company,smb.consumer.inbox,,crud,"[('company_id', 'in', company_ids)]"
-smb_consumer_inbox_store,smb.consumer.inbox assigned store,smb.consumer.inbox,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_outbox_event_user,smb.outbox.event read,smb.outbox.event,agentic_smb.group_smb_user,r,
-smb_outbox_event_company,smb.outbox.event company,smb.outbox.event,,crud,"[('company_id', 'in', company_ids)]"
-smb_outbox_event_store,smb.outbox.event assigned store,smb.outbox.event,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_idempotency_record_user,smb.idempotency.record read,smb.idempotency.record,agentic_smb.group_smb_user,r,
-smb_idempotency_record_company,smb.idempotency.record company,smb.idempotency.record,,crud,"[('company_id', 'in', company_ids)]"
-smb_idempotency_record_store,smb.idempotency.record assigned store,smb.idempotency.record,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_idempotency_record_actor,smb.idempotency.record actor,smb.idempotency.record,,crud,"[('actor_id', '=', user.id)]"
-smb_reconcile_job_user,smb.reconcile.job read,smb.reconcile.job,agentic_smb.group_smb_user,r,
-smb_reconcile_job_company,smb.reconcile.job company,smb.reconcile.job,,crud,"[('company_id', 'in', company_ids)]"
-smb_reconcile_job_store,smb.reconcile.job assigned store,smb.reconcile.job,,crud,"[('store_id.member_ids', 'in', [user.id])]"
-smb_synthetic_pos_scenario_manager,Synthetic scenario manager,smb.synthetic.pos.scenario,agentic_smb.group_smb_manager,crud,
 smb_agent_version_i2_read,smb.agent.version scoped read,smb.agent.version,agentic_smb.group_smb_user,r,
 smb_agent_version_i2_company,smb.agent.version company,smb.agent.version,,crud,"[('company_id','in',company_ids)]"
 smb_agent_version_i2_store,smb.agent.version store,smb.agent.version,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_agent_deployment_i2_read,smb.agent.deployment scoped read,smb.agent.deployment,agentic_smb.group_smb_user,r,
-smb_agent_deployment_i2_company,smb.agent.deployment company,smb.agent.deployment,,crud,"[('company_id','in',company_ids)]"
-smb_agent_deployment_i2_store,smb.agent.deployment store,smb.agent.deployment,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_agent_deployment_snapshot_i2_read,smb.agent.deployment.snapshot scoped read,smb.agent.deployment.snapshot,agentic_smb.group_smb_user,r,
-smb_agent_deployment_snapshot_i2_company,smb.agent.deployment.snapshot company,smb.agent.deployment.snapshot,,crud,"[('company_id','in',company_ids)]"
-smb_agent_deployment_snapshot_i2_store,smb.agent.deployment.snapshot store,smb.agent.deployment.snapshot,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_budget_account_i2_read,smb.budget.account scoped read,smb.budget.account,agentic_smb.group_smb_user,r,
 smb_budget_account_i2_company,smb.budget.account company,smb.budget.account,,crud,"[('company_id','in',company_ids)]"
 smb_budget_account_i2_store,smb.budget.account store,smb.budget.account,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_delegation_i2_read,smb.delegation scoped read,smb.delegation,agentic_smb.group_smb_user,r,
 smb_delegation_i2_company,smb.delegation company,smb.delegation,,crud,"[('company_id','in',company_ids)]"
 smb_delegation_i2_store,smb.delegation store,smb.delegation,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_goal_i2_read,smb.goal scoped read,smb.goal,agentic_smb.group_smb_user,r,
-smb_goal_i2_company,smb.goal company,smb.goal,,crud,"[('company_id','in',company_ids)]"
-smb_goal_i2_store,smb.goal store,smb.goal,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_operation_i2_read,smb.operation scoped read,smb.operation,agentic_smb.group_smb_user,r,
-smb_operation_i2_company,smb.operation company,smb.operation,,crud,"[('company_id','in',company_ids)]"
-smb_operation_i2_store,smb.operation store,smb.operation,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_operation_reservation_i2_read,smb.operation.reservation scoped read,smb.operation.reservation,agentic_smb.group_smb_user,r,
-smb_operation_reservation_i2_company,smb.operation.reservation company,smb.operation.reservation,,crud,"[('company_id','in',company_ids)]"
-smb_operation_reservation_i2_store,smb.operation.reservation store,smb.operation.reservation,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_operation_evidence_i2_read,smb.operation.evidence scoped read,smb.operation.evidence,agentic_smb.group_smb_user,r,
-smb_operation_evidence_i2_company,smb.operation.evidence company,smb.operation.evidence,,crud,"[('company_id','in',company_ids)]"
-smb_operation_evidence_i2_store,smb.operation.evidence store,smb.operation.evidence,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_control_event_i2_read,smb.control.event scoped read,smb.control.event,agentic_smb.group_smb_user,r,
 smb_control_event_i2_company,smb.control.event company,smb.control.event,,crud,"[('company_id','in',company_ids)]"
 smb_control_event_i2_store,smb.control.event store,smb.control.event,,crud,"[('store_id.member_ids','in',[user.id])]"
@@ -79,16 +26,8 @@ smb_control_request_i2_read,smb.control.request scoped read,smb.control.request,
 smb_control_request_i2_company,smb.control.request company,smb.control.request,,crud,"[('company_id','in',company_ids)]"
 smb_control_request_i2_store,smb.control.request store,smb.control.request,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_control_request_actor,I2 request actor,smb.control.request,,crud,"[('actor_id','=',user.id)]"
-smb_control_scenario_manager,I2 setup wizard,smb.control.scenario,agentic_smb.group_smb_manager,crud,
-smb_goal_revision_manager,I2 deadline wizard,smb.goal.revision,agentic_smb.group_smb_manager,crud,
 smb_pack_effect_decision_manager,Pack effect decision wizard,smb.pack.effect.decision,agentic_smb.group_smb_manager,crud,
 smb_pack_effect_grant_manager,Pack effect grant wizard,smb.pack.effect.grant,agentic_smb.group_smb_manager,crud,
-smb_agent_run_read,SDK execution read,smb.agent.run,agentic_smb.group_smb_user,r,
-smb_agent_run_company,SDK execution company,smb.agent.run,,crud,"[('company_id','in',company_ids)]"
-smb_agent_run_store,SDK execution store,smb.agent.run,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_agent_call_read,SDK usage read,smb.agent.model.call,agentic_smb.group_smb_user,r,
-smb_agent_call_company,SDK usage company,smb.agent.model.call,,crud,"[('company_id','in',company_ids)]"
-smb_agent_call_store,SDK usage store,smb.agent.model.call,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_knowledge_document_read,smb.knowledge.document read,smb.knowledge.document,agentic_smb.group_smb_user,r,
 smb_knowledge_document_company,smb.knowledge.document company,smb.knowledge.document,,crud,"[('company_id','in',company_ids)]"
 smb_knowledge_document_store,smb.knowledge.document store,smb.knowledge.document,,crud,"[('store_id.member_ids','in',[user.id])]"
@@ -127,6 +66,16 @@ smb_agent_editor_node_manager,smb.agent.editor.node manager,smb.agent.editor.nod
 smb_authoring_request_read,smb.authoring.request read,smb.authoring.request,agentic_smb.group_smb_user,r,
 smb_authoring_request_company,smb.authoring.request company,smb.authoring.request,,crud,"[('company_id','in',company_ids)]"
 smb_authoring_request_store,smb.authoring.request store,smb.authoring.request,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_feature_request_read,smb.feature.request read,smb.feature.request,agentic_smb.group_smb_manager,r,
+smb_feature_request_company,smb.feature.request company,smb.feature.request,,crud,"[('company_id','in',company_ids)]"
+smb_feature_request_store,smb.feature.request store,smb.feature.request,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_build_request_owner,Own build requests,smb.build.request,agentic_smb.group_smb_user,r,"[('owner_id', '=', user.id)]"
+smb_build_request_worker,Build queue,smb.build.request,agentic_smb.group_smb_build_worker,r,
+smb_build_request_company,Build request company,smb.build.request,,crud,"[('company_id','in',company_ids)]"
+smb_build_request_store,Build request store,smb.build.request,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_build_call_worker,Build call usage,smb.build.call,agentic_smb.group_smb_build_worker,r,
+smb_build_call_company,Build call company,smb.build.call,,crud,"[('company_id','in',company_ids)]"
+smb_build_call_store,Build call store,smb.build.call,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_authoring_call_read,smb.authoring.call read,smb.authoring.call,agentic_smb.group_smb_user,r,
 smb_authoring_call_company,smb.authoring.call company,smb.authoring.call,,crud,"[('company_id','in',company_ids)]"
 smb_authoring_call_store,smb.authoring.call store,smb.authoring.call,,crud,"[('store_id.member_ids','in',[user.id])]"
@@ -134,21 +83,6 @@ smb_workflow_patch_read,smb.workflow.patch read,smb.workflow.patch,agentic_smb.g
 smb_workflow_patch_company,smb.workflow.patch company,smb.workflow.patch,,crud,"[('company_id','in',company_ids)]"
 smb_workflow_patch_store,smb.workflow.patch store,smb.workflow.patch,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_authoring_intake_manager,authoring intake,smb.authoring.intake,agentic_smb.group_smb_manager,crud,
-smb_improvement_case_read,smb.improvement.case read,smb.improvement.case,agentic_smb.group_smb_user,r,
-smb_improvement_case_company,smb.improvement.case company,smb.improvement.case,,crud,"[('company_id','in',company_ids)]"
-smb_improvement_case_store,smb.improvement.case store,smb.improvement.case,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_improvement_evaluation_read,smb.improvement.evaluation read,smb.improvement.evaluation,agentic_smb.group_smb_user,r,
-smb_improvement_evaluation_company,smb.improvement.evaluation company,smb.improvement.evaluation,,crud,"[('company_id','in',company_ids)]"
-smb_improvement_evaluation_store,smb.improvement.evaluation store,smb.improvement.evaluation,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_improvement_intake_manager,smb.improvement.intake manager,smb.improvement.intake,agentic_smb.group_smb_manager,crud,
-smb_improvement_check_intake_manager,smb.improvement.check.intake manager,smb.improvement.check.intake,agentic_smb.group_smb_manager,crud,
-smb_release_target_request_read,smb.release.target.request read,smb.release.target.request,agentic_smb.group_smb_user,r,
-smb_release_target_request_company,smb.release.target.request company,smb.release.target.request,,crud,"[('company_id','in',company_ids)]"
-smb_release_target_request_store,smb.release.target.request store,smb.release.target.request,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_release_target_receipt_read,smb.release.target.receipt read,smb.release.target.receipt,agentic_smb.group_smb_user,r,
-smb_release_target_receipt_company,smb.release.target.receipt company,smb.release.target.receipt,,crud,"[('company_id','in',company_ids)]"
-smb_release_target_receipt_store,smb.release.target.receipt store,smb.release.target.receipt,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_release_target_intake_manager,smb.release.target.intake manager,smb.release.target.intake,agentic_smb.group_smb_manager,crud,
 smb_provider_connection_read,smb.provider.connection read,smb.provider.connection,agentic_smb.group_smb_user,r,
 smb_provider_connection_company,smb.provider.connection company,smb.provider.connection,,crud,"[('company_id','in',company_ids)]"
 smb_provider_connection_store,smb.provider.connection store,smb.provider.connection,,crud,"[('store_id.member_ids','in',[user.id])]"
@@ -161,14 +95,11 @@ smb_provider_payment_store,smb.provider.payment store,smb.provider.payment,,crud
 smb_operations_incident_read,smb.operations.incident read,smb.operations.incident,agentic_smb.group_smb_user,r,
 smb_operations_incident_company,smb.operations.incident company,smb.operations.incident,,crud,"[('company_id','in',company_ids)]"
 smb_operations_incident_store,smb.operations.incident store,smb.operations.incident,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_operations_run_read,smb.operations.run read,smb.operations.run,agentic_smb.group_smb_user,r,
-smb_operations_run_company,smb.operations.run company,smb.operations.run,,crud,"[('company_id','in',company_ids)]"
-smb_operations_run_store,smb.operations.run store,smb.operations.run,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_operations_call_read,smb.operations.call read,smb.operations.call,agentic_smb.group_smb_user,r,
-smb_operations_call_company,smb.operations.call company,smb.operations.call,,crud,"[('company_id','in',company_ids)]"
-smb_operations_call_store,smb.operations.call store,smb.operations.call,,crud,"[('store_id.member_ids','in',[user.id])]"
-smb_operations_intake_manager,smb.operations.intake manager,smb.operations.intake,agentic_smb.group_smb_manager,crud,
 smb_pack_run_read,Pack run read,smb.pack.run,agentic_smb.group_smb_user,r,
+smb_agent_question_read,Agent question read,smb.agent.question,agentic_smb.group_smb_user,r,
+smb_agent_question_company,Agent question company,smb.agent.question,,crud,"[('company_id','in',company_ids)]"
+smb_agent_question_store,Agent question store,smb.agent.question,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_agent_answer_user,Agent question answer,smb.agent.question.answer,agentic_smb.group_smb_user,crud,
 smb_pack_run_company,Pack run company,smb.pack.run,,crud,"[('company_id','in',company_ids)]"
 smb_pack_run_store,Pack run store,smb.pack.run,,crud,"[('store_id.member_ids','in',[user.id])]"
 smb_pack_schedule_read,Pack schedule read,smb.pack.schedule,agentic_smb.group_smb_user,r,
@@ -186,3 +117,22 @@ smb_pack_effect_store,Pack effect store,smb.pack.effect,,crud,"[('store_id.membe
 smb_pack_effect_receipt_read,Pack effect receipt read,smb.pack.effect.receipt,agentic_smb.group_smb_user,r,
 smb_pack_effect_receipt_company,Pack effect receipt company,smb.pack.effect.receipt,,crud,"[('company_id','in',company_ids)]"
 smb_pack_effect_receipt_store,Pack effect receipt store,smb.pack.effect.receipt,,crud,"[('store_id.member_ids','in',[user.id])]"
+smb_job_function_read,Job functions,smb.job.function,agentic_smb.group_smb_user,r,
+smb_job_function_title,Job function custom names,smb.job.function,agentic_smb.group_smb_role_admin,ru,
+smb_role_template_read,Role templates,smb.role.template,agentic_smb.group_smb_user,r,
+smb_role_template_company,Role template company,smb.role.template,,crud,"[('company_id','in',company_ids)]"
+smb_role_assignment_own,Own role assignments,smb.role.assignment,agentic_smb.group_smb_user,r,"[('user_id','=',user.id)]"
+smb_role_assignment_admin,Role administration,smb.role.assignment,agentic_smb.group_smb_role_admin,r,
+smb_role_assignment_company,Role assignment company,smb.role.assignment,,crud,"[('company_id','in',company_ids)]"
+smb_role_grant_wizard,Role grant wizard,smb.role.grant.wizard,agentic_smb.group_smb_role_admin,crud,
+smb_role_edit_wizard,Role edit wizard,smb.role.template.edit.wizard,agentic_smb.group_smb_role_admin,crud,
+smb_decision_delegate_owner,Delegation read for owners,smb.decision.delegate,agentic_smb.group_fn_owner,r,"[('store_id.member_ids','in',[user.id])]"
+smb_decision_delegate_admin,Delegation read for role administrators,smb.decision.delegate,agentic_smb.group_smb_role_admin,r,"[('store_id.member_ids','in',[user.id])]"
+smb_decision_delegate_company,Delegation company boundary,smb.decision.delegate,,crud,"[('company_id','in',company_ids)]"
+smb_decision_delegate_wizard,Delegation wizard,smb.decision.delegate.wizard,agentic_smb.group_fn_owner,crud,
+smb_display_term_read,Display names,smb.display.term,agentic_smb.group_smb_user,r,
+smb_display_term_company,Display name company boundary,smb.display.term,,crud,"[('company_id','in',company_ids)]"
+agent_proposal_read,Read Agent work proposals,smb.agent.proposal,agentic_smb.group_smb_user,r,
+agent_proposal_company,Agent proposal company,smb.agent.proposal,,crud,"[('company_id','in',company_ids)]"
+agent_proposal_member,Agent proposal member,smb.agent.proposal,,crud,"[('store_id.member_ids','in',[user.id])]"
+agent_proposal_requester,Agent proposal requester,smb.agent.proposal,,crud,"[('requested_by_id','=',user.id)]"

@@ -13,8 +13,14 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+if __package__:
+    from .platform_limits import LIMITS
+else:
+    from platform_limits import LIMITS
+
 BUSINESS_DAY_CLOSE, INTERVAL = 'business_day_close', 'interval'
-RANGES = {BUSINESS_DAY_CLOSE: (0, 720), INTERVAL: (5, 1440)}  # minutes: the delay after the day, or the length of a slot
+_MINUTES = {BUSINESS_DAY_CLOSE: 'schedule.business_day_close_minutes', INTERVAL: 'schedule.interval_minutes'}
+RANGES = {kind: (LIMITS[key]['min'], LIMITS[key]['max']) for kind, key in _MINUTES.items()}
 BUSINESS_DATE = 'business_date'  # the subject field a business day schedule fills in for each run
 MAX_CATCH_UP_DAYS = 7
 MAX_ATTEMPTS = 3  # runs of one target, counting the failed ones

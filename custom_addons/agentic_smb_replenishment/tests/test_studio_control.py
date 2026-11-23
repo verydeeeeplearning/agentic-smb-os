@@ -3,6 +3,7 @@
 import copy
 from datetime import datetime, timedelta
 import json
+from unittest.mock import patch
 from uuid import uuid4
 
 from odoo import Command
@@ -10,9 +11,11 @@ from odoo.exceptions import AccessError
 from odoo.tests import tagged
 from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, now
+from odoo.addons.agentic_smb.api.records import ControlError, now
+from odoo.addons.agentic_smb.api import decision_protocol as protocol
 
 from ..inventory_control_contract import evaluate_predicate, role_map, route_to_agent, wait_port
+from ..decision_protocol import REPLENISHMENT_KEYS, REPLENISHMENT_TOOL
 from ..models.studio_compiler import compile_definition as compile_legacy, template as legacy_template
 from ..models.studio_control_compiler import compile_definition, template
 from .common import ReplenishmentCommon, ReplenishmentFixture
@@ -53,7 +56,7 @@ class StudioControlFixture(StudioFixture):
 
     def start_control(self, task, *, key=None, execution_kind='stub'):
         return self.worker_record(task)._start_or_observe(
-            {'fixture': 'Explicit unit provider: no actual model or supplier called'},
+            {'fixture': 'Explicit unit provider: no actual model or supplier called', protocol.SDK_KEY: protocol.CURRENT},
             key or str(uuid4()), execution_kind=execution_kind)
 
     def control_run(self, task, *, key=None, execution_kind='stub'):
@@ -91,9 +94,10 @@ class StudioControlFixture(StudioFixture):
                     'workflow_control': run.workflow_control, 'fixture': 'SIMULATED PROVIDER; no live model invoked'}
                 run._log('model.input', {'call_ref': call.public_id, 'messages': [[{
                     'role': 'human', 'content': json.dumps(content)}]]}, str(uuid4()))
+                tool = REPLENISHMENT_TOOL if run.decision_protocol == protocol.CURRENT else 'ReplenishmentDecision'
                 run._log('model.output', {'call_ref': call.public_id, 'response_id': call.response_id,
                     'input_tokens': 100, 'output_tokens': 20,
-                    'message': {'tool_calls': [{'name': 'ReplenishmentDecision', 'args': decision}]}}, str(uuid4()))
+                    'message': {'tool_calls': [{'name': tool, 'args': decision}]}}, str(uuid4()))
             run._log('checkpoint', dict(header, phase='workflow.node.end', output=output), str(uuid4()))
 
     def close_segment(self, run, decision, *, finish=True):
@@ -122,6 +126,8 @@ class StudioControlFixture(StudioFixture):
     def control_stage(self, task, action, count='0', arrival=None, *, execution_kind='stub', finish=True):
         run = self.control_run(task, execution_kind=execution_kind)
         decision = self.decision(run, action, count, arrival)
+        if run.decision_protocol == protocol.CURRENT:
+            decision = protocol.model_part(decision, REPLENISHMENT_KEYS)
         self.selected_trace(run, decision)
         return self.close_segment(run, decision, finish=finish)
 
@@ -396,7 +402,7 @@ class TestInventoryControlRuntime(StudioControlFixture, ReplenishmentCommon):
         decision = self.decision(run, 'order', '10')
         self.selected_trace(run, decision)
         self.owner.sudo().write({'group_ids': [Command.unlink(self.env.ref(
-            'agentic_smb_replenishment.group_replenishment_manager').id)]})
+            'agentic_smb.group_fn_purchasing').id)]})
         for action in (lambda: run._reserve(str(uuid4())), lambda: run._apply(decision), lambda: run._supersede()):
             with self.assertRaises((ControlError, AccessError)):
                 action()
@@ -474,7 +480,9 @@ class TestInventoryControlRuntime(StudioControlFixture, ReplenishmentCommon):
         self.control_stage(normal, 'receive', '10', arrival, execution_kind='real')
         enough = self.case_environment('sufficient', stock=12)
         _draft, _report, sufficient = self.control_trial(draft, environment=enough, case_kind='sufficient')
-        self.control_stage(sufficient, 'complete', execution_kind='real')
+        with patch.object(type(self.env['smb.replenishment.run']), '_new_decision_protocol', return_value=protocol.CURRENT):
+            current = self.control_stage(sufficient, 'complete', execution_kind='real')
+        self.assertEqual(current.decision_protocol, protocol.CURRENT)
         costly = self.case_environment('over_budget', stock=2, price='3000')
         _draft, _report, budget = self.control_trial(draft, environment=costly, case_kind='over_budget')
         self.control_stage(budget, 'fail', execution_kind='real')

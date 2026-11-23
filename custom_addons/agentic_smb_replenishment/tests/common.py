@@ -3,19 +3,29 @@
 import json
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 from odoo import Command
 from odoo.addons.base.tests.common import BaseCommon
 from odoo.tests import new_test_user
 
-from odoo.addons.agentic_smb.models.control_record import now
+from odoo.addons.agentic_smb.api.records import now
+from odoo.addons.agentic_smb.api import decision_protocol as protocol
 
 MANAGER_GROUP = 'agentic_smb_replenishment.group_replenishment_manager'
 WORKER_GROUP = 'agentic_smb_replenishment.group_replenishment_worker'
 
 
 class ReplenishmentFixture:
+    decision_protocol = protocol.LEGACY
+
+    def setUp(self):
+        super().setUp()
+        if self.decision_protocol == protocol.LEGACY:
+            for name in ('smb.replenishment.run', 'smb.replenishment.portfolio.run'):
+                self.enterContext(patch.object(type(self.env[name]), '_new_decision_protocol', return_value=protocol.LEGACY))
+
     @classmethod
     def make_company(cls, name, *, currency='KRW', po_double_validation='one_step'):
         """Create a company; the purchase approval mode and the currency are the parts customer databases differ in."""
@@ -73,6 +83,8 @@ class ReplenishmentFixture:
             extra['deadline_hours'] = 168 if deadline_hours is None else deadline_hours
         store = owner_env['smb.store'].create({'name': 'Unit virtual replenishment store', 'company_id': company.id,
             'member_ids': [Command.link(users['worker'].id)]})
+        assignments = native['smb.role.assignment']
+        assignments._assignment(company, users['owner'], assignments._owner_template(company), native['smb.store'])
         environment = bind and owner_env['smb.replenishment.environment']._make(store, {
             'name': 'Unit virtual ERP environment', 'warehouse_id': warehouse.id, 'product_id': product.id,
             'supplier_id': supplier.id, 'owner_id': users['owner'].id, 'unit_price_minor': unit_price,
@@ -161,7 +173,7 @@ class ReplenishmentFixture:
             due_at or now(self.env) + timedelta(hours=hours), key or str(uuid4()))
 
     def start(self, task, *, key=None):
-        return self.worker_record(task)._start_run({'fixture': 'Unit stub; no actual model called'},
+        return self.worker_record(task)._start_run({'fixture': 'Unit stub; no actual model called', protocol.SDK_KEY: self.decision_protocol},
             key or str(uuid4()), execution_kind='stub')
 
     def decision(self, run, action, count='0', arrival=None):
@@ -170,7 +182,7 @@ class ReplenishmentFixture:
             'summary': 'Unit stub decision; no model or external supplier is called.',
             'evidence_refs': [run.task_id.public_id, run.task_id.environment_id.public_id]}
 
-    def trace_decision(self, run, decision, *, calls=1, input_tokens=100, output_tokens=20):
+    def trace_decision(self, run, decision, *, calls=1, input_tokens=100, output_tokens=20, tool_name='ReplenishmentDecision'):
         for name in ('read_replenishment_inventory', 'read_replenishment_policy'):
             run._log('tool.end', {'result': {'name': name, 'content': json.dumps(run.facts),
                 'tool_call_id': 'unit-' + name}}, str(uuid4()))
@@ -179,7 +191,7 @@ class ReplenishmentFixture:
             call._settle(input_tokens, output_tokens, 'unit-fixture-' + uuid4().hex)
             run._log('model.input', {'call_ref': call.public_id, 'messages': [[{
                 'role': 'human', 'content': 'Explicit unit fixture, not a model execution.'}]]}, str(uuid4()))
-            choices = [{'name': 'ReplenishmentDecision', 'args': decision}] if index == calls - 1 else []
+            choices = [{'name': tool_name, 'args': decision}] if index == calls - 1 else []
             run._log('model.output', {'call_ref': call.public_id, 'response_id': call.response_id,
                 'input_tokens': input_tokens, 'output_tokens': output_tokens,
                 'message': {'tool_calls': choices}}, str(uuid4()))

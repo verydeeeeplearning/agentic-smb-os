@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from odoo.tests import new_test_user, tagged
 from odoo.addons.agentic_smb.tests.http_case import SmbHttpCase
-from odoo.addons.agentic_smb.models.control_record import BOUNDARY as CORE_BOUNDARY, ControlError, now
+from odoo.addons.agentic_smb.api.records import BOUNDARY as CORE_BOUNDARY, ControlError, now
 
 from .common import ReplenishmentFixture
 
@@ -136,7 +136,7 @@ class TestCustomerReplenishmentHttp(ReplenishmentFixture, SmbHttpCase):
         self.assertEqual(read['data']['approval']['approval_ref'], approval.public_id)
         with self.assertRaises(ControlError) as caught:
             approval.with_user(self.worker)._approve()
-        self.assertEqual(caught.exception.code, 'role_forbidden')
+        self.assertEqual(caught.exception.code, 'decider_function_missing')
         self.assertEqual((approval.status, task.purchase_id.state), ('pending', 'draft'))
 
     def test_the_response_boundary_names_the_customer_mode(self):
@@ -147,7 +147,7 @@ class TestCustomerReplenishmentHttp(ReplenishmentFixture, SmbHttpCase):
         started = self.call('start', {'sdk_versions': {'fixture': 'No actual model'}, 'execution_kind': 'stub'}).json()['result']
         self.assertTrue(started['ok'], started.get('error'))
         self.assertEqual(started['boundary']['mode'], 'customer_erp')
-        self.assertEqual(started['data']['profile']['prompt_version'], 'customer-replenishment@2')
+        self.assertEqual(started['data']['profile']['prompt_version'], 'customer-replenishment@3')
         run = self.url_open('/smb/v1/replenishment/runs/' + started['data']['run_ref'] + '/read',
             json={'jsonrpc': '2.0', 'method': 'call', 'params': {}, 'id': 1},
             headers={'Authorization': 'Bearer ' + self.worker_key, 'Idempotency-Key': str(uuid4())}).json()['result']

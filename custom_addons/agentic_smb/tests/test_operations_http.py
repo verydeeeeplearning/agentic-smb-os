@@ -7,7 +7,7 @@ from odoo import Command
 from odoo.tests import new_test_user, tagged
 from .http_case import SmbHttpCase
 
-from .test_operations import envelope
+from .test_operations import envelope, toss_fixture
 
 
 @tagged('-at_install', 'post_install')
@@ -15,6 +15,7 @@ class TestOperationsHttp(SmbHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.enterClassContext(toss_fixture(cls.env))
         cls.owner = new_test_user(cls.env, login='i7_http_owner', groups='agentic_smb.group_smb_manager')
         cls.worker = new_test_user(cls.env, login='i7_http_ops', groups='agentic_smb.group_smb_operations_worker')
         cls.other = new_test_user(cls.env, login='i7_http_unassigned', groups='agentic_smb.group_smb_operations_worker')

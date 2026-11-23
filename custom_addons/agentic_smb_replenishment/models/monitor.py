@@ -3,7 +3,8 @@ from uuid import uuid4
 
 from odoo import api, fields, models
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, atomic, digest, iso, lookup, money, now, remember, role
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, digest, iso, lookup, money, now, remember, role
+from odoo.addons.agentic_smb.api.records import LIMITS
 from .. import portfolio_contract as contract
 from .budget import rule
 from .replenishment import BOUNDARY, CUSTOMER, VIRTUAL, quantity, read_stock
@@ -15,6 +16,8 @@ HOLD = 'smb.replenishment.budget.hold'
 RUN = 'smb.replenishment.portfolio.run'
 MAX_SHARED_BUDGET = 1000000000
 MAX_PORTFOLIO_COST = 1000000
+INTERVAL = LIMITS['monitor.interval_seconds']
+MAX_TASKS = LIMITS['monitor.max_tasks']
 PORTFOLIO_LINES = 6  # keeps the frozen facts inside the model input limit
 PORTFOLIO_RETRY_SECONDS = 300  # a failed decision on unchanged facts is not repeated sooner, so one fault cannot burn the model budget
 PENDING = ('awaiting_portfolio', 'portfolio_held', 'awaiting_replan')
@@ -45,7 +48,7 @@ class ReplenishmentMonitor(models.Model):
     max_tasks = fields.Integer(required=True, readonly=True, string='누적 자동 업무 상한')
     shared_budget_minor = fields.Char(required=True, readonly=True, default='0', string='공동 발주 예산(KRW)')
     portfolio_cost_limit_micro = fields.Integer(required=True, readonly=True, default=0,
-                                                string='포트폴리오 모델 비용 상한(micro USD)')
+                                                string='공동 재고 판단의 모델 비용 한도(백만분의 1달러)')
     last_portfolio_hash = fields.Char(readonly=True)
     portfolio_run_ids = fields.One2many(RUN, 'monitor_id', readonly=True, string='포트폴리오 판단 내역')
     hold_ids = fields.One2many(HOLD, 'monitor_id', readonly=True, string='공동 예산 보유 내역')
@@ -192,10 +195,10 @@ class ReplenishmentMonitor(models.Model):
     def _create_monitor(self, name, lines, interval_seconds, max_tasks, worker, key, shared_budget_minor='0',
                         portfolio_cost_limit_micro=0):
         role(self.env, MANAGER)
-        if (not isinstance(name, str) or not name.strip() or len(name) > 120
+        if (not isinstance(name, str) or not name.strip() or len(name) > LIMITS['text.max_chars']
                 or not isinstance(lines, list) or not 1 <= len(lines) <= 20
-                or type(interval_seconds) is not int or not 1 <= interval_seconds <= 300
-                or type(max_tasks) is not int or not 1 <= max_tasks <= 100
+                or type(interval_seconds) is not int or not INTERVAL['min'] <= interval_seconds <= INTERVAL['max']
+                or type(max_tasks) is not int or not MAX_TASKS['min'] <= max_tasks <= MAX_TASKS['max']
                 or getattr(worker, '_name', None) != 'res.users' or len(worker) != 1):
             raise ControlError('invalid_monitor_policy', 422)
         # Zero keeps the per-product behavior; a positive value is one ceiling shared by every product.
@@ -222,7 +225,7 @@ class ReplenishmentMonitor(models.Model):
             if limit and environment.mode != VIRTUAL:
                 raise ControlError('invalid_monitor_policy', 422)  # a portfolio decision serves virtual environments only
             reorder, target, budget = quantity(item['reorder_point']), quantity(item['target_qty']), money(item['budget_minor'])
-            if reorder > target or budget > 100000000:
+            if reorder > target or budget > LIMITS['replenishment.max_budget_minor']:
                 raise ControlError('invalid_monitor_policy', 422)
             if environment in environments:
                 raise ControlError('monitor_environment_already_bound')
@@ -403,7 +406,7 @@ class ReplenishmentMonitor(models.Model):
             'max_tasks': monitor.max_tasks, 'created_tasks': monitor._task_count(), 'epoch': monitor.epoch,
             'shared_budget': monitor._budget_summary(), 'portfolio': monitor._portfolio_summary(),
             'policy_revision': monitor.policy_revision,
-            'maximum_model_exposure_micro_usd': monitor.max_tasks * 24000,
+            'maximum_model_exposure_micro_usd': monitor.max_tasks * LIMITS['inference.goal_cost_limit_micro_usd'],
             'last_scan_at': iso(monitor.last_scan_at), 'next_scan_at': iso(monitor.next_scan_at),
             'products': [line.observed or line._read_row() for line in monitor.line_ids.sorted('id')],
             'task_refs': queue.mapped('public_id'), 'boundary': monitor._boundary()}
@@ -577,6 +580,8 @@ class MonitoredReplenishmentTask(models.Model):
         return result
 
     def _decision_due(self, facts):
+        if self.reason == 'question_pending' and self.question_id.state == 'open':
+            return False
         if self.monitor_line_id:
             if not self.monitor_line_id.monitor_id.enabled or self.run_ids.mapped('call_ids').filtered(lambda c: c.status != 'settled' or c.overrun):
                 return False
@@ -643,13 +648,14 @@ class ReplenishmentMonitorIntake(models.TransientModel):
     _name = 'smb.replenishment.monitor.intake'
     _description = 'Delegate one virtual store inventory monitor'
 
-    name = fields.Char(required=True, default='가상 매장 상시 재고 감시', string='재고 감시 이름')
+    name = fields.Char(required=True, default='가상 환경 상시 재고 감시', string='재고 감시 이름')
     worker_id = fields.Many2one('res.users', required=True, string='실행 계정')
     interval_seconds = fields.Integer(required=True, default=5, string='확인 주기(초)')
     max_tasks = fields.Integer(required=True, default=10, string='누적 자동 업무 상한')
     shared_budget_minor = fields.Char(required=True, default='0', string='공동 발주 예산(KRW)')
     portfolio_cost_limit_micro = fields.Integer(required=True, default=0,
-                                                string='포트폴리오 모델 비용 상한(micro USD, 0이면 사용 안 함)')
+                                                string='공동 재고 판단의 모델 비용 한도(백만분의 1달러)',
+                                                help='0으로 두면 공동 재고 판단을 사용하지 않습니다.')
     request_key = fields.Char(required=True, default=lambda self: str(uuid4()))
     line_ids = fields.One2many('smb.replenishment.monitor.intake.line', 'intake_id', string='감시 상품')
 

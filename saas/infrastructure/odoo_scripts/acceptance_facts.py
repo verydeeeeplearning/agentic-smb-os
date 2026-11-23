@@ -33,6 +33,29 @@ def setup_warehouse():
     return all(warehouses.search_count([('company_id', '=', company.id)]) for company in env['res.company'].sudo().search([]))
 
 
+def setup_korean_language():
+    """Whether Korean terms are available and active internal people use Korean and the Seoul time zone."""
+    code, timezone = 'ko_KR', 'Asia/Seoul'
+    if not env['res.lang'].sudo().search([('code', '=', code), ('active', '=', True)], limit=1):
+        return False
+    translations = env.ref('base.menu_administration')._get_stored_translations('name') or {}
+    users = env['res.users'].sudo().search([('active', '=', True), ('share', '=', False)])
+    return bool(translations.get(code)) and all((user.lang, user.tz) == (code, timezone) for user in users
+                                                if not user.login.startswith('svc_'))
+
+
+def setup_owner_role():
+    assignments = env['smb.role.assignment'].sudo().search([
+        ('active', '=', True), ('user_id.active', '=', True), ('user_id.share', '=', False),
+        ('template_id.active', '=', True), ('template_id.function_ids.code', '=', 'R1'),
+    ])
+    companies = assignments.filtered(lambda role: role.company_id in role.user_id.company_ids
+                                      and not role.user_id.login.startswith('svc_')
+                                      and role.user_id.has_group('agentic_smb.group_fn_owner')
+                                      and role.user_id.has_group('agentic_smb.group_smb_manager')).company_id
+    return env['res.company'].sudo().search([]) <= companies
+
+
 def workflow_facts(store, workflow_id):
     draft = env['smb.agent.definition'].sudo().search([('store_id', '=', store.id), ('workflow_ref', '=', workflow_id)], limit=1)
     if not draft:
@@ -56,8 +79,9 @@ def pos_link(store):
     is a mismatch. An environment that keeps a product the POS maps (an active mapping of the store) is a fault when the product
     cannot hold stock or belongs to another company than the environment. Both are only read."""
     environments = env['smb.replenishment.environment'].sudo().search([('store_id', '=', store.id), ('mode', '=', 'customer_erp')])
-    projected = env['stock.warehouse'].sudo().search([('company_id', '=', store.company_id.id)], limit=1)
-    mapped = {mapping.product_id.id for mapping in env['smb.pos.sales.mapping'].sudo().search([('store_id', '=', store.id), ('status', '=', 'active')])}
+    mapped = {mapping.product_id.id for mapping in env['smb.rule.alias'].sudo().search([
+        ('store_id', '=', store.id), ('source_kind', '=', 'pos_item_code'), ('status', '=', 'confirmed')]) if mapping.product_id}
+    projected = env['smb.provider.connection']._pos_projection_warehouse(store.company_id)
 
     def cannot_hold(environment):
         product = environment.product_id
@@ -103,10 +127,27 @@ def store_facts(store):
         'reconciled_days': reading(part + 'reconciled days', lambda: count('smb.pos.sales.reconcile', here + [('source_complete', '=', True)])),
         'replenishment_environments': registered.get('environments'), 'replenishment_monitors': registered.get('monitors'),
         'pos_warehouse_mismatches': link.get('pos_warehouse_mismatches'), 'pos_product_faults': link.get('pos_product_faults'),
+        'accountant_export_runs': reading(part + 'accounting export', lambda: accountant_test(store)),
         'workflows': reading(part + 'workflows', workflows)}
 
 
-SETUP = {'company_currency_krw': setup_company_currency_krw, 'warehouse': setup_warehouse}
+def accountant_test(store):
+    if 'smb.accountant.export' not in env:
+        return None
+    from odoo.addons.agentic_smb_accountant.models.accountant_export import accountant_export_fact
+    return accountant_export_fact(env, store)['accountant_export_runs']
+
+
+SETUP = {'company_currency_krw': setup_company_currency_krw, 'warehouse': setup_warehouse,
+         'korean_language': setup_korean_language, 'owner_role': setup_owner_role}
+books = {}
+if 'chart_of_accounts_kr' in DATA['steps']:
+    from odoo.addons.agentic_smb.bundle_setup import company_books_facts, setup_chart_of_accounts_kr
+    SETUP['chart_of_accounts_kr'] = lambda: setup_chart_of_accounts_kr(env)
+    books['companies'] = reading('company books', lambda: company_books_facts(env))
+if 'work_calendar_seoul' in DATA['steps']:
+    from odoo.addons.agentic_smb.bundle_setup import setup_work_calendar_seoul
+    SETUP['work_calendar_seoul'] = lambda: setup_work_calendar_seoul(env)
 setup = {}
 for step in DATA['steps']:
     if step not in SETUP:
@@ -117,4 +158,4 @@ for step in DATA['steps']:
         setup[step] = bool(held)
 emit({'tool_packs': reading('tool_packs', tool_packs), 'setup': setup,
       'stores': reading('stores', lambda: [store_facts(store) for store in env['smb.store'].sudo().search([], order='id')]),
-      'unread': unread})
+      'unread': unread, **books})

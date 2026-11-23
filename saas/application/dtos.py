@@ -1,15 +1,37 @@
 """Data that crosses the use-case boundary. Plain values only, no domain entities."""
 
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from saas.domain.cell import DEFAULT_CELL
+from saas.domain.config_summary import DeliverySnapshot
 from saas.domain.fingerprint import DataFingerprint
+from saas.domain.feature_request import FeatureEvent, FeatureRequest, FeatureSource, FeatureStatus
+from saas.domain.intake import BusinessIntake, IntakeSuggestion
+from saas.domain.module_version import VersionViolation
 from saas.domain.package import PackageSpec
-from saas.domain.replenishment import DEFAULT_DEADLINE_HOURS, DEFAULT_INTERVAL_SECONDS, DEFAULT_MAX_TASKS
+from saas.domain.replenishment import DEFAULT_INTERVAL_SECONDS
 from saas.domain.secret import Secret
+from saas.domain.upgrade_plan import UpgradePlan
+
+
+@dataclass(frozen=True)
+class ModuleVersionsRequest:
+    base: str
+    head: str = 'HEAD'
+
+
+@dataclass(frozen=True)
+class ModuleVersionsReport:
+    base: str
+    head: str
+    modules: int
+    passed: bool
+    violations: tuple[VersionViolation, ...]
 
 
 @dataclass(frozen=True)
@@ -114,6 +136,31 @@ class TenantView:
 
 
 @dataclass(frozen=True)
+class PackageRevisionView:
+    revision: int
+    digest: str
+    package: dict
+
+
+@dataclass(frozen=True)
+class PackageRevisionsView:
+    tenant_id: str
+    applied_revision: int | None
+    revisions: tuple[PackageRevisionView, ...]
+    delivery_snapshot: DeliverySnapshot | None
+
+    def as_payload(self) -> dict:
+        payload = {'tenant_id': self.tenant_id, 'applied_revision': self.applied_revision,
+                   'revisions': [asdict(entry) for entry in self.revisions]}
+        snapshot = self.delivery_snapshot
+        if snapshot:
+            report = asdict(snapshot)
+            report['summary'] = snapshot.summary.as_payload() if snapshot.summary else None
+            payload['delivery_snapshot'] = report
+        return payload
+
+
+@dataclass(frozen=True)
 class BackupView:
     kind: str
     location: str
@@ -158,6 +205,52 @@ class ProvisionTenantResult:
 @dataclass(frozen=True)
 class TenantRequest:
     tenant_id: str
+
+
+@dataclass(frozen=True)
+class CollectFeatureRequestsRequest:
+    tenant_id: str | None = None
+
+
+@dataclass(frozen=True)
+class FeatureCollection:
+    tenant_id: str
+    added: int
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class FeatureSourcePage:
+    records: tuple[FeatureSource, ...]
+    unread: str | None = None
+
+
+@dataclass(frozen=True)
+class ListFeatureRequestsRequest:
+    tenant_id: str | None = None
+    status: str | None = None
+
+
+@dataclass(frozen=True)
+class FeatureRequestView:
+    request: FeatureRequest
+    history: tuple[FeatureEvent, ...]
+    available: tuple[FeatureStatus, ...]
+
+
+@dataclass(frozen=True)
+class ShowFeatureRequestRequest:
+    feature_id: int
+
+
+@dataclass(frozen=True)
+class ChangeFeatureRequestStatusRequest:
+    feature_id: int
+    status: str
+    expected: str
+    request_key: str
+    note: str = ''
+    resolved_by: str = ''
 
 
 @dataclass(frozen=True)
@@ -235,9 +328,27 @@ class ChangeModelBudgetRequest:
 
 
 @dataclass(frozen=True)
+class SetBuildLimitsRequest:
+    tenant_id: str
+    allowance_micro_usd: int
+    cap_micro_usd: int
+
+
+@dataclass(frozen=True)
 class ModelUsageRequest:
     tenant_id: str
     period: str | None = None  # YYYY-MM; the current month when missing
+
+
+@dataclass(frozen=True)
+class BuildUsageView:
+    allowance_micro_usd: int | None
+    cap_micro_usd: int | None
+    settled_micro_usd: int
+    held_micro_usd: int
+    rejected_calls: int
+    calls: int
+    overage_micro_usd: int | None
 
 
 @dataclass(frozen=True)
@@ -249,6 +360,7 @@ class ModelUsageView:
     held_micro_usd: int  # reserved or unknown calls: money that may still be owed
     rejected_calls: int
     calls: int
+    build: BuildUsageView | None = None
 
 
 @dataclass(frozen=True)
@@ -323,17 +435,26 @@ class PrunedBackup:
 
 @dataclass(frozen=True)
 class UpgradeCellRequest:
-    modules: tuple[str, ...]  # the Odoo modules to update, as in `odoo -u`
+    modules: tuple[str, ...] = ()  # the Odoo modules to update, as in `odoo -u`
     tenants: tuple[str, ...] = ()  # every tenant of the cell when empty
     rehearse: bool = False  # upgrade restored copies only; no real tenant and no template is changed
     max_failures: int = 1  # the rollout stops when this many tenants failed; a rehearsal always goes through all
     include_templates: bool = True
+    plan: Mapping[str, Any] | None = None
+    use_catalog: bool = False
 
     def __post_init__(self):
-        if not self.modules:
-            raise ValueError('an upgrade needs at least one module')
+        if sum((bool(self.modules), self.plan is not None, self.use_catalog)) != 1:
+            raise ValueError('an upgrade needs modules, an upgrade plan or the catalog')
         if type(self.max_failures) is not int or self.max_failures < 1:
             raise ValueError('the failure limit is a whole number of at least 1')
+
+
+def upgrade_plan_payload(plan: UpgradePlan) -> dict:
+    payload = asdict(plan)
+    payload['from'] = payload.pop('base')
+    payload['to'] = payload.pop('head')
+    return {'schema': 1, **json.loads(json.dumps(payload))}
 
 
 @dataclass(frozen=True)
@@ -362,17 +483,55 @@ class UpgradeReport:
 
 
 @dataclass(frozen=True)
+class RenderServicesRequest:
+    cell: str
+    target: str
+    out: Path
+    root: str
+    python: str
+    run_as: str
+    control_database: str
+    runtime_database: str
+    pg_port: int
+
+
+@dataclass(frozen=True)
+class ServiceUnit:
+    name: str
+    run: str
+    continuous: bool
+    at: str | None
+    every_minutes: int | None
+    interval_seconds: int | None
+
+
+@dataclass(frozen=True)
 class DraftPackageRequest:
     tenant_id: str
     bundles: tuple[str, ...]  # what the customer asked for; required bundles and requirements are added
     revision: int = 1
     model_budget_micro_usd: int | None = None
+    intake: BusinessIntake | None = None
+
+
+@dataclass(frozen=True)
+class IntakeReviewRequest:
+    text: str
+    decisions: dict[int, tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class IntakeReview:
+    intake: BusinessIntake | None = None
+    suggestion: IntakeSuggestion | None = None
+    errors: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class PackageDraft:
     spec: PackageSpec
     added_bundles: tuple[str, ...]  # in the draft although nobody asked for them
+    intake_suggestion: IntakeSuggestion | None = None
 
 
 @dataclass(frozen=True)
@@ -387,6 +546,9 @@ class BundleView:
     requires: tuple[str, ...]
     setup: tuple[str, ...]
     checks: tuple[str, ...]  # the acceptance checks the bundle declares; the checks of its modules, packs and workflows follow by themselves
+    covers: tuple[str, ...] = ()
+    declared_by: str | None = None
+    version: int = 1
 
 
 @dataclass(frozen=True)
@@ -433,6 +595,13 @@ class MonitorAssignment:
     tenant_id: str
     workload: str
     roles: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class BuildAssignment:
+    tenant_id: str
+    workload: str = 'build'
+    roles: tuple[str, ...] = ('build_worker',)
 
 
 @dataclass(frozen=True)
@@ -528,10 +697,10 @@ class RegisterReplenishmentRequest:
     budget_minor: int  # the most one purchase may cost
     supplier_email: str | None = None  # used only when the supplier is not in the customer database yet
     interval_seconds: int = DEFAULT_INTERVAL_SECONDS
-    max_tasks: int = DEFAULT_MAX_TASKS  # how many tasks the monitor may start in all
+    max_tasks: int | None = None  # when omitted, use the platform limit
     name: str | None = None
     owner_login: str | None = None  # the replenishment manager in whose name it is registered; the first one of the store when missing
-    deadline_hours: int = DEFAULT_DEADLINE_HOURS  # how long a goal has once the monitor starts it; it has to outlast the 24 hours the owner has to approve
+    deadline_hours: int | None = None  # when omitted, use the platform deadline
 
 
 @dataclass(frozen=True)
@@ -616,6 +785,7 @@ class TenantHealth:
     last_dump_age_seconds: float | None
     last_restore_check_ok: bool | None
     last_restore_check_age_seconds: float | None
+    build_usage: BuildUsageView | None = None
 
 
 @dataclass(frozen=True)
@@ -642,6 +812,7 @@ class UsageRow:
     held_micro_usd: int
     rejected_calls: int
     monthly_limit_micro_usd: int | None  # None when the gateway account is closed
+    build: BuildUsageView | None = None
 
 
 @dataclass(frozen=True)

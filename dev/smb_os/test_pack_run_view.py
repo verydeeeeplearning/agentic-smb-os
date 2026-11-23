@@ -144,7 +144,7 @@ class CodeTest(unittest.TestCase):
         self.assertIn('자료 종류: mock', view.describe_facts({RECONCILIATION: {'source_mode': 'mock'}}, {}).splitlines())
 
     def test_the_kind_of_source_is_written_in_words(self):
-        self.assertIn('자료 종류: 가상 매장 (mock_contract)', view.describe_facts({RECONCILIATION: {'source_mode': 'mock_contract'}}, {}).splitlines())
+        self.assertIn('자료 종류: 가상 환경 (mock_contract)', view.describe_facts({RECONCILIATION: {'source_mode': 'mock_contract'}}, {}).splitlines())
 
     def test_the_counts_and_limits_of_the_pos_facts_have_labels(self):
         facts = {POLICY: {'summary_max_chars': 600, 'difference_sample': 20, 'boundary': {'invoice_created': False, 'message_sent': False}},

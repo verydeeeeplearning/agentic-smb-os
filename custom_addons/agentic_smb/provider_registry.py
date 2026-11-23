@@ -29,7 +29,7 @@ MODES = ('mock_contract', 'live_readonly')
 USABLE = {'mock_contract': ('available', 'unverified'), 'live_readonly': ('available',)}
 REFUSALS = {'unverified': 'provider_not_verified', 'approval_required': 'provider_approval_required',
             'unsupported': 'provider_capability_unsupported'}
-STATE_LABELS = {'available': '사용 가능', 'unverified': '가상 매장에서만 사용 가능 (실제 계정으로 검증 전)',
+STATE_LABELS = {'available': '사용 가능', 'unverified': '시험 환경에서 사용 가능(실제 계정 검증 전)',
                 'approval_required': '공급자 승인 필요', 'unsupported': '지원하지 않음'}
 CAPABILITY_LABELS = {'orders': '주문', 'catalog': '상품 목록', 'payments': '결제', 'webhook': '웹훅'}
 _FIELDS = frozenset({'schema_version', 'provider_id', 'title', 'merchant_ref_pattern', 'credential_fields', 'capabilities'})
@@ -166,6 +166,7 @@ def provider_directory(module_file):
 class ProviderRegistry:
     def __init__(self):
         self._providers = {}
+        self._modules = {}
 
     def register(self, provider):
         known = self._providers.get(provider.provider_id)
@@ -177,21 +178,30 @@ class ProviderRegistry:
     def unregister(self, provider_id):
         self._providers.pop(provider_id, None)
 
-    def load_directory(self, directory):
+    def load_directory(self, directory, *, module=None):
         directory = Path(directory)
-        return [self.register(load_provider_file(path)) for path in sorted(directory.glob('*.json'))] if directory.is_dir() else []
+        providers = [self.register(load_provider_file(path)) for path in sorted(directory.glob('*.json'))]
+        if module:
+            for provider in providers:
+                self._modules[provider.provider_id] = module
+        return providers
 
-    def get(self, provider_id):
-        return self._providers.get(provider_id) if isinstance(provider_id, str) else None
+    def get(self, provider_id, installed=None):
+        if not isinstance(provider_id, str):
+            return None
+        module = self._modules.get(provider_id)
+        if installed is not None and module and module not in installed:
+            return None
+        return self._providers.get(provider_id)
 
-    def require(self, provider_id):
-        provider = self.get(provider_id)
+    def require(self, provider_id, installed=None):
+        provider = self.get(provider_id, installed)
         if provider is None:
             raise ProviderError('provider_unknown', str(provider_id)[:64])
         return provider
 
-    def providers(self):
-        return [self._providers[key] for key in sorted(self._providers)]
+    def providers(self, installed=None):
+        return [provider for key in sorted(self._providers) if (provider := self.get(key, installed))]
 
 
 REGISTRY = ProviderRegistry()
@@ -199,4 +209,5 @@ REGISTRY = ProviderRegistry()
 
 def register_module_providers(module_file, registry=None):
     """Register the entries of the module that contains ``module_file``. Returns the providers that were loaded."""
-    return (registry or REGISTRY).load_directory(provider_directory(module_file))
+    directory = provider_directory(module_file)
+    return (registry or REGISTRY).load_directory(directory, module=directory.parent.name)

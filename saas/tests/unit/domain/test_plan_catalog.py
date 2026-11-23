@@ -36,6 +36,14 @@ class PlanCatalogTest(unittest.TestCase):
         with self.assertRaises(DuplicatePlanAppError):
             PlanCatalog((PlanTier('starter', ('sale',)), PlanTier('growth', ('sale', 'crm'))))
 
+    def test_lab_cannot_be_selected_or_pulled_in_by_a_customer_dependency(self):
+        lab = 'agentic_smb_lab'
+        with self.assertRaises(ModuleNotInstallableError):
+            PlanCatalog((PlanTier('starter', (lab,)),))
+        modules = registry(manifest('base'), manifest(lab), manifest('custom_shop', [lab]))
+        with self.assertRaises(ModuleNotInstallableError):
+            compute_install_closure(['custom_shop'], modules)
+
     def test_tier_names_must_be_unique(self):
         with self.assertRaises(DuplicatePlanNameError):
             PlanCatalog((PlanTier('starter', ('sale',)), PlanTier('starter', ('crm',))))

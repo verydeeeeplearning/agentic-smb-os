@@ -2,8 +2,17 @@
   "packs": [
     {
       "pack_id": "core.synthetic",
-      "requires_modules": [],
+      "requires_modules": [
+        "agentic_smb_lab"
+      ],
       "always_on": true
+    },
+    {
+      "pack_id": "intake.paste",
+      "requires_modules": [
+        "agentic_smb_intake"
+      ],
+      "always_on": false
     },
     {
       "pack_id": "inventory.replenishment",
@@ -14,6 +23,20 @@
       "always_on": false
     },
     {
+      "pack_id": "invoices.read",
+      "requires_modules": [
+        "account"
+      ],
+      "always_on": true
+    },
+    {
+      "pack_id": "partners.read",
+      "requires_modules": [
+        "base"
+      ],
+      "always_on": true
+    },
+    {
       "pack_id": "pos.sales",
       "requires_modules": [
         "agentic_smb_pos_sales"
@@ -21,11 +44,32 @@
       "always_on": false
     },
     {
+      "pack_id": "purchase.read",
+      "requires_modules": [
+        "purchase"
+      ],
+      "always_on": true
+    },
+    {
+      "pack_id": "sales.read",
+      "requires_modules": [
+        "sale"
+      ],
+      "always_on": true
+    },
+    {
       "pack_id": "sales.settlement",
       "requires_modules": [
-        "agentic_smb"
+        "agentic_smb_lab"
       ],
       "always_on": false
+    },
+    {
+      "pack_id": "stock.read",
+      "requires_modules": [
+        "stock"
+      ],
+      "always_on": true
     }
   ]
 }

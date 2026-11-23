@@ -81,11 +81,13 @@ class UsageExportTest(OpsCase):
         suspend_tenant(self.w).execute(TenantRequest('cafe1'))
         lines = list(csv.reader(io.StringIO(usage_csv(self.export()))))
         self.assertEqual(lines[0], ['tenant_id', 'status', 'period', 'calls', 'settled_micro_usd', 'held_micro_usd', 'rejected_calls',
-                                    'monthly_limit_micro_usd'])
-        self.assertEqual(lines[1], ['cafe1', 'suspended', '2026-11', '1', '1234', '0', '0', '2000000'])
+                                    'monthly_limit_micro_usd', 'build_allowance_micro_usd', 'build_cap_micro_usd',
+                                    'build_settled_micro_usd', 'build_held_micro_usd', 'build_rejected_calls', 'build_calls', 'build_overage_micro_usd'])
+        self.assertEqual(lines[1], ['cafe1', 'suspended', '2026-11', '1', '1234', '0', '0', '2000000',
+                                    '1000000', '2000000', '0', '0', '0', '0', '0'])
         self.assertEqual(len(lines), 2)
 
     def test_a_closed_account_has_an_empty_limit_in_the_csv(self):
         self.spend('ghost', 1)
         lines = list(csv.reader(io.StringIO(usage_csv(self.export()))))
-        self.assertEqual(lines[1][-1], '')
+        self.assertEqual(lines[1][lines[0].index('monthly_limit_micro_usd')], '')

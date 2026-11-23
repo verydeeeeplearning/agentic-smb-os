@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="replenishment_settings_form" model="ir.ui.view">
+        <field name="model">smb.replenishment.environment</field>
+        <field name="arch" type="xml">
+            <form string="재고 보충 설정" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_settings_change" type="object" string="보충 정책 고치기"/>
+                    <button name="action_settings_change" type="object" string="거래 조건 고치기"
+                            groups="agentic_smb.group_fn_owner" context="{'default_operation': 'terms'}"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="거래 조건">
+                            <field name="name"/>
+                            <field name="store_id"/>
+                            <field name="warehouse_id"/>
+                            <field name="product_id"/>
+                            <field name="supplier_id"/>
+                            <field name="settings_price"/>
+                            <field name="settings_uom_id"/>
+                            <field name="terms_revision"/>
+                        </group>
+                        <group string="보충과 승인">
+                            <field name="settings_deadline"/>
+                            <field name="settings_overshoot"/>
+                            <field name="settings_approval"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">새 조건은 다음 보충 목표부터 적용합니다. 자동 승인 기준이 0원이면 모든 발주에 승인이 필요합니다.</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="replenishment_settings_list" model="ir.ui.view">
+        <field name="model">smb.replenishment.environment</field>
+        <field name="arch" type="xml">
+            <list string="재고 보충 설정" create="0" delete="0">
+                <field name="name"/>
+                <field name="store_id"/>
+                <field name="warehouse_id"/>
+                <field name="product_id"/>
+                <field name="supplier_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="replenishment_register_form" model="ir.ui.view">
+        <field name="model">smb.replenishment.register.wizard</field>
+        <field name="arch" type="xml">
+            <form string="재고 보충 설정 추가">
+                <sheet>
+                    <group>
+                        <group string="대상과 거래 조건">
+                            <field name="company_id" invisible="1"/>
+                            <field name="name"/>
+                            <field name="store_id" options="{'no_create': True}"/>
+                            <field name="warehouse_id" domain="[('company_id', '=', company_id)]" options="{'no_create': True}"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                            <field name="supplier_id" domain="[('supplier_rank', '>', 0)]" options="{'no_create': True}"/>
+                            <field name="unit_id" options="{'no_create': True}"/>
+                            <field name="price"/>
+                            <field name="minimum"/>
+                        </group>
+                        <group string="재고와 업무 한도">
+                            <field name="reorder_point"/>
+                            <field name="target"/>
+                            <field name="budget"/>
+                            <field name="interval"/>
+                            <field name="max_tasks"/>
+                            <field name="worker_id" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_register" type="object" string="등록하고 감시 시작" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="replenishment_change_form" model="ir.ui.view">
+        <field name="model">smb.replenishment.settings.change</field>
+        <field name="arch" type="xml">
+            <form string="재고 보충 설정 변경">
+                <group>
+                    <field name="environment_id"/>
+                    <field name="operation"/>
+                    <field name="supplier_id" invisible="operation != 'supplier'" required="operation == 'supplier'"
+                           domain="[('supplier_rank', '>', 0)]" options="{'no_create': True}"/>
+                    <field name="unit_id" invisible="operation not in ('terms', 'supplier')" required="operation in ('terms', 'supplier')"/>
+                    <field name="price" invisible="operation not in ('terms', 'supplier')" required="operation in ('terms', 'supplier')"/>
+                    <field name="minimum" invisible="operation not in ('terms', 'supplier')"/>
+                    <field name="value" invisible="operation not in ('deadline', 'overshoot', 'approval')"/>
+                    <field name="scope" invisible="operation != 'approval'" required="operation == 'approval' and value"/>
+                    <field name="reorder_point" invisible="operation != 'monitor'"/>
+                    <field name="target" invisible="operation != 'monitor'"/>
+                    <field name="budget" invisible="operation != 'monitor'"/>
+                    <field name="interval" invisible="operation != 'monitor'"/>
+                    <field name="max_tasks" invisible="operation != 'monitor'"/>
+                    <field name="reason"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="변경 저장" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="replenishment_settings_action" model="ir.actions.act_window">
+        <field name="name">재고 보충 설정</field>
+        <field name="res_model">smb.replenishment.environment</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('mode', '=', 'customer_erp')]</field>
+    </record>
+    <record id="replenishment_register_action" model="ir.actions.act_window">
+        <field name="name">재고 보충 설정 추가</field>
+        <field name="res_model">smb.replenishment.register.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="replenishment_settings_menu" name="재고 보충 설정" parent="agentic_smb.menu_tasks"
+              action="replenishment_settings_action" sequence="24" groups="group_replenishment_manager"/>
+    <menuitem id="replenishment_register_menu" name="재고 보충 설정 추가" parent="agentic_smb.menu_tasks"
+              action="replenishment_register_action" sequence="25" groups="agentic_smb.group_fn_owner"/>
+</odoo>

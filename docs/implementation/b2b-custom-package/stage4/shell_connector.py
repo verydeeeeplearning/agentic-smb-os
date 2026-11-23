@@ -54,7 +54,7 @@ elif ACTION == 'mock_connection':
     result = {'connection_ref': connection.public_id}
 elif ACTION == 'map':
     owner = env['res.users'].search([('login', '=', OWNER)])
-    result = [connection_of()._map_product(code, env['product.product'].browse(product).with_user(owner), str(uuid4())).code
+    result = [connection_of()._map_product(code, env['product.product'].browse(product).with_user(owner), str(uuid4())).raw_term
               for code, product in sorted(DATA['products'].items())]
 elif ACTION == 'collect_every':
     connection = connection_of()

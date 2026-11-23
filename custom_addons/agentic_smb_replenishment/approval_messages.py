@@ -20,8 +20,16 @@ ERROR_TEXT = {
     'native_purchase_confirmation_required': 'Odoo가 발주를 확정하지 못해 승인하지 않았습니다. 발주 초안을 확인하세요.',
     'replenishment_approval_required': '이 발주는 점주가 승인해야 확정할 수 있습니다. 재고 보충의 발주 승인 화면에서 요청을 확인하세요.',
     'replenishment_goal_locked': '재고 목표의 발주 초안은 목표를 맡긴 점주만 만들 수 있고, 초안과 목표의 연결은 바꿀 수 없습니다.',
-    'role_forbidden': '이 작업은 매장 관리자만 할 수 있습니다.',
-    'store_unavailable': '매장을 쓸 수 없거나 이 매장의 구성원이 아닙니다.',
+    'replenishment_approved_amount_changed': '승인한 발주 금액을 넘도록 품목 수량이나 단가를 바꿀 수 없습니다.',
+    'decision_delegate_required': '이 결정을 처리할 위임이 없습니다.',
+    'decision_delegate_grantee': '이 사업장의 관리 권한이 없어 대신 결정할 수 없습니다.',
+    'decision_delegate_period': '대신 결정할 수 있는 기간이 아닙니다.',
+    'decision_delegate_limit': '발주 금액이 건별 위임 한도를 넘습니다.',
+    'decision_day_limit': '이 발주를 더하면 하루 위임 한도를 넘습니다.',
+    'decision_delegate_grantor_revoked': '위임한 대표의 권한이 끝났습니다.',
+    'role_forbidden': '이 작업은 사업장 관리자만 할 수 있습니다.',
+    'decider_function_missing': '이 사업장의 구매·발주 역할이 있어야 결정할 수 있습니다.',
+    'store_unavailable': '사업장을 쓸 수 없거나 이 사업장의 구성원이 아닙니다.',
 }
 
 UNKNOWN = '처리하지 못했습니다.'

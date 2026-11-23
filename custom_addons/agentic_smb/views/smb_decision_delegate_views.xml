@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="decision_delegate_wizard_form" model="ir.ui.view">
+        <field name="model">smb.decision.delegate.wizard</field>
+        <field name="arch" type="xml">
+            <form string="결정 위임">
+                <group>
+                    <field name="store_id" options="{'no_create': True}"/>
+                    <field name="eligible_grantee_ids" invisible="1"/>
+                    <field name="grantee_id" domain="[('id', 'in', eligible_grantee_ids)]" options="{'no_create': True}"/>
+                    <field name="source_kind"/>
+                    <field name="scope"/>
+                    <field name="scope_note" nolabel="1" invisible="not scope"/>
+                    <field name="amount_limit_minor"/>
+                    <field name="valid_from"/>
+                    <field name="valid_until"/>
+                </group>
+                <footer>
+                    <button name="action_grant" type="object" string="위임하기" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="decision_delegate_wizard_action" model="ir.actions.act_window">
+        <field name="name">결정 위임 만들기</field>
+        <field name="res_model">smb.decision.delegate.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="decision_delegate_list" model="ir.ui.view">
+        <field name="model">smb.decision.delegate</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="%(decision_delegate_wizard_action)d" type="action" string="위임 만들기"
+                            display="always" groups="agentic_smb.group_fn_owner"/>
+                </header>
+                <field name="store_id"/>
+                <field name="grantee_id"/>
+                <field name="source_kind"/>
+                <field name="scope"/>
+                <field name="amount_limit_minor"/>
+                <field name="valid_until"/>
+                <field name="status"/>
+            </list>
+        </field>
+    </record>
+    <record id="decision_delegate_form" model="ir.ui.view">
+        <field name="model">smb.decision.delegate</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_revoke" type="object" string="위임 끝내기" groups="agentic_smb.group_fn_owner"
+                            invisible="status != 'active'" confirm="이 위임을 끝내시겠습니까?"
+                            confirm-title="위임 끝내기" confirm-label="끝내기" cancel-label="취소"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="store_id"/>
+                        <field name="grantor_id"/>
+                        <field name="grantee_id"/>
+                        <field name="source_kind"/>
+                        <field name="scope"/>
+                        <field name="amount_limit_minor"/>
+                        <field name="valid_from"/>
+                        <field name="valid_until"/>
+                        <field name="revoked_at" invisible="not revoked_at"/>
+                    </group>
+                    <p>위임한 대표의 사업장 권한이 끝나면 위임도 효력을 잃습니다.</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="decision_delegate_action" model="ir.actions.act_window">
+        <field name="name">결정 위임</field>
+        <field name="res_model">smb.decision.delegate</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_decision_delegate" name="결정 위임" parent="menu_admin" action="decision_delegate_action"
+              sequence="25" groups="group_fn_owner,group_smb_role_admin"/>
+</odoo>

@@ -14,7 +14,7 @@ if DATA['action'] == 'map':
     for _item, code, title, _price in CATALOG:
         if code:
             product = env['product.product'].search([('name', '=', title)], order='id desc', limit=1)
-            result.append(connection.with_user(owner)._map_product(code, product.with_user(owner), str(uuid4())).code)
+            result.append(connection.with_user(owner)._map_product(code, product.with_user(owner), str(uuid4())).raw_term)
 elif DATA['action'] == 'cancel':
     snapshot = order('001', [(0, 2), (1, 1)], state='CANCELLED', minutes=30, days=1)
     result = connection.with_user(worker)._ingest_orders(orders_envelope([snapshot]), str(uuid4())).status

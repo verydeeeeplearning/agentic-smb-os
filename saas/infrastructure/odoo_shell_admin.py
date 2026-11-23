@@ -6,6 +6,7 @@ through the command line. Standard error goes to a log file, and no error messag
 printed, because that output can contain API keys."""
 
 import json
+import os
 import re
 import subprocess
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -13,9 +14,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypeVar
 
-from saas.application.dtos import ConnectionRegistered, ReplenishmentRegistered, TrialRunRequested
+from saas.application.dtos import ConnectionRegistered, FeatureSourcePage, ReplenishmentRegistered, TrialRunRequested
 from saas.application.errors import ConnectorRefusedError, OdooCommandError, ReplenishmentRefusedError, TrialRunRefusedError
-from saas.domain.acceptance import AcceptanceFacts, StoreFacts, WorkflowFacts
+from saas.domain.acceptance import AcceptanceFacts, CompanyFacts, StoreFacts, WorkflowFacts
+from saas.domain.config_summary import ConfigSummary
+from saas.domain.feature_request import FeatureSource
 from saas.domain.replenishment import ReplenishmentTerms
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
@@ -62,12 +65,15 @@ def _store_facts(item: dict) -> StoreFacts:
                      for name, found in workflows.items()}
     if not isinstance(item['members'], list):
         raise ValueError('members is not a list')
-    counts = {name: None if item[name] is None else _whole(item[name])
-              for name in ('connections', 'catalog_collections', 'order_collections', 'reconciled_days', 'replenishment_environments',
-                           'replenishment_monitors', 'pos_warehouse_mismatches', 'pos_product_faults')}
+    if 'counts' in item:
+        counts = {_text(name): None if found is None else _whole(found) for name, found in item['counts'].items()}
+    else:
+        counts = {name: None if item[name] is None else _whole(item[name])
+                  for name in ('connections', 'catalog_collections', 'order_collections', 'reconciled_days', 'replenishment_environments',
+                               'replenishment_monitors', 'pos_warehouse_mismatches', 'pos_product_faults')}
     return StoreFacts(store_ref=_text(item['store_ref']), name=_text(item['name']), managers=_whole(item['managers']),
                       members=frozenset(_text(login) for login in item['members']), workflows=workflows,
-                      live_connections=_live_connections(item['live_connections']), **counts)
+                      live_connections=_live_connections(item['live_connections']), counts=counts)
 
 
 def _live_connections(value: object) -> dict[str, int] | None:
@@ -100,7 +106,24 @@ def _acceptance_facts(result: dict) -> AcceptanceFacts:
     return AcceptanceFacts(
         tool_packs=_packs_of(result.get('tool_packs')),
         setup={step: held for step, held in setup.items() if type(held) is bool} if isinstance(setup, dict) else None,
-        stores=_stores_of(result.get('stores')))
+        stores=_stores_of(result.get('stores')), companies=_companies_of(result.get('companies')))
+
+
+def _companies_of(value: object) -> tuple[CompanyFacts, ...] | None:
+    if not isinstance(value, list):
+        return None
+    rows = []
+    for item in value:
+        if not isinstance(item, dict) or type(item.get('company_id')) is not int or not isinstance(item.get('name'), str):
+            return None
+        state = item.get('values') or {}
+        if not isinstance(state, dict) or any(state.get(key) is not None and not isinstance(state[key], str)
+                                              for key in ('chart', 'country', 'currency')):
+            return None
+        taxes = state.get('default_taxes')
+        rows.append(CompanyFacts(item['company_id'], item['name'], state.get('chart'), state.get('country'),
+                                 state.get('currency'), taxes if type(taxes) is bool else None))
+    return tuple(rows)
 
 
 def _answered(result: object, refusal: type[Exception], what: str, parse: Callable[[dict], T]) -> T:
@@ -118,8 +141,9 @@ def _answered(result: object, refusal: type[Exception], what: str, parse: Callab
 
 
 class OdooShellTenantAdmin:
-    def __init__(self, *, root: Path, python: Path, config: Path, log_dir: Path, timeout: int = 900):
+    def __init__(self, *, root: Path, python: Path, config: Path, log_dir: Path, timeout: int = 900, declared_setup: bool = False):
         self._root, self._python, self._config, self._log_dir, self._timeout = Path(root), Path(python), Path(config), Path(log_dir), timeout
+        self._setup_script = 'run_setup_declared' if declared_setup else 'run_setup'
 
     def initialize(self, database: str, admin_password: Secret, roles: Sequence[ServiceRole],
                    keys_expire_at: datetime) -> Mapping[str, Secret]:
@@ -145,7 +169,7 @@ class OdooShellTenantAdmin:
     def run_setup(self, database: str, steps: Sequence[str]) -> None:
         if not steps:
             return
-        reported = self._run(database, 'run_setup', {'steps': list(steps)}).get('steps', {})
+        reported = self._run(database, self._setup_script, {'steps': list(steps)}).get('steps', {})
         silent = [step for step in steps if step not in reported]
         if silent:
             raise OdooCommandError(f'the tenant database did not report the setup steps {silent}')
@@ -157,10 +181,32 @@ class OdooShellTenantAdmin:
             raise OdooCommandError(f'the tenant database holds the workflows {written}, not {wanted}')
 
     def read_acceptance_facts(self, database: str, steps: Sequence[str], workflows: Sequence[str],
-                              providers: Sequence[str] = ()) -> AcceptanceFacts:
+                              providers: Sequence[str] = (), *, count_names: Sequence[str] | None = None) -> AcceptanceFacts:
         """Implements AcceptanceFactsPort. The script it runs makes its transaction read-only before it reads anything."""
-        return _acceptance_facts(self._run(database, 'acceptance_facts', {
-            'steps': list(steps), 'workflows': list(workflows), 'providers': sorted(set(providers))}))
+        payload = {'steps': list(steps), 'workflows': list(workflows), 'providers': sorted(set(providers))}
+        name = 'acceptance_facts'
+        if count_names is not None:
+            name = 'acceptance_facts_declared'
+            payload['facts'] = sorted(set(count_names))
+        return _acceptance_facts(self._run(database, name, payload))
+
+    def read_config_summary(self, database: str) -> ConfigSummary:
+        result = self._run(database, 'config_summary', {})
+        try:
+            return ConfigSummary.from_payload(result)
+        except (TypeError, ValueError) as error:
+            raise OdooCommandError('the tenant database returned an invalid configuration summary') from error
+
+    def read_feature_requests(self, database: str, after_id: int) -> FeatureSourcePage:
+        result = self._run(database, 'feature_requests', {'after_id': after_id})
+        try:
+            rows = tuple(FeatureSource(**{**row, 'observed_at': datetime.fromisoformat(row['observed_at'])}) for row in result['records'])
+            ids = tuple(row.source_id for row in rows)
+            if len(rows) > 500 or any(type(value) is not int or value <= after_id for value in ids) or tuple(sorted(set(ids))) != ids:
+                raise ValueError
+            return FeatureSourcePage(rows, result['unread'])
+        except (KeyError, TypeError, ValueError):
+            raise OdooCommandError('the feature request read did not return a valid page') from None
 
     def register_connection(self, database: str, *, store_ref: str, provider: str, merchant_ref: str, name: str, mode: str,
                             credential_ref: str, fulfilment: str, owner_login: str | None) -> ConnectionRegistered:
@@ -221,7 +267,8 @@ class OdooShellTenantAdmin:
         with open(self._log_dir / f'{stem}.stderr.log', 'ab') as stderr:
             try:
                 completed = subprocess.run(command, input=source, text=True, encoding='utf-8', stdout=subprocess.PIPE,
-                                           stderr=stderr, cwd=self._root, timeout=self._timeout)
+                                           stderr=stderr, cwd=self._root, timeout=self._timeout,
+                                           env=dict(os.environ, PYTHONIOENCODING='utf-8'))
             except subprocess.TimeoutExpired:
                 raise OdooCommandError(f'odoo shell {script} timed out after {self._timeout} s; see {self._log_dir / stem}.log') from None
             except OSError as error:  # the interpreter or the working folder is missing: nothing ran

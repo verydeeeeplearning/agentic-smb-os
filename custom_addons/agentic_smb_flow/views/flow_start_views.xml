@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="flow_trial_form" model="ir.ui.view">
+        <field name="model">smb.flow.trial.wizard</field>
+        <field name="arch" type="xml">
+            <form string="업무 흐름 시험 실행">
+                <group>
+                    <field name="allowance_known" invisible="1"/>
+                    <field name="max_micro_usd"/>
+                    <field name="remaining_micro_usd" invisible="not allowance_known"/>
+                    <div class="text-muted" invisible="allowance_known">제작 한도는 모델을 부르기 전에 확인합니다.</div>
+                    <field name="question" invisible="not question"/>
+                    <field name="answer" invisible="not question"/>
+                </group>
+                <footer>
+                    <button name="action_run" type="object" string="시험 실행" class="btn-primary"/>
+                    <button string="취소" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="flow_start_form" model="ir.ui.view">
+        <field name="model">smb.flow.start.wizard</field>
+        <field name="arch" type="xml">
+            <form string="업무 흐름 사용 시작">
+                <group>
+                    <field name="trigger_text"/>
+                    <field name="money_text"/>
+                    <field name="question_text"/>
+                    <field name="stop_text"/>
+                    <field name="published_ids" invisible="1"/>
+                    <field name="restore_id" domain="[('id', 'in', published_ids)]" invisible="not published_ids"
+                           options="{'no_create': True, 'no_open': True}"/>
+                </group>
+                <footer>
+                    <button name="action_start" type="object" string="사용 시작" class="btn-primary"/>
+                    <button name="action_restore" type="object" string="이전 버전으로 되돌리기" invisible="not restore_id"/>
+                    <button string="취소" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

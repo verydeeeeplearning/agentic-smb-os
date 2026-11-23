@@ -9,8 +9,21 @@ from saas.infrastructure.odoo_runner import SubprocessOdooRunner
 
 
 class UpgradeCommandTest(unittest.TestCase):
-    def runner(self, tmp):
-        return SubprocessOdooRunner(root=Path('C:/odoo'), python=Path('python.exe'), config=Path('odoo.conf'), log_dir=Path(tmp), port=8070)
+    def runner(self, tmp, **options):
+        return SubprocessOdooRunner(root=Path('C:/odoo'), python=Path('python.exe'), config=Path('odoo.conf'), log_dir=Path(tmp), port=8070,
+                                    **options)
+
+    def test_language_is_loaded_only_when_initializing_a_template_with_a_language(self):
+        with mock.patch('subprocess.run', return_value=mock.Mock(returncode=0)) as run:
+            localized = self.runner('.', language='ko_KR')
+            localized.initialize_base('smb_os_tpl_core')
+            localized.install_modules('smb_os_tpl_core', ['agentic_smb'])
+            localized.upgrade_modules('smb_os_tpl_core', ['agentic_smb'])
+            self.runner('.').initialize_base('smb_os_tpl_core')
+        initial, *other = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(initial[initial.index('-i') + 1], 'base')
+        self.assertIn('--load-language=ko_KR', initial)
+        self.assertFalse(any(option.startswith('--load-language') for command in other for option in command))
 
     def test_the_update_command_names_the_database_the_modules_and_stops_after_the_run(self):
         with mock.patch('subprocess.run', return_value=mock.Mock(returncode=0)) as run:

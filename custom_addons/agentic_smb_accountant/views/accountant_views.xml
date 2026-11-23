@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="accountant_export_wizard_form" model="ir.ui.view">
+        <field name="model">smb.accountant.export.wizard</field>
+        <field name="arch" type="xml">
+            <form string="세무사 자료 만들기">
+                <div class="alert alert-info">고른 사업장이 속한 회사 전체의 회계 자료를 만듭니다.</div>
+                <group>
+                    <field name="store_id" options="{'no_create': True}"/>
+                    <field name="shortcut"/>
+                    <field name="start"/>
+                    <field name="end"/>
+                    <field name="scope"/>
+                    <field name="format_id" domain="[('store_id', '=', store_id), ('target_model', '=', 'account.move')]"
+                           options="{'no_create': True}" invisible="scope == 'work'"/>
+                </group>
+                <footer>
+                    <button name="action_build" type="object" string="자료 만들기" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="accountant_export_form" model="ir.ui.view">
+        <field name="model">smb.accountant.export</field>
+        <field name="arch" type="xml">
+            <form string="세무사 전달 자료" create="0" edit="0" delete="0">
+                <header><button name="action_download" type="object" string="ZIP 내려받기" class="btn-primary"/></header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="store_id"/>
+                        <field name="company_id"/>
+                        <field name="start"/>
+                        <field name="end"/>
+                        <field name="document_count"/>
+                        <field name="checksum" string="검증값"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="accountant_grant_wizard_form" model="ir.ui.view">
+        <field name="model">smb.accountant.grant.wizard</field>
+        <field name="arch" type="xml">
+            <form string="세무사에게 자료 접근 맡기기">
+                <div class="alert alert-info">선택한 범위와 기간에 해당하는 회사 전체 자료를 볼 수 있게 합니다.</div>
+                <group>
+                    <field name="store_id" options="{'no_create': True}"/>
+                    <field name="partner_id" options="{'no_create': True}"/>
+                    <field name="scope"/>
+                    <field name="shortcut"/>
+                    <field name="start"/>
+                    <field name="end"/>
+                    <field name="expires_at"/>
+                    <field name="format_id" domain="[('store_id', '=', store_id), ('target_model', '=', 'account.move')]"
+                           options="{'no_create': True}" invisible="scope == 'work'"/>
+                </group>
+                <footer>
+                    <button name="action_grant" type="object" string="접근 허용" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="accountant_grant_list" model="ir.ui.view">
+        <field name="model">smb.accountant.grant</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="partner_id"/>
+                <field name="company_id"/>
+                <field name="scope"/>
+                <field name="expires_at"/>
+                <field name="status"/>
+            </list>
+        </field>
+    </record>
+    <record id="accountant_grant_form" model="ir.ui.view">
+        <field name="model">smb.accountant.grant</field>
+        <field name="arch" type="xml">
+            <form string="세무사 자료 접근 기록" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_revoke" type="object" string="접근 철회" invisible="status != 'active'"
+                            groups="agentic_smb.group_fn_owner"/>
+                    <button name="action_portal_invite" type="object" string="포털 초대 보내기" invisible="status != 'active'"
+                            confirm="이 거래처에 포털 접속 안내 메일을 보냅니다." groups="agentic_smb.group_fn_owner"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="partner_id"/>
+                        <field name="company_id"/>
+                        <field name="scope"/>
+                        <field name="start"/>
+                        <field name="end"/>
+                        <field name="expires_at"/>
+                        <field name="format_id" invisible="not format_id"/>
+                        <field name="revoke_reason" invisible="not revoke_reason"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="accountant_revoke_form" model="ir.ui.view">
+        <field name="model">smb.accountant.revoke.wizard</field>
+        <field name="arch" type="xml">
+            <form string="세무사 자료 접근 철회">
+                <group>
+                    <field name="grant_id" invisible="1"/>
+                    <field name="reason"/>
+                </group>
+                <footer>
+                    <button name="action_revoke" type="object" string="철회" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="accountant_export_action" model="ir.actions.act_window">
+        <field name="name">세무사 자료 만들기</field>
+        <field name="res_model">smb.accountant.export.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="accountant_format_form" model="ir.ui.view">
+        <field name="model">smb.accountant.format.wizard</field>
+        <field name="arch" type="xml">
+            <form string="세무사 표의 열 구성">
+                <group>
+                    <field name="format_id" invisible="1"/>
+                    <field name="name"/>
+                    <field name="store_id" readonly="format_id" options="{'no_create': True}"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="sample" filename="filename"/>
+                    <button name="action_read_headers" type="object" string="견본의 머리글 읽기" invisible="not sample"/>
+                </group>
+                <field name="line_ids">
+                    <list editable="bottom">
+                        <field name="position" widget="handle"/>
+                        <field name="heading"/>
+                        <field name="column_key" placeholder="빈 열"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_save" type="object" string="형식 저장" class="btn-primary"/>
+                    <button special="cancel" string="취소" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="accountant_format_action" model="ir.actions.act_window">
+        <field name="name">세무사 표의 열 구성</field>
+        <field name="res_model">smb.accountant.format.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="accountant_grant_action" model="ir.actions.act_window">
+        <field name="name">세무사 자료 접근 맡기기</field>
+        <field name="res_model">smb.accountant.grant.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="accountant_grants_action" model="ir.actions.act_window">
+        <field name="name">세무사 자료 접근 기록</field>
+        <field name="res_model">smb.accountant.grant</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="accountant_export_menu" name="세무사 자료 만들기" parent="agentic_smb.menu_data" action="accountant_export_action"
+              groups="agentic_smb.group_fn_owner,agentic_smb.group_fn_accounting" sequence="35"/>
+    <menuitem id="accountant_format_menu" name="세무사 표의 열 구성" parent="agentic_smb.menu_data" action="accountant_format_action"
+              groups="agentic_smb.group_fn_owner,agentic_smb.group_fn_accounting" sequence="36"/>
+    <menuitem id="accountant_grant_menu" name="세무사 자료 접근 맡기기" parent="agentic_smb.menu_admin" action="accountant_grant_action"
+              groups="agentic_smb.group_fn_owner" sequence="45"/>
+    <menuitem id="accountant_grants_menu" name="세무사 자료 접근 기록" parent="agentic_smb.menu_admin" action="accountant_grants_action"
+              groups="agentic_smb.group_fn_owner" sequence="46"/>
+</odoo>

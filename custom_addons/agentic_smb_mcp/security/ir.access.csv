@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+mcp_client_read,Read own MCP connections,smb.mcp.client,agentic_smb.group_smb_user,r,
+mcp_client_company,MCP company boundary,smb.mcp.client,,crud,"[('company_id','in',company_ids)]"
+mcp_client_store,MCP store boundary,smb.mcp.client,,crud,"[('store_id.member_ids','in',[user.id])]"
+mcp_issue,MCP issue wizard,smb.mcp.issue,agentic_smb.group_smb_user,crud,

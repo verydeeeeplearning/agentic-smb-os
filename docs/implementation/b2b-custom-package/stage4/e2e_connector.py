@@ -123,10 +123,10 @@ def shell4(action, payload, name=None):
     name = name or action
     source = (f'PAYLOAD = {json.dumps(json.dumps(dict(payload, action=action)))}\n' + s2.PRELUDE.read_text(encoding='utf-8') + '\n'
               + (HERE / 'shell_connector.py').read_text(encoding='utf-8'))
-    command = [s2.PY_ODOO, str(ROOT / 'odoo-bin'), 'shell', '-c', str(CONF), '-d', DATABASE, '--db-filter', f'^{DATABASE}$', '--no-http',
+    command = [s2.PY_ODOO, '-X', 'utf8', str(ROOT / 'odoo-bin'), 'shell', '-c', str(CONF), '-d', DATABASE, '--db-filter', f'^{DATABASE}$', '--no-http',
                '--logfile', str(WORK / f'shell-{name}.log')]
     with open(WORK / f'shell-{name}.stderr.log', 'ab') as stderr:
-        done = subprocess.run(command, input=source, text=True, encoding='ascii', stdout=subprocess.PIPE, stderr=stderr, cwd=ROOT, timeout=1800)
+        done = subprocess.run(command, input=source, text=True, encoding='utf-8', stdout=subprocess.PIPE, stderr=stderr, cwd=ROOT, timeout=1800)
     lines = [line for line in done.stdout.splitlines() if line.startswith(s2.MARKER)]
     if done.returncode or not lines:
         raise SystemExit(f'odoo shell {name} failed (exit {done.returncode}); see {WORK / f"shell-{name}.stderr.log"}')

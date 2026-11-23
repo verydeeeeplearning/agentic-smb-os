@@ -7,7 +7,7 @@ from odoo.addons.base.tests.common import BaseCommon
 
 from odoo.addons.agentic_smb import tool_pack_contract as contract
 from odoo.addons.agentic_smb.models import tool_pack
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 
 from .. import inventory_control_contract, inventory_expression_contract
 from ..models import studio_compiler, studio_control_compiler, studio_expression_compiler

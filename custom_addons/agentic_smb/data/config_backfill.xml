@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <function model="smb.config.item" name="_sync_all"/>
+</odoo>

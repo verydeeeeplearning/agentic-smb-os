@@ -6,7 +6,16 @@
       "odoo_config": ".local/smb-os/odoo.conf",
       "odoo_url_template": "http://{tenant_id}.localhost:8069",
       "code_version": "main",
-      "custom_modules_allowed": false
+      "custom_modules_allowed": false,
+      "services": [
+        {"name": "schedule", "run": "schedule", "interval_seconds": 60},
+        {"name": "monitor", "run": "monitor", "interval_seconds": 10},
+        {"name": "build", "run": "build"},
+        {"name": "gateway", "run": "gateway"},
+        {"name": "backups", "run": "backups", "at": "03:00"},
+        {"name": "prune", "run": "prune", "at": "04:00"},
+        {"name": "health", "run": "health", "every_minutes": 5}
+      ]
     }
   ]
 }

@@ -13,7 +13,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from i3_worker import RUNTIME_DSN
-from replenishment_schema import ReplenishmentDecision
+from replenishment_schema import ReplenishmentDecision, recorded_choice
 from replenishment_worker import ReplenishmentClient, SERIALIZER, source_versions
 from verify_replenishment import BOUNDARY, ROOT, database, digest, evidence, native_state, read, sha, tool_content
 
@@ -68,6 +68,7 @@ def capture(phase):
 def verify_run(db, run, task, line, monitor, environment, *, previous_attempt=False):
     assert run['status'] == 'verified' and run['execution_kind'] == 'real'
     facts, decision = run['facts'], run['result']
+    choice_name, choice = recorded_choice(run)
     assert ReplenishmentDecision.model_validate(decision).model_dump() == decision
     assert decision['task_ref'] == task['public_id'] and decision['facts_hash'] == run['facts_hash'] == digest(facts)
     assert set(decision['evidence_refs']) == {task['public_id'], environment['public_id']} and '가상' in decision['summary']
@@ -149,8 +150,8 @@ def verify_run(db, run, task, line, monitor, environment, *, previous_attempt=Fa
         arrival, = [item for item in facts['arrivals'] if item['arrival_ref'] == decision['arrival_ref']]
         assert arrival['status'] == 'pending' and arrival['quantity'] == decision['quantity']
         assert 0 < int(decision['quantity']) <= facts['purchase']['outstanding_qty'] and facts['purchase']['terms_match']
-    proposals = [tool['args'] for out in outputs for tool in out['message']['tool_calls'] if tool['name'] == 'ReplenishmentDecision']
-    assert proposals == [decision] and any(item['kind'] == 'decision' and item['payload'] == decision for item in items)
+    proposals = [tool['args'] for out in outputs for tool in out['message']['tool_calls'] if tool['name'] == choice_name]
+    assert proposals == [choice] and any(item['kind'] == 'decision' and item['payload'] == choice for item in items)
     receipt = run['effect_receipt']
     assert receipt['run_ref'] == run['public_id'] and receipt['task_ref'] == task['public_id'] and receipt['action'] == decision['action']
     assert receipt['facts_before_hash'] == run['facts_hash'] and receipt['facts_after_hash'] == digest(receipt['facts_after'])
@@ -177,7 +178,7 @@ def verify_run(db, run, task, line, monitor, environment, *, previous_attempt=Fa
         checkpoint = saver.get_tuple({'configurable': {'thread_id': run['thread_ref']}})
         assert checkpoint and not checkpoint.checkpoint.get('pending_sends')
         saved = checkpoint.checkpoint['channel_values']['structured_response']
-        assert isinstance(saved, ReplenishmentDecision) and saved.model_dump() == decision
+        assert type(saved).__name__ == choice_name and saved.model_dump() == choice
     return {'run_ref': run['public_id'], 'task_ref': task['public_id'], 'goal_thread_ref': task['goal_thread_ref'],
         'monitor_ref': monitor['public_id'], 'monitor_thread_ref': monitor['monitor_thread_ref'],
         'line_ref': line['public_id'], 'generation': task['monitor_generation'], 'thread_ref': run['thread_ref'],

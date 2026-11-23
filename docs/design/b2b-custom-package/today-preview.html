@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>오늘 화면 시안</title>
+  <style>
+    :root { color-scheme: light; --brand: #71639e; --line: #dedde1; --muted: #5f5d65; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #292732; background: #f7f7f8; font: 15px/1.5 "Malgun Gothic", "맑은 고딕", system-ui, sans-serif; }
+    a { color: var(--brand); }
+    .navbar { min-height: 46px; display: flex; align-items: center; gap: 24px; padding: 0 20px; color: #fff; background: var(--brand); }
+    .navbar strong { white-space: nowrap; }
+    .navbar nav { display: flex; gap: 18px; }
+    .navbar nav a { color: #fff; text-decoration: none; }
+    .toolbar { background: #fff; border-bottom: 1px solid var(--line); }
+    .toolbar-inner { min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .frame { width: min(1140px, calc(100% - 48px)); margin-inline: auto; }
+    h1 { font-size: 23px; margin: 0; }
+    .store { color: var(--muted); }
+    main { padding: 24px 0; }
+    .board { display: grid; grid-template-columns: 1.35fr 1fr; grid-template-areas: "decisions numbers" "runs tasks"; gap: 16px; align-items: start; }
+    section { background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+    .decisions { grid-area: decisions; }
+    .numbers { grid-area: numbers; }
+    .runs { grid-area: runs; }
+    .tasks { grid-area: tasks; }
+    h2 { font-size: 17px; margin: 0; }
+    h3, p, dl, dd { margin: 0; }
+    section header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+    .count { color: var(--muted); margin-left: 6px; font-size: 14px; }
+    .row { display: block; padding: 14px 16px; border-bottom: 1px solid #eeedf0; color: inherit; text-decoration: none; }
+    .row:last-child { border-bottom: 0; }
+    .row span { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .primary { display: inline-flex; min-height: 44px; align-items: center; background: var(--brand); color: #fff; text-decoration: none; padding: 0 12px; border-radius: 4px; white-space: nowrap; }
+    .numbers dl { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .metric { padding: 16px 12px; border-right: 1px solid var(--line); }
+    .metric:last-child { border-right: 0; }
+    .metric dt { color: var(--muted); font-size: 13px; }
+    .metric dd { font-size: 20px; font-weight: 700; margin-top: 8px; overflow-wrap: anywhere; }
+    a:focus-visible { outline: 3px solid #4c3b79; outline-offset: 2px; }
+    @media (max-width: 700px) {
+      html { scrollbar-width: none; }
+      .navbar { padding-inline: 14px; }
+      .navbar nav { display: none; }
+      .frame { width: calc(100% - 24px); }
+      main { padding-block: 12px; }
+      .board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "decisions" "numbers" "runs" "tasks"; gap: 12px; }
+      .metric { padding-inline: 9px; }
+      .metric dd { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <strong>[제품 이름]</strong>
+    <nav aria-label="앱 메뉴">
+      <a href="#today">오늘</a><a href="#decisions">결정함</a><a href="#runs">대화</a>
+      <a href="#tasks">맡긴 일</a><a href="#numbers">매출</a><a href="#numbers">자료</a><a href="#tasks">관리</a>
+    </nav>
+  </header>
+  <div class="toolbar"><div class="frame toolbar-inner">
+    <h1 id="today">오늘</h1><span class="store">성수 사업장</span>
+  </div></div>
+  <main class="frame board">
+    <section class="decisions" id="decisions">
+      <header><h2>결정할 것 <span class="count">2건</span></h2><a class="primary" href="#decisions">결정함 열기</a></header>
+      <a class="row" href="#decisions"><strong>생수 4개를 2,800원에 발주하시겠습니까?</strong><span>오늘 오후 3시까지 · 기한이 지나면 발주 초안을 취소합니다.</span></a>
+      <a class="row" href="#decisions"><strong>POS 상품 코드 연결이 필요합니다.</strong><span>상품을 연결하면 판매 주문을 반영할 수 있습니다.</span></a>
+    </section>
+    <section class="numbers" id="numbers">
+      <header><h2>아침 숫자</h2></header>
+      <dl>
+        <div class="metric"><dt>어제 매출</dt><dd>128,400원</dd></div>
+        <div class="metric"><dt>오늘 발주 예정</dt><dd>21,400원</dd></div>
+        <div class="metric"><dt>모자란 품목</dt><dd>3개</dd></div>
+      </dl>
+    </section>
+    <section class="runs" id="runs">
+      <header><h2>Agent가 한 일</h2></header>
+      <div class="row"><strong>어제 매출을 대조했습니다.</strong><span>오전 8시 08분 · 판매 주문 18건 반영</span></div>
+      <div class="row"><strong>재고가 모자란 품목 3개를 찾았습니다.</strong><span>오전 8시 12분 · 발주 초안 1건 작성</span></div>
+    </section>
+    <section class="tasks" id="tasks">
+      <header><h2>내 할 일</h2></header>
+      <div class="row"><strong>입고한 종이컵 수량 확인</strong><span>오늘 오전 11시까지</span></div>
+      <div class="row"><strong>냉장 진열대 재고 확인</strong><span>오늘 오후 2시까지</span></div>
+    </section>
+  </main>
+</body>
+</html>

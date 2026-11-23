@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 
 from saas.application.compute_package_closure import ComputePackageClosure
 from saas.application.compute_plan_closure import ComputePlanClosure
+from saas.application.delivery_snapshots import DeliverySnapshots
 from saas.application.dtos import (PackageClosureRequest, PlanClosureRequest, ProvisionPackageRequest, ProvisionTenantRequest,
                                    ProvisionTenantResult)
 from saas.application.errors import (DatabaseAlreadyExistsError, PackageRevisionConflictError, PackageRevisionOrderError,
@@ -24,6 +25,7 @@ from saas.application.ports import (BundleCatalogPort, ClockPort, GatewayAccount
                                     TenantAdminPort, TenantDatabasePort, TenantRegistryPort, ToolPackCatalogPort)
 from saas.application.tenant_support import redact, roles_for_modules, store_service_keys, to_view
 from saas.domain.cell import Cell, check_placement
+from saas.domain.gateway_account import BUILD_TOKEN_NAME, BuildLimits
 from saas.domain.package import PackageSpec, choose_template
 from saas.domain.secret import Secret
 from saas.domain.service_role import ServiceRole
@@ -49,6 +51,7 @@ class _Blueprint:
     modules: frozenset[str]  # every module the finished database holds, no more and no fewer
     tool_packs: tuple[str, ...]  # pack ids as listed; checked against the installed modules before they are written
     model_budget_micro_usd: int
+    build_limits: BuildLimits
     install: tuple[str, ...] = ()  # what Odoo is asked for when the copy lacks it; empty means the template must be complete
     setup: tuple[str, ...] = ()
     workflows: tuple[str, ...] = ()  # written into a package tenant, also when empty; a plan tenant delivers none
@@ -69,7 +72,8 @@ class ProvisionTenant:
                  manifests: ManifestReaderPort, catalog: PlanCatalogPort, roles: Sequence[ServiceRole], *,
                  cell: Cell, template_prefix: str, key_lifetime: timedelta, runtime: RuntimeStorePort, gateway: GatewayAccountPort,
                  model_budget_micro_usd: int, tool_packs: ToolPackCatalogPort, runner: OdooRunnerPort,
-                 bundles: BundleCatalogPort, packages: PackageSpecPort, package_templates: Sequence[str]):
+                 bundles: BundleCatalogPort, packages: PackageSpecPort, package_templates: Sequence[str],
+                 snapshots: DeliverySnapshots | None = None):
         self._cell = cell  # the cell this command runs in: every customer made here belongs to it
         self._registry, self._databases, self._admin = registry, databases, admin
         self._secrets, self._generator, self._clock = secrets, generator, clock
@@ -78,6 +82,7 @@ class ProvisionTenant:
         self._runtime, self._gateway, self._model_budget = runtime, gateway, model_budget_micro_usd
         self._tool_packs, self._runner, self._packages = tool_packs, runner, packages
         self._package_closure, self._package_templates = ComputePackageClosure(manifests, bundles), tuple(package_templates)
+        self._snapshots = snapshots
 
     def execute(self, request: ProvisionTenantRequest) -> ProvisionTenantResult:
         now = self._clock.now()
@@ -95,8 +100,10 @@ class ProvisionTenant:
 
     def _plan_blueprint(self, plan_name: str) -> _Blueprint:
         modules = frozenset(self._closure.execute(PlanClosureRequest(plan_name, frozenset({COUNTRY}))).modules)
+        catalog = self._catalog.load()
         return _Blueprint(label=f'template of {plan_name}', template=self._template_prefix + plan_name, modules=modules,
-                          tool_packs=self._catalog.load().selected_tool_packs(plan_name), model_budget_micro_usd=self._model_budget)
+                          tool_packs=catalog.selected_tool_packs(plan_name), model_budget_micro_usd=self._model_budget,
+                          build_limits=catalog.build_limits_for(plan_name))
 
     def _package_blueprint(self, spec: PackageSpec) -> _Blueprint:
         if spec.revision != 1:
@@ -114,7 +121,7 @@ class ProvisionTenant:
                                         'each one is missing or holds a module the package lacks')
         budget = self._model_budget if closure.model_budget_micro_usd is None else closure.model_budget_micro_usd
         return _Blueprint(label=f'package of {spec.tenant_id} copied from {template}', template=template, modules=modules,
-                          tool_packs=closure.tool_packs, model_budget_micro_usd=budget, install=closure.selected_modules,
+                          tool_packs=closure.tool_packs, model_budget_micro_usd=budget, build_limits=spec.build_limits(), install=closure.selected_modules,
                           setup=closure.setup, workflows=closure.workflows, spec=spec)
 
     def _provision(self, request_key: str, request_fingerprint: str, tenant: Tenant, now: datetime,
@@ -144,7 +151,7 @@ class ProvisionTenant:
             if blueprint.spec is not None:
                 self._admin.install_workflows(tenant.database_name, blueprint.workflows)
             self._store(tenant.tenant_id, admin_password, roles, keys)
-            self._open_runtime_and_gateway(tenant.tenant_id, blueprint.model_budget_micro_usd, progress, known)
+            self._open_runtime_and_gateway(tenant.tenant_id, blueprint, progress, known)
             if blueprint.spec is not None:
                 self._packages.add_package_spec(blueprint.spec, now)  # last, so a failed attempt leaves no revision behind
             active = tenant.activate(tuple(role.name for role in roles), expires)
@@ -153,6 +160,8 @@ class ProvisionTenant:
             self._fail(tenant, progress, known, error)
             raise
         _logger.info('tenant %s is active with %d service roles', tenant.tenant_id, len(roles))
+        if self._snapshots:
+            self._snapshots.record(self._snapshots.capture(active, 'provision'))
         return ProvisionTenantResult(to_view(active), created=True)
 
     def _complete_modules(self, database: str, blueprint: _Blueprint) -> frozenset[str]:
@@ -172,18 +181,19 @@ class ProvisionTenant:
         self._secrets.put(tenant_id, 'admin_password', admin_password)
         store_service_keys(self._secrets, tenant_id, roles, keys)
 
-    def _open_runtime_and_gateway(self, tenant_id: str, model_budget_micro_usd: int, progress: _Progress, known: list[Secret]) -> None:
+    def _open_runtime_and_gateway(self, tenant_id: str, blueprint: _Blueprint, progress: _Progress, known: list[Secret]) -> None:
         password = self._generator.new_secret()
         known.append(password)
         dsn = self._runtime.create(tenant_id, password)  # all or nothing: when it raises there is nothing to remove
         progress.runtime = True
         known.append(dsn)
         self._secrets.put(tenant_id, 'runtime_dsn', dsn)
-        token = self._generator.new_secret()
-        known.append(token)
-        self._gateway.open(tenant_id, token, model_budget_micro_usd)
+        token, build_token = self._generator.new_secret(), self._generator.new_secret()
+        known.extend((token, build_token))
+        self._gateway.open(tenant_id, token, blueprint.model_budget_micro_usd, build_token=build_token, build_limits=blueprint.build_limits)
         progress.gateway = True
         self._secrets.put(tenant_id, 'gateway_token', token)
+        self._secrets.put(tenant_id, BUILD_TOKEN_NAME, build_token)
 
     def _fail(self, tenant: Tenant, progress: _Progress, known: list[Secret], error: BaseException) -> None:
         reason = redact(f'{type(error).__name__}: {error}', known)

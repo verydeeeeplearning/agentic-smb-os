@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "pack_id": "sales.read",
+  "version": 1,
+  "title": "판매 주문 조회",
+  "requires_modules": [
+    "sale"
+  ],
+  "always_on": true,
+  "runtime": "own",
+  "kind": "reads",
+  "tools": [
+    {
+      "key": "read_sale_orders",
+      "kind": "read",
+      "effect": "none",
+      "summary": "기간과 상태로 판매 주문을 조회합니다.",
+      "function": "sales_order",
+      "arguments": {
+        "period": {
+          "type": "period",
+          "days": 31
+        },
+        "state": {
+          "type": "choice",
+          "choices": [
+            "draft",
+            "sent",
+            "sale",
+            "cancel"
+          ]
+        }
+      },
+      "limits": {
+        "max_rows": 50
+      }
+    }
+  ],
+  "evaluators": []
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="role_template_owner" model="smb.role.template">
+        <field name="name">대표(모든 업무)</field>
+        <field name="company_id" ref="base.main_company" />
+        <field name="scope">company</field>
+        <field name="function_ids" eval="[Command.set([ref('function_r1'), ref('function_r2'), ref('function_r3'), ref('function_r4'), ref('function_r5'), ref('function_r6'), ref('function_r7'), ref('function_r8'), ref('function_r9'), ref('function_r10'), ref('function_r11'), ref('function_r12'), ref('function_r13')])]" />
+        <field name="is_owner_template" eval="True" />
+    </record>
+    <record id="role_template_office" model="smb.role.template">
+        <field name="name">사무 담당</field>
+        <field name="company_id" ref="base.main_company" />
+        <field name="scope">sites</field>
+        <field name="function_ids" eval="[Command.set([ref('function_r3'), ref('function_r4')])]" />
+    </record>
+    <record id="role_template_floor" model="smb.role.template">
+        <field name="name">현장 직원</field>
+        <field name="company_id" ref="base.main_company" />
+        <field name="scope">sites</field>
+        <field name="function_ids" eval="[Command.set([ref('function_r8'), ref('function_r9')])]" />
+    </record>
+    <record id="role_template_part_time" model="smb.role.template">
+        <field name="name">아르바이트</field>
+        <field name="company_id" ref="base.main_company" />
+        <field name="scope">sites</field>
+        <field name="function_ids" eval="[Command.set([ref('function_r5')])]" />
+    </record>
+</odoo>

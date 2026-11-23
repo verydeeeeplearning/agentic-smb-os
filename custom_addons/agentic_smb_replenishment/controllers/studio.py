@@ -1,12 +1,12 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.agentic_smb.controllers.control import ControlController
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.http import BundleController
+from odoo.addons.agentic_smb.api.records import ControlError
 from ..models.replenishment import BOUNDARY
 
 
-class InventoryStudioController(ControlController):
+class InventoryStudioController(BundleController):
     @http.route('/smb/v1/replenishment/studio/queue/<string:command>', type='jsonrpc', auth='bearer',
                 bearer_scope='smb_replenishment', methods=['POST'])
     def inventory_studio_queue(self, command, **body):

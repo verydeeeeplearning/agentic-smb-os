@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="flow_run_form" model="ir.ui.view">
+        <field name="model">smb.flow.run</field>
+        <field name="arch" type="xml">
+            <form string="업무 흐름 실행 결과" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_owner_review" type="object" string="대표 확인" class="btn-primary"
+                            invisible="mode != 'trial' or status != 'verified' or owner_review_by_id"
+                            groups="agentic_smb.group_fn_owner"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="version_id" string="업무 흐름"/>
+                        <field name="mode" string="실행 방식"/>
+                        <field name="owner_review_by_id" string="확인한 대표" invisible="not owner_review_by_id"/>
+                    </group>
+                    <field name="result_text" widget="smb_flow_run_poll" nolabel="1"/>
+                    <field name="step_ids" nolabel="1">
+                        <list>
+                            <field name="step_label"/>
+                            <field name="display_result"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="flow_trigger_form" model="ir.ui.view">
+        <field name="model">smb.flow.trigger</field>
+        <field name="arch" type="xml">
+            <form string="업무 시작 조건" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_start" type="object" string="지금 실행" class="btn-primary" invisible="not enabled"/>
+                    <button name="action_disable" type="object" string="새 실행 중지" invisible="not enabled"/>
+                    <button name="action_enable" type="object" string="다시 사용" invisible="enabled"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="version_id" string="사용 중인 업무 흐름"/>
+                        <field name="enabled" string="새 실행 사용"/>
+                        <field name="activated_at" string="사용을 시작한 시각"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

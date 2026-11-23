@@ -18,8 +18,8 @@ from saas.domain.cell import Cell
 from saas.domain.connector import ConnectorProvider
 from saas.domain.backup import PG_DUMP, SNAPSHOT, BackupRecord, RestoreCheck  # noqa: F401
 from saas.domain.fingerprint import DataFingerprint
-from saas.domain.gateway_account import GatewayAccount
-from saas.domain.model_usage import CallStatus, PeriodUsage
+from saas.domain.gateway_account import BuildLimits, GatewayAccount
+from saas.domain.model_usage import CallStatus, PeriodUsage, Purpose
 from saas.domain.package import BundleCatalog, BundleSpec
 from saas.domain.plan import ModuleManifest, PlanCatalog, PlanTier
 from saas.domain.secret import Secret
@@ -142,6 +142,7 @@ class InMemoryRegistry:
     def __init__(self):
         self._lock = threading.Lock()
         self._tenants, self._keys, self._backups, self._checks, self._packages, self._acceptances = {}, {}, {}, {}, {}, {}
+        self._snapshots = {}
 
     def register(self, request_key, fingerprint, tenant):
         with self._lock:
@@ -232,6 +233,21 @@ class InMemoryRegistry:
     def latest_acceptance_check(self, tenant_id):
         records = self.list_acceptance_checks(tenant_id)
         return records[-1] if records else None
+
+    def add_delivery_snapshot(self, record):
+        with self._lock:
+            snapshots = self._snapshots.setdefault(record.tenant_id, [])
+            if record.event in ('provision', 'package_apply') and any(
+                    (item.event, item.package_revision) == (record.event, record.package_revision) for item in snapshots):
+                return
+            snapshots.append(record)
+
+    def list_delivery_snapshots(self, tenant_id):
+        return tuple(self._snapshots.get(tenant_id, []))
+
+    def latest_delivery_snapshot(self, tenant_id, *, baseline=False):
+        return next((item for item in reversed(self.list_delivery_snapshots(tenant_id))
+                     if not baseline or (not item.event.startswith('rehearsal_') and not item.error and item.summary)), None)
 
 
 class FakeDatabases:
@@ -553,23 +569,49 @@ class InMemoryGatewayAccounts:
     def _hash(token):
         return hashlib.sha256(token.reveal().encode()).hexdigest()
 
-    def open(self, tenant_id, token, monthly_limit_micro_usd):
+    def open(self, tenant_id, token, monthly_limit_micro_usd, *, build_token=None, build_limits=BuildLimits()):
         self.j.step('gateway_open', tenant_id, monthly_limit_micro_usd)
         with self._lock:
             if tenant_id in self._accounts:
                 raise GatewayAccountExistsError(tenant_id)
-            self._accounts[tenant_id] = {'hash': self._hash(token), 'active': True, 'limit': monthly_limit_micro_usd}
+            digest = self._hash(token)
+            build_digest = self._hash(build_token) if build_token is not None else None
+            used = {value for row in self._accounts.values() for value in (row['hash'], row['build_hash']) if value is not None}
+            if digest in used or build_digest in used or digest == build_digest:
+                raise GatewayAccountExistsError('gateway token is already assigned')
+            self._accounts[tenant_id] = {'hash': digest, 'build_hash': build_digest, 'active': True,
+                                         'limit': monthly_limit_micro_usd, 'build_limits': build_limits}
 
     def find_by_token(self, token):
         digest = self._hash(token)
         for tenant_id, row in self._accounts.items():
-            if row['hash'] == digest:
-                return GatewayAccount(tenant_id, row['active'], row['limit'])
+            if digest in (row['hash'], row['build_hash']):
+                return GatewayAccount(tenant_id, row['active'], row['limit'], row['build_limits'], row['build_hash'] is not None,
+                                      Purpose.OPERATIONS if row['hash'] == digest else Purpose.BUILD)
         return None
 
     def find_by_tenant(self, tenant_id):
         row = self._accounts.get(tenant_id)
-        return GatewayAccount(tenant_id, row['active'], row['limit']) if row else None
+        return GatewayAccount(tenant_id, row['active'], row['limit'], row['build_limits'], row['build_hash'] is not None) if row else None
+
+    def issue_build_token(self, tenant_id, token_of):
+        with self._lock:
+            row = self._accounts.get(tenant_id)
+            if row is None:
+                raise GatewayAccountNotFoundError(tenant_id)
+            if not row['active'] or row['build_hash'] is not None:
+                return False
+            token = token_of()
+            if self.find_by_token(token) is not None:
+                raise GatewayAccountExistsError('gateway token is already assigned')
+            row['build_hash'] = self._hash(token)
+            return True
+
+    def set_build_limits(self, tenant_id, limits):
+        with self._lock:
+            if tenant_id not in self._accounts:
+                raise GatewayAccountNotFoundError(tenant_id)
+            self._accounts[tenant_id]['build_limits'] = limits
 
     def set_active(self, tenant_id, active):
         self.j.step('gateway_active', tenant_id, active)
@@ -578,11 +620,13 @@ class InMemoryGatewayAccounts:
                 raise GatewayAccountNotFoundError(tenant_id)
             self._accounts[tenant_id]['active'] = active
 
-    def set_limit(self, tenant_id, monthly_limit_micro_usd):
+    def set_limit(self, tenant_id, monthly_limit_micro_usd, *, build_limits=None):
         with self._lock:
             if tenant_id not in self._accounts:
                 raise GatewayAccountNotFoundError(tenant_id)
             self._accounts[tenant_id]['limit'] = monthly_limit_micro_usd
+            if build_limits is not None:
+                self._accounts[tenant_id]['build_limits'] = build_limits
 
     def close(self, tenant_id):
         self.j.step('gateway_close', tenant_id)
@@ -594,16 +638,18 @@ class InMemoryLedger:
     def __init__(self):
         self._lock, self._calls = threading.Lock(), {}
 
-    def _usage(self, tenant_id, period):
-        rows = [row for row in self._calls.values() if row.tenant_id == tenant_id and row.period == period]
+    def _usage(self, tenant_id, period, purpose):
+        rows = [row for row in self._calls.values() if (row.tenant_id, row.period, row.purpose) == (tenant_id, period, purpose)]
         return PeriodUsage(
             settled_micro_usd=sum(row.actual_micro_usd for row in rows if row.status is CallStatus.SETTLED),
             held_micro_usd=sum(row.reserved_micro_usd for row in rows if row.status in (CallStatus.HELD, CallStatus.UNKNOWN)),
             rejected_calls=sum(1 for row in rows if row.status is CallStatus.REJECTED), calls=len(rows))
 
-    def record_call(self, tenant_id, period, decide):
+    def record_call(self, tenant_id, period, decide, *, purpose=Purpose.OPERATIONS):
         with self._lock:
-            record = decide(self._usage(tenant_id, period))
+            record = decide(self._usage(tenant_id, period, purpose))
+            if (record.tenant_id, record.period, record.purpose) != (tenant_id, period, purpose):
+                raise ValueError('the recorded call must match the reserved ledger account and purpose')
             if record.call_id in self._calls:
                 raise ValueError(f'call id {record.call_id} is already used')
             self._calls[record.call_id] = record
@@ -617,17 +663,23 @@ class InMemoryLedger:
             self._calls[call_id] = record
             return record
 
-    def usage(self, tenant_id, period):
+    def usage(self, tenant_id, period, *, purpose=Purpose.OPERATIONS):
         with self._lock:
-            return self._usage(tenant_id, period)
+            return self._usage(tenant_id, period, purpose)
 
-    def usage_by_tenant(self, period):
+    def usage_by_tenant(self, period, *, purpose=Purpose.OPERATIONS):
         with self._lock:
-            tenants = sorted({row.tenant_id for row in self._calls.values() if row.period == period})
-            return {tenant_id: self._usage(tenant_id, period) for tenant_id in tenants}
+            tenants = sorted({row.tenant_id for row in self._calls.values() if row.period == period and row.purpose is purpose})
+            return {tenant_id: self._usage(tenant_id, period, purpose) for tenant_id in tenants}
 
     def get(self, call_id):
         return self._calls.get(call_id)
+
+    def settled_responses(self, tenant_id, response_ids, *, purpose):
+        with self._lock:
+            return frozenset(row.response_id for row in self._calls.values()
+                             if row.tenant_id == tenant_id and row.purpose is purpose
+                             and row.status is CallStatus.SETTLED and row.response_id in response_ids)
 
 
 def provider_reply(input_tokens=100, output_tokens=20, *, status=200, response_id='resp_1'):

@@ -1,0 +1,25 @@
+[
+  {
+    "key": "replenishment.deadline_hours",
+    "kind": "integer",
+    "scope": "environment",
+    "unit": "hours",
+    "minimum": 25,
+    "platform_limit": "replenishment.deadline_hours",
+    "title": "재고 보충 기한",
+    "description": "새 보충 업무가 발주와 입고를 기다리는 최대 시간입니다.",
+    "requires_owner": false,
+    "default": 168
+  },
+  {
+    "key": "replenishment.overshoot_percent",
+    "kind": "integer",
+    "scope": "environment",
+    "unit": "%",
+    "platform_limit": "replenishment.max_overshoot_percent",
+    "title": "구매 단위 추가 한도",
+    "description": "필요한 최소 구매 단위보다 몇 퍼센트까지 더 발주할 수 있는지 정합니다.",
+    "requires_owner": false,
+    "default": 0
+  }
+]

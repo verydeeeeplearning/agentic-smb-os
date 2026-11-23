@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from saas.application.dtos import ConnectionRegistered, ReplenishmentRegistered, TrialRunRequested
@@ -17,6 +18,7 @@ from saas.domain.replenishment import check_terms
 from saas.domain.secret import Secret
 from saas.infrastructure.odoo_shell_admin import MARKER, SCRIPTS, OdooShellTenantAdmin
 from saas.tests.fakes import ROLES
+from saas.tests.wiring import REPLENISHMENT_LIMITS
 
 PASSWORD = Secret('ADMIN-PASSWORD-VALUE')
 KST = timezone(timedelta(hours=9))
@@ -24,6 +26,28 @@ KST = timezone(timedelta(hours=9))
 
 def completed(stdout='', returncode=0):
     return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout)
+
+
+class ServiceAccountLabelTest(unittest.TestCase):
+    def test_service_account_uses_the_role_label_for_creation_and_existing_users(self):
+        source = (SCRIPTS / '_prelude.py').read_text(encoding='utf-8')
+        body = [node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef) and node.name == 'service_user']
+        namespace = {'Command': SimpleNamespace(set=lambda ids: ('set', ids))}
+        exec(compile(ast.Module(body=body, type_ignores=[]), '<service account fixture>', 'exec'), namespace)
+        users = mock.Mock()
+        env = mock.MagicMock()
+        env.__getitem__.return_value.with_context.return_value = users
+        env.ref.return_value = SimpleNamespace(id=42, name='자동 실행 계정: 재고 보충')
+        role = {'name': 'replenishment_worker', 'login': 'svc_replenishment_worker', 'groups': ['example.role']}
+        users.search.return_value = False
+        namespace['service_user'](env, role)
+        values = users.with_context.return_value.create.call_args.args[0]
+        self.assertEqual(values['name'], '자동 실행 계정: 재고 보충')
+        self.assertEqual(values['group_ids'], [('set', [42])])
+        existing = users.search.return_value = mock.Mock()
+        env.ref.return_value.name = 'Virtual replenishment worker'
+        namespace['service_user'](env, role)
+        self.assertEqual(existing.write.call_args.args[0]['name'], values['name'])
 
 
 class OdooShellTenantAdminUnitTest(unittest.TestCase):
@@ -47,6 +71,7 @@ class OdooShellTenantAdminUnitTest(unittest.TestCase):
         self.assertEqual(command[2:4], ['shell', '-c'])
         self.assertIn('--no-http', command)
         self.assertEqual(options['timeout'], 5)
+        self.assertEqual((options['encoding'], options['env']['PYTHONIOENCODING']), ('utf-8', 'utf-8'))
         self.assertEqual(keys, {'control_worker': Secret('KEY-A'), 'crm_worker': Secret('KEY-B')})
         self.assertNotIn('KEY-A', repr(keys))
 
@@ -134,20 +159,22 @@ class RunSetupUnitTest(unittest.TestCase):
         return completed(MARKER + json.dumps({'steps': steps}) + '\n')
 
     def test_the_steps_are_sent_in_the_given_order_to_the_setup_script(self):
-        with mock.patch('subprocess.run', return_value=self.reply(company_currency_krw='unchanged', warehouse='changed')) as run:
-            self.admin.run_setup('smb_os_t_cafe1', ('company_currency_krw', 'warehouse'))
+        steps = ('company_currency_krw', 'warehouse', 'korean_language', 'owner_role')
+        with mock.patch('subprocess.run', return_value=self.reply(**dict.fromkeys(steps, 'changed'))) as run:
+            self.admin.run_setup('smb_os_t_cafe1', steps)
         source = run.call_args.kwargs['input']
         compile(source, '<test>', 'exec')
         payload = json.loads(ast.literal_eval(source.splitlines()[0].split(' = ', 1)[1]))
-        self.assertEqual(payload, {'steps': ['company_currency_krw', 'warehouse']})
-        self.assertIn('def step_warehouse', source)
+        self.assertEqual(payload, {'steps': list(steps)})
+        self.assertIn('def step_korean_language', source)
 
     def test_every_step_a_bundle_may_name_has_its_function_in_the_script(self):
         source = (SCRIPTS / 'run_setup.py').read_text(encoding='utf-8')
+        shared = (SCRIPTS.parents[2] / 'custom_addons' / 'agentic_smb' / 'bundle_setup.py').read_text(encoding='utf-8')
         for step in SETUP_STEPS:
             with self.subTest(step=step):
                 self.assertIn(f"'{step}': step_{step}", source)
-                self.assertIn(f'def step_{step}(env):', source)
+                self.assertIn(f'def step_{step}(env):', source + shared)
 
     def test_no_step_does_not_start_odoo(self):
         with mock.patch('subprocess.run') as run:
@@ -250,8 +277,10 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
         delivered = WorkflowFacts(installed=True, published=True, evidence_verified=True, enabled_schedules=1)
         self.assertEqual(facts.installed_modules, None)
         self.assertEqual((facts.tool_packs, facts.setup), (frozenset({'core.synthetic', 'pos.sales'}), {'warehouse': True}))
-        self.assertEqual(facts.stores, (StoreFacts('store-1', '성수 1호점', 1, frozenset({'owner', 'svc_control_worker'}), 1, 2, 3, 1,
-                                                   {'pos.daily_close': delivered}, {'toss_place': 1}, 2, 1, 0, 2),))
+        counts = dict(connections=1, catalog_collections=2, order_collections=3, reconciled_days=1,
+                      replenishment_environments=2, replenishment_monitors=1, pos_warehouse_mismatches=0, pos_product_faults=2)
+        self.assertEqual(facts.stores, (StoreFacts('store-1', '성수 1호점', 1, frozenset({'owner', 'svc_control_worker'}),
+                                                   {'pos.daily_close': delivered}, {'toss_place': 1}, counts),))
 
     def test_a_part_the_database_could_not_read_stays_unread(self):
         facts, _run = self.read(tool_packs=None, setup={}, stores=None, unread={'stores': 'KeyError'})
@@ -260,10 +289,9 @@ class AcceptanceFactsUnitTest(unittest.TestCase):
                              live_connections=None, replenishment_environments=None, replenishment_monitors=None,
                              pos_warehouse_mismatches=None, pos_product_faults=None)
         store = self.read(stores=[unread_counts])[0].stores[0]
-        self.assertEqual((store.connections, store.catalog_collections, store.order_collections, store.reconciled_days, store.workflows,
-                          store.live_connections, store.replenishment_environments, store.replenishment_monitors,
-                          store.pos_warehouse_mismatches, store.pos_product_faults),
-                         (None, None, None, None, None, None, None, None, None, None))
+        self.assertEqual(len(store.counts), 8)
+        self.assertTrue(all(value is None for value in store.counts.values()))
+        self.assertEqual((store.workflows, store.live_connections), (None, None))
         self.assertEqual(self.read(stores=[])[0].stores, ())
         no_provider = self.read(stores=[dict(self.STORE, live_connections={})])[0].stores[0]
         self.assertEqual(no_provider.live_connections, {})                  # nobody asked for a provider: nothing to count, nothing unread
@@ -399,7 +427,7 @@ class RequestTrialRunUnitTest(unittest.TestCase):
 
 
 class RegisterReplenishmentUnitTest(unittest.TestCase):
-    TERMS = check_terms(warehouse_code='WH', product_code='COFFEE-1KG', supplier_name='성수 원두 납품', supplier_email='order@bean.example.com',
+    TERMS = check_terms(limits=REPLENISHMENT_LIMITS, warehouse_code='WH', product_code='COFFEE-1KG', supplier_name='성수 원두 납품', supplier_email='order@bean.example.com',
                         unit_price_minor=15000, reorder_point=3, target_qty=12, budget_minor=200000, interval_seconds=60, max_tasks=100,
                         name=None, deadline_hours=200)
     WANTED = dict(store_ref='store-0001', terms=TERMS, owner_login=None, worker_login='svc_replenishment_worker')

@@ -44,7 +44,7 @@ class ProvisionPackageTest(unittest.TestCase):
                          ('cafe1', 'package', 1, 'active', DATABASE))
         self.assertEqual(self.world.journal[0], ('clone', 'smb_os_tpl_starter', DATABASE))  # holds every module of the package
         self.assertEqual(self.world.journal.names(), ['clone', 'setup', 'initialize', 'tool_packs', 'workflows', 'secret_put', 'secret_put',
-                                                      'runtime_create', 'secret_put', 'gateway_open', 'secret_put'])
+                                                      'runtime_create', 'secret_put', 'gateway_open', 'secret_put', 'secret_put'])
         self.assertEqual(self.world.registry.get('cafe1').status, TenantStatus.ACTIVE)
 
     def test_a_larger_package_takes_the_larger_template(self):

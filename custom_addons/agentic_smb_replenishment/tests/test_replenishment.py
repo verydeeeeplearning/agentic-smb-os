@@ -13,13 +13,21 @@ from odoo.exceptions import AccessError, ConcurrencyError, UserError
 from odoo.tests import new_test_user
 from odoo.tools import mute_logger
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, now
+from odoo.addons.agentic_smb.api.records import ControlError, now
+from odoo.addons.agentic_smb.api.records import LIMITS
 
 from ..models.replenishment import CUSTOMER, VIRTUAL, read_stock
 from .common import ReplenishmentCommon
 
 
 class TestReplenishment(ReplenishmentCommon):
+    def test_target_quantity_cap_is_inclusive(self):
+        cap = LIMITS['replenishment.max_quantity']
+        with self.assertRaises(ControlError) as caught:
+            self.task(target=str(cap + 1))
+        self.assertEqual(caught.exception.code, 'quantity_limit')
+        self.assertEqual(self.task(target=str(cap)).target_qty, str(cap))
+
     def test_goal_binding_is_immutable_scoped_and_idempotent(self):
         key, due = str(uuid4()), now(self.env) + timedelta(hours=2)
         task = self.task(key=key, due_at=due)
@@ -651,9 +659,9 @@ class TestCustomerEnvironment(EnvironmentRuleHelpers, ReplenishmentCommon):
         self.assertEqual((payload['policy']['mode'], payload['boundary']['mode']), ('customer_erp', 'customer_erp'))
         self.assertFalse(payload['boundary']['physical_receipt_verified'])
         self.assertFalse(payload['boundary']['external_supplier_contacted'])
-        self.assertEqual(task._runtime_profile()['prompt_version'], 'customer-replenishment@2')
+        self.assertEqual(task._runtime_profile()['prompt_version'], 'customer-replenishment@3')
         run = self.start(task)
-        self.assertEqual(run.profile['prompt_version'], 'customer-replenishment@2')
+        self.assertEqual(run.profile['prompt_version'], 'customer-replenishment@3')
         self.assertEqual(run._as_payload()['boundary']['mode'], 'customer_erp')
 
     def test_a_customer_effect_receipt_names_the_customer_mode(self):
@@ -740,6 +748,35 @@ class TestCustomerEnvironment(EnvironmentRuleHelpers, ReplenishmentCommon):
 
 class TestCustomerReceiving(EnvironmentRuleHelpers, ReplenishmentCommon):
     """Customer mode: employees receive the goods in Odoo and the Agent only reads what they did."""
+
+    def test_purchase_units_and_price_are_frozen_until_the_goal_finishes(self):
+        parts = self.switch_environment(self.customer(approval_required=True))
+        self.set_stock(parts, 0)
+        box = self.env['uom.uom'].sudo().create({'name': '가상 24개 상자',
+            'relative_uom_id': parts.product.uom_id.id, 'relative_factor': 24})
+        seller = self.environment.sudo()._ensure_supplier_terms()
+        seller.sudo().write({'uom_id': box.id, 'price': 1000})
+        task = self.task(target='30')
+        bounds = self.worker_record(task)._facts()['policy']['order_range']
+        self.assertEqual((bounds['min'], bounds['max'], bounds['factor']), (2, 2, 24))
+        run, receipt = self.step(task, 'order', '2')
+        self.assertEqual(receipt['effect']['ordered_stock_qty'], 48)
+        purchase = task.purchase_id.sudo()
+        self.assertEqual((purchase.order_line.product_qty, purchase.order_line.uom_id, purchase.amount_total), (2, box, 2000))
+        with self.assertRaises(AccessError):
+            seller.with_user(self.owner).write({'price': 1200})
+        seller.sudo().write({'price': 1200})
+        self.assertTrue(run._verify_effect())
+        self.env['smb.replenishment.approval'].with_env(self.owner_env()).search(
+            [('task_id', '=', task.id)], limit=1)._approve()
+        movement = purchase.picking_ids.move_ids
+        self.staff_receive(parts, purchase, movement.product_uom_qty)
+        facts = self.worker_record(task)._facts()
+        self.assertEqual((facts['purchase']['ordered_qty'], facts['purchase']['received_qty'], facts['purchase']['outstanding_qty']),
+                         (48, 48, 0))
+        self.step(task, 'complete')
+        self.assertEqual((task.status, task._unit_price()), ('succeeded', '1000'))
+        self.assertEqual(self.task(target='60')._unit_price(), '1200')
 
     def ordered(self, *, count=10, stock=2, target='12', putaway=False, **changes):
         """A customer goal whose purchase an employee confirmed by hand and bound to the goal.
@@ -951,7 +988,7 @@ class TestCustomerReceiving(EnvironmentRuleHelpers, ReplenishmentCommon):
         for parts, hours in ((self.customer(deadline_hours=200), 200), (self.virtual(), 2)):
             with self.subTest(hours=hours):
                 started = now(self.env)
-                form = self.env['smb.replenishment.intake'].new({'environment_id': parts.environment.id})
+                form = parts.owner_env['smb.replenishment.intake'].new({'environment_id': parts.environment.id})
                 form._onchange_environment_id()
                 self.assertAlmostEqual(form.due_at, started + timedelta(hours=hours), delta=timedelta(minutes=1))
 

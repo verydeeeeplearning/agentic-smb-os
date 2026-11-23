@@ -198,7 +198,14 @@ class PostgresTenantDatabase:
                     identifier)).fetchone()[0]
         modules = frozenset(row[0] for row in connection.execute("SELECT name FROM ir_module_module WHERE state = 'installed'")) \
             if 'ir_module_module' in counts else frozenset()
+        custom_counts = None
+        if {'ir_model_fields', 'ir_model'} <= counts.keys():
+            manual_fields, manual_models = connection.execute("""
+                SELECT (SELECT count(*) FROM ir_model_fields WHERE state = 'manual'),
+                       (SELECT count(*) FROM ir_model WHERE state = 'manual')
+            """).fetchone()
+            custom_counts = {'fields': manual_fields, 'models': manual_models}
         store = self._filestore(name)
         files = [path for path in store.rglob('*') if path.is_file()] if store.is_dir() else []
         return DataFingerprint(table_counts=counts, checksums=checksums, modules=modules, file_count=len(files),
-                               file_bytes=sum(path.stat().st_size for path in files))
+                               file_bytes=sum(path.stat().st_size for path in files), custom_counts=custom_counts)

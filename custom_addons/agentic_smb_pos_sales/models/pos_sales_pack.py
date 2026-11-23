@@ -5,8 +5,10 @@ repeats the reconciliation; only its summary is free text. The pack declares no 
 database and the approval layer has nothing to ask the owner.
 """
 
-from odoo.addons.agentic_smb.models.control_record import ControlError
-from odoo.addons.agentic_smb.models.pack_handlers import draft_handler, evaluator, read_handler, subject_check, subject_names
+from odoo.addons.agentic_smb.api import decision_protocol as protocol
+from odoo.addons.agentic_smb.api.records import ControlError
+from odoo.addons.agentic_smb.api.registries import draft_handler, evaluator, read_handler, subject_check, subject_names
+from odoo.addons.agentic_smb.api.records import LIMITS
 
 from .. import pos_sales_rules as rules
 from .pos_sales import RECONCILE, checked
@@ -14,10 +16,10 @@ from .pos_sales import RECONCILE, checked
 PACK = 'pos.sales'
 POLICY, RECONCILIATION, DRAFT = 'read_pos_sales_policy', 'read_pos_sales_reconciliation', 'draft_pos_sales_close_note'
 POLICY_REF = 'pos-sales-policy@1'
-SUMMARY_LIMIT = 600
+SUMMARY_LIMIT = LIMITS['note.summary_max_chars']
 # A run freezes only the first differences, within these two limits, because the worker sends the frozen facts to the
 # model and refuses an input above 8000 bytes. The stored reconciliation keeps all of them.
-DIFFERENCE_SAMPLE, DIFFERENCE_BYTES = 20, 2000
+DIFFERENCE_SAMPLE, DIFFERENCE_BYTES = LIMITS['note.difference_sample'], 2000
 
 
 def connection_of(env, reference):
@@ -73,6 +75,8 @@ def read_reconciliation(env, run):
 @draft_handler(DRAFT)
 def draft_close_note(env, run, payload):
     facts = run.facts or {}
+    if getattr(run, 'decision_protocol', protocol.LEGACY) == protocol.CURRENT:
+        payload = {**payload, **rules.close_note(facts[POLICY], facts[RECONCILIATION])}
     return checked(rules.check_close_note, payload, facts[POLICY], facts[RECONCILIATION])
 
 

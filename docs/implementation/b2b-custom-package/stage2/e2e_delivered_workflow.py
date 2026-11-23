@@ -370,8 +370,8 @@ def main():
 
         # ---- 2. the first manager creates the store; then the package gets the workflow; then a second store is created
         setup = shell('setup', {'owner_password': owner_password, 'merchant': mock_toss_place.MERCHANT_REF, 'catalog': CATALOG})
-        check('the store has its manager and the two service accounts as members, and no definition because nothing was delivered',
-              setup['members'] == ['e2e_store_manager', 'svc_control_worker', 'svc_operations_worker'] and setup['definitions'] == [],
+        check('the store has its manager and the assigned service accounts as members, and no definition because nothing was delivered',
+              setup['members'] == ['e2e_store_manager', 'svc_build_worker', 'svc_control_worker', 'svc_operations_worker'] and setup['definitions'] == [],
               (setup['members'], setup['definitions']))
 
         def installed_as_delivered(rows):
@@ -570,7 +570,8 @@ def main():
         for handle in files:
             handle.close()
         provider_key = (ROOT / '.local' / 'smb-os' / 'i3' / 'model.env').read_text(encoding='utf-8').split('=', 1)[1].strip()
-        needles = [*keys.values(), plane.secrets.get(TENANT, 'gateway_token').reveal(), provider_key, owner_password]
+        needles = [*keys.values(), plane.secrets.get(TENANT, 'gateway_token').reveal(), plane.secrets.get(TENANT, 'build_gateway_token').reveal(),
+                   plane.secrets.get(TENANT, 'service/build_worker').reveal(), provider_key, owner_password]
         written = [path for path in WORK.rglob('*') if path.is_file() and path.suffix in ('.log', '.jsonl', '.json')]
         written += [pack_worker.DIRECTORY / 'traces' / (reference + '.jsonl') for reference in traces]
         written += sorted((ROOT / '.local' / 'smb-os' / 'schedules' / 'raw' / TENANT).glob('*'))

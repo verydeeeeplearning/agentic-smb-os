@@ -10,6 +10,7 @@ from odoo import fields, models
 from .agent_compiler import COMPILER_VERSION, compile_definition
 from .agent_profile import PROFILE, cost_micro
 from .control_record import BigEpoch, ControlError, atomic, canonical, digest, identifier, iso, lookup, now, remember, role, token
+from .tool_pack import enabled_packs
 
 AUTHORING_PROFILE = dict(PROFILE, version='i4a-luna-1', prompt_version='smb-authoring-patch-1',
     tool_registry_version='smb-authoring-1', max_output_tokens=1500)
@@ -51,7 +52,7 @@ class AuthoringRequest(models.Model):
         role(self.env, 'manager')
         draft = draft.with_env(self.env)._scope(active=True)
         draft._lock()
-        definition, _hash = compile_definition(draft.current_revision_id.definition)
+        definition, _hash = compile_definition(draft.current_revision_id.definition, enabled_packs(self.env))
         if (not isinstance(text, str) or not 1 <= len(text.strip()) <= 1600
                 or not isinstance(node_ids, list) or not 1 <= len(node_ids) <= 3
                 or any(not isinstance(n, str) for n in node_ids) or len(set(node_ids)) != len(node_ids)
@@ -385,7 +386,7 @@ class WorkflowPatch(models.Model):
             candidate = jsonpatch.apply_patch(copy.deepcopy(base.definition), self.operations, in_place=False)
         except jsonpatch.JsonPatchException as exc:
             raise ControlError('authoring_patch_test_failed') from exc
-        normalized, candidate_hash = compile_definition(candidate)
+        normalized, candidate_hash = compile_definition(candidate, enabled_packs(self.env))
         diffs = []
         for path in changes:
             old = jsonpatch.JsonPointer(path).resolve(base.definition)

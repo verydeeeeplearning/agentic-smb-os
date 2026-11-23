@@ -22,6 +22,7 @@ from saas.application.usage_export import ExportUsage
 from saas.domain.backup import PG_DUMP, SNAPSHOT
 from saas.domain.model_usage import ModelPrice
 from saas.domain.monitoring import MonitorThresholds
+from saas.domain.replenishment import ReplenishmentLimits
 from saas.domain.retention import RetentionPolicy
 from saas.domain.secret import Secret
 from saas.domain.tenant import TenantStatus
@@ -34,6 +35,7 @@ PRICES = {'gpt-6-luna': ModelPrice('gpt-6-luna', input_micro_usd_per_10_tokens=1
 ODOO_URL = 'http://{tenant_id}.localhost:8069'
 GATEWAY_URL = 'http://127.0.0.1:8090'
 TEMPLATES = ('smb_os_tpl_core', 'smb_os_tpl_starter', 'smb_os_tpl_growth')  # what a package may be copied from
+REPLENISHMENT_LIMITS = ReplenishmentLimits(100_000, 1_000_000, 100_000_000, 120, 200, (1, 300), (1, 100), (25, 168, 2160))
 
 
 def provision_tenant(w, *, catalog=None, roles=ROLES, **overrides):
@@ -56,7 +58,7 @@ def request_trial_run(w):
 
 
 def register_replenishment(w):
-    return RegisterReplenishment(w.registry, w.registry, w.admin, ROLES + (REPLENISHMENT_WORKER,))
+    return RegisterReplenishment(w.registry, w.registry, w.admin, ROLES + (REPLENISHMENT_WORKER,), REPLENISHMENT_LIMITS)
 
 
 def run_acceptance(w):
@@ -133,9 +135,10 @@ def prune_backups(w, policy=RetentionPolicy()):
     return PruneBackups(w.registry, backup_ports(w), w.clock, policy)
 
 
-def upgrade_cell(w, cell=SHARED_CELL):
+def upgrade_cell(w, cell=SHARED_CELL, *, planner=None, snapshots=None, catalog_modules=()):
     return UpgradeCell(CellRegistry(w.registry, cell.name), w.databases, w.runner, backup_dump(w), restore_backup(w), suspend_tenant(w),
-                       resume_tenant(w), w.catalog, w.clock, cell=cell, packages=w.registry, template_prefix='smb_os_tpl_')
+                       resume_tenant(w), w.catalog, w.clock, cell=cell, packages=w.registry, template_prefix='smb_os_tpl_',
+                       planner=planner, snapshots=snapshots, catalog_modules=catalog_modules)
 
 
 def cell_health(w, thresholds=MonitorThresholds()):

@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from odoo.exceptions import AccessError
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, digest
+from odoo.addons.agentic_smb.api.records import ControlError, digest
 
 from .common import ReplenishmentCommon
 

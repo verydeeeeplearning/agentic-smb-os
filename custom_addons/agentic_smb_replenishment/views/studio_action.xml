@@ -9,11 +9,9 @@
         <field name="name">smb.agent.version.native.inventory</field>
         <field name="model">smb.agent.version</field>
         <field name="inherit_id" ref="agentic_smb.smb_published_agent_version_form"/>
+        <field name="active" eval="True"/>
         <field name="arch" type="xml">
-            <xpath expr="//button[@name='action_new_goal']" position="attributes">
-                <attribute name="invisible">not compilation_id or execution_mode != 'synthetic'</attribute>
-            </xpath>
-            <xpath expr="//field[@name='evaluation_run_id']" position="after">
+            <xpath expr="//field[@name='pack_evaluation_run_id']" position="after">
                 <field name="native_evaluation_task_id" string="재고 실제 시험 근거" invisible="execution_mode != 'virtual_erp'"/>
             </xpath>
         </field>

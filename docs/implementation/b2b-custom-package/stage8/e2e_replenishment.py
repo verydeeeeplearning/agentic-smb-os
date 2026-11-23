@@ -307,9 +307,13 @@ def quietly_runs():
 
 
 def main():
+    global OUT
     if '--drop-kept' in sys.argv:
         return drop_kept()
     keep = '--keep' in sys.argv
+    with_books = '--with-books' in sys.argv
+    if with_books:
+        OUT = WORK.parent / f'{SUFFIX}-result-kr-books.json'
     os.environ['LANGSMITH_TRACING'] = 'false'
     os.environ['LANGCHAIN_TRACING_V2'] = 'false'
     tenant_runtime.resolve_localhost_names()
@@ -319,7 +323,7 @@ def main():
     ControlPlane.new_secret_key(KEY_FILE)
     os.environ[KEY_FILE_VARIABLE] = str(KEY_FILE)  # every process started below inherits it
     plane = plane_for(CONTROL, RUNTIME, WORK)
-    spec = PackageSpec(TENANT, 1, BUNDLES)
+    spec = PackageSpec(TENANT, 1, (*BUNDLES, 'money.books') if with_books else BUNDLES)
     config = WORK / 'monitor-service.json'
     config.write_text(json.dumps({'cell': {'control_plane': {'control_database': CONTROL, 'gateway_url': GATEWAY,
                                                              'odoo_url_template': f'http://{{tenant_id}}.localhost:{ODOO_PORT}'}}}), encoding='utf-8')
@@ -336,6 +340,9 @@ def main():
         check('the customer is active on revision 1 with the accounts of the collection and of the monitor',
               created.created and (view.status, view.package_revision) == ('active', 1)
               and {'operations_worker', 'replenishment_worker'} <= set(view.service_roles), view.service_roles)
+        if with_books:
+            chart = sql(DATABASE, 'SELECT chart_template FROM res_company')
+            check('the cloned customer keeps the Korean chart', chart == [('kr',)], chart)
         check('the control plane lists the customer for a monitor service and for no schedule service',
               [(item.tenant_id, item.workload) for item in plane.monitor_assignments.execute()] == [(TENANT, 'monitors')]
               and plane.schedule_assignments.execute() == ())
@@ -353,8 +360,8 @@ def main():
 
         # ---- 2. the people of the customer set up the store; the acceptance is not reached yet
         setup = shell('setup', {'owner_password': owner_password, 'staff_password': staff_password, 'catalog': CATALOG})
-        check('the store has the owner and the three service accounts as members, and each of the three products has 10 pieces on hand and free',
-              setup['members'] == ['e2e_store_owner', 'svc_control_worker', 'svc_operations_worker', 'svc_replenishment_worker']
+        check('the store has the owner and the assigned service accounts as members, and each of the three products has 10 pieces on hand and free',
+              setup['members'] == ['e2e_store_owner', 'svc_build_worker', 'svc_control_worker', 'svc_operations_worker', 'svc_replenishment_worker']
               and all(item['qty_available'] == item['free_qty'] == 10 and item['incoming_qty'] == 0 for item in setup['stock'].values())
               and sorted(setup['stock']) == sorted([WATER, RAMEN, UMBRELLA]), (setup['members'], setup['stock']))
         # The operator registers the connection of the store with the control plane, which keeps the keys of the provider (the mock one here).
@@ -439,6 +446,11 @@ def main():
               and set(screen['owner_buttons'].values()) == {'smb.replenishment.approval.decision'}
               and screen['employee_rows'] in (0, 'AccessError'), screen)
         check('the job that ends requests that waited too long is on, every 15 minutes', screen['cron'] == [[True, 15, 'minutes']], screen['cron'])
+        check('the owner has one activity for each pending purchase approval',
+              screen['workspace_installed'] and screen.get('todo_count') == len(requests_)
+              and screen.get('approval_notices') == {item[0]: {'todos': 1, 'expired': False} for item in requests_.values()}, screen)
+        check('the owner has no trial menus and the employee cannot read the owner notices',
+              not screen['virtual_menus'] and screen.get('employee_owner_notices') in (0, 'AccessError'), screen)
         numbers['screen'] = screen
 
         # ---- 7. path A: the owner approves the water, the employees receive it, the real model closes the goal
@@ -485,6 +497,20 @@ def main():
               len(runs()) == 4 and len(approvals()) == 3 and {code: item[:2] for code, item in tasks().items()}
               == {WATER: ('succeeded', 'stock_target_verified'), RAMEN: ('failed', 'approval_declined'), UMBRELLA: ('failed', 'approval_expired')}
               and final_lines[WATER]['state'] == 'healthy' and final_lines[RAMEN]['state'] != 'healthy', (final_lines, tasks()))
+        last_screen = shell('screen', {}, name='screen-after-decisions')
+        final_notices = {
+            requests_[WATER][0]: {'todos': 0, 'expired': False},
+            requests_[RAMEN][0]: {'todos': 0, 'expired': False},
+            requests_[UMBRELLA][0]: {'todos': 1, 'expired': True},
+        }
+        check('approval and decline clear their activities and expiry leaves one notice', last_screen.get('approval_notices') == final_notices,
+              last_screen)
+        bad_decisions = sql(DATABASE, """
+            SELECT COUNT(*) FROM smb_control_event
+             WHERE replenishment_run_id IS NOT NULL AND payload->>'code' = 'invalid_replenishment_decision'
+        """)[0][0]
+        check('the received traces contain no rejected replenishment decision identifiers', bad_decisions == 0, bad_decisions)
+        numbers['screen after decisions'] = last_screen
         numbers['monitor lines'].update({'at the end': final_lines})
 
         # ---- 10. the acceptance, the negative stock, the usage, the secrets
@@ -518,6 +544,7 @@ def main():
             handle.close()
         provider_key = (ROOT / '.local' / 'smb-os' / 'i3' / 'model.env').read_text(encoding='utf-8').split('=', 1)[1].strip()
         needles = [plane.secrets.get(TENANT, 'service/replenishment_worker').reveal(), plane.secrets.get(TENANT, 'service/operations_worker').reveal(),
+                   plane.secrets.get(TENANT, 'service/build_worker').reveal(), plane.secrets.get(TENANT, 'build_gateway_token').reveal(),
                    plane.secrets.get(TENANT, 'gateway_token').reveal(), provider_key, owner_password, staff_password]
         written = [path for path in WORK.rglob('*') if path.is_file() and path.suffix in ('.log', '.jsonl', '.json')]
         written += sorted(monitor_service.DIRECTORY.glob('service.jsonl*'))

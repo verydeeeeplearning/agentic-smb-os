@@ -7,7 +7,7 @@
             <list string="승인 요청" create="0" edit="0" delete="0" decoration-warning="status == 'pending'"
                   decoration-success="status == 'confirmed'" decoration-muted="status in ('declined', 'withdrawn', 'expired', 'rejected')">
                 <field name="proposed_at" string="요청 시각"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <field name="counterparty_ref" string="상대"/>
                 <field name="amount_display" string="금액"/>
                 <field name="headline" string="내용"/>
@@ -41,7 +41,7 @@
                     </div>
                     <group>
                         <group string="요청">
-                            <field name="store_id" string="매장"/>
+                            <field name="store_id" string="사업장"/>
                             <field name="counterparty_ref" string="상대"/>
                             <field name="amount_display" string="금액"/>
                             <field name="proposed_at" string="요청 시각"/>
@@ -69,11 +69,10 @@
                             <field name="receipt_ids" nolabel="1">
                                 <list create="0" edit="0" delete="0">
                                     <field name="received_at" string="받은 시각"/>
-                                    <field name="receipt_hash" string="영수증 해시"/>
                                 </list>
                             </field>
                         </page>
-                        <page string="기술 정보" name="technical">
+                        <page string="기술 정보" name="technical" groups="agentic_smb.group_smb_lab">
                             <group>
                                 <field name="public_id" string="요청 번호"/>
                                 <field name="send_tool_key" string="보내기 도구"/>
@@ -83,6 +82,12 @@
                                 <field name="dispatch_ref" string="전송 인가 번호"/>
                                 <field name="revision" string="개정"/>
                             </group>
+                            <field name="receipt_ids" id="technical_receipts" nolabel="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="received_at" string="받은 시각"/>
+                                    <field name="receipt_hash" string="영수증 해시"/>
+                                </list>
+                            </field>
                         </page>
                     </notebook>
                 </sheet>
@@ -95,7 +100,7 @@
         <field name="arch" type="xml">
             <search string="승인 요청">
                 <field name="counterparty_ref" string="상대"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <field name="public_id" string="요청 번호"/>
                 <filter name="pending" string="승인 대기" domain="[('status', '=', 'pending')]"/>
                 <filter name="approved" string="승인됨(전송 전)" domain="[('status', '=', 'approved')]"/>
@@ -103,7 +108,7 @@
                 <filter name="closed" string="끝남" domain="[('status', 'in', ['confirmed', 'rejected', 'declined', 'withdrawn', 'expired'])]"/>
                 <group>
                     <filter name="by_status" string="상태" context="{'group_by': 'status'}"/>
-                    <filter name="by_store" string="매장" context="{'group_by': 'store_id'}"/>
+                    <filter name="by_store" string="사업장" context="{'group_by': 'store_id'}"/>
                 </group>
             </search>
         </field>
@@ -191,5 +196,5 @@
             <p>Agent가 만든 초안이 검증을 마치면 이곳에 승인 요청으로 나타납니다. 처리를 끝낸 요청은 위 검색창에서 '승인 대기' 조건을 지우면 볼 수 있습니다.</p>
         </field>
     </record>
-    <menuitem id="smb_pack_effect_menu" name="승인 요청" parent="agentic_smb_menu_root" action="smb_pack_effect_action" sequence="15"/>
+    <menuitem id="smb_pack_effect_menu" name="외부 전송 승인" parent="menu_decisions" action="smb_pack_effect_action" sequence="10"/>
 </odoo>

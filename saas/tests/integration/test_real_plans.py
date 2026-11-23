@@ -1,7 +1,7 @@
 """Plan catalog against the real Odoo manifests in this repository (no database, no Odoo process).
 
 The expected numbers come from installing each plan into an empty database in Phase 0
-(Starter 107, Growth 184, Full 237 modules for a Korean company)."""
+(Starter 108, Growth 185, Full 238 modules for a Korean company)."""
 
 import json
 import tempfile
@@ -33,17 +33,19 @@ class RealPlansTest(unittest.TestCase):
         return self.closure.execute(PlanClosureRequest(plan, countries)).module_count
 
     def test_module_counts_without_a_company_country(self):
-        self.assertEqual([self.count(p) for p in ('starter', 'growth', 'full')], [105, 182, 235])
+        self.assertEqual([self.count(p) for p in ('starter', 'growth', 'full')], [111, 188, 241])
 
-    def test_module_counts_for_a_korean_company_match_the_phase_0_installs(self):
-        self.assertEqual([self.count(p, KOREA) for p in ('starter', 'growth', 'full')], [107, 184, 237])
+    def test_module_counts_for_a_korean_company_include_the_workspace(self):
+        self.assertEqual([self.count(p, KOREA) for p in ('starter', 'growth', 'full')], [113, 190, 243])
 
-    def test_computed_modules_equal_the_modules_odoo_installed_into_the_template_databases(self):
-        """The fixtures list what Odoo itself installed (ir_module_module) when the plan templates were built."""
+    def test_workspace_and_rules_extend_the_original_odoo_template_modules(self):
+        """The fixtures retain what Odoo installed when the original templates were built."""
         for plan in ('starter', 'growth', 'full'):
             fixture = json.loads((ROOT / 'saas' / 'tests' / 'fixtures' / f'installed-{plan}-kr.json').read_text(encoding='utf-8'))
             computed = set(self.closure.execute(PlanClosureRequest(plan, KOREA)).modules)
-            self.assertEqual(computed, set(fixture['modules']), plan)
+            added = {'agentic_smb_workspace', 'agentic_smb_rules', 'agentic_smb_data_format', 'agentic_smb_flow',
+                     'agentic_smb_flow_purchase', 'agentic_smb_flow_sale'}
+            self.assertEqual(computed, set(fixture['modules']) | added, plan)
 
     def test_a_korean_company_adds_the_chart_of_accounts_and_the_sales_localisation_only(self):
         for plan in ('starter', 'growth', 'full'):
@@ -62,6 +64,8 @@ class RealPlansTest(unittest.TestCase):
             modules = self.closure.execute(PlanClosureRequest(plan, KOREA)).modules
             self.assertIn('agentic_smb', modules)
             self.assertIn('agentic_smb_replenishment', modules)
+            self.assertIn('agentic_smb_workspace', modules)
+            self.assertIn('agentic_smb_rules', modules)
 
     def test_the_full_plan_covers_every_community_app(self):
         community = OdooManifestReader(COMMUNITY_PATHS).read_all()
@@ -108,8 +112,8 @@ class ToolPackConfigTest(unittest.TestCase):
         for plan in ('starter', 'growth', 'full'):
             with self.subTest(plan=plan):
                 result = self.show.execute(PlanToolPacksRequest(plan, KOREA))
-                self.assertEqual(result.tool_packs, ('inventory.replenishment', 'sales.settlement'))
-                self.assertEqual(result.always_on, ('core.synthetic',))
+                self.assertEqual(result.tool_packs, ('inventory.replenishment',))
+                self.assertEqual(result.always_on, ('invoices.read', 'partners.read', 'purchase.read', 'sales.read', 'stock.read'))
 
     def test_the_catalog_has_the_same_packs_modules_and_always_on_flags_as_the_odoo_declarations(self):
         declared = self.declarations()
@@ -139,7 +143,7 @@ class JsonPlanCatalogReaderTest(unittest.TestCase):
     def test_default_catalog_lists_three_plans_in_order(self):
         catalog = JsonPlanCatalogReader(ROOT / 'saas' / 'config' / 'plans.json').load()
         self.assertEqual(catalog.names(), ('starter', 'growth', 'full'))
-        self.assertEqual([len(catalog.selected_apps(n)) for n in catalog.names()], [12, 25, 36])
+        self.assertEqual([len(catalog.selected_apps(n)) for n in catalog.names()], [15, 28, 39])
 
     def test_invalid_catalogs_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder:

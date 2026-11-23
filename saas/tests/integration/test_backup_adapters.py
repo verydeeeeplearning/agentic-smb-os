@@ -59,6 +59,19 @@ class FingerprintTest(TenantCase):
         self.assertEqual(set(fingerprint.checksums), {'ir_module_module', 'smb_pack_run', 'ir_config_parameter'})
         self.assertTrue(all(len(value) == 32 for value in fingerprint.checksums.values()))
 
+    def test_manual_fields_and_models_are_counted_and_custom_tables_are_checksummed(self):
+        self.assertIsNone(self.adapter.fingerprint(self.tenant).custom_counts)
+        with raw(self.tenant) as connection:
+            connection.execute('CREATE TABLE ir_model_fields (state text)')
+            connection.execute('CREATE TABLE ir_model (state text)')
+            connection.execute('CREATE TABLE x_smb_probe (value text)')
+            connection.execute("INSERT INTO ir_model_fields VALUES ('manual'), ('manual'), ('base')")
+            connection.execute("INSERT INTO ir_model VALUES ('manual'), ('base')")
+            connection.execute("INSERT INTO x_smb_probe VALUES ('one')")
+        fingerprint = self.adapter.fingerprint(self.tenant)
+        self.assertEqual(fingerprint.custom_counts, {'fields': 2, 'models': 1})
+        self.assertIn('x_smb_probe', fingerprint.checksums)
+
     def test_a_clone_has_the_same_fingerprint_as_its_source(self):
         other = self.target()
         self.adapter.clone(self.tenant, other)

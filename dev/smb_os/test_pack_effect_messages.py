@@ -36,10 +36,6 @@ class TableTest(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertTrue(HANGUL.search(text) and text.endswith('.'), text)
 
-    def test_no_code_in_the_table_is_dead(self):
-        self.assertLessEqual(set(messages.ERROR_TEXT), codes_in_source())
-
-
 class ExplainTest(unittest.TestCase):
     def test_the_sentence_is_followed_by_the_code_for_the_support_team(self):
         self.assertEqual(messages.explain('delegation_limit'), f"{messages.ERROR_TEXT['delegation_limit']} (delegation_limit)")

@@ -16,7 +16,7 @@
                         <field name="interval_seconds" string="확인 간격(초)"/>
                         <field name="max_tasks" string="자동 업무 생성 상한"/>
                         <field name="shared_budget_minor" string="공동 발주 예산(KRW, 0이면 상품별 한도만 사용)"/>
-                        <field name="portfolio_cost_limit_micro" string="포트폴리오 모델 비용 상한(micro USD, 0이면 사용 안 함)"/>
+                        <field name="portfolio_cost_limit_micro" string="공동 재고 판단의 모델 비용 한도(백만분의 1달러)"/>
                     </group>
                 </group>
                 <field name="line_ids" nolabel="1">
@@ -42,7 +42,7 @@
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0">
                 <field name="name" string="감시 이름"/>
-                <field name="store_id" string="매장"/>
+                <field name="store_id" string="사업장"/>
                 <field name="enabled" string="감시 켜짐"/>
                 <field name="created_tasks" string="생성한 업무 수"/>
                 <field name="max_tasks" string="자동 업무 상한"/>
@@ -67,12 +67,12 @@
                 </header>
                 <sheet>
                     <div class="alert alert-info" role="status">
-                        가상 매장의 여러 상품을 감시합니다. 예정 입고는 실제 재고와 구분하며, 이미 진행 중인 업무는 같은 기록으로 이어갑니다. 감시를 꺼도 완료된 발주와 입고 기록은 유지합니다.
+                        가상 환경의 여러 상품을 감시합니다. 예정 입고는 실제 재고와 구분하며, 이미 진행 중인 업무는 같은 기록으로 이어갑니다. 감시를 꺼도 완료된 발주와 입고 기록은 유지합니다.
                     </div>
                     <group>
                         <group>
                             <field name="name" string="감시 이름"/>
-                            <field name="store_id" string="매장"/>
+                            <field name="store_id" string="사업장"/>
                             <field name="owner_id" string="위임자"/>
                             <field name="worker_id" string="연결된 실행 계정"/>
                             <field name="enabled" string="감시 켜짐"/>
@@ -133,7 +133,7 @@
                         </page>
                         <page string="포트폴리오 판단" invisible="portfolio_cost_limit_micro == 0">
                             <group>
-                                <field name="portfolio_cost_limit_micro" string="모델 비용 상한(micro USD)"/>
+                                <field name="portfolio_cost_limit_micro" string="모델 비용 한도(백만분의 1달러)"/>
                             </group>
                             <field name="portfolio_run_ids" nolabel="1">
                                 <list create="0" edit="0" delete="0">
@@ -228,8 +228,8 @@
         <field name="res_model">smb.replenishment.monitor</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="monitor_intake_menu" name="여러 상품 감시 맡기기" parent="replenishment_menu"
-              action="monitor_intake_action" sequence="5" groups="agentic_smb_replenishment.group_replenishment_manager"/>
-    <menuitem id="monitor_menu" name="상시 재고 감시" parent="replenishment_menu"
-              action="monitor_action" sequence="6" groups="agentic_smb_replenishment.group_replenishment_manager"/>
+    <menuitem id="monitor_intake_menu" name="여러 상품 감시 맡기기" parent="agentic_smb.menu_tasks"
+              action="monitor_intake_action" sequence="40" groups="agentic_smb_replenishment.group_replenishment_manager"/>
+    <menuitem id="monitor_menu" name="상시 재고 감시" parent="agentic_smb.menu_tasks"
+              action="monitor_action" sequence="30" groups="agentic_smb_replenishment.group_replenishment_manager"/>
 </odoo>

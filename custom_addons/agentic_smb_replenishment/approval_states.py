@@ -19,7 +19,7 @@ SELECTION = (
 STATES = tuple(key for key, _label in SELECTION)
 
 TRANSITIONS = {
-    PENDING: {'approve': APPROVED, 'decline': DECLINED, 'withdraw': WITHDRAWN, 'expire': EXPIRED},
+    PENDING: {'approve': APPROVED, 'auto_approve': APPROVED, 'decline': DECLINED, 'withdraw': WITHDRAWN, 'expire': EXPIRED},
     APPROVED: {'confirm': CONFIRMED},
     DECLINED: {}, WITHDRAWN: {}, EXPIRED: {}, CONFIRMED: {},
 }

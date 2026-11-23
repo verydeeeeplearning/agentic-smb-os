@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="smb_operations_intake_form" model="ir.ui.view">
+        <field name="name">smb.operations.intake.form</field><field name="model">smb.operations.intake</field>
+        <field name="arch" type="xml"><form string="공개 규격 연결 등록">
+            <div class="alert alert-info" role="status">공개된 공급자 규격으로 가상 환경을 검증합니다. 실제 사업장 연결과 운영 경보 인수를 완료한 상태는 아닙니다. 경보는 이 앱의 담당자 수신함에서 확인합니다.</div>
+            <group><field name="store_id"/><field name="name"/><field name="provider"/><field name="merchant_ref"/><field name="mode"/><field name="request_key" invisible="1"/></group>
+            <footer><button name="action_register" type="object" string="가상 환경 연결 등록" class="btn-primary"/><button string="닫기" special="cancel"/></footer>
+        </form></field>
+    </record>
+    <record id="smb_operations_run_form" model="ir.ui.view">
+        <field name="name">smb.operations.run.form</field><field name="model">smb.operations.run</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><div class="alert alert-info" role="status">고정한 가상 환경 자료를 조회하는 Agent 보고입니다. 실제 모델 사용 여부와 수신한 trace를 저장하며 금전 효과를 실행하지 않습니다.</div>
+            <group><field name="connection_id"/><field name="sync_id"/><field name="execution_kind"/><field name="status"/><field name="started_at"/><field name="finished_at"/><field name="public_id" string="실행 참조"/><field name="thread_ref"/></group>
+            <group string="확인 결과"><field name="result"/></group><field name="call_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="status"/><field name="input_tokens"/><field name="output_tokens"/><field name="actual_micro_usd"/><field name="overrun"/></list></field>
+            <notebook><page string="모델·코드 버전"><field name="profile"/><field name="sdk_versions"/></page></notebook>
+        </sheet></form></field>
+    </record>
+    <record id="smb_operations_intake_action" model="ir.actions.act_window"><field name="name">공개 규격 연결 등록</field><field name="res_model">smb.operations.intake</field><field name="view_mode">form</field><field name="target">new</field></record>
+    <menuitem id="smb_operations_menu" name="공급자 자료·복구" parent="menu_lab" sequence="100" groups="agentic_smb.group_smb_lab,-agentic_smb.group_smb_manager"/>
+    <menuitem id="smb_operations_intake_menu" name="공개 규격 연결 등록" parent="smb_operations_menu" action="smb_operations_intake_action" sequence="10" groups="agentic_smb.group_smb_lab"/>
+    <record id="smb_provider_connection_lab_form" model="ir.ui.view">
+        <field name="name">smb.provider.connection.lab</field>
+        <field name="model">smb.provider.connection</field>
+        <field name="inherit_id" ref="agentic_smb.smb_provider_connection_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="읽기 전용 Agent 보고"><field name="run_ids" nolabel="1"><list create="0" edit="0" delete="0"><field name="execution_kind"/><field name="status"/><field name="sync_id"/><field name="started_at"/><field name="finished_at"/></list></field></page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

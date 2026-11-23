@@ -6,7 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytz
-from odoo.addons.agentic_smb.models.control_record import ControlError, iso
+from odoo.addons.agentic_smb.api.records import ControlError, iso
 from odoo.exceptions import AccessError
 from odoo.tests import new_test_user, tagged
 

@@ -119,9 +119,9 @@ def main():
               LIVE not in verdicts and verdicts[OLD] == 'failed', sorted(key for key in verdicts if 'connection' in key))
 
         # ---- 3. a provider that a real account has verified
-        folder = WORK / 'verified-addons' / 'agentic_smb' / 'providers'
+        folder = WORK / 'verified-addons' / 'agentic_smb_pos_sales' / 'providers'
         folder.mkdir(parents=True)
-        entry = json.loads((ROOT / 'custom_addons' / 'agentic_smb' / 'providers' / 'toss_place.json').read_text(encoding='utf-8'))
+        entry = json.loads((ROOT / 'custom_addons' / 'agentic_smb_pos_sales' / 'providers' / 'toss_place.json').read_text(encoding='utf-8'))
         for capability in ('orders', 'catalog'):
             entry['capabilities'][capability]['state'] = 'available'
         (folder / 'toss_place.json').write_text(json.dumps(entry, ensure_ascii=False, indent=2), encoding='utf-8')

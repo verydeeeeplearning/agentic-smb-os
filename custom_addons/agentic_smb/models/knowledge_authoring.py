@@ -2,15 +2,16 @@ import json
 
 from odoo import Command, api, fields, models
 
-from .agent_compiler import PORTS, compile_definition, template
+from .agent_compiler import PACK_ID, PORTS, compile_definition, template
 from .control_record import ControlError, canonical
+from .tool_pack import enabled_packs
 
 
 class KnowledgeRegistration(models.TransientModel):
     _name = 'smb.knowledge.registration'
     _description = 'Register a text/Markdown/HTML source'
 
-    store_id = fields.Many2one('smb.store', required=True, string='매장')
+    store_id = fields.Many2one('smb.store', required=True, string='사업장')
     name = fields.Char(required=True, string='자료 이름')
     filename = fields.Char(required=True, default='manual.txt', string='파일 이름')
     file_data = fields.Binary(attachment=False, string='파일 업로드')
@@ -64,7 +65,7 @@ class AgentEditor(models.TransientModel):
 
     definition_id = fields.Many2one('smb.agent.definition', readonly=True)
     expected_revision = fields.Integer(readonly=True)
-    store_id = fields.Many2one('smb.store', required=True, string='매장')
+    store_id = fields.Many2one('smb.store', required=True, string='사업장')
     name = fields.Char(required=True, string='Agent 이름')
     edit_mode = fields.Selection([('list', '단계 목록'), ('json', 'JSON 가져오기·편집')], default='list', required=True, string='편집 방식')
     last_edit_mode = fields.Char(default='list')
@@ -76,16 +77,22 @@ class AgentEditor(models.TransientModel):
     def default_get(self, field_names):
         values = super().default_get(field_names)
         draft = self.env['smb.agent.definition'].browse(values.get('definition_id') or self.env.context.get('default_definition_id')).exists()
+        packs = enabled_packs(self.env)
         if draft:
             draft._scope()
             definition = draft.current_revision_id.definition
             values.update(store_id=draft.store_id.id, name=draft.name, expected_revision=draft.revision)
-        else:
+        elif packs.has(PACK_ID):
             definition = template([])
+        else:
+            definition = {}
         values['definition_json'] = canonical(definition)
+        if not packs.has(PACK_ID):
+            values.update(edit_mode='json', last_edit_mode='json')
+            return {key: value for key, value in values.items() if key in field_names}
         if draft:
             try:
-                normalized, _hash = compile_definition(definition)
+                normalized, _hash = compile_definition(definition, packs)
                 if normalized != definition:
                     raise ControlError('json_normalization_required')
             except (ControlError, TypeError, ValueError, KeyError):
@@ -114,14 +121,14 @@ class AgentEditor(models.TransientModel):
             self.definition_json = canonical(self._definition(mode='list'))
         else:
             try:
-                value, _hash = compile_definition(self._definition(mode='json'))
+                value, _hash = compile_definition(self._definition(mode='json'), enabled_packs(self.env))
                 refs = value['knowledge_slots'][0]['index_refs']
                 indices = self.env['smb.knowledge.index'].search([('public_id', 'in', refs), ('store_id', '=', self.store_id.id)])
                 if len(indices) != len(refs):
                     raise ControlError('knowledge_binding_unavailable')
             except (ControlError, TypeError, ValueError, KeyError):
                 self.edit_mode = 'json'
-                return {'warning': {'title': 'JSON 확인', 'message': '지원하는 정의와 현재 매장 자료 참조를 확인한 뒤 단계 목록으로 전환해 주세요.'}}
+                return {'warning': {'title': 'JSON 확인', 'message': '지원하는 정의와 현재 사업장 자료 참조를 확인한 뒤 단계 목록으로 전환해 주세요.'}}
             self.index_ids = indices
             self.node_ids = [Command.clear(), *[Command.create({'sequence': i * 10, 'node_key': n['id'], 'kind': n['kind'],
                 'tool_key': n['config'].get('tool_key'), 'query': n['config'].get('query'),

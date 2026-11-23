@@ -1,6 +1,6 @@
 """Authority and lifecycle limits of portfolio decisions and replans; every model message is a unit stub."""
 
-from odoo.addons.agentic_smb.models.control_record import ControlError
+from odoo.addons.agentic_smb.api.records import ControlError
 
 from .common import ReplenishmentCommon
 from .test_portfolio_replan import ReplanFixture

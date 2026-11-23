@@ -29,6 +29,7 @@ import psycopg
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 
+from saas.infrastructure.odoo_runner import SubprocessOdooRunner  # noqa: E402
 from saas.infrastructure.postgres_tenant_database import PostgresTenantDatabase  # noqa: E402
 
 PY_ODOO = str(ROOT / '.venv-smb' / 'Scripts' / 'python.exe')
@@ -79,6 +80,9 @@ def prepare():
     PostgresTenantDatabase(filestore_root=FILESTORE).clone(SOURCE, database, disconnect_source=True)
     STATE.write_text(json.dumps({'database': database, **names, **secrets_}), encoding='utf-8')
     try:
+        runner = SubprocessOdooRunner(root=ROOT, python=Path(PY_ODOO), config=ROOT / '.local' / 'smb-os' / 'odoo.conf',
+                                      log_dir=WORK, port=PORT)
+        runner.install_modules(database, ('agentic_smb_lab',))
         made = shell('shell_setup.py', {'database': database, 'receipt_secret': secrets.token_hex(16), 'effects': EFFECTS, **names, **secrets_}, 'setup')
     except BaseException:
         cleanup()

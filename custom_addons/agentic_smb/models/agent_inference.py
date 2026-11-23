@@ -1,8 +1,21 @@
-from odoo import fields, models
+import json
 
+from odoo import api, fields, models
+
+from .. import decision_protocol as protocol
 from .agent_profile import cost_micro
-from .agent_runtime import validate_trace
 from .control_record import ControlError, atomic, identifier, lookup, remember
+
+
+def validate_trace(kind, payload):
+    if kind not in ('model.input', 'model.output', 'model.error', 'tool.start', 'tool.end', 'tool.error',
+                    'decision', 'result', 'failure', 'checkpoint') or not isinstance(payload, dict):
+        raise ControlError('invalid_trace', 422)
+    encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+    if len(encoded.encode()) > 48000 or any('"' + k + '"' in encoded.lower() for k in (
+            'api_key', 'authorization', 'lease_token', 'dispatch_token', 'reasoning', 'reasoning_content',
+            'x-secret-key', 'x-access-key', 'secret_key', 'access_key')):
+        raise ControlError('unsafe_trace', 422)
 
 
 class SmbInferenceRun(models.AbstractModel):
@@ -14,13 +27,16 @@ class SmbInferenceRun(models.AbstractModel):
     _inference_namespace = None
     _inference_trace_field = None
     _inference_required_tools = frozenset()
+    _decision_model_keys = frozenset()
 
     actor_id = fields.Many2one('res.users', required=True, readonly=True, ondelete='restrict')
+    requested_by_id = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     thread_ref = fields.Char(required=True, readonly=True)
     execution_kind = fields.Selection([('real', '실제 모델'), ('stub', '모델 대역')], required=True, readonly=True)
     status = fields.Selection([(s, s) for s in ('running', 'verified', 'blocked', 'failed')], required=True, readonly=True)
     profile = fields.Json(required=True, readonly=True)
     sdk_versions = fields.Json(required=True, readonly=True)
+    decision_protocol = fields.Integer(required=True, readonly=True, default=protocol.LEGACY)
     started_at = fields.Datetime(required=True, readonly=True)
     finished_at = fields.Datetime(readonly=True)
     result = fields.Json(readonly=True)
@@ -29,11 +45,41 @@ class SmbInferenceRun(models.AbstractModel):
     def _owned(self):
         raise NotImplementedError('The domain run must check its current actor and authority.')
 
+    def _requester(self):
+        return self.sudo().requested_by_id
+
+    def _set(self, values):
+        if 'decision_protocol' in values:
+            raise ControlError('decision_protocol_is_immutable')
+        return super()._set(values)
+
     def _trace_context(self):
         return {}
 
     def _before_inference_reserve(self, reserved_micro_usd):
         return None
+
+    @api.model
+    def _new_decision_protocol(self):
+        return protocol.CURRENT
+
+    @api.model
+    def _admit_decision_protocol(self, sdk_versions):
+        selected = self._new_decision_protocol()
+        if selected == protocol.CURRENT and not protocol.supports_current(sdk_versions):
+            raise ControlError('decision_protocol_unsupported')
+        return selected
+
+    def _submitted_result(self):
+        if self.decision_protocol == protocol.CURRENT:
+            return protocol.model_part(self.result, self._decision_model_keys)
+        return self.result
+
+    def _require_received_decision(self, name, payload):
+        kind = self._inference_namespace + '.agent.model.output'
+        messages = (event.payload.get('message') for event in self._trace_ready() if event.kind == kind)
+        if protocol.tool_matches(messages, name, payload) != 1 or self.call_ids.filtered(lambda call: call.status != 'settled' or call.overrun):
+            raise ControlError(self._inference_namespace + '_decision_not_received')
 
     def _budget(self):
         return {'max_calls': 4, 'calls': len(self.call_ids), 'cost_limit_micro_usd': 6000,

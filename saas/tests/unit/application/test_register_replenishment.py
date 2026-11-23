@@ -14,7 +14,7 @@ from saas.domain.errors import InvalidTenantStateError
 from saas.domain.package import PackageSpec
 from saas.domain.replenishment import InvalidReplenishmentError
 from saas.tests.fakes import ROLES, World
-from saas.tests.wiring import provision_tenant, register_replenishment, suspend_tenant
+from saas.tests.wiring import REPLENISHMENT_LIMITS, provision_tenant, register_replenishment, suspend_tenant
 
 CORE, SALES, REPLENISH = 'platform.core', 'shop.sales', 'inventory.replenishment'
 INSTALLS = {'sale': {'sale', 'kr_sale'}}
@@ -120,7 +120,7 @@ class RegisterReplenishmentTest(unittest.TestCase):
 
     def test_a_control_plane_without_the_worker_role_cannot_say_who_runs_the_monitor(self):
         with self.assertRaises(ReplenishmentRefusedError) as caught:
-            RegisterReplenishment(self.w.registry, self.w.registry, self.w.admin, ROLES).execute(request())
+            RegisterReplenishment(self.w.registry, self.w.registry, self.w.admin, ROLES, REPLENISHMENT_LIMITS).execute(request())
         self.assertEqual(caught.exception.code, 'worker_role_not_configured')
         self.assertEqual(self.calls(), [])
 

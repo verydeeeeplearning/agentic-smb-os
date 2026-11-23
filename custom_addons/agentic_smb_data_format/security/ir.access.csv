@@ -1,0 +1,20 @@
+id,name,model_id,group_id/id,operation,domain
+format_reader,Read formats,smb.data.format,agentic_smb.group_smb_user,r,
+format_company,Format company,smb.data.format,,crud,"[('company_id','in',company_ids)]"
+format_store,Format store,smb.data.format,,crud,"[('store_id.member_ids','in',[user.id])]"
+format_column_reader,Read formatted columns,smb.data.format.column,agentic_smb.group_smb_user,r,
+format_column_company,Formatted column company,smb.data.format.column,,crud,"[('company_id','in',company_ids)]"
+format_column_store,Formatted column store,smb.data.format.column,,crud,"[('store_id.member_ids','in',[user.id])]"
+import_session_user,Own upload session,smb.data.import.session,agentic_smb.group_smb_user,cru,
+import_column_user,Own column mapping,smb.data.import.column,agentic_smb.group_smb_user,cru,
+schema_read,Custom schema change history,smb.data.schema.change,agentic_smb.group_smb_user,r,
+schema_company,Custom schema company,smb.data.schema.change,,crud,"[('company_id','in',company_ids)]"
+schema_store,Custom schema store,smb.data.schema.change,,crud,"[('store_id.member_ids','in',[user.id])]"
+batch_read,Import batch,smb.data.import.batch,agentic_smb.group_smb_user,r,
+batch_company,Import batch company,smb.data.import.batch,,crud,"[('company_id','in',company_ids)]"
+batch_store,Import batch store,smb.data.import.batch,,crud,"[('store_id.member_ids','in',[user.id])]"
+batch_line_read,Import line,smb.data.import.line,agentic_smb.group_smb_manager,r,
+batch_line_company,Import line company,smb.data.import.line,,crud,"[('company_id','in',company_ids)]"
+batch_line_store,Import line store,smb.data.import.line,,crud,"[('store_id.member_ids','in',[user.id])]"
+undo_preview,Own undo confirmation,smb.data.import.undo,agentic_smb.group_smb_user,cr,
+format_edit,Own format edit confirmation,smb.data.format.edit,agentic_smb.group_smb_manager,cru,

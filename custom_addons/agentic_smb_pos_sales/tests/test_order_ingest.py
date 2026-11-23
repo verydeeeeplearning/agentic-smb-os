@@ -3,7 +3,7 @@
 import copy
 from uuid import uuid4
 
-from odoo.addons.agentic_smb.models.control_record import ControlError, digest
+from odoo.addons.agentic_smb.api.records import ControlError, digest
 from odoo.tests import tagged
 
 from .common import PosSalesCommon, order, orders_envelope, pages, retail_orders

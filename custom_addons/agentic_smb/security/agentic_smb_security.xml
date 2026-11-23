@@ -1,41 +1,49 @@
 <odoo>
     <record id="privilege_smb" model="res.groups.privilege">
-        <field name="name">Agentic SMB OS</field>
+        <field name="name">사업장 운영</field>
+    </record>
+    <record id="privilege_smb_service" model="res.groups.privilege">
+        <field name="name">서비스 계정</field>
     </record>
     <record id="group_smb_user" model="res.groups">
-        <field name="name">Store user</field>
+        <field name="name">기본 사용</field>
         <field name="privilege_id" ref="privilege_smb"/>
         <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
     </record>
     <record id="group_smb_manager" model="res.groups">
-        <field name="name">Store manager</field>
+        <field name="name">사업장 관리</field>
         <field name="privilege_id" ref="privilege_smb"/>
         <field name="implied_ids" eval="[Command.link(ref('group_smb_user'))]"/>
         <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
     </record>
     <record id="group_smb_worker" model="res.groups">
-        <field name="name">Synthetic control worker</field>
-        <field name="privilege_id" ref="privilege_smb"/>
+        <field name="name">자동 실행 계정: 실행 제어</field>
+        <field name="privilege_id" ref="privilege_smb_service"/>
         <field name="implied_ids" eval="[Command.link(ref('group_smb_user'))]"/>
     </record>
     <record id="group_smb_executor" model="res.groups">
-        <field name="name">Synthetic effect executor</field>
-        <field name="privilege_id" ref="privilege_smb"/>
+        <field name="name">자동 실행 계정: 승인된 전송</field>
+        <field name="privilege_id" ref="privilege_smb_service"/>
         <field name="implied_ids" eval="[Command.link(ref('group_smb_user'))]"/>
     </record>
     <record id="group_smb_release_executor" model="res.groups">
-        <field name="name">Local synthetic release executor</field>
-        <field name="privilege_id" ref="privilege_smb"/>
+        <field name="name">자동 실행 계정: 구성 적용</field>
+        <field name="privilege_id" ref="privilege_smb_service"/>
         <field name="implied_ids" eval="[Command.link(ref('group_smb_user'))]"/>
     </record>
     <!-- Shows the menus used to try and develop Agents with synthetic data. It grants no access right and nobody has it
          by default: a customer account sees business menus only. -->
     <record id="group_smb_lab" model="res.groups">
-        <field name="name">Trial and development menus</field>
+        <field name="name">시험·개발 메뉴</field>
     </record>
     <record id="group_smb_operations_worker" model="res.groups">
-        <field name="name">Read-only operations worker</field>
-        <field name="privilege_id" ref="privilege_smb"/>
+        <field name="name">자동 실행 계정: 운영 조회</field>
+        <field name="privilege_id" ref="privilege_smb_service"/>
         <field name="implied_ids" eval="[Command.link(ref('group_smb_user'))]"/>
+    </record>
+    <record id="group_smb_build_worker" model="res.groups">
+        <field name="name">자동 실행 계정: 제작</field>
+        <field name="privilege_id" ref="privilege_smb_service"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
     </record>
 </odoo>

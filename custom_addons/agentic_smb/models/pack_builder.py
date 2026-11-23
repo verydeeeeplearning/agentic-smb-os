@@ -8,12 +8,13 @@ spend goal. A run tried with a model stand-in proves nothing about the model and
 from odoo import models
 
 from .control_record import ControlError, atomic, digest, now, role
-from .pack_compiler import COMPILER_VERSION, EXECUTION_MODE, SCHEMA_VERSION, bundle
+from . import pack_compiler, pack_compiler_v2
+from .pack_compiler import EXECUTION_MODE
 from .tool_pack import enabled_packs
 
 
-def is_pack_definition(value):
-    return isinstance(value, dict) and value.get('schema_version') == SCHEMA_VERSION
+COMPILERS = {engine.SCHEMA_VERSION: engine for engine in (pack_compiler, pack_compiler_v2)}
+PACK_COMPILER_NAMES = frozenset(engine.COMPILER_VERSION for engine in COMPILERS.values())
 
 
 class PackAgentDefinition(models.Model):
@@ -21,7 +22,10 @@ class PackAgentDefinition(models.Model):
 
     @atomic
     def _compile(self):
-        if not is_pack_definition(self.current_revision_id.definition):
+        definition = self.current_revision_id.definition
+        schema = definition.get('schema_version') if isinstance(definition, dict) else None
+        engine = COMPILERS.get(schema) if type(schema) is int else None
+        if not engine:
             return super()._compile()
         role(self.env, 'manager')
         draft = self._scope(active=True)
@@ -31,11 +35,11 @@ class PackAgentDefinition(models.Model):
         if digest(head.definition) != head.definition_hash:
             raise ControlError('draft_hash_mismatch')
         existing = self.env['smb.agent.compilation'].search([
-            ('revision_id', '=', head.id), ('valid', '=', True), ('compiler_version', '=', COMPILER_VERSION)], limit=1)
+            ('revision_id', '=', head.id), ('valid', '=', True), ('compiler_version', '=', engine.COMPILER_VERSION)], limit=1)
         if existing:
             return existing._validate(fresh=True)
         try:
-            compiled = bundle(head.definition, enabled_packs(self.env))
+            compiled = engine.bundle(head.definition, enabled_packs(self.env))
             asset_hash = digest(compiled)
             values = {'valid': True, 'manifest': dict(compiled, artifact_hash=asset_hash), 'artifact_hash': asset_hash, 'errors': []}
         except (ControlError, TypeError, ValueError, KeyError) as error:
@@ -43,7 +47,7 @@ class PackAgentDefinition(models.Model):
                 'code': error.code if isinstance(error, ControlError) else 'invalid_definition',
                 'message': '정의·도구 팩·노드 계약을 확인해 주세요.'}]}
         report = self.env['smb.agent.compilation']._make(draft.store_id, dict(
-            values, revision_id=head.id, compiler_version=COMPILER_VERSION, compiled_at=now(self.env)))
+            values, revision_id=head.id, compiler_version=engine.COMPILER_VERSION, compiled_at=now(self.env)))
         draft._set({'latest_compilation_id': report.id})
         return report
 
@@ -52,17 +56,21 @@ class PackCompilation(models.Model):
     _inherit = 'smb.agent.compilation'
 
     def _is_pack(self):
-        return self.compiler_version == COMPILER_VERSION
+        return self.compiler_version in PACK_COMPILER_NAMES
 
     def _validate(self, fresh=False):
         if not self._is_pack():
             return super()._validate(fresh=fresh)
         report = self._scope(active=True)
-        if not report.valid or not isinstance(report.manifest, dict) or report.manifest.get('compiler_version') != COMPILER_VERSION:
+        if not report.valid or not isinstance(report.manifest, dict) or report.manifest.get('compiler_version') != report.compiler_version:
             raise ControlError('valid_compilation_required')
         # Validation checks that the stored asset is still the one its definition compiles to. It does not ask whether the
         # pack is on: turning a pack off stops new compiles and runs, and keeps what was made.
-        compiled = bundle(report.revision_id.definition)
+        definition = report.revision_id.definition
+        engine = COMPILERS.get(definition.get('schema_version')) if isinstance(definition, dict) else None
+        if not engine or engine.COMPILER_VERSION != report.compiler_version:
+            raise ControlError('compiled_artifact_mismatch')
+        compiled = engine.bundle(definition)
         if (digest(report.revision_id.definition) != report.revision_id.definition_hash or digest(compiled) != report.artifact_hash
                 or report.manifest != dict(compiled, artifact_hash=report.artifact_hash)):
             raise ControlError('compiled_artifact_mismatch')
@@ -104,6 +112,10 @@ class PackCompilation(models.Model):
                                  and (run.result or {}).get('verified') is True and run.result.get('facts_hash') == run.facts_hash)
         if not accepted:
             raise ControlError('exact_candidate_real_evaluation_required')
+        current_agent = digest(accepted[0]._pack().agent)
+        accepted = accepted.filtered(lambda run: run.agent_hash == current_agent)
+        if not accepted:
+            raise ControlError('pack_agent_changed')
         run = accepted[0]
         run._trace_ready()
         version = self.env['smb.agent.version']._make(report.store_id, {
