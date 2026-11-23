@@ -63,3 +63,19 @@ class GitModuleChangesTest(unittest.TestCase):
             status, report = run_check()
             self.assertEqual(status, 0)
             self.assertTrue(report['passed'])
+
+            migrated = git('rev-parse', 'HEAD')
+            manifest.write_text("{'version': '20.0.1.2.0'}", encoding='utf-8')
+            git('add', '.')
+            git('commit', '-m', 'Release a later version')
+            status, report = run_check()
+            self.assertEqual(status, 0)
+            self.assertTrue(report['passed'])
+
+            base = migrated
+            moved.write_text(moved.read_text(encoding='utf-8').replace('fields.Integer()', 'fields.Float()'), encoding='utf-8')
+            git('add', '.')
+            git('commit', '-m', 'Change storage after the migration')
+            status, report = run_check()
+            self.assertEqual(status, 4)
+            self.assertEqual({row['code'] for row in report['violations']}, {'migration_missing'})
