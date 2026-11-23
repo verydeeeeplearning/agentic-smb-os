@@ -22,6 +22,7 @@ _NAME = re.compile(r'(?<![가-힣])[가-힣]{2,6}\s*(?:(?:과장|사장|부장|�
 _LEADING = re.compile(r'^(\d{1,6})\s*([가-힣]{1,8})\s+(.+)$')
 _TRAILING = re.compile(r'^(.+?)(?<![\d.])\s*(\d{1,6})\s*([가-힣]{1,8})?$')
 _PRODUCT = re.compile(r'[A-Za-z가-힣]')
+_HINT_LABEL = re.compile(r'^(?:배송일|납기|날짜|요청일|주문 금액|합계|총액|금액)(?:\s*[:：]\s*|\s+)(.+)$')
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,11 @@ def split_lines(text):
 def text_hash(text):
     rows = split_lines(text)
     return hashlib.sha256('\n'.join(row for _index, row in rows).encode()).hexdigest()
+
+
+def hint_term(text):
+    labeled = _HINT_LABEL.fullmatch(text)
+    return labeled[1] if labeled else text
 
 
 def parse_line(index, text, unit_words=None):

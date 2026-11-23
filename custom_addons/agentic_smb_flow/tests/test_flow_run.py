@@ -1,6 +1,7 @@
 from datetime import timedelta
 from uuid import uuid4
 
+from odoo import Command
 from odoo.tests import TransactionCase, new_test_user
 
 from odoo.addons.agentic_smb.api.records import ControlError, now
@@ -42,9 +43,19 @@ class FlowRuntimeTest(TransactionCase):
         roles = env['smb.role.assignment'].sudo()
         roles._assignment(store.company_id, owner, roles._owner_template(store.company_id), env['smb.store'])
         e = env['smb.agent.definition'].with_user(owner).env
+        item = env['product.product'].create({'name': '가상 레시피 상품', 'default_code': 'FIXTURE-RECIPE'})
+        ingredient = env['product.product'].create({'name': '가상 재료'})
+        draft_rule = e['smb.rule.draft.wizard'].create({'kind': 'recipe', 'store_id': store.id, 'product_id': item.id,
+            'recipe_yield': '2', 'recipe_line_ids': [Command.create({'product_id': ingredient.id,
+                'uom_id': ingredient.uom_id.id, 'quantity': '0.5'})]})
+        recipe = e['smb.rule.value'].browse(draft_rule.action_propose()['res_id'])
+        with self.assertRaisesRegex(ControlError, 'rule_recipe_unavailable'):
+            e['smb.rule.service'].explode(store, item.id, '1')
+        recipe._confirm()
         definition = {'schema_version': 7, 'catalog': 'flow-steps@1', 'owner_function': 'R1',
             'trigger': {'kind': 'upload', 'event': 'data_format.batch_imported'},
-            'steps': [{'id': 'read', 'kind': 'read', 'next': 'pause', 'config': {'source': 'products', 'filter': 'FIXTURE-MISSING'}},
+            'steps': [{'id': 'read', 'kind': 'read', 'next': 'recipe', 'config': {'source': 'products', 'filter': 'FIXTURE-RECIPE'}},
+                      {'id': 'recipe', 'kind': 'compute', 'next': 'pause', 'config': {'operation': 'explode_recipe', 'source': 'read'}},
                       {'id': 'pause', 'kind': 'wait', 'next': None, 'config': {'kind': 'time', 'minutes': 1}}]}
         draft = e['smb.agent.definition']._new(store, '가상 상품 확인', definition, str(uuid4()))
         report = draft._compile()
@@ -58,6 +69,8 @@ class FlowRuntimeTest(TransactionCase):
         self.assertEqual(runs._new(candidate, 'trial', {'kind': 'button'}, key), run)
         run._advance()
         self.assertEqual(run.status, 'verified')
+        self.assertEqual(run.facts['recipe'], {'rows': [{'product_id': ingredient.id, 'uom_id': ingredient.uom_id.id, 'quantity': '0.25'}],
+                                              'rule_ref': recipe.public_id, 'revision': 1})
         self.assertEqual(run.facts['pause'], {'status': 'simulated'})
         version = report._publish()
         source = e['smb.flow.trigger'].search([('version_id', '=', version.id)])
@@ -68,6 +81,7 @@ class FlowRuntimeTest(TransactionCase):
         started = runs.search([('trigger_id', '=', source.id)])
         self.assertEqual((len(started), started.mode, started.requested_by_id), (1, 'live', owner))
         started._advance()
-        self.assertEqual((started.status, started.wait_for, started.facts['read']['count']), ('waiting', 'time', 0))
+        self.assertEqual((started.status, started.wait_for, started.facts['read']['count']), ('waiting', 'time', 1))
+        self.assertEqual(started.facts['recipe'], run.facts['recipe'])
         started._set({'wait_until': now(env) - timedelta(seconds=1)})
         self.assertEqual(started._advance().status, 'verified')

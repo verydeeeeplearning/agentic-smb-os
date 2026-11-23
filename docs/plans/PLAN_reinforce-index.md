@@ -1,8 +1,8 @@
 # 보강 계획 목록: 고객 주도 구성과 제품 보강
 
-**상태**: P0~P2·P4·P8b·P8c 로컬 완료, P3·P5·P6·P7·P8a 진행 중
+**상태**: 계획 11개의 대표 경로를 로컬로 확인했습니다. P4~P7 보완 결과와 전체 계획의 남은 항목은 6절에 기록합니다.
 **작성일**: 2026-11-20
-**최종 수정일**: 2026-11-21
+**최종 수정일**: 2026-11-23
 **상위 문서**: [구현 설계](../design/b2b-custom-package/implementation-design-20261120.md) 6절
 
 ## 1. 이 문서의 역할
@@ -22,12 +22,12 @@
 | 1 | P0 기반 점검 | [PLAN_reinforce-p0-foundation.md](PLAN_reinforce-p0-foundation.md) | 없음 | 1주 | U1, U8 미정 | 로컬 완료 |
 | 2 | P1 바로 고칠 것 | [PLAN_reinforce-p1-quick-fixes.md](PLAN_reinforce-p1-quick-fixes.md) | P0 | 2주 | 없음 | 로컬 완료 |
 | 3 | P2 코어 정리와 역할 기반 | [PLAN_reinforce-p2-core-split-roles.md](PLAN_reinforce-p2-core-split-roles.md) | P1 | 3~4주 | U14 시험 모듈로 이동, U16 가상 대표 계정으로 검증 | 로컬 완료 |
-| 4 | P3 결정함, 위임과 한도, 업무 규칙 층 | [PLAN_reinforce-p3-decisions-rules.md](PLAN_reinforce-p3-decisions-rules.md) | P2 | 3~4주 | U3, U6, U13 | 진행 중 |
-| 5 | P4 자료 형식 조정과 build worker | [PLAN_reinforce-p4-data-format.md](PLAN_reinforce-p4-data-format.md) | P0, P3 | 3~4주 | U11(판매 전) | 진행 중 |
-| 6 | P5 workflow 제작 | [PLAN_reinforce-p5-workflow.md](PLAN_reinforce-p5-workflow.md) | P3, P4 | 5~6주 | U12 | 진행 중 |
-| 7 | P6 입력과 돈 관리 | [PLAN_reinforce-p6-input-money.md](PLAN_reinforce-p6-input-money.md) | P3, P5 | 4~5주 | U2(끝난 뒤), U10(판매 전) | 승인 전 |
-| 7 | P7 Agent 능력 확장 | [PLAN_reinforce-p7-agent-capabilities.md](PLAN_reinforce-p7-agent-capabilities.md) | P5 | 3~4주 | U7(시작 전), U5(판매 전) | 승인 전 |
-| 병행 | P8a 묶음 자기 선언 | [PLAN_reinforce-p8a-bundle-declarations.md](PLAN_reinforce-p8a-bundle-declarations.md) | P2 | 2~3주 | 없음 | 진행 중 |
+| 4 | P3 결정함, 위임과 한도, 업무 규칙 층 | [PLAN_reinforce-p3-decisions-rules.md](PLAN_reinforce-p3-decisions-rules.md) | P2 | 3~4주 | ‘오늘’ 시안 승인, U3·U6·U13 기본안으로 확인 | 로컬 대표 경로 확인 |
+| 5 | P4 자료 형식 조정과 build worker | [PLAN_reinforce-p4-data-format.md](PLAN_reinforce-p4-data-format.md) | P0, P3 | 3~4주 | U11(판매 전) | 로컬 대표 경로 확인 |
+| 6 | P5 workflow 제작 | [PLAN_reinforce-p5-workflow.md](PLAN_reinforce-p5-workflow.md) | P3, P4 | 5~6주 | U12 추천안 적용 | 로컬 대표 경로 확인 |
+| 7 | P6 입력과 돈 관리 | [PLAN_reinforce-p6-input-money.md](PLAN_reinforce-p6-input-money.md) | P3, P5 | 4~5주 | U2(카카오톡 연동), U10(판매 전) | 로컬 대표 경로 확인 |
+| 7 | P7 Agent 능력 확장 | [PLAN_reinforce-p7-agent-capabilities.md](PLAN_reinforce-p7-agent-capabilities.md) | P5 | 3~4주 | 가상 계정으로 외부 MCP 검증 승인, U5·U7 미정 | 로컬 대표 경로 확인 |
+| 병행 | P8a 묶음 자기 선언 | [PLAN_reinforce-p8a-bundle-declarations.md](PLAN_reinforce-p8a-bundle-declarations.md) | P2 | 2~3주 | 없음 | 로컬 대표 경로 확인 |
 | 병행 | P8b 배포·운영 자동화와 구성 자료 버전 | [PLAN_reinforce-p8b-deploy-config-versions.md](PLAN_reinforce-p8b-deploy-config-versions.md) | P2 | 2~3주 | U15(service 설치 전) | 로컬 완료 |
 | 병행 | P8c 납품 화면과 기능 요청 목록 | [PLAN_reinforce-p8c-delivery-screen.md](PLAN_reinforce-p8c-delivery-screen.md) | P1, P8a, P8b 1단계(구조 시험) | 1~2주 | 없음 | 로컬 완료 |
 
@@ -68,7 +68,7 @@ P0 → P1 → P2 → P3 → P4 → P5 ─┬→ P6
 
 | 계획 | 진행률 | 완료일 | 메모 |
 |---|---|---|---|
-| P0 | 6/6단계 | 2026-11-20 | 로컬 완료. GitHub 검증은 보류했습니다. |
+| P0 | 6/6단계 | 2026-11-20 | 로컬 대표 경로를 확인했습니다. 11월 23일에 별도 브랜치에서 GitHub Actions 작업 5개가 통과했습니다. |
 | P1 | 7/7단계 | 2026-11-21 | 결정 알림과 업무 진단 양식을 구현했습니다. 중복 시험을 줄이고 대표 실행과 템플릿 4개를 확인했습니다. |
 | P2 | 7/7단계 | 2026-11-21 | 가상 대표의 역할 화면과 발주 승인·입고 흐름을 확인했습니다. 템플릿 4개를 갱신했고 Linux Docker 점검 1,070개가 통과했습니다. |
 | P3 | 7/7단계 | 2026-11-21 | 승인한 ‘오늘’ 시안, 위임 5만 원 하루 합계, 대표의 금액 규칙 확인, 휴대폰의 POS 상품 연결을 확인했습니다. |
@@ -80,4 +80,56 @@ P0 → P1 → P2 → P3 → P4 → P5 ─┬→ P6
 | P8b | 5/5단계 | 2026-11-21 | 템플릿 4개와 가상 고객 3곳의 리허설, 구성 오류 롤백, 백업 복구를 포함한 운영 점검 59개가 통과했습니다. 서비스 등록은 보류했습니다. |
 | P8c | 4/4단계 | 2026-11-21 | 브라우저에서 고객 조회, 패키지 내려받기와 기능 요청 상태 변경을 확인했습니다. 실제 Studio 실행에서 나온 요청을 한 건만 수집했습니다. |
 
-전체 69단계를 로컬에서 확인했습니다. GitHub 검증과 운영 배포는 보류했습니다.
+### 2026-11-23 GitHub 검증
+
+`codex/reinforce-verification-20261123` 브랜치의 `763bafa6`에서 `versions`, `lint`, `saas`, `runtime`, `odoo-docker`가 모두 통과했습니다. P0의 네 작업에 P8b의 모듈 버전 검사가 더해졌습니다. `versions`는 추가 기능 14개의 변경을 검사했습니다. 런타임은 개발 도구 660개와 `smb_runtime` 213개, SaaS는 1,449개 중 1,437개, Odoo Docker는 1,085개가 통과했습니다. SaaS의 실제 Odoo 통합 검사 12개는 별도 로컬 검사를 사용했습니다. [GitHub Actions 실행](https://github.com/verydeeeeplearning/agentic-smb-os/actions/runs/45117057593) [Odoo Docker 결과 파일](https://github.com/verydeeeeplearning/agentic-smb-os/actions/runs/45117057593/artifacts/14792148520)
+
+로컬에서도 lint가 통과했고 SaaS, 런타임, Odoo Docker의 검사 수와 판정이 GitHub와 같았습니다. Odoo Docker의 대상 모듈 9개와 모듈별 검사 수가 일치했습니다. Windows 작업 폴더와 Git 커밋의 줄바꿈 차이를 제외하면 검사 대상 소스 408개의 내용이 같았습니다. 로컬 Docker 요약은 `.local/smb-os/i5/docker-output/20261123T051956Z-852b1179.summary.json`에 있습니다.
+
+CI의 정적 검사에 `smb_runtime`을 포함했고, Odoo Docker에 `agentic_smb_flow`와 `agentic_smb_flow_purchase`를 더했습니다. 모듈 버전 검사는 이전 버전보다 높고 대상 버전 이하인 이전 스크립트를 인정하도록 보완했습니다. 해당 버전 범위를 건너뛰어 올리는 경우와 이미 지난 이전 스크립트를 다시 인정하지 않는 경우를 기존 시험으로 확인했습니다.
+
+### 2026-11-23 전체 계획 대조
+
+위 표는 단계별 대표 실행 기록을 집계합니다. 각 계획의 1.4절 성공 기준을 10절 실행 기록, 실제 코드, 보관한 결과와 대조했습니다. 중복 시험은 11월 21일 요청에 따라 합쳤습니다. 같은 동작을 합친 경우에는 보관된 근거를 사용했습니다.
+
+| 계획 | 확인한 근거 | 남은 구현과 확인 |
+|---|---|---|
+| P0 | 사용자 정의 항목의 복제·갱신·복원과 손실 감지, 한국어 메뉴와 확인 창, 재고 보충·POS 기준 실행을 확인했습니다. [P0 기록](PLAN_reinforce-p0-foundation.md#10-메모와-배운-점) | 매입 현황과 채팅의 일부 Odoo 기본 문구는 영문입니다. 설치 모듈 전반의 번역 범위는 확인하지 않았습니다. |
+| P1 | 결정 알림과 만료, 업무 진단 및 가상 발주·정산의 실제 모델 출력과 저장 결과를 대조했습니다. [P1 기록](PLAN_reinforce-p1-quick-fixes.md#10-메모와-배운-점) | 기존 결정 양식은 직렬화기에서 읽었습니다. 업그레이드 전 PostgreSQL에 남긴 실제 실행을 새 worker로 재개하는 결과는 확인하지 못했습니다. |
+| P2 | 실험 모듈 없는 템플릿 4개, 기존 DB 복제본의 자료 보존, 가상 대표의 역할과 발주 승인·입고를 확인했습니다. [P2 기록](PLAN_reinforce-p2-core-split-roles.md#10-메모와-배운-점) | 실제 대표 계정의 초대와 비밀번호 전달은 가상 계정 검증으로 대체했습니다. 실고객 전달 절차는 결정이 남았습니다. |
+| P3 | 위임 금액과 동시 승인, 만료, 이전 POS 대응 보존, ‘오늘’의 네 영역과 휴대폰 세 번 터치로 결정을 확인했습니다. P3에서 후속으로 넘긴 레시피 계산은 P5에서 구현하고 검증했습니다. [P3 기록](PLAN_reinforce-p3-decisions-rules.md#10-메모와-배운-점) | 운영 셀의 예약 알림 지연과 다량의 규칙 기록을 조회할 때의 성능 측정이 남았습니다. |
+| P4 | 실제 모델 자료 제안 4건을 확인했습니다. 보완 뒤 비관리자의 브라우저에서 128개 자료 가져오기, 형식 재사용, 빈 행 3개와 오류 30개의 원래 엑셀 행 번호를 확인했습니다. 제안 비용과 요청 거절도 확인했습니다. [P4 기록](PLAN_reinforce-p4-data-format.md#10-메모와-배운-점) | 실제 고객의 자료는 첫 고객 적용 때 확인합니다. |
+| P5 | 확정한 상품 레시피의 소요량을 workflow 시험과 운영 실행에서 계산했습니다. 실제 모델로 제안한 21시 업무를 게시해 132,000원 발주 초안을 확인했습니다. [계산 코드](../../custom_addons/agentic_smb_flow/models/flow_reads.py) | 가상 전송함에서 승인 경계와 중복 방지를 확인했습니다. 실제 외부 전송은 운영 검증 범위에 남아 있습니다. |
+| P6 | 가상 재고·POS의 한국 장부, 세무사 ZIP과 접근 제한을 확인했습니다. 휴대폰 폭 375px에서 붙여넣은 날짜·금액을 확인하고 질문에 답한 뒤 판매 초안 한 건에 상품 다섯 줄을 저장했습니다. [P6 기록](PLAN_reinforce-p6-input-money.md#10-메모와-배운-점) | 실제 고객의 주문 형식과 회계 프로그램의 가져오기는 고객 자료로 확인합니다. |
+| P7 | 외부 MCP 클라이언트, 실제 모델 운영 대화와 POS 반복 실행, 비관리자 입고, SaaS·Odoo 12개를 확인했습니다. 보완 뒤 재고 보충 38개와 P5 workflow 제작부터 운영까지 재실행했습니다. [외부 MCP](../implementation/b2b-custom-package/stage-p7/result-external-mcp.json) [실제 모델·입고·통합 검사](../implementation/b2b-custom-package/stage-p7/result-e2e-agent-capabilities.json) | 이전 POS 게시본 1건에서 모델이 요청한 선택 조회를 건너뛰었습니다. 빠른 답의 별도 HOOT 실행 근거는 확인하지 못했습니다. |
+| P8a | 새 선언 한 개로 패키지·인수·service·갱신에 연결하는 시험, 1,512개 패키지와 7개 상태의 호환 비교, 가상 고객의 세무사 묶음 실제 인수를 확인했습니다. [선언 시험](../../saas/tests/integration/test_real_bundles.py) [P8a 기록](PLAN_reinforce-p8a-bundle-declarations.md#10-메모와-배운-점) | 이전 형식의 목록을 사용하는 경로와 상수 일부가 호환용으로 남아 있습니다. 전용 셀과 실제 고객의 이전 인수 기록 대조는 환경이 생긴 뒤 확인합니다. |
+| P8b | 버전·이전 검사, 양쪽 운영체제의 service 정의, 구성 기록과 롤백·백업 복구를 포함한 59개 점검을 확인했습니다. [P8b 기록](PLAN_reinforce-p8b-deploy-config-versions.md#10-메모와-배운-점) | 실제 운영체제 선정, service 등록·시작, 운영 감시와 경보 수신은 U15와 배포 승인 뒤 확인합니다. |
+| P8c | 가상 고객의 납품 화면과 패키지 내려받기, 실제 Studio 요청 1건의 중복 방지와 상태 이력을 확인했습니다. Windows에서 `127.0.0.1`, `localhost`, `::1`의 로그인 화면이 모두 HTTP 200을 반환했습니다. [P8c 기록](PLAN_reinforce-p8c-delivery-screen.md#10-메모와-배운-점) | 고객 환경 생성·연결 등록은 계획대로 CLI에서 합니다. 실제 고객의 기능 요청 수집 시간과 개인정보 형태는 측정하지 않았습니다. |
+
+### 2026-11-23 보완 뒤 로컬 검증
+
+검증 브랜치의 `763bafa6` 위에 P4~P6 보완을 적용했습니다. Windows 로컬 Odoo 20의 복제 DB와 가상 계정, 가상 POS·공급 자료를 사용했습니다. 사용자 요청에 따라 이번 변경의 GitHub Actions, 원격 push, 운영 배포를 보류했습니다. 근거는 `.local/smb-os/reinforce-completion-20261123/`에 있습니다.
+
+실제 모델 실행에는 LangChain 1.4.9, LangGraph 1.2.20, `langchain-openai` 1.7.4를 사용했습니다. 재고 보충은 별도 SaaS gateway를 거쳤고, workflow 제작은 로컬 Odoo의 제작 요청 API와 실제 모델을 연결했습니다. 관련 Odoo 시험 4개, 순수 계약·권한 경계 시험 7개와 Ruff 검사가 통과했습니다.
+
+- **P4** 가져오기 화면에서 남은 제작 한도 2,800마이크로달러와 제안 최대 비용 3,000마이크로달러를 확인했습니다. 비용 초과 제안은 대기열 기록을 만들기 전에 거절됐습니다. 비관리자 계정이 정상 파일의 128개를 등록했습니다. 별도의 128행 파일은 빈 행 3개를 건너뛰고 원래 엑셀 행 번호로 오류 30개를 표시했습니다. 이 오류 파일은 거래처를 만들지 않았습니다. `browser-result.json`.
+- **P5** 규칙표에서 완성 상품과 재료를 지정해 레시피를 제안하고 사용자 권한으로 확정했습니다. workflow 시험과 운영 실행이 완성 상품 한 단위에 재료 0.75를 계산했고, 사실 기록에 규칙 참조와 개정 1을 남겼습니다. 완성 상품 네 단위에 선택 재료를 포함한 계산은 기본 재료 3과 선택 재료 1을 반환했습니다. `recipe-result.json`.
+- **P6** 붙여넣은 주문의 한 상품에 확인 질문이 생겼습니다. 답하고 상품 대응을 확정한 뒤 판매 초안 한 건에 다섯 줄을 저장했습니다. 화면에 표시한 ‘내일’은 11월 24일이며 `1.2만`은 12,000원이었습니다. 초안 단가는 Odoo 가격표에서 읽었고, 초안 생성 뒤 원문과 질문 답·가린 품목 글은 지웠습니다. 저장 뒤 필수 입력 칸을 비울 때 생긴 오류는 완료한 입력 마법사를 닫는 과정에서 제거하도록 수정했습니다. `browser-result.json`, `closing-proof.json`.
+- **P7 재고 보충** 점검 38개가 통과했습니다. 실제 `gpt-6-luna` 호출 12회와 정산 1,768마이크로달러를 확인했습니다. 실행 4건의 수신 확인을 받은 trace 이벤트 84개를 Odoo 이벤트와 대조했습니다. 재고·정책 조회 뒤의 발주 수량은 4·3·3개였고, 승인·입고 뒤 생수 재고 12개와 목표 종료, 거절·만료 뒤 초안 취소를 확인했습니다. `stage8-result.json`, `stage8-traces/`.
+- **P7 workflow** 실제 `gpt-6-luna` 요청 3건의 Odoo 수신 이벤트 42개를 대조했습니다. 모델은 금액 범위를 질문했고, 다음 제안에 답변 대기 단계를 중복으로 넣어 서버 검증이 거절했습니다. 질문 단계 자체가 답을 기다린다는 조건을 제작 지시에 추가한 뒤 유효한 제안을 받았습니다. 가상 품목 2개와 세금이 포함된 132,000원 발주 초안을 시험에서 계산했습니다. 대표가 게시한 뒤 운영 실행에 초안 한 건이 생겼고, 대표가 질문에 답하자 같은 실행이 완료됐습니다. 초안 상태와 입고 없음도 확인했습니다. 제작 요청 3회의 Odoo 정산 합계는 966마이크로달러입니다. 임시 제작 키를 철회했습니다. `workflow-live-result.json`, `workflow-traces/`.
+
+### 남은 항목
+
+계획 11개의 69단계에서 대표 경로를 확인했습니다. P4의 128행 가져오기, P5의 레시피 계산, P6의 5줄 주문, P7 작업 7.4의 재고 보충과 workflow 재실행을 완료했습니다.
+
+| 구분 | 남은 항목 |
+|---|---|
+| 보완 코드의 전체 회귀 | P4~P7 보완 이후에는 위의 관련 시험과 실제 업무 경로를 실행했습니다. 전체 회귀와 GitHub Actions의 마지막 결과는 `763bafa6` 기준입니다. 보완 코드는 원격 push와 GitHub Actions 재실행을 보류했습니다. |
+| 추가 검증 | P0에서 매입 현황과 채팅에 남은 영문 기본 문구와 다른 설치 모듈의 번역 범위를 확인합니다. P1은 이전 버전이 PostgreSQL에 남긴 실행을 새 worker에서 재개하는 시험이 남았습니다. P7은 POS 게시본 한 건에서 모델이 건너뛴 선택 조회의 재현 여부와 빠른 답의 별도 HOOT 검증이 남았습니다. |
+| 후속 기능 | P3에서 넘긴 상품 이름·바코드 기반 POS 대응은 상품 코드만 쓰는 계약을 변경해야 합니다. P7에서 넘긴 workflow Agent 단계의 선택 읽기는 다음 계약인 `flow-steps@2`가 필요합니다. 두 기능의 착수 범위는 아직 정하지 않았습니다. [P3 계획](PLAN_reinforce-p3-decisions-rules.md#12-설계-문서와-다른-점) [P7 계획](PLAN_reinforce-p7-agent-capabilities.md) |
+| 외부 서비스 조사 | 국내 외부 서비스 조사(I23) 결과를 문서로 정리하는 작업이 남았습니다. [구현 설계](../design/b2b-custom-package/implementation-design-20261120.md#6-단계별-진행-계획) |
+| 첫 고객 적용 | 실제 고객 회사 적용(기존 계획 8.8)은 고객 환경이 필요합니다. 해당 고객의 대표 계정 초대와 비밀번호 전달, 엑셀과 주문 형식, 세무사 회계 프로그램 가져오기, 기능 요청 수집 시간과 실제 요청에 들어오는 개인정보의 형태를 확인합니다. 전용 셀을 쓰는 경우 이전 인수 기록과 새 결과를 대조합니다. [기존 납품 계획](PLAN_b2b-custom-package.md) |
+| 판매와 고객 적용 조건 | 첫 업종과 대상 규모(U1·U8), 제품 이름과 브랜드 색(U6·U13), 고객 관리자 권한과 대표 계정 전달(U4·U16)을 정합니다. 발주 자동 승인과 돈·외부 전송 workflow의 게시 조건(U3·U12), 카카오톡 공식 연동 범위(U2·U7), 제작 한도와 MCP·세무사 접근의 판매 조건(U5·U10·U11)도 남았습니다. 예약·정기 청구 기능 확보 방식(U9)은 해당 수요가 생길 때 결정합니다. [구현 설계의 사용자 결정](../design/b2b-custom-package/implementation-design-20261120.md#10-사용자-결정) |
+| 운영 환경 검증 | 서버 OS와 서비스 관리 방식 선택(U15), 서비스 등록·기동, 예약 알림 지연, 다량의 규칙 조회 성능, 운영 감시와 경보 수신 확인이 남았습니다. 실제 외부 전송도 운영 검증 범위에 있습니다. 운영 배포는 보류 중입니다. |
+
+기존 납품 계획에는 실제 토스 계정 검증(6.4·6.5), 네이버 연결(7단계), 고객 입력 연결 창·웹훅·개선 경로·해지 시 반환(9단계)도 별도로 남아 있습니다. 실제 계정, 대상 서비스 결정, 첫 고객 운영 등 각 작업의 착수 조건은 기존 문서에서 관리합니다. [기존 납품 계획](PLAN_b2b-custom-package.md)

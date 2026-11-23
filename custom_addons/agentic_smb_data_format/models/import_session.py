@@ -4,7 +4,8 @@ from uuid import uuid4
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
-from odoo.addons.agentic_smb.api.records import ControlError, atomic, digest
+from odoo.addons.agentic_smb.api.records import ControlError, atomic, digest, now
+from odoo.addons.agentic_smb.api.profiles import BUILD_REQUEST_CAP_MICRO_USD
 
 from .. import data_format_rules as rules
 from .build_purposes import packet
@@ -38,6 +39,22 @@ class ImportSession(models.TransientModel):
     build_request_id = fields.Many2one('smb.build.request', readonly=True, string='Agent 제안 요청', ondelete='set null')
     value_proposal = fields.Json(readonly=True)
     pending_schema = fields.Boolean(compute='_compute_pending_schema')
+    build_allowance_known = fields.Boolean(compute='_compute_build_allowance')
+    build_remaining_micro_usd = fields.Integer(compute='_compute_build_allowance', string='남은 제작 한도 (마이크로달러)')
+    build_max_micro_usd = fields.Integer(compute='_compute_build_allowance', string='제안 1건의 최대 비용 (마이크로달러)')
+
+    @api.depends('store_id', 'status', 'build_request_id')
+    @api.depends_context('uid', 'company')
+    def _compute_build_allowance(self):
+        allowances = self.env['smb.build.allowance']
+        for session in self:
+            remaining = None
+            if session.store_id and session.status in ('mapping', 'checked'):
+                session._scope()
+                remaining = allowances._remaining(session.store_id.company_id, now(self.env))
+            session.build_allowance_known = remaining is not None
+            session.build_remaining_micro_usd = remaining or 0
+            session.build_max_micro_usd = BUILD_REQUEST_CAP_MICRO_USD
 
     @api.model
     def _target_models(self):

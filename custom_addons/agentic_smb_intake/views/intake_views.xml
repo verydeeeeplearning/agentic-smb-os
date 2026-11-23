@@ -7,7 +7,7 @@
                 <group>
                     <field name="store_id" options="{'no_create': True}"/>
                     <field name="partner_id" options="{'no_create': True}"/>
-                    <field name="text" placeholder="예시&#10;생수 2개&#10;라면 3박스"/>
+                    <field name="text" placeholder="예시&#10;생수 2개&#10;라면 3박스&#10;납기: 내일&#10;금액: 1.2만"/>
                 </group>
                 <footer>
                     <button name="action_open" type="object" string="주문 줄 확인" class="btn-primary"/>
@@ -32,6 +32,7 @@
                         <field name="store_id"/>
                         <field name="partner_id"/>
                         <field name="ignored_count"/>
+                        <field name="interpreted_summary" invisible="not interpreted_summary"/>
                         <field name="sale_id" invisible="not sale_id"/>
                     </group>
                     <field name="line_ids" nolabel="1">

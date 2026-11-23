@@ -22,9 +22,21 @@
                     <field name="from_uom_id" required="kind == 'unit'"/>
                     <field name="to_uom_id" required="kind == 'unit'"/>
                 </group>
-                <group invisible="kind == 'value'">
+                <group invisible="kind not in ('alias', 'unit')">
                     <field name="rate" required="kind == 'unit'"/>
                 </group>
+                <group invisible="kind != 'recipe'">
+                    <field name="product_id" required="kind == 'recipe'" options="{'no_create': True}"/>
+                    <field name="recipe_yield" required="kind == 'recipe'"/>
+                </group>
+                <field name="recipe_line_ids" invisible="kind != 'recipe'">
+                    <list editable="bottom">
+                        <field name="product_id" options="{'no_create': True}"/>
+                        <field name="uom_id" options="{'no_create': True}"/>
+                        <field name="quantity"/>
+                        <field name="option"/>
+                    </list>
+                </field>
                 <group invisible="kind != 'value'">
                     <field name="value_key" required="kind == 'value'"/>
                     <field name="scope_ref"/>
@@ -176,6 +188,8 @@
                 <header>
                     <button name="%(rule_draft_action)d" type="action" string="규칙 값 제안" display="always"
                             context="{'default_kind': 'value'}"/>
+                    <button name="%(rule_draft_action)d" type="action" string="상품 레시피 제안" display="always"
+                            context="{'default_kind': 'recipe'}"/>
                 </header>
                 <field name="value_key"/>
                 <field name="scope_ref"/>

@@ -4,7 +4,7 @@ from odoo import api, fields, models
 
 from odoo.addons.agentic_smb.api.records import ControlError, digest, now, role
 
-from ..rule_logic import CONFIRMED, RETIRED, convert_quantity, decimal_value, interpret_hint, normalize
+from ..rule_logic import CONFIRMED, RETIRED, convert_quantity, decimal_value, hint_date, interpret_hint, normalize
 
 
 class RuleService(models.AbstractModel):
@@ -108,6 +108,53 @@ class RuleService(models.AbstractModel):
             return {**result, 'value': interpret_hint(text, result['value'] or {})}
         except ValueError:
             return {**result, 'value': None}
+
+    @api.model
+    def interpret_many(self, store, terms, today):
+        result = self.value(store, 'intake.word')
+        for position, text in terms:
+            try:
+                hint = interpret_hint(text, result['value'] or {})
+            except ValueError:
+                continue
+            if not hint:
+                continue
+            if hint['kind'] == 'won':
+                yield {'row': position, 'amount_minor': hint['amount_minor'], 'rule_ref': result['rule_ref'], 'revision': result['revision']}
+            elif day := hint_date(hint, today):
+                yield {'row': position, 'date': day.isoformat(), 'approximate': hint['kind'] == 'approximate_day',
+                       'rule_ref': result['rule_ref'], 'revision': result['revision']}
+
+    @api.model
+    def explode(self, store, product_id, quantity, options=()):
+        store = self._store(store)
+        if type(product_id) is not int or not isinstance(options, (list, tuple)) or len(options) > 20:
+            raise ControlError('rule_recipe_input_invalid', 422)
+        try:
+            requested = decimal_value(quantity, positive=True)
+            selected = {normalize(option) for option in options}
+        except ValueError as error:
+            raise ControlError('rule_recipe_input_invalid', 422) from error
+        recipe = self.value(store, 'recipe.components', scope_ref=str(product_id))
+        if not recipe['value']:
+            raise ControlError('rule_recipe_unavailable', 422)
+        lines = recipe['value']['lines']
+        self.env['smb.rule.value']._recipe_components(store, lines)
+        known = {normalize(line['option']) for line in lines if 'option' in line}
+        if selected - known:
+            raise ControlError('rule_recipe_option_unknown', 422)
+        with localcontext() as context:
+            context.prec = 48
+            yield_qty = decimal_value(recipe['value']['yield'], positive=True)
+            amounts = {}
+            for line in lines:
+                if 'option' in line and normalize(line['option']) not in selected:
+                    continue
+                key = line['product_id'], line['uom_id']
+                amounts[key] = amounts.get(key, Decimal(0)) + decimal_value(line['quantity']) * requested / yield_qty
+        return {'rows': [{'product_id': product, 'uom_id': unit, 'quantity': format(amount, 'f')}
+                         for (product, unit), amount in sorted(amounts.items())],
+                'rule_ref': recipe['rule_ref'], 'revision': recipe['revision']}
 
     @api.model
     def save_import_hint(self, store, raw, meaning, key):

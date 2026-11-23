@@ -1,8 +1,8 @@
 # 구현 계획: P0 기반 점검
 
-**상태**: 로컬 완료 (GitHub 실행 보류)
+**상태**: 로컬 대표 경로 확인, GitHub Actions 통과
 **시작일**: 2026-11-20
-**최종 수정일**: 2026-11-20
+**최종 수정일**: 2026-11-23
 **상위 문서**: [구현 설계](../design/b2b-custom-package/implementation-design-20261120.md) 6절 P0, [보강 계획 목록](PLAN_reinforce-index.md)
 
 **중요 지침**: 각 단계를 마칠 때마다 아래 순서를 지킵니다.
@@ -57,7 +57,7 @@
 - [ ] `test_custom_fields_survive.py`의 6가지 경우가 `SAAS_RUN_ODOO=1`로 실행되어 모두 통과함(건너뜀 0건). 통과하지 못한 경우가 있으면 그 경우의 증상, 원인, 대응이 P4 계획 문서에 적혀 있음.
 - [x] `x_` 표의 행 감소와 사용자 정의 항목·모델 수의 감소를 보고합니다. 실제 Odoo에서 행과 항목 삭제를 감지했습니다. 예전 백업 manifest로도 복원 비교가 통과했습니다.
 - [x] Docker에서 기존 세 모듈 조합과 코어·POS 판매 조합을 각각 새 DB로 실행했습니다. 빈 목록, 중복, 코어 누락과 제품 밖 이름을 거절하는 시험도 통과했습니다.
-- [ ] CI 4개 job(lint, saas, runtime, odoo-docker)이 GitHub에서 통과하고, 시험 수가 같은 커밋의 로컬 실행과 같음. push와 GitHub 설정은 사용자 승인 뒤에 함.
+- [x] 사용자 요청으로 별도 브랜치에 올려 CI 4개 작업(`lint`, `saas`, `runtime`, `odoo-docker`)이 통과했습니다. `763bafa6` 기준으로 로컬 실행과 검사 수와 판정이 같습니다. P8b의 `versions`도 GitHub에서 통과했습니다. [검증 기록](PLAN_reinforce-index.md#2026-11-23-github-검증)
 - [x] Core 복제본에서 `ko_KR`이 활성이고 관리자 언어와 시간대가 `ko_KR`, `Asia/Seoul`임을 확인했습니다. 인수 점검이 통과했고 두 번째 설치 실행은 `unchanged`를 반환했습니다.
 - [x] Core, Starter, Growth, Full의 한국어 활성 상태와 표준 메뉴의 한국어 이름을 확인했습니다.
 - [ ] 템플릿에서 만든 고객 환경의 Odoo 기본 화면(앱 메뉴, 설정 화면, 확인 대화 상자)이 실제 브라우저의 PC 폭과 375px 폭에서 한국어로 보임.
@@ -344,7 +344,7 @@ PYTHONPATH=C:/Users/aquap/AppData/Local/Programs/Python/Python312/Lib/site-packa
   - `runtime`: 같은 의존성으로 `dev/smb_os`에서 `python -X utf8 -m unittest discover -s . -p "test_*.py"`.
   - `odoo-docker`: `.local/smb-os/i5/docker-output`를 만들고 컨테이너 사용자(uid 1000)가 쓸 수 있게 권한을 준 뒤, `docker compose -f dev/smb_os/docker/compose.yaml build test`와 `docker compose -f dev/smb_os/docker/compose.yaml run --rm --env "SMB_TEST_MODULES=agentic_smb,agentic_smb_replenishment,agentic_smb_pos_sales" test`를 실행하고, 마지막 JSON 줄의 `passed`, `tests`, `failed`, `errors`를 `Test-Docker.ps1:17-22`와 같은 조건으로 판정함. 결과 JSON은 Actions 결과물로 남김.
 - [x] 작업 5.10: Docker의 같은 Python 이미지로 SaaS 단위 시험 1,241개와 런타임 시험 849개를 실행해 통과했습니다. 별도 PostgreSQL 18 컨테이너와 PGDG의 백업 도구로 SaaS 전체 회귀를 실행했습니다. 1,419개 중 1,405개가 통과했고, 실제 Odoo가 필요한 14개를 건너뛰었습니다.
-- [ ] 작업 5.11: 사용자가 GitHub 검증을 보류하기로 했습니다. 로컬 검증 결과로 6단계를 진행하고, GitHub Actions 결과는 원격 검증을 재개할 때 기록합니다.
+- [x] 작업 5.11: 11월 20일에는 사용자 결정에 따라 로컬 결과로 6단계를 진행했습니다. 11월 23일 사용자 요청으로 별도 브랜치에서 GitHub 검증을 재개했고 P0의 네 작업과 P8b의 버전 검사가 모두 통과했습니다. [GitHub 검증 기록](PLAN_reinforce-index.md#2026-11-23-github-검증)
 
 #### REFACTOR
 - [x] `dev/smb_os/docker/README.md`에 모듈 선택 규칙과 CI의 Docker 명령을 적었습니다.
@@ -354,7 +354,7 @@ PYTHONPATH=C:/Users/aquap/AppData/Local/Programs/Python/Python312/Lib/site-packa
 - [x] 로컬 Docker에서 제품 모듈 3개는 1,044개, 코어·POS 판매 조합은 584개가 집계됐습니다. 두 실행 모두 실패와 오류가 0건입니다.
 - [x] `.\dev\smb_os\Test-Docker.ps1 -Modules 'agentic_smb,agentic_smb_replenishment,agentic_smb_pos_sales'`가 새 DB에서 통과했습니다. 이전 결과와 소스 지문이 같습니다.
 - [x] CI의 lint 명령을 로컬에서 실행해 오류 0건을 확인했습니다.
-- [ ] GitHub의 4개 작업과 로컬 결과의 일치 여부는 보류입니다. 사용자가 로컬 게이트 통과 뒤 6단계를 진행하도록 승인했습니다.
+- [x] 11월 23일 최종 보강 코드에서 GitHub의 4개 작업과 로컬 검사 수와 판정의 일치를 확인했습니다. Odoo Docker의 대상 모듈은 9개이며 각각 1,085개가 통과했습니다. [검증 기록](PLAN_reinforce-index.md#2026-11-23-github-검증)
 - [x] `docker_modules.py`는 표준 라이브러리만 불러옵니다.
 - [x] workflow는 읽기 권한과 고정된 commit SHA를 사용합니다. 시크릿 참조와 `pull_request_target`이 없는 것을 확인했습니다. 모듈 선택 거절 시험이 통과했습니다.
 
@@ -424,10 +424,10 @@ PYTHONPATH=C:/Users/aquap/AppData/Local/Programs/Python/Python312/Lib/site-packa
 - 2단계 `x_` 항목 유지 통합 시험 6가지: 완료
 - 3단계 지문의 사용자 정의 항목 검사: 완료
 - 4단계 한국어 언어 설치 단계와 템플릿 언어: 완료
-- 5단계 CI와 Docker 실행기 일반화: 로컬 완료. GitHub 실행 보류.
+- 5단계 CI와 Docker 실행기 일반화: 로컬 확인과 별도 브랜치의 GitHub Actions 통과.
 - 6단계 전체 회귀, e2e 재실행, 한국어 화면 확인: 완료
 
-전체: 6단계 로컬 완료. GitHub 실행은 사용자 결정으로 보류했습니다.
+로컬 6단계와 2026-11-23 GitHub Actions 결과는 [보강 계획 목록](PLAN_reinforce-index.md#2026-11-23-github-검증)에 기록했습니다.
 
 ## 10. 메모와 배운 점
 
@@ -481,7 +481,7 @@ PYTHONPATH=C:/Users/aquap/AppData/Local/Programs/Python/Python312/Lib/site-packa
 
 로컬 검증 이후 남은 확인 항목입니다.
 
-- GitHub 저장소의 공개 여부, Actions 실행 한도와 실제 runner에서의 결과는 원격 검증을 재개할 때 확인합니다.
+- 저장소가 비공개이며 Actions가 활성화된 것을 확인했습니다. 실제 GitHub runner 실행 결과는 [보강 계획 목록](PLAN_reinforce-index.md#2026-11-23-github-검증)에 남겼습니다.
 - 기존 템플릿은 한국어 활성화와 일부 기본 메뉴 번역을 확인했습니다. 설치 모듈 전체의 번역 범위와 모든 화면의 JS 문구는 확인 범위 밖입니다. 매입 현황과 채팅의 일부 영문을 6단계에서 확인했습니다.
 - 관리자 권한이 없는 요청의 `x_` 생성, 패키지에서 모듈이 빠질 때 `x_` 보존, `-u base` 뒤에 `-u sale`이 이어질 때의 보존은 P4 범위입니다.
 

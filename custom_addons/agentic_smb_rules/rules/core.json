@@ -8,10 +8,20 @@
     "description": "입력에서 자주 쓰는 날짜와 금액 표현을 정해진 값으로 읽습니다.",
     "requires_owner": false,
     "default": {
+      "내일": {"kind": "next_day"},
       "말일": {"kind": "month_end"},
       "25일경": {"kind": "approximate_day", "day": 25},
       "1.2만": {"kind": "won", "amount_minor": 12000},
       "5천": {"kind": "won", "amount_minor": 5000}
     }
+  },
+  {
+    "key": "recipe.components",
+    "kind": "recipe",
+    "scope": "product",
+    "title": "상품 레시피",
+    "description": "상품의 기본 단위로 완성 수량과 재료 수량을 정합니다.",
+    "requires_owner": false,
+    "default": null
   }
 ]

@@ -7,7 +7,7 @@ from odoo.exceptions import UserError
 
 from odoo.addons.agentic_smb.api.records import ControlError, LIMITS, atomic, lookup, now, remember, role
 
-from ..intake_rules import model_packet, parse_line, split_lines, text_hash
+from ..intake_rules import hint_term, model_packet, parse_line, split_lines, text_hash
 
 
 def _sales(env, store):
@@ -32,9 +32,25 @@ class IntakeBatch(models.Model):
         ('discarded', '버림'), ('expired', '기한 지남')], required=True, readonly=True, index=True)
     line_ids = fields.One2many('smb.intake.line', 'batch_id', readonly=True)
     ignored_count = fields.Integer(readonly=True, string='주문 줄이 아닌 내용')
+    interpreted_hints = fields.Json(readonly=True)
+    interpreted_summary = fields.Text(compute='_compute_interpreted_summary', string='글에서 읽은 날짜와 금액')
     question_id = fields.Many2one('smb.agent.question', readonly=True, check_company=True, ondelete='set null')
     sale_id = fields.Many2one('sale.order', readonly=True, check_company=True, ondelete='restrict')
     expires_at = fields.Datetime(required=True, readonly=True, index=True)
+
+    @api.depends('interpreted_hints')
+    def _compute_interpreted_summary(self):
+        for batch in self:
+            entries = []
+            for hint in batch.interpreted_hints or ():
+                if 'date' in hint:
+                    value = self.env._('%s 무렵', hint['date']) if hint['approximate'] else hint['date']
+                    caption = self.env._('글에 적힌 날짜')
+                else:
+                    value = self.env._('%s원', format(hint['amount_minor'], ',d'))
+                    caption = self.env._('글에 적힌 금액')
+                entries.append(self.env._('%(row)s행 · %(caption)s %(value)s', row=hint['row'], caption=caption, value=value))
+            batch.interpreted_summary = '\n'.join(entries)
 
     @api.model
     @atomic
@@ -52,7 +68,12 @@ class IntakeBatch(models.Model):
         try:
             rows = split_lines(text)
             text_sig = text_hash(text)
-            candidates = [item for index, row in rows if (item := parse_line(index, row, one_unit_words)) is not None]
+            now_utc = now(self.env)
+            today = fields.Datetime.context_timestamp(self.with_context(tz=store.timezone), now_utc).date()
+            hints = list(self.env['smb.rule.service'].interpret_many(store, ((index, hint_term(row)) for index, row in rows), today))
+            hint_rows = {hint['row'] for hint in hints}
+            candidates = [item for index, row in rows if index not in hint_rows
+                          if (item := parse_line(index, row, one_unit_words)) is not None]
             packet = model_packet(candidates)
         except ValueError as error:
             raise ControlError(str(error), 422) from error
@@ -63,7 +84,8 @@ class IntakeBatch(models.Model):
         if cached:
             return self.search([('public_id', '=', cached.response_payload['batch_ref'])], limit=1)._scope()
         batch = self._make(store, {'owner_id': self.env.uid, 'partner_id': partner.id, 'raw_text': text, 'text_hash': text_sig,
-            'status': 'waiting', 'ignored_count': len(rows) - len(candidates), 'expires_at': now(self.env) + timedelta(days=7)})
+            'status': 'waiting', 'interpreted_hints': hints, 'ignored_count': len(rows) - len(candidates) - len(hints),
+            'expires_at': now_utc + timedelta(days=7)})
         for row in packet:
             self.env['smb.intake.line']._make(store, {'batch_id': batch.id, 'position': row['line'], 'masked_item': row['product'],
                 'requested_qty': row['quantity'], 'unit_text': row['unit'], 'status': 'unresolved'})
@@ -261,5 +283,5 @@ class IntakeWizard(models.TransientModel):
             messages = {'intake_no_order_lines': '상품 이름과 수량이 있는 줄을 넣으세요.',
                         'intake_text_too_long': '40줄과 2,000자 이내로 넣으세요.'}
             raise UserError(self.env._(messages.get(error.code, '이 사업장과 고객의 주문을 등록할 권한을 확인하세요.'))) from error
-        self.text = False
+        self.unlink()
         return batch._form()

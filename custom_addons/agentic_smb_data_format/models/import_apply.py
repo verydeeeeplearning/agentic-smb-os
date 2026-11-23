@@ -1,10 +1,8 @@
-from calendar import monthrange
-from datetime import date
-
 from odoo import fields, models
 from odoo.exceptions import UserError
 
 from odoo.addons.agentic_smb.api.records import atomic
+from odoo.addons.agentic_smb_rules.rule_logic import hint_date
 
 from .. import data_format_rules as rules
 
@@ -87,10 +85,8 @@ class ImportApply(models.TransientModel):
             except ValueError:
                 hint = local or service.interpret(self.store_id, text)['value']
                 if hint:
-                    if kind == 'date' and hint['kind'] in ('month_end', 'approximate_day'):
-                        last = monthrange(today.year, today.month)[1]
-                        day = last if hint['kind'] == 'month_end' else hint['day']
-                        return date(today.year, today.month, day).isoformat()
+                    if kind == 'date' and (day := hint_date(hint, today)):
+                        return day.isoformat()
                     if kind != 'date' and hint['kind'] == 'won':
                         return str(hint['amount_minor'])
                 raise

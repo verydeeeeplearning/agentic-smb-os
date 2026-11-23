@@ -35,6 +35,12 @@
                         <field name="tested_rows" invisible="status not in ('trialed', 'imported')"/>
                         <field name="batch_id" invisible="not batch_id"/>
                     </group>
+                    <group string="Agent 제안 비용" invisible="status not in ('mapping', 'checked')">
+                        <field name="build_allowance_known" invisible="1"/>
+                        <field name="build_remaining_micro_usd" invisible="not build_allowance_known"/>
+                        <field name="build_max_micro_usd"/>
+                        <div class="text-muted" invisible="build_allowance_known" colspan="2">남은 제작 한도를 확인 중입니다.</div>
+                    </group>
                     <notebook invisible="status == 'draft'">
                         <page string="열 연결">
                             <field name="column_ids" readonly="status in ('trialed', 'imported')">

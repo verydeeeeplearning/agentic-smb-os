@@ -2,7 +2,9 @@
 
 import re
 import unicodedata
+from calendar import monthrange
 from collections.abc import Mapping
+from datetime import timedelta
 from decimal import Decimal, localcontext
 
 
@@ -10,8 +12,8 @@ PROPOSED, CONFIRMED, RETIRED = 'proposed', 'confirmed', 'retired'
 TRANSITIONS = {PROPOSED: (CONFIRMED, RETIRED), CONFIRMED: (RETIRED,), RETIRED: ()}
 KEY = re.compile(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+')
 DECIMAL = re.compile(r'(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,12})?')
-KINDS = ('integer', 'text', 'boolean', 'decision_limit', 'hint_map')
-SCOPES = ('store', 'environment')
+KINDS = ('integer', 'text', 'boolean', 'decision_limit', 'hint_map', 'recipe')
+SCOPES = ('store', 'environment', 'product')
 
 
 def normalize(text, *, code=False):
@@ -50,15 +52,38 @@ def valid_value(declaration, value):
         value = value['limit_minor']
     if kind in ('integer', 'decision_limit'):
         return type(value) is int and declaration['minimum'] <= value <= declaration['maximum']
+    if kind == 'recipe':
+        return valid_recipe(value)
     return (kind == 'hint_map' and isinstance(value, dict) and len(value) <= 100
             and all(isinstance(key, str) and 0 < len(key) <= 120 and _valid_hint(result, declaration['maximum'])
                     for key, result in value.items()))
 
 
+def valid_recipe(value):
+    if not isinstance(value, dict) or set(value) != {'yield', 'lines'}:
+        return False
+    lines = value['lines']
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 50:
+        return False
+    try:
+        decimal_value(value['yield'], positive=True)
+        for line in lines:
+            if (not isinstance(line, dict) or not {'product_id', 'uom_id', 'quantity'} <= line.keys()
+                    <= {'product_id', 'uom_id', 'quantity', 'option'}
+                    or any(type(line[k]) is not int or not 0 < line[k] < 2**31 for k in ('product_id', 'uom_id'))):
+                return False
+            decimal_value(line['quantity'], positive=True)
+            if 'option' in line:
+                normalize(line['option'])
+    except ValueError:
+        return False
+    return True
+
+
 def _valid_hint(value, maximum):
     if not isinstance(value, dict):
         return False
-    if value.get('kind') == 'month_end':
+    if value.get('kind') in ('month_end', 'next_day'):
         return set(value) == {'kind'}
     if value.get('kind') == 'approximate_day':
         return set(value) == {'kind', 'day'} and type(value['day']) is int and 1 <= value['day'] <= 31
@@ -94,3 +119,15 @@ def validate_declaration(declaration, limits):
 
 def interpret_hint(text, values):
     return values.get(normalize(text))
+
+
+def hint_date(hint, today):
+    kind = hint['kind']
+    if kind == 'next_day':
+        return today + timedelta(days=1)
+    last_day = monthrange(today.year, today.month)[1]
+    if kind == 'month_end':
+        return today.replace(day=last_day)
+    if kind == 'approximate_day' and hint['day'] <= last_day:
+        return today.replace(day=hint['day'])
+    return None

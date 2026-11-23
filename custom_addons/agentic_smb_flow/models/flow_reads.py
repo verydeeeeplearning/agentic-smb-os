@@ -36,6 +36,15 @@ def compute(env, store, configuration, outputs):
             return env['smb.rule.service'].convert(store, source['quantity'], units.browse(source['from_uom']), units.browse(source['to_uom']))
         except (KeyError, TypeError, ValueError) as error:
             raise ControlError('flow_conversion_input_invalid', 422) from error
+    if operation == 'explode_recipe':
+        product_id = source.get('product_id')
+        rows = source.get('rows')
+        if product_id is None and isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
+            product_id = rows[0].get('id')
+        quantity = source.get('quantity', '1')
+        if type(quantity) in (int, float):
+            quantity = str(quantity)
+        return env['smb.rule.service'].explode(store, product_id, quantity, source.get('options', ()))
     if operation == 'sum_by':
         values = [row.get(rule) for row in source.get('rows', ())]
         if not all(type(value) in (int, float) and math.isfinite(value) for value in values):

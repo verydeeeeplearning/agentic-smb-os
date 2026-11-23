@@ -20,7 +20,9 @@ SYSTEM = ('Read the discussion and propose a workflow using only the provided st
           'For a daily fixed time, use kind time, mode weekly, at HH:MM and weekdays [0,1,2,3,4,5,6]. '
           'If replenishment is available, use it as the purchase_order draft source. Leave filter empty unless given a product code. '
           'For a daily purchase draft total, branch on the draft amount_minor with op >. Then contains the question step id; '
-          'else is []; the branch and question continue to the same next id or null. The question role is R1. '
+          'else is []. If there is no work after the question, set both the branch next and the question next to null. '
+          'A question pauses the run until it is answered. Do not add a wait step for the same answer. The question role is R1. '
+          'For explode_recipe, read one product by its code first and use that read step as the calculation source. '
           'Use ready with the entire proposed definition, retaining unchanged steps and their ids when revising an existing workflow.')
 
 

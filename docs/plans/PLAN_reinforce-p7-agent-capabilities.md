@@ -395,7 +395,7 @@ P7은 구현 설계의 마지막 계획입니다. P0~P6이 끝나도 Agent에는
 #### GREEN
 - [ ] 작업 7.2: 임시 control DB를 만들고 `saas.infrastructure.cli --control-database <임시 DB> upgrade-cell --module base`로 템플릿 4개를 갱신합니다(약 13~20분). `agentic_smb_mcp`는 U5 전이므로 설치하지 않습니다. (3시간)
 - [ ] 작업 7.3: Windows 회귀(`.\dev\smb_os\Start-Local.ps1 -Mode test -Modules '<P6 시점 목록>,agentic_smb_mcp' -HttpPort 8070`), Docker 회귀(`docker compose -f dev/smb_os/docker/compose.yaml run --rm --env "SMB_TEST_MODULES=<같은 목록>" test`), `dev/smb_os`, `saas` 시험을 실행합니다. (4시간)
-- [ ] 작업 7.4: 재고 보충 전체 실행 점검(`stage8/e2e_replenishment.py`, 34개)과 P5의 workflow e2e를 다시 실행합니다. (3시간)
+- [x] 작업 7.4: 2026-11-23 최종 로컬 작업본에서 재고 보충 38개 점검과 P5 workflow 전체 실행을 통과했습니다. 재고 보충 4건의 모델·도구 trace를 발주·입고·종료 기록과 대조했고, workflow는 실제 모델 제작부터 132,000원 초안과 질문의 재개까지 확인했습니다. [보완 뒤 검증 기록](PLAN_reinforce-index.md#2026-11-23-보완-뒤-로컬-검증)
 - [x] 작업 7.5. 사용자 승인 뒤 실제 모델로 운영 대화 조회 3건, 업무 제안 2건, `smb-pack-2` POS 마감 3건을 확인했습니다. POS는 평가 후보 1건과 로컬 게시본 2건입니다. 실패와 복구를 포함해 모델을 20회 호출했고 2,636마이크로달러를 기록했습니다. [반복 실행 결과](../implementation/b2b-custom-package/stage-p7/result-e2e-agent-capabilities.json)
 - [x] 작업 7.6: 사용자 승인 뒤 가상 계정으로 공식 MCP Inspector를 연결했습니다. `initialize`, `tools/list`, 재고 읽기 1회, 제안 1회를 실행했습니다. 결정함에서 제안을 확인하고 임시 키를 철회했습니다.
 

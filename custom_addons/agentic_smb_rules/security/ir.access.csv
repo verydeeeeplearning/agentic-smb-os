@@ -6,4 +6,5 @@ rule_unit_scope,Rule unit scope,smb.rule.unit,,crud,"[('company_id','in',company
 rule_value_read,Rule value read,smb.rule.value,agentic_smb.group_smb_user,r,
 rule_value_scope,Rule value scope,smb.rule.value,,crud,"[('company_id','in',company_ids),('store_id.member_ids','in',[user.id])]"
 rule_draft_wizard,Rule draft wizard,smb.rule.draft.wizard,agentic_smb.group_smb_user,crud,
+rule_recipe_wizard_line,Recipe wizard line,smb.rule.recipe.wizard.line,agentic_smb.group_smb_user,crud,
 rule_money_confirmation,Money rule confirmation,smb.rule.money.confirm,agentic_smb.group_fn_owner,crud,
